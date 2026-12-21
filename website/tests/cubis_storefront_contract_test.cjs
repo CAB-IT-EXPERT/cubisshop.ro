@@ -60,6 +60,30 @@ assert.match(richText, /"IMG"/, 'photos in the long description must survive san
 assert.match(richText, /node\.removeAttribute\(attribute\.name\)/, 'strip attributes before restoring approved image properties');
 assert.match(richText, /url\.protocol === "https:"/, 'only load secure photos or images on the local server');
 assert.ok(read('produs.html').includes('data-sticky-purchase'), 'keep the purchase controls available below the summary');
+// Previously generated product URLs use the old template until the item is edited.
+const bars = [];
+const stylesheet = {};
+let removedDelivery = false;
+const purchaseBar = vm.runInNewContext(product.slice(product.indexOf('function purchaseBar('), product.indexOf('function bindPurchase(')) + '\npurchaseBar', {
+  document: {
+    querySelector(selector) {
+      if (selector === '[data-sticky-purchase]') return bars[0];
+      if (selector === '[data-delivery-card]') return { remove() { removedDelivery = true; } };
+      if (selector.startsWith('link[')) return stylesheet;
+    },
+    createElement(tag) { return { tag, setAttribute(key, value) { this[key] = value; } }; },
+    body: { append(bar) { bars.push(bar); } },
+  },
+});
+const legacyBar = purchaseBar();
+assert.equal(legacyBar.tag, 'aside');
+assert.equal(legacyBar.hidden, true);
+assert.equal(legacyBar['data-sticky-purchase'], '');
+assert.equal(legacyBar.className, 'cs-sticky-purchase');
+assert.equal(removedDelivery, true);
+assert.ok(read('produs.html').includes(stylesheet.href));
+assert.equal(purchaseBar(), legacyBar);
+assert.equal(bars.length, 1);
 const relatedProducts = vm.runInNewContext(product.slice(product.indexOf('function relatedProducts('), product.indexOf('async function renderRelated(')) + '\nrelatedProducts');
 const current = { id: 'case', category_id: 7, categorySlug: 'insta360-x5' };
 const same = { id: 'battery', category_id: '7' };

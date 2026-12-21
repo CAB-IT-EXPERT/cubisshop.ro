@@ -11,7 +11,7 @@ import {
   PREVIEW_DEMO,
   productRoute,
   previewUrl,
-} from "./cubis-storefront.mjs";
+} from "./cubis-storefront.mjs?v=20261221-1";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 
 let currentProduct = null;
@@ -212,9 +212,25 @@ function renderSummary(product, config) {
   document.querySelector("[data-product-benefits]").innerHTML = benefits.map(([name, title]) => `<span>${icon(name)}<b>${title}</b></span>`).join("");
 }
 
+// Product URLs can still serve HTML generated before the sticky bar was added.
+function purchaseBar() {
+  const existing = document.querySelector("[data-sticky-purchase]");
+  if (existing) return existing;
+  document.querySelector("[data-delivery-card]")?.remove();
+  const oldStyle = document.querySelector('link[href="/cubis-storefront.css?v=20261012-product-modern-6"]');
+  if (oldStyle) oldStyle.href = "/cubis-storefront.css?v=20261221-1";
+  const bar = document.createElement("aside");
+  bar.hidden = true;
+  bar.className = "cs-sticky-purchase";
+  bar.setAttribute("data-sticky-purchase", "");
+  bar.setAttribute("aria-label", "Cumpărare rapidă");
+  document.body.append(bar);
+  return bar;
+}
+
 function bindPurchase(product, price) {
   const toolbar = document.querySelector(".cs-product-actions");
-  const bar = document.querySelector("[data-sticky-purchase]");
+  const bar = purchaseBar();
   const stockLabel = product.inStock ? "În stoc" : "Stoc epuizat";
   bar.innerHTML = `<div class="cs-sticky-summary"><b>${escapeHtml(product.name)}</b><strong>${price}</strong><span class="${product.inStock ? "" : "is-out"}">${stockLabel}</span></div>`;
   bar.append(toolbar.querySelector(".cs-quantity").cloneNode(true), toolbar.querySelector("[data-main-add]").cloneNode(true));
