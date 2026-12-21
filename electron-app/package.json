@@ -1,6 +1,6 @@
 {
   "name": "cubisshop-desktop",
-  "version": "1.2.69",
+  "version": "1.2.71",
   "description": "Cubis Shop CRM Desktop",
   "main": "main.js",
   "scripts": {
@@ -29,6 +29,14 @@
       }
     ],
     "artifactName": "CubisShopSetup-${version}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "CAB-IT-EXPERT",
+        "repo": "cubisshop.ro",
+        "releaseType": "release"
+      }
+    ],
     "directories": {
       "output": "release"
     },

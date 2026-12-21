@@ -12,7 +12,6 @@ let updateCheckTimer = null;
 const updateStartupTimers = [];
 let pendingOrderDeepLink = null;
 const DESKTOP_READABILITY_ZOOM = 1.08;
-const DESKTOP_UPDATES_ENABLED = false;
 const updateState = {
   status: 'idle',
   currentVersion: app.getVersion(),
@@ -374,7 +373,6 @@ function setupAutoUpdater() {
 }
 
 function runAutomaticUpdateCheck(source = 'periodic') {
-  if (!DESKTOP_UPDATES_ENABLED) return;
   if (!app.isPackaged || updateCheckInFlight || updateDownloadInFlight) return;
   if (['available', 'downloading', 'downloaded', 'installing'].includes(updateState.status)) return;
   updateCheckInFlight = true;
@@ -387,9 +385,6 @@ function runAutomaticUpdateCheck(source = 'periodic') {
 ipcMain.handle('app-update:get-state', () => ({ ...updateState, currentVersion: app.getVersion() }));
 
 ipcMain.handle('app-update:check', async () => {
-  if (!DESKTOP_UPDATES_ENABLED) {
-    return broadcastUpdateState({ status: 'disabled', message: 'Actualizările sunt dezactivate în copia izolată Cubis Shop.' });
-  }
   if (!app.isPackaged) {
     return broadcastUpdateState({
       status: 'development',
@@ -411,7 +406,6 @@ ipcMain.handle('app-update:check', async () => {
 });
 
 ipcMain.handle('app-update:download', async () => {
-  if (!DESKTOP_UPDATES_ENABLED) return { status: 'disabled', message: 'Actualizările sunt dezactivate în copia izolată Cubis Shop.' };
   if (updateDownloadInFlight || updateState.status === 'downloaded') return { ...updateState };
   if (updateState.status !== 'available') {
     return broadcastUpdateState({
@@ -438,7 +432,6 @@ ipcMain.handle('app-update:download', async () => {
 });
 
 ipcMain.handle('app-update:install', () => {
-  if (!DESKTOP_UPDATES_ENABLED) return { success: false, message: 'Actualizările sunt dezactivate în copia izolată Cubis Shop.' };
   if (updateState.status !== 'downloaded') {
     return { success: false, message: 'Actualizarea nu este inca descarcata.' };
   }
@@ -454,9 +447,9 @@ ipcMain.handle('app-update:install', () => {
 app.whenReady().then(() => {
   app.setAppUserModelId('ro.cabit.cubisshop.desktop');
   if (app.isPackaged) app.setAsDefaultProtocolClient('cubisshop');
-  if (DESKTOP_UPDATES_ENABLED) setupAutoUpdater();
+  setupAutoUpdater();
   createWindow();
-  if (app.isPackaged && DESKTOP_UPDATES_ENABLED) {
+  if (app.isPackaged) {
     // GitHub poate servi pentru câteva secunde metadatele vechi imediat după
     // publicarea unui release. Verificările scurte de după pornire elimină
     // dependența de butonul manual fără a întrerupe activitatea utilizatorului.

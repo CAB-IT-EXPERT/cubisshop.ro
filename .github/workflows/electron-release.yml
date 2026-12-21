@@ -1,7 +1,9 @@
 name: Publicare Electron pentru Windows
 
 on:
-  # Publicarea automată la push/tag rămâne oprită în etapa de izolare.
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       tag:
@@ -41,12 +43,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          $assets = Get-ChildItem electron-app/release -File |
-            Where-Object { $_.Extension -in '.exe', '.blockmap', '.yml' } |
-            ForEach-Object { $_.FullName }
-
-          if (-not $assets) {
-            throw 'Nu au fost generate fișiere pentru publicare.'
+          $version = (Get-Content -Raw electron-app/package.json | ConvertFrom-Json).version
+          if ($env:RELEASE_TAG -ne "v$version") {
+            throw "Eticheta de publicare trebuie să fie v$version."
+          }
+          $installer = "CubisShopSetup-$version.exe"
+          $assets = @($installer, "$installer.blockmap", 'latest.yml') | ForEach-Object {
+            $file = Get-Item -LiteralPath "electron-app/release/$_" -ErrorAction Stop
+            if (!$file.Length) { throw "Fișier gol: $_" }
+            $file.FullName
           }
 
           gh release create $env:RELEASE_TAG @assets `
