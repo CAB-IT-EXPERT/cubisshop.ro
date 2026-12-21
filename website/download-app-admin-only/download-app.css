@@ -1,156 +1,355 @@
 :root {
-  color-scheme: light;
-  --navy: #06265b;
-  --blue: #087cf0;
-  --cyan: #13c8e7;
-  --ink: #071b43;
-  --muted: #607796;
-  --line: #d7e7f4;
-  --surface: rgba(255,255,255,.9);
-  font-family: "Manrope", system-ui, sans-serif;
+  font: 500 100%/1.5 Manrope, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #0c2144;
+  background: #f2f7ff;
+  --blue: #005edc;
+  --muted: #4c627f;
+  --line: #dbe5f3;
+  --shadow: 0 16px 42px -12px #174d9724, 0 3px 7px #174d9709;
+  --gutter: clamp(20px, 4vw, 72px);
 }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { min-width: 320px; background: #f3f9ff; }
-body { min-height: 100vh; margin: 0; overflow-x: hidden; color: var(--ink); background: radial-gradient(circle at 5% 4%, rgba(19,200,231,.15), transparent 32rem), radial-gradient(circle at 95% 18%, rgba(8,124,240,.16), transparent 34rem), linear-gradient(150deg, #f9fcff, #eef7ff 62%, #fbfdff); }
-button, input { font: inherit; }
-button, a { -webkit-tap-highlight-color: transparent; }
-
-.cs-download-ambient { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
-.cs-download-ambient i { position: absolute; border: 1px solid rgba(8,124,240,.1); border-radius: 50%; animation: cs-orbit 18s linear infinite; }
-.cs-download-ambient i:nth-child(1) { top: -150px; left: -130px; width: 420px; height: 420px; }
-.cs-download-ambient i:nth-child(2) { right: -90px; bottom: -180px; width: 530px; height: 530px; animation-direction: reverse; animation-duration: 23s; }
-.cs-download-ambient i:nth-child(3) { top: 20%; right: 10%; width: 18px; height: 18px; border: 0; background: var(--cyan); box-shadow: 0 0 35px rgba(19,200,231,.55); animation: cs-float 5s ease-in-out infinite; }
-.cs-download-ambient i:nth-child(4) { bottom: 18%; left: 7%; width: 12px; height: 12px; border: 0; background: var(--blue); box-shadow: 0 0 30px rgba(8,124,240,.5); animation: cs-float 6s ease-in-out -2s infinite; }
-
-.cs-download-shell { position: relative; z-index: 1; width: min(1450px, calc(100% - 40px)); min-height: calc(100vh - 106px); margin: 24px auto 0; overflow: hidden; border: 1px solid rgba(174,207,234,.72); border-radius: 30px; background: rgba(255,255,255,.68); box-shadow: 0 34px 100px rgba(15,68,119,.14); backdrop-filter: blur(22px); }
-.cs-download-topbar { display: grid; min-height: 92px; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 22px; padding: 16px clamp(22px,3vw,46px); border-bottom: 1px solid rgba(202,224,241,.82); background: rgba(255,255,255,.8); }
-.cs-download-brand { display: inline-flex; width: fit-content; align-items: center; }
-.cs-download-brand img { width: 156px; height: 58px; object-fit: contain; object-position: left center; }
-.cs-download-security { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border: 1px solid #d5e8f8; border-radius: 99px; color: #17436e; background: #f7fbff; }
-.cs-download-security__pulse { position: relative; width: 9px; height: 9px; border-radius: 50%; background: #11b981; box-shadow: 0 0 0 5px rgba(17,185,129,.11); }
-.cs-download-security__pulse::after { position: absolute; inset: -5px; border: 1px solid rgba(17,185,129,.4); border-radius: inherit; content: ""; animation: cs-pulse 2s ease-out infinite; }
-.cs-download-security span:last-child { display: grid; line-height: 1.18; }
-.cs-download-security strong { font-size: 11px; }
-.cs-download-security small { color: #7389a3; font-size: 8px; font-weight: 700; }
-.cs-download-logout { justify-self: end; display: inline-flex; min-height: 44px; align-items: center; gap: 9px; padding: 0 15px; border: 1px solid #d4e4f2; border-radius: 13px; color: #16426c; background: #fff; font-size: 11px; font-weight: 800; cursor: pointer; transition: transform .2s, border-color .2s, box-shadow .2s; }
-.cs-download-logout:hover { border-color: #90c9f5; box-shadow: 0 10px 25px rgba(21,97,164,.12); transform: translateY(-2px); }
-
-.cs-download-login { display: grid; max-width: 1040px; min-height: 620px; grid-template-columns: .9fr 1.1fr; margin: clamp(28px,5vw,70px) auto; overflow: hidden; border: 1px solid #d9e7f2; border-radius: 28px; opacity: 0; background: rgba(255,255,255,.94); box-shadow: 0 28px 75px rgba(8,53,98,.13); transform: translateY(16px); transition: opacity .45s, transform .45s; }
-.cs-download-login.is-visible { opacity: 1; transform: none; }
-.cs-download-login__visual { position: relative; display: grid; min-height: 100%; place-items: center; overflow: hidden; background: linear-gradient(145deg, #061e4c, #087cf0 64%, #11c5e5); }
-.cs-download-login__visual::before, .cs-download-login__visual::after { position: absolute; border: 1px solid rgba(255,255,255,.16); border-radius: 50%; content: ""; }
-.cs-download-login__visual::before { width: 430px; height: 430px; }
-.cs-download-login__visual::after { width: 290px; height: 290px; }
-.cs-download-shield { position: relative; z-index: 2; display: grid; width: 152px; height: 174px; place-items: center; border: 1px solid rgba(255,255,255,.42); border-radius: 54px 54px 68px 68px; color: #fff; background: rgba(255,255,255,.16); box-shadow: inset 0 0 40px rgba(255,255,255,.14), 0 26px 55px rgba(1,24,71,.24); backdrop-filter: blur(15px); animation: cs-float 5s ease-in-out infinite; clip-path: polygon(50% 0, 92% 16%, 92% 60%, 76% 82%, 50% 100%, 24% 82%, 8% 60%, 8% 16%); }
-.cs-download-shield span { display: grid; width: 67px; height: 67px; place-items: center; border-radius: 50%; color: #0575e4; background: #fff; box-shadow: 0 12px 28px rgba(0,30,79,.2); font-size: 32px; font-weight: 900; }
-.cs-download-shield i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: .65; }
-.cs-download-shield i:nth-child(2) { top: 26px; right: 30px; }.cs-download-shield i:nth-child(3) { bottom: 39px; left: 27px; }.cs-download-shield i:nth-child(4) { right: 28px; bottom: 52px; width: 5px; height: 5px; }
-.cs-download-login__copy { align-self: center; padding: clamp(36px,5vw,74px); }
-.cs-download-eyebrow { display: inline-flex; align-items: center; gap: 9px; color: #087cf0; font-size: 10px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
-.cs-download-eyebrow > i { width: 26px; height: 2px; border-radius: 99px; background: linear-gradient(90deg,var(--blue),var(--cyan)); }
-.cs-download-login h1, .cs-download-hero h1 { margin: 15px 0 0; color: #061f51; font-size: clamp(38px,4vw,64px); font-weight: 800; letter-spacing: -.055em; line-height: .98; }
-.cs-download-login h1 em, .cs-download-hero h1 em { color: #087cf0; font-style: normal; }
-.cs-download-login__copy > p { margin: 20px 0 28px; color: var(--muted); font-size: 14px; line-height: 1.7; }
-.cs-download-login form { display: grid; gap: 17px; }
-.cs-download-login label { display: grid; gap: 7px; color: #1a3a65; font-size: 10px; font-weight: 800; text-transform: uppercase; }
-.cs-download-input { display: grid; height: 56px; grid-template-columns: 37px 1fr auto; align-items: center; overflow: hidden; border: 1px solid #cfdeed; border-radius: 14px; background: #f8fbff; transition: border-color .2s, box-shadow .2s, background .2s; }
-.cs-download-input:focus-within { border-color: var(--blue); background: #fff; box-shadow: 0 0 0 4px rgba(8,124,240,.1); }
-.cs-download-input > i { color: #1687ee; font-size: 16px; font-style: normal; text-align: center; }
-.cs-download-input input { min-width: 0; height: 100%; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 13px; font-weight: 700; }
-.cs-download-input input::placeholder { color: #8ca0b8; }
-.cs-download-input button { width: 48px; height: 100%; border: 0; color: #7790aa; background: transparent; cursor: pointer; }
-.cs-download-input button.is-active { color: var(--blue); }
-.cs-download-login__status { min-height: 16px; margin: -5px 0 0; color: #e02d51; font-size: 10px; font-weight: 700; }
-.cs-download-primary { display: grid; min-height: 58px; grid-template-columns: 1fr 42px; align-items: center; padding: 7px 8px 7px 20px; border: 0; border-radius: 14px; color: #fff; background: linear-gradient(110deg,#087cf0,#0b9fed 58%,#14c9df); box-shadow: 0 15px 30px rgba(8,124,240,.24); font-size: 13px; font-weight: 800; cursor: pointer; transition: transform .2s, box-shadow .2s, filter .2s; }
-.cs-download-primary i { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 11px; background: rgba(255,255,255,.2); font-size: 20px; font-style: normal; transition: transform .2s; }
-.cs-download-primary:hover { box-shadow: 0 20px 38px rgba(8,124,240,.3); transform: translateY(-2px); }
-.cs-download-primary:hover i { transform: translateX(2px); }
-.cs-download-primary:disabled { cursor: wait; filter: saturate(.5); opacity: .72; }
-.cs-download-primary.is-loading i { animation: cs-spin 1s linear infinite; }
-
-.cs-download-content { padding: clamp(26px,4vw,62px); opacity: 0; transform: translateY(18px); transition: opacity .55s, transform .55s; }
-.cs-download-content.is-visible { opacity: 1; transform: none; }
-.cs-download-hero { position: relative; display: grid; min-height: 390px; grid-template-columns: 1.05fr .95fr; align-items: center; gap: 35px; padding: clamp(38px,5vw,74px); overflow: hidden; border-radius: 28px; color: #fff; background: linear-gradient(125deg,#061f51 0%,#073b76 48%,#087cf0 125%); box-shadow: 0 28px 70px rgba(4,39,83,.25); }
-.cs-download-hero::before { position: absolute; inset: 0; background: radial-gradient(circle at 75% 25%,rgba(20,201,231,.2),transparent 28%), linear-gradient(105deg,transparent 38%,rgba(255,255,255,.05)); content: ""; }
-.cs-download-hero__copy { position: relative; z-index: 2; }
-.cs-download-hero .cs-download-eyebrow { color: #68ddf1; }
-.cs-download-hero h1 { color: #fff; }
-.cs-download-hero h1 em { color: #28d2ec; }
-.cs-download-hero__copy > p { max-width: 620px; margin: 24px 0 0; color: #c8ddf2; font-size: 15px; line-height: 1.72; }
-.cs-download-hero__meta { display: flex; gap: 16px; margin-top: 31px; }
-.cs-download-hero__meta span { display: grid; min-width: 104px; padding: 12px 15px; border: 1px solid rgba(255,255,255,.13); border-radius: 14px; background: rgba(255,255,255,.07); backdrop-filter: blur(8px); }
-.cs-download-hero__meta b { font-size: 18px; }.cs-download-hero__meta small { margin-top: 2px; color: #afcae4; font-size: 8px; font-weight: 800; text-transform: uppercase; }
-.cs-download-devices { position: relative; z-index: 2; min-height: 285px; perspective: 1000px; }
-.cs-download-orbit { position: absolute; inset: -20px 6% -20px 8%; border: 1px solid rgba(91,223,241,.22); border-radius: 50%; animation: cs-orbit 16s linear infinite; }
-.cs-download-orbit::before, .cs-download-orbit::after { position: absolute; inset: 17%; border: 1px dashed rgba(255,255,255,.14); border-radius: 50%; content: ""; }.cs-download-orbit::after { inset: 34%; }
-.cs-download-orbit i { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: #29d9ee; box-shadow: 0 0 22px #29d9ee; }.cs-download-orbit i:nth-child(1){top:13%;left:15%}.cs-download-orbit i:nth-child(2){right:5%;bottom:34%;width:7px;height:7px}.cs-download-orbit i:nth-child(3){left:44%;bottom:-5px;width:5px;height:5px}
-.cs-download-laptop { position: absolute; top: 52px; left: 6%; width: 74%; height: 178px; padding: 10px; border: 2px solid rgba(255,255,255,.74); border-radius: 13px; background: linear-gradient(145deg,#dcebf8,#7999b7); box-shadow: 0 32px 40px rgba(0,18,54,.32); transform: rotateY(-10deg) rotateX(3deg); animation: cs-device 6s ease-in-out infinite; }
-.cs-download-laptop > span { display: grid; height: 100%; place-items: center; border-radius: 7px; background: linear-gradient(145deg,#061f51,#0a71cf 65%,#14c7de); }
-.cs-download-laptop img { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 12px 18px rgba(0,0,0,.2)); }
-.cs-download-laptop > b { position: absolute; right: -8%; bottom: -19px; left: -8%; height: 18px; border-radius: 2px 2px 14px 14px; background: linear-gradient(180deg,#dce8f2,#7894ac); box-shadow: 0 10px 18px rgba(0,16,46,.28); }
-.cs-download-phone { position: absolute; z-index: 3; right: 2%; bottom: 12px; width: 92px; height: 184px; padding: 7px; border: 2px solid rgba(255,255,255,.8); border-radius: 22px; background: #b7cfdf; box-shadow: 0 25px 35px rgba(0,20,54,.34); animation: cs-device 5s ease-in-out -1.5s infinite; }
-.cs-download-phone::before { position: absolute; z-index: 2; top: 10px; left: 50%; width: 27px; height: 4px; border-radius: 99px; background: #1d3d5d; content: ""; transform: translateX(-50%); }
-.cs-download-phone span { display: grid; height: 100%; place-items: center; border-radius: 15px; background: linear-gradient(160deg,#08285c,#08a3e6); }.cs-download-phone img { width: 47px; height: 47px; object-fit: contain; }
-.cs-download-float { position: absolute; z-index: 4; padding: 9px 12px; border: 1px solid rgba(255,255,255,.22); border-radius: 10px; color: #e9f8ff; background: rgba(3,31,74,.7); box-shadow: 0 10px 28px rgba(0,20,54,.2); backdrop-filter: blur(10px); font-size: 8px; font-weight: 800; }.cs-download-float.is-one{top:13px;right:2%;animation:cs-float 5s ease-in-out infinite}.cs-download-float.is-two{bottom:0;left:9%;animation:cs-float 5s ease-in-out -2s infinite}
-
-.cs-download-greeting { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 28px 7px 17px; }
-.cs-download-greeting div { display: flex; align-items: baseline; gap: 8px; color: #6d829b; font-size: 12px; }.cs-download-greeting strong { color: #092b5b; font-size: 16px; }.cs-download-greeting p { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: #0a8d65; font-size: 10px; font-weight: 800; }.cs-download-greeting p i { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #e8fbf5; font-style: normal; }
-.cs-download-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(18px,2.2vw,32px); }
-.cs-app-card { position: relative; display: flex; min-width: 0; flex-direction: column; padding: clamp(25px,3vw,42px); overflow: hidden; border: 1px solid #d5e7f5; border-radius: 25px; background: rgba(255,255,255,.94); box-shadow: 0 20px 52px rgba(16,70,119,.1); transition: transform .3s, box-shadow .3s, border-color .3s; }
-.cs-app-card:hover { border-color: #a5d6f7; box-shadow: 0 28px 64px rgba(11,90,157,.16); transform: translateY(-6px); }
-.cs-app-card__glow { position: absolute; top: -130px; right: -100px; width: 310px; height: 310px; border-radius: 50%; background: radial-gradient(circle,rgba(8,124,240,.16),transparent 68%); transition: transform .5s; }.cs-app-card.is-mobile .cs-app-card__glow { background: radial-gradient(circle,rgba(19,200,231,.19),transparent 68%); }.cs-app-card:hover .cs-app-card__glow { transform: scale(1.18); }
-.cs-app-card header { position: relative; display: flex; align-items: center; justify-content: space-between; }
-.cs-app-card__icon { display: grid; width: 64px; height: 64px; place-items: center; border-radius: 18px; color: #fff; background: linear-gradient(145deg,#087cf0,#0aa9e9); box-shadow: 0 15px 27px rgba(8,124,240,.24); }.cs-app-card.is-mobile .cs-app-card__icon { background: linear-gradient(145deg,#05a8d9,#17cfcd); }.cs-app-card__icon svg { width: 31px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
-.cs-app-card__badge { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid #cbe8fe; border-radius: 99px; color: #0871d5; background: #eff8ff; font-size: 9px; font-weight: 800; }.cs-app-card__badge i { width: 7px; height: 7px; border-radius: 50%; background: #0b80ec; box-shadow: 0 0 0 4px rgba(11,128,236,.1); }.cs-app-card__badge.is-cyan { border-color: #c8f1ed; color: #008c88; background: #edfffc; }.cs-app-card__badge.is-cyan i { background: #0eb6ad; box-shadow: 0 0 0 4px rgba(14,182,173,.1); }
-.cs-app-card__copy { position: relative; margin-top: 27px; }.cs-app-card__copy > span { color: #1683e8; font-size: 9px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }.cs-app-card__copy h2 { margin: 8px 0 0; color: #061f50; font-size: clamp(25px,2.4vw,37px); letter-spacing: -.045em; }.cs-app-card__copy p { max-width: 580px; margin: 13px 0 0; color: #617894; font-size: 13px; line-height: 1.7; }
-.cs-app-card ul { display: grid; gap: 10px; margin: 23px 0; padding: 0; list-style: none; }.cs-app-card li { display: flex; align-items: center; gap: 10px; color: #23476e; font-size: 11px; font-weight: 700; }.cs-app-card li i { display: grid; width: 23px; height: 23px; flex: 0 0 23px; place-items: center; border-radius: 8px; color: #087cf0; background: #edf7ff; font-style: normal; }
-.cs-app-card__version { display: grid; grid-template-columns: repeat(3,1fr); margin-top: auto; overflow: hidden; border: 1px solid #dbe8f3; border-radius: 14px; background: #f8fbff; }.cs-app-card__version span { display: grid; gap: 3px; padding: 12px; text-align: center; }.cs-app-card__version span + span { border-left: 1px solid #e1edf6; }.cs-app-card__version small { color: #8193a8; font-size: 8px; font-weight: 700; text-transform: uppercase; }.cs-app-card__version b { color: #153c68; font-size: 11px; }
-.cs-app-card form { margin-top: 17px; }.cs-app-card__download { position: relative; display: grid; width: 100%; min-height: 58px; grid-template-columns: 42px 1fr 24px; align-items: center; gap: 8px; padding: 7px 16px 7px 8px; overflow: hidden; border: 0; border-radius: 15px; color: #fff; background: linear-gradient(110deg,#087cf0,#0b9ee9 62%,#13c7df); box-shadow: 0 14px 28px rgba(8,124,240,.23); cursor: pointer; transition: transform .2s, box-shadow .2s; }.cs-app-card__download.is-mobile { background: linear-gradient(110deg,#0878e9,#09a9dc 58%,#12cbb4); }.cs-app-card__download::before { position: absolute; inset: 0; background: linear-gradient(100deg,transparent 25%,rgba(255,255,255,.25) 48%,transparent 72%); content: ""; transform: translateX(-120%); }.cs-app-card__download:hover::before,.cs-app-card__download.is-downloading::before { animation: cs-shimmer .8s ease; }.cs-app-card__download:hover { box-shadow: 0 19px 34px rgba(8,124,240,.29); transform: translateY(-2px); }.cs-app-card__download span { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 11px; background: rgba(255,255,255,.18); font-size: 21px; }.cs-app-card__download b { font-size: 12px; }.cs-app-card__download i { font-style: normal; font-size: 19px; transition: transform .2s; }.cs-app-card__download:hover i { transform: translateX(3px); }.cs-app-card__hash { display: block; margin-top: 10px; color: #8a9bae; font-size: 8px; font-weight: 700; text-align: center; }
-.cs-download-help { display: grid; grid-template-columns: 50px 1fr auto; align-items: center; gap: 15px; margin-top: 28px; padding: 18px 20px; border: 1px solid #d6e7f4; border-radius: 18px; background: rgba(255,255,255,.76); }.cs-download-help > span { display: grid; width: 50px; height: 50px; place-items: center; border-radius: 15px; color: #087cf0; background: #eaf6ff; font-size: 20px; font-weight: 800; }.cs-download-help strong,.cs-download-help p { display: block; margin: 0; }.cs-download-help strong { color: #0b2c5b; font-size: 12px; }.cs-download-help p { margin-top: 3px; color: #71849a; font-size: 10px; }.cs-download-help a { display: inline-flex; min-height: 42px; align-items: center; gap: 10px; padding: 0 15px; border: 1px solid #cce3f5; border-radius: 12px; color: #0875dd; background: #f8fcff; font-size: 10px; font-weight: 800; text-decoration: none; }.cs-download-help a i { font-style: normal; }
-.cs-download-footer { position: relative; z-index: 1; display: grid; width: min(1100px,calc(100% - 40px)); gap: 16px; margin: 24px auto 30px; }
-.cs-download-footer__creator { position: relative; display: grid; min-height: 142px; grid-template-columns: 104px 1fr auto; align-items: center; gap: 24px; padding: 20px 26px; overflow: hidden; border: 1px solid rgba(151,205,235,.82); border-radius: 26px; color: #fff; background: linear-gradient(120deg,#052858 0%,#064d83 48%,#087cf0 100%); box-shadow: 0 24px 55px rgba(5,54,101,.2); text-decoration: none; transition: transform .3s ease,box-shadow .3s ease; }
-.cs-download-footer__creator::before { position: absolute; width: 330px; height: 330px; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; content: ""; right: -90px; top: -150px; box-shadow: 0 0 0 42px rgba(255,255,255,.035),0 0 0 86px rgba(255,255,255,.025); transition: transform .6s ease; }
-.cs-download-footer__creator::after { position: absolute; inset: 0; background: linear-gradient(105deg,transparent 25%,rgba(255,255,255,.13) 48%,transparent 70%); content: ""; transform: translateX(-120%); }
-.cs-download-footer__creator:hover { box-shadow: 0 32px 68px rgba(5,67,126,.3); transform: translateY(-4px); }
-.cs-download-footer__creator:hover::before { transform: scale(1.08) rotate(15deg); }
-.cs-download-footer__creator:hover::after { animation: cs-shimmer .9s ease; }
-.cs-download-footer__logo { position: relative; z-index: 1; display: grid; width: 96px; height: 96px; place-items: center; border: 1px solid rgba(255,255,255,.26); border-radius: 26px; background: rgba(255,255,255,.96); box-shadow: 0 16px 34px rgba(0,20,58,.26); }
-.cs-download-footer__logo img { width: 76px; height: 76px; object-fit: contain; filter: drop-shadow(0 8px 12px rgba(0,32,62,.14)); transition: transform .35s ease; }
-.cs-download-footer__creator:hover .cs-download-footer__logo img { transform: scale(1.07) rotate(-4deg); }
-.cs-download-footer__copy { position: relative; z-index: 1; display: grid; }
-.cs-download-footer__copy small { color: #8debf4; font-size: 11px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
-.cs-download-footer__copy strong { margin-top: 4px; color: #fff; font-size: clamp(31px,3.3vw,49px); font-weight: 900; letter-spacing: -.055em; line-height: 1; }
-.cs-download-footer__copy em { margin-top: 8px; color: #cae6f6; font-size: 11px; font-style: normal; font-weight: 650; }
-.cs-download-footer__visit { position: relative; z-index: 1; display: inline-flex; min-height: 48px; align-items: center; gap: 12px; padding: 0 16px 0 19px; border: 1px solid rgba(255,255,255,.25); border-radius: 14px; background: rgba(255,255,255,.12); box-shadow: inset 0 1px rgba(255,255,255,.14); font-size: 10px; font-weight: 800; backdrop-filter: blur(9px); }
-.cs-download-footer__visit i { display: grid; width: 29px; height: 29px; place-items: center; border-radius: 9px; background: rgba(255,255,255,.17); font-size: 16px; font-style: normal; transition: transform .25s ease; }
-.cs-download-footer__creator:hover .cs-download-footer__visit i { transform: translate(2px,-2px); }
-.cs-download-footer__meta { display: flex; min-height: 28px; align-items: center; justify-content: center; gap: 12px; color: #71869f; font-size: 9px; font-weight: 700; }
-.cs-download-footer__meta i { width: 4px; height: 4px; border-radius: 50%; background: #20b9db; }
-
-@keyframes cs-pulse { to { opacity: 0; transform: scale(2.2); } }
-@keyframes cs-spin { to { transform: rotate(360deg); } }
-@keyframes cs-shimmer { to { transform: translateX(120%); } }
-@keyframes cs-orbit { to { transform: rotate(360deg); } }
-@keyframes cs-float { 50% { transform: translateY(-9px); } }
-@keyframes cs-device { 50% { transform: translateY(-8px) rotateY(-8deg) rotateX(2deg); } }
-
-@media (max-width: 900px) {
-  .cs-download-shell { width: min(100% - 20px,720px); margin-top: 10px; border-radius: 24px; }
-  .cs-download-topbar { min-height: 78px; grid-template-columns: 1fr auto; padding: 11px 16px; }.cs-download-brand img { width: 128px; height: 48px; }.cs-download-security { display: none; }.cs-download-logout { grid-column: 2; }
-  .cs-download-login { min-height: 0; grid-template-columns: 1fr; margin: 18px; }.cs-download-login__visual { min-height: 190px; }.cs-download-shield { width: 92px; height: 108px; }.cs-download-shield span { width: 47px; height: 47px; font-size: 22px; }.cs-download-login__copy { padding: 28px; }
-  .cs-download-content { padding: 18px; }.cs-download-hero { min-height: 0; grid-template-columns: 1fr; padding: 35px 26px; }.cs-download-devices { min-height: 235px; }.cs-download-laptop { height: 145px; }.cs-download-phone { width: 75px; height: 152px; }.cs-download-grid { grid-template-columns: 1fr; }
+.slash { display: none; }
+body, h1, h2, p { margin: 0; }
+body {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 50% 40%, #fbfdff 0%, #edf4ff 100%);
 }
-@media (max-width: 560px) {
-  .cs-download-shell { width: 100%; min-height: calc(100vh - 54px); margin: 0; border: 0; border-radius: 0 0 25px 25px; }.cs-download-topbar { position: sticky; z-index: 20; top: 0; backdrop-filter: blur(18px); }.cs-download-brand img { width: 116px; }
-  .cs-download-logout { min-height: 40px; padding: 0 11px; font-size: 0; }.cs-download-logout span { font-size: 16px; }
-  .cs-download-login { margin: 14px; border-radius: 22px; }.cs-download-login__visual { min-height: 150px; }.cs-download-login__copy { padding: 24px 20px 28px; }.cs-download-login h1,.cs-download-hero h1 { font-size: 37px; }.cs-download-login__copy > p { font-size: 12px; }
-  .cs-download-content { padding: 12px; }.cs-download-hero { padding: 29px 20px; border-radius: 21px; }.cs-download-hero__copy > p { font-size: 12px; }.cs-download-hero__meta { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; }.cs-download-hero__meta span { min-width: 0; padding: 9px 7px; }.cs-download-hero__meta b { font-size: 14px; }.cs-download-hero__meta small { font-size: 6px; }
-  .cs-download-devices { min-height: 200px; }.cs-download-laptop { top: 42px; left: 3%; width: 78%; height: 120px; }.cs-download-phone { right: 1%; bottom: 7px; width: 66px; height: 135px; }.cs-download-float { font-size: 6px; }.cs-download-greeting { padding-inline: 3px; }.cs-download-greeting div span { display: none; }.cs-download-greeting p { font-size: 8px; }
-  .cs-app-card { padding: 23px 18px; border-radius: 20px; }.cs-app-card__icon { width: 54px; height: 54px; border-radius: 15px; }.cs-app-card__copy h2 { font-size: 27px; }.cs-app-card__copy p { font-size: 11px; }.cs-app-card li { align-items: flex-start; font-size: 10px; line-height: 1.45; }.cs-app-card__version span { padding: 10px 4px; }.cs-app-card__download { min-height: 56px; }.cs-app-card__download b { font-size: 11px; }
-  .cs-download-help { grid-template-columns: 44px 1fr; padding: 15px; }.cs-download-help > span { width: 44px; height: 44px; }.cs-download-help a { grid-column: 1/-1; justify-content: center; }
-  .cs-download-footer { width: calc(100% - 24px); margin: 18px auto 24px; }.cs-download-footer__creator { min-height: 0; grid-template-columns: 76px 1fr; gap: 15px; padding: 18px; border-radius: 21px; }.cs-download-footer__logo { width: 76px; height: 76px; border-radius: 21px; }.cs-download-footer__logo img { width: 59px; height: 59px; }.cs-download-footer__copy small { font-size: 8px; }.cs-download-footer__copy strong { font-size: 29px; }.cs-download-footer__copy em { font-size: 9px; line-height: 1.4; }.cs-download-footer__visit { grid-column: 1/-1; justify-content: space-between; min-height: 46px; }.cs-download-footer__meta { flex-wrap: wrap; gap: 8px; }
+a, button, .field {
+  transition: background-color .18s, color .18s, border-color .18s, box-shadow .18s, transform .18s;
 }
+a, button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: var(--blue);
+  cursor: pointer;
+  font-weight: 700;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input { font: inherit; border: 0; background: transparent; padding: 0; color: inherit; }
+button { font-weight: 700; }
+button:disabled { cursor: wait; }
+button:active:not(:disabled) { transform: scale(.985); }
+:focus-visible { outline: 3px solid #0064e6; outline-offset: 4px; }
+h1:focus { outline: none; }
+h1, h2 { font-weight: 800; letter-spacing: -.04em; line-height: 1.22; text-wrap: balance; }
+p { color: var(--muted); line-height: 1.6; }
+.icons { position: absolute; }
+.icon {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+/* Shared navigation */
+.topbar, footer { background: #ffffffeb; }
+.topbar { padding-top: env(safe-area-inset-top); border-bottom: 1px solid var(--line); }
+.bar {
+  margin: auto;
+  width: 100%;
+  max-width: 1600px;
+  min-height: 76px;
+  padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.portal, .account { display: flex; align-items: center; gap: 12px; }
+.portal { font-size: 1.2rem; font-weight: 800; letter-spacing: -.035em; }
+.portal .icon { color: #066bf5; width: 26px; height: 26px; stroke-width: 2; }
+.secondary {
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid #d5e0ef;
+  border-radius: 14px;
+  font-size: .9rem;
+  color: #1b385c;
+  background: #fff;
+  box-shadow: 0 2px 4px #0e4b9207;
+}
+.secondary .icon { width: 19px; height: 19px; }
+.back { padding: 0 16px; }
+.back .icon { transform: rotate(180deg); }
+.back > span::first-letter { text-transform: uppercase; }
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: #0053b4;
+  background: #e3f1ff;
+  font-weight: 800;
+}
+.account-name {
+  font-size: .93rem;
+  font-weight: 700;
+  max-width: 32vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: 10px;
+}
+footer { padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); }
+footer .bar { min-height: 64px; color: var(--muted); font-size: .81rem; font-weight: 600; }
+footer a { color: inherit; font-weight: inherit; gap: 5px; min-height: 44px; }
+footer img { width: 21px; height: 21px; object-fit: contain; }
+footer strong { font-weight: 800; }
+footer strong, footer .icon { color: var(--blue); }
+footer .icon, .install a .icon { width: 16px; height: 16px; stroke-width: 2; }
+body:has(.cs-whatsapp-float) footer .bar { padding-right: max(106px, env(safe-area-inset-right)); }
+
+main {
+  width: 100%;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(32px, 6vh, 80px) max(var(--gutter), env(safe-area-inset-right)) clamp(32px, 6vh, 80px) max(var(--gutter), env(safe-area-inset-left));
+}
+.pending { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.spinner, .primary:disabled::before {
+  content: "";
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  animation: spin .75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.login, .app {
+  background: white;
+  border: 1px solid #e1e9f4;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.login {
+  display: grid;
+  grid-template-columns: 1fr 1.06fr;
+  max-width: 1060px;
+  width: 100%;
+  border-radius: 31px;
+  text-align: center;
+}
+.cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 26px;
+  padding: 26px;
+  color: white;
+  background:
+    linear-gradient(160deg, transparent 10%, #002f9380 65%, #001c5a1f),
+    #0754da url("./waves.webp") center / cover;
+  text-shadow: 0 2px 12px #00327e77;
+}
+.cloud {
+  display: grid;
+  place-items: center;
+  width: 98px;
+  height: 98px;
+  border-radius: 30%;
+  border: 1px solid #ffffffa6;
+  background: linear-gradient(135deg, #ffffff5e, #ffffff14);
+  box-shadow: inset 0 1px #ffffff42, 0 12px 30px #0026683d;
+  backdrop-filter: blur(20px);
+}
+.cloud .icon { width: 57%; height: 57%; stroke-width: 1.55; }
+.cover h2 { font-size: clamp(1.7rem, 3.1vw, 2.3rem); }
+.cover p { margin-top: 9px; color: white; font-size: clamp(.9rem, 1.5vw, 1.07rem); font-weight: 600; }
+.signin { min-width: 0; padding: 44px clamp(36px, 5vw, 68px) 30px; }
+.lock {
+  margin: 0 auto 15px;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  background: #eaf3ff;
+  border-radius: 18px;
+  color: var(--blue);
+}
+.lock .icon { width: 27px; height: 27px; }
+.signin h1 { font-size: clamp(1.8rem, 3vw, 2rem); }
+.signin > p { font-size: .93rem; margin-top: 7px; text-wrap: balance; }
+.signin form { margin-top: 26px; text-align: left; }
+label { font-weight: 750; font-size: .9rem; display: block; margin-bottom: 7px; }
+.field {
+  padding-left: 16px;
+  display: flex;
+  align-items: center;
+  background: #f6f9fe;
+  border: 1px solid #d4dfef;
+  border-radius: 14px;
+  color: #576d8a;
+}
+.field:focus-within { border-color: #1778fa; box-shadow: 0 0 0 4px #1675ff17; color: var(--blue); background: white; }
+.field + label { margin-top: 18px; }
+input {
+  min-width: 0;
+  width: 100%;
+  height: 50px;
+  padding: 0 12px;
+  border-radius: 13px;
+  color: #0c2144;
+  outline: none;
+}
+input:focus-visible { outline: none; }
+input::placeholder { color: #647995; }
+.eye { width: 50px; height: 50px; flex: none; border-radius: 13px; }
+.eye.is-active .slash { display: block; }
+.feedback { color: #b31b39; font-size: .88rem; font-weight: 600; }
+.feedback:not(:empty) { margin-top: 14px; }
+.feedback.success { color: #08744d; }
+.primary {
+  min-height: 52px;
+  padding: 12px 14px;
+  width: 100%;
+  border-radius: 14px;
+  color: white;
+  background: #0669ed;
+  box-shadow: 0 6px 14px -5px #006dee50, inset 0 1px 0 #ffffff35;
+}
+.primary:disabled { background: #155ebd; }
+.primary:disabled .icon { display: none; }
+.signin .primary { margin-top: 24px; }
+.help { margin-top: 13px; min-height: 44px; font-size: .92rem; }
+
+/* Downloads */
+.downloads { max-width: 1080px; width: 100%; }
+.downloads h1 { font-size: clamp(2rem, 3.2vw, 2.45rem); }
+.downloads > p { font-size: 1.04rem; margin-top: 7px; }
+.apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; margin-top: 28px; }
+.app { display: flex; flex-direction: column; border-radius: 25px; }
+.device { display: block; width: 100%; height: auto; aspect-ratio: 3; background: #d3efff; }
+.details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: clamp(22px, 2.5vw, 30px);
+}
+.details header { display: flex; align-items: center; gap: 15px; }
+.platform { width: 38px; height: 38px; flex: none; }
+.details h2 { font-size: clamp(1.23rem, 2vw, 1.45rem); letter-spacing: -.03em; }
+.meta { display: flex; align-items: center; gap: 9px; font-size: .9rem; font-weight: 600; margin-top: 4px; }
+.meta span { color: #7792b6; }
+.details > p { font-size: .95rem; margin: 18px 0 24px; text-wrap: pretty; }
+.details form { margin-top: auto; }
+.install {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 9px;
+  margin-top: 20px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: .94rem;
+}
+.install a { gap: 4px; min-height: 44px; }
+
+@media (hover: hover) {
+  .primary:not(:disabled):hover { background-color: #005ad7; box-shadow: 0 8px 18px -5px #006dee66; transform: translateY(-1px); }
+  .secondary:hover, .eye:hover { color: var(--blue); background-color: #f0f7ff; border-color: #afccf0; }
+  .help:hover, .install a:hover, footer a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+}
+@media (max-height: 800px) and (min-width: 761px) {
+  main { padding-block: 26px; }
+  .bar { min-height: 66px; }
+  footer .bar { min-height: 54px; }
+  .signin { padding-block: 29px 16px; }
+  .signin form { margin-top: 20px; }
+  .apps { margin-top: 19px; }
+  .details { padding-block: 21px; }
+  .details > p { margin-block: 12px 18px; }
+  .install { margin-top: 12px; }
+}
+@media (max-width: 920px) {
+  .login { grid-template-columns: .9fr 1.1fr; }
+  .cover { padding: 18px; }
+  .signin { padding-inline: 28px; }
+  .apps { gap: 18px; }
+  .details header { gap: 11px; }
+  .details .primary { font-size: .93rem; }
+}
+@media (max-width: 760px) {
+  :root { --gutter: clamp(14px, 4vw, 25px); }
+  main { padding-block: 24px; }
+  .bar { min-height: 65px; gap: 8px; }
+  .portal { gap: 8px; font-size: 1rem; }
+  .portal .icon { width: 22px; height: 22px; }
+  .secondary { border-radius: 13px; font-size: .84rem; }
+  .back { padding-inline: 12px; gap: 6px; }
+  .account { gap: 9px; }
+  .avatar { width: 37px; height: 37px; font-size: .9rem; }
+  .account-name { font-size: .85rem; max-width: 22vw; margin: 0; }
+  .login, .downloads { max-width: 500px; }
+  .login { grid-template-columns: 1fr; border-radius: 24px; }
+  .cover {
+    padding: 25px 14px;
+    flex-direction: row;
+    gap: 14px;
+    text-align: left;
+    background-position: center 61%;
+  }
+  .cloud { width: 54px; height: 54px; flex: none; }
+  .cover h2 { font-size: clamp(1.15rem, 5vw, 1.5rem); }
+  .cover p { font-size: clamp(.76rem, 3.35vw, .95rem); margin-top: 4px; }
+  .signin { padding: 26px clamp(19px, 6vw, 36px) 15px; }
+  .lock { display: none; }
+  .signin h1, .downloads h1 { font-size: 1.65rem; }
+  .signin > p { font-size: .88rem; }
+  .signin form { margin-top: 21px; }
+  .help { margin-top: 10px; }
+  .downloads > p { font-size: .92rem; }
+  .apps { grid-template-columns: 1fr; margin-top: 20px; gap: 21px; }
+  .app { border-radius: 21px; }
+  .details > p { font-size: .9rem; margin: 14px 0 19px; }
+  .meta { font-size: .83rem; gap: 7px; }
+  .install { font-size: .87rem; margin-top: 24px; }
+  footer .bar { flex-direction: column; justify-content: center; gap: 0; padding-block: 13px 5px; font-size: .77rem; }
+  body:has(.cs-whatsapp-float) footer .bar { padding-right: var(--gutter); padding-bottom: 65px; }
+}
+@media (max-width: 550px) {
+  .account-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  .back-prefix { display: none; }
+}
+@media (max-width: 380px) {
+  .portal { font-size: .92rem; }
+  .cover { gap: 10px; padding: 21px 10px; }
+  .cloud { width: 42px; height: 42px; }
+  .cover p { font-size: .72rem; }
+  .details { padding: 17px; }
+  .platform { width: 30px; height: 30px; }
+  .details h2 { font-size: 1.11rem; }
+  .details .primary { padding-inline: 8px; font-size: .87rem; }
+}
+@media (max-width: 350px) {
+  .portal .icon { display: none; }
+}
+@media (max-height: 710px) and (max-width: 760px) {
+  main { padding-block: 15px; }
+  .cover { padding-block: 16px; }
+  .signin { padding-block: 19px 8px; }
+  .signin form, .field + label, .signin .primary { margin-top: 14px; }
+}
+@media (scripting: none) { .pending { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  *, *::before { animation: none !important; transition: none !important; }
+  button:active:not(:disabled), .primary:not(:disabled):hover { transform: none; }
 }
