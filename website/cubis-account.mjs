@@ -1,5 +1,5 @@
 import { customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
-import { escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261012-account";
+import { escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261221-1";
 
 migrateHistoricalStorage();
 

@@ -1,5 +1,5 @@
 import { STORAGE_KEYS } from "./cubis-commerce-api.mjs";
-import { api, escapeHtml, icon, initShell, money, safeUrl } from "./cubis-storefront.mjs?v=20261013-legal-1";
+import { api, escapeHtml, icon, initShell, money, safeUrl } from "./cubis-storefront.mjs?v=20261221-1";
 import { getCookieConsent } from "./cubis-cookie-consent.mjs?v=20261013-legal-1";
 
 const FALLBACK_COMPANY = Object.freeze({

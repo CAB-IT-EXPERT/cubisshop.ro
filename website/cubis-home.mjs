@@ -1,4 +1,4 @@
-import { data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs";
+import { data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261221-1";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 
 const shellPromise = initShell({ active: "home" });

@@ -958,7 +958,7 @@ export function renderWhatsApp(company) {
     const css = document.createElement("link");
     css.dataset.waStyle = "";
     css.rel = "stylesheet";
-    css.href = "/cubis-whatsapp.css?v=20261221";
+    css.href = "/cubis-whatsapp.css?v=20261221-1";
     document.head.append(css);
   }
   for (const contact of document.querySelectorAll('a[href^="https://wa.me/"]')) {

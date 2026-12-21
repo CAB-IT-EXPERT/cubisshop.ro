@@ -1,4 +1,4 @@
-import { commerce, data, escapeHtml, icon, initShell, money, previewUrl, productCard, safeUrl } from "./cubis-storefront.mjs?v=20261012-compact-actions";
+import { commerce, data, escapeHtml, icon, initShell, money, previewUrl, productCard, safeUrl } from "./cubis-storefront.mjs?v=20261221-1";
 import { normalize, trigrams } from "./cubis-search-normalize.mjs";
 
 const state = {
