@@ -1273,6 +1273,7 @@ export type ShopCompanySettings = {
   postal_code: string;
   country: string;
   physical_address: string;
+  whatsapp_enabled: boolean;
   email: string;
   phone: string;
   website: string;
@@ -1632,7 +1633,38 @@ function peekShopDashboard(token: string, filters: ShopDashboardFilters = {}) {
   return shopDashboardCache.get(shopDashboardCacheKey(token, filters))?.value || null;
 }
 
+export interface PrivacyRequest {
+  id: string;
+  kind: 'erase' | 'access' | 'correct' | 'marketing' | 'portable' | 'restrict';
+  label: string;
+  email: string;
+  details: string;
+  status: 'new' | 'working' | 'resolved';
+  created_at: string;
+  reply: string | null;
+}
+
+export interface PrivacyPlan {
+  title: string;
+  scope: string;
+  available: boolean;
+  receipt: string;
+  file: string | null;
+  revision: string;
+  fields: { key: string; label: string; value: string; max: number }[];
+}
+
 export const shopApi = {
+  listPrivacyRequests: (token: string) => shopCall<PrivacyRequest[]>('listPrivacyRequests', token),
+  previewPrivacyRequest: (token: string, id: string) => shopCall<PrivacyPlan>('updatePrivacyRequest', token, {
+    method: 'POST', body: JSON.stringify({ id, status: 'preview' }),
+  }),
+  executePrivacyRequest: (token: string, request: PrivacyRequest, plan: PrivacyPlan, changes: Record<string, string>, reply: string) =>
+    shopCall<{ success: true; reply: string }>('updatePrivacyRequest', token, {
+      method: 'POST', body: JSON.stringify({ id: request.id, status: 'execute', kind: request.kind, revision: plan.revision, confirmed: true, changes, reply }),
+    }),
+  updatePrivacyRequest: (token: string, id: string, status: 'working' | 'resolved', reply = '') =>
+    shopCall<{ success: true }>('updatePrivacyRequest', token, { method: 'POST', body: JSON.stringify({ id, status, reply }) }),
   getDashboardStats: loadShopDashboard,
   peekDashboardStats: peekShopDashboard,
   loadProductManager: async (
