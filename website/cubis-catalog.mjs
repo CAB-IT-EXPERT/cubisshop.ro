@@ -146,23 +146,42 @@ function bindCategoryCarousel() {
   updateCategoryCarousel();
 }
 
+function productsForCategories(selection) {
+  const values = expandedCategorySelection(selection);
+  return state.products.filter(product => matchesSet(values, [product.category_id, product.categorySlug]));
+}
+
 function renderFilterGroups() {
-  const brandCounts = countBy(state.products, product => (product.brands || []).flatMap(brand => [String(brand.id || ""), String(brand.slug || "")]).filter(Boolean));
-  const manufacturerCounts = countBy(state.products, product => [String(product.manufacturer_id || ""), String(product.manufacturer_slug || "")]);
+  const selected = state.filters.categories.find(row => state.categories.has(identity(row)));
+  document.getElementById("catalog-page-title").textContent = selected?.name || "Magazin";
+  const categories = selected
+    ? [selected, ...state.filters.categories.filter(row => String(row.parent_id) === identity(selected) && categoryProductCount(row))]
+    : quickCategoryRows();
+  const products = productsForCategories(state.categories);
+  const brandCounts = countBy(products, product => (product.brands || []).map(identity));
+  const manufacturerCounts = countBy(products, product => [product.manufacturer_id, product.manufacturer_slug]);
   const categoryHost = document.querySelector("[data-filter-categories]");
   const brandHost = document.querySelector("[data-filter-brands]");
   const manufacturerHost = document.querySelector("[data-filter-manufacturers]");
-  categoryHost.innerHTML = state.filters.categories.length
-    ? state.filters.categories.map(row => filterOption("category", identity(row), row.name, categoryProductCount(row), state.categories.has(identity(row)), categoryDepth(row))).join("")
-    : `<p class="cs-filter-empty">Nu există categorii publice.</p>`;
-  brandHost.innerHTML = state.filters.brands.length
-    ? state.filters.brands.map(row => filterOption("brand", identity(row), row.name, brandCounts.get(identity(row)), state.brands.has(identity(row)))).join("")
-    : `<p class="cs-filter-empty">Nu există branduri publice.</p>`;
-  manufacturerHost.innerHTML = state.filters.manufacturers.length
-    ? state.filters.manufacturers.map(row => filterOption("manufacturer", identity(row), row.name, manufacturerCounts.get(identity(row)), state.manufacturers.has(identity(row)))).join("")
-    : `<p class="cs-filter-empty">Nu există producători publici.</p>`;
-  document.querySelector("[data-count-in-stock]").textContent = String(state.products.filter(product => product.inStock).length);
-  document.querySelector("[data-count-out-stock]").textContent = String(state.products.filter(product => !product.inStock).length);
+  categoryHost.innerHTML = categories.map(row => filterOption("category", identity(row), row.name, categoryProductCount(row), row === selected, row === selected ? 0 : categoryDepth(row))).join("");
+  categoryHost.closest("fieldset").hidden = !categories.length || Boolean(selected && categories.length === 1);
+
+  function renderOptions(host, name, rows, counts) {
+    const options = rows.filter(row => counts.has(identity(row)));
+    const checked = filterSet(name);
+    for (const value of checked) {
+      if (!counts.has(value)) checked.delete(value);
+    }
+    host.closest("fieldset").hidden = !options.length;
+    host.innerHTML = options.map(row => filterOption(name, identity(row), row.name, counts.get(identity(row)), checked.has(identity(row)))).join("");
+  }
+  renderOptions(brandHost, "brand", state.filters.brands, brandCounts);
+  renderOptions(manufacturerHost, "manufacturer", state.filters.manufacturers, manufacturerCounts);
+  document.querySelector("[data-brand-filter-search]").value = "";
+  filterBrandOptions("");
+  const inStock = products.filter(product => product.inStock).length;
+  document.querySelector("[data-count-in-stock]").textContent = String(inStock);
+  document.querySelector("[data-count-out-stock]").textContent = String(products.length - inStock);
 }
 
 function trigramSimilarity(left, right) {
@@ -197,12 +216,12 @@ function matchesSet(set, values) {
   return values.some(value => set.has(String(value || "")));
 }
 
-function expandedCategorySelection() {
-  if (!state.categories.size) return state.categories;
+function expandedCategorySelection(selection = state.categories) {
+  if (!selection.size) return selection;
   const rows = state.filters.categories || [];
   const selectedIds = new Set();
   rows.forEach(row => {
-    if (state.categories.has(identity(row)) || state.categories.has(String(row.slug || ""))) selectedIds.add(identity(row));
+    if (selection.has(identity(row)) || selection.has(String(row.slug || ""))) selectedIds.add(identity(row));
   });
   let changed = true;
   while (changed) {
@@ -214,7 +233,7 @@ function expandedCategorySelection() {
       }
     });
   }
-  const values = new Set(state.categories);
+  const values = new Set(selection);
   rows.forEach(row => {
     if (!selectedIds.has(identity(row))) return;
     values.add(identity(row));
@@ -287,7 +306,18 @@ function paginationSequence(pageCount) {
   return output;
 }
 
+let lastCategory, lastCompatibility;
 function renderCatalog({ scroll = false } = {}) {
+  const category = [...state.categories][0] || "";
+  if (category !== lastCategory) {
+    lastCategory = category;
+    renderFilterGroups();
+  }
+  const compatibility = JSON.stringify([category, [...state.brands], [...state.manufacturers]]);
+  if (compatibility !== lastCompatibility) {
+    lastCompatibility = compatibility;
+    syncCompatibility();
+  }
   const rows = filteredRows();
   const pageCount = Math.max(1, Math.ceil(rows.length / state.pageSize));
   state.page = Math.min(state.page, pageCount);
@@ -372,6 +402,9 @@ function filterBrandOptions(query) {
 function bindFilters() {
   const panel = document.querySelector("[data-filter-panel]");
   panel.addEventListener("change", event => {
+    if (event.target.name === "category" && event.target.checked) {
+      panel.querySelectorAll('input[name="category"]').forEach(input => { input.checked = input === event.target; });
+    }
     if (event.target.matches('input[type="checkbox"]')) syncFromControls();
   });
   panel.addEventListener("input", event => {
@@ -424,7 +457,7 @@ function bindFilters() {
       if (type === "query") state.query = "";
       else if (type === "price") { state.min = 0; state.max = state.priceCeiling; panel.querySelector('[name="price_min"]').value = 0; panel.querySelector('[name="price_max"]').value = state.priceCeiling; panel.querySelector('[name="price_range_min"]').value = 0; panel.querySelector('[name="price_range"]').value = state.priceCeiling; syncPriceTrack(); }
       else {
-        state[`${type}${type === "availability" ? "" : "s"}`]?.delete(remove.dataset.value);
+        filterSet(type)?.delete(remove.dataset.value);
         const input = panel.querySelector(`input[name='${type}'][value='${CSS.escape(remove.dataset.value || "")}']`);
         if (input) input.checked = false;
       }
@@ -509,6 +542,7 @@ function optionMarkup(rows, placeholder) {
   return `<option value="">${placeholder}</option>${rows.map(row => `<option value="${escapeHtml(identity(row))}">${escapeHtml(row.name)}</option>`).join("")}`;
 }
 
+let syncCompatibility = () => {};
 function bindCompatibility() {
   const form = document.querySelector("[data-catalog-compatibility]");
   const category = form.elements.category;
@@ -517,13 +551,29 @@ function bindCompatibility() {
   const mobileToggle = form.querySelector("[data-compatibility-mobile-toggle]");
   category.innerHTML = optionMarkup(state.filters.categories, "Selectează categoria");
   const update = () => {
-    const categoryProducts = state.products.filter(product => !category.value || [product.category_id, product.categorySlug].map(String).includes(category.value));
+    const categoryProducts = productsForCategories(new Set(category.value ? [category.value] : []));
     const brandRows = [...new Map(categoryProducts.flatMap(product => product.brands || []).map(row => [identity(row), row])).values()].filter(row => identity(row));
-    brand.innerHTML = optionMarkup(brandRows, brandRows.length ? "Selectează marca" : "Nu există mărci disponibile"); brand.disabled = !brandRows.length;
-    const manufacturerRows = state.filters.manufacturers.filter(row => categoryProducts.some(product => [product.manufacturer_id, product.manufacturer_slug].map(String).includes(identity(row))) && (!brand.value || categoryProducts.some(product => (product.brands || []).some(row => identity(row) === brand.value))));
+    const previous = brand.value;
+    brand.innerHTML = optionMarkup(brandRows, brandRows.length ? "Selectează compatibilitatea" : "Fără compatibilități");
+    brand.disabled = !brandRows.length;
+    if (brandRows.some(row => identity(row) === previous)) brand.value = previous;
+    const manufacturerRows = state.filters.manufacturers.filter(row => categoryProducts.some(product =>
+      [product.manufacturer_id, product.manufacturer_slug].map(String).includes(identity(row))
+      && (!brand.value || (product.brands || []).some(item => identity(item) === brand.value))));
     manufacturer.innerHTML = optionMarkup(manufacturerRows, manufacturerRows.length ? "Selectează producătorul" : "Nu există producători disponibili"); manufacturer.disabled = !manufacturerRows.length;
   };
-  category.addEventListener("change", update); brand.addEventListener("change", update);
+  syncCompatibility = () => {
+    category.value = [...state.categories][0] || "";
+    brand.value = "";
+    update();
+    if (state.brands.size === 1) {
+      brand.value = [...state.brands][0];
+      update();
+    }
+    if (state.manufacturers.size === 1) manufacturer.value = [...state.manufacturers][0];
+  };
+  category.addEventListener("change", () => { brand.value = ""; update(); });
+  brand.addEventListener("change", update);
   mobileToggle?.addEventListener("click", () => {
     const open = form.classList.toggle("is-mobile-open");
     mobileToggle.setAttribute("aria-expanded", String(open));
@@ -546,7 +596,11 @@ function applyUrlState() {
   const targets = { category: state.categories, brand: state.brands, manufacturer: state.manufacturers };
   Object.entries(targets).forEach(([name, target]) => {
     const value = params.get(name);
-    if (value) target.add(value);
+    if (value) {
+      const rows = name === "category" ? state.filters.categories : state.filters[name + "s"];
+      const row = rows.find(item => identity(item) === value || item.slug === value || item.name === value);
+      target.add(row ? identity(row) : value);
+    }
   });
   if (params.get("sort")) state.sort = params.get("sort");
   document.querySelectorAll("[data-catalog-sort]").forEach(select => { select.value = state.sort; });
@@ -584,7 +638,6 @@ async function initialize() {
     panel.querySelector('[name="price_range"]').max = String(state.priceCeiling);
     panel.querySelector('[name="price_range"]').value = String(state.priceCeiling);
     applyUrlState();
-    renderFilterGroups();
     bindFilters();
     bindFilterDrawer();
     bindCompatibility();

@@ -155,4 +155,42 @@ assert.match(script, /state\.pageSize \+ 5/, 'mobile load-more must add five pro
 assert.match(script, /grid\.dataset\.lastRowCount = String\(lastRowCount\)/, 'catalog rendering must expose the final-row remainder');
 assert.match(script, /slice\(-lastRowCount\)[\s\S]*classList\.add\("is-wide-card"\)/, 'one or two products in the final desktop row must receive the compact horizontal treatment');
 
+const nodes = {};
+const node = key => nodes[key] ??= { closest() { return this; } };
+const scoped = {
+  categories: new Set(['parent']), brands: new Set(['b2']), manufacturers: new Set(),
+  filters: {
+    categories: categories.map(row => ({ ...row, name: row.id })),
+    brands: [{ id: 'b1', name: 'Model A' }, { id: 'b2', name: 'Model B' }],
+    manufacturers: [{ id: 'm1', name: 'Maker A' }, { id: 'm2', name: 'Maker B' }],
+  },
+  products: [
+    { categorySlug: 'grandchild', brands: [{ id: 'b1' }], manufacturer_id: 'm1', inStock: true },
+    { category_id: 'root-0', brands: [{ id: 'b2' }], manufacturer_id: 'm2' },
+  ],
+};
+const renderScope = vm.runInNewContext(
+  script.slice(script.indexOf('function identity('), script.indexOf('initialize();'))
+    + '\nrenderFilterGroups',
+  { state: scoped, escapeHtml: String, normalize: String,
+    document: { getElementById: node, querySelector: node, querySelectorAll: () => [] } },
+);
+renderScope();
+assert.equal(node('catalog-page-title').textContent, 'parent');
+assert.match(node('[data-filter-categories]').innerHTML, /child/);
+assert.doesNotMatch(node('[data-filter-categories]').innerHTML, /root-0/);
+assert.match(node('[data-filter-brands]').innerHTML, /Model A/);
+assert.doesNotMatch(node('[data-filter-brands]').innerHTML, /Model B/);
+assert.equal(scoped.brands.size, 0);
+assert.equal(node('[data-count-out-stock]').textContent, '0');
+scoped.categories = new Set(['root-0']);
+renderScope();
+assert.equal(node('catalog-page-title').textContent, 'root-0');
+assert.match(node('[data-filter-manufacturers]').innerHTML, /Maker B/);
+assert.doesNotMatch(node('[data-filter-manufacturers]').innerHTML, /Maker A/);
+scoped.categories.clear();
+renderScope();
+assert.equal(node('catalog-page-title').textContent, 'Magazin');
+assert.equal(node('[data-count-out-stock]').textContent, '1');
+
 console.log('cubis-catalog: OK · responsive layout, category carousel, hierarchical totals and optional photos');
