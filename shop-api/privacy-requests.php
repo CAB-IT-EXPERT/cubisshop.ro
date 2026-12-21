@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/privacy-email.php';
 
 const PRIVACY_TYPES = [
     'erase' => 'Ștergerea datelor și a contului',
@@ -36,10 +37,9 @@ function privacyStart(PDO $db, array $config, array $body): array {
     $code = (string)random_int(10000000, 99999999);
     $db->prepare("INSERT INTO shop_privacy_requests (id,email,kind,details,code_hash,ip_hash) VALUES (?,?,?,?,?,?)")
         ->execute([$id, $email, $kind, $details, password_hash($code, PASSWORD_DEFAULT), $ip]);
-    $type = PRIVACY_TYPES[$kind];
     try {
         gtSmtpSend($config, $email, 'Cubis Shop | Confirmă solicitarea GDPR',
-            "<p>Solicitare GDPR – $type</p><p>Introdu codul <strong>$code</strong> pe site în următoarele 15 minute.</p><p>Dacă nu ai inițiat solicitarea, ignoră mesajul. Nu comunica acest cod altor persoane.</p>");
+            privacyEmailHtml($kind, '', code: $code));
     } catch (Throwable $e) {
         throw new InvalidArgumentException('Codul nu a putut fi trimis. Reîncearcă sau folosește adresa din secțiunea Contact.');
     }
@@ -273,10 +273,10 @@ function privacyUpdate(PDO $db, array $config, array $body, string $actor): arra
         }
         $db->prepare("UPDATE shop_privacy_requests SET status='resolved',resolved_at=NOW(),handled_by=?,reply=? WHERE id=?")
             ->execute([$actor,$reply,$id]);
-        $message = nl2br(htmlspecialchars($reply, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
         try {
             gtSmtpSend($config, $row['email'], 'Cubis Shop | Răspuns la solicitarea GDPR',
-                '<h2>' . PRIVACY_TYPES[$row['kind']] . '</h2><p>' . $message . '</p><p>Echipa Cubis Shop</p>', $attachments);
+                privacyEmailHtml($row['kind'], $reply, fileName: $attachments[0]['file_name'] ?? null, executed: $command === 'execute'),
+                $attachments);
         } catch (Throwable $e) {
             throw new InvalidArgumentException('E-mailul nu a putut fi trimis. Cererea rămâne în lucru.');
         }

@@ -25,6 +25,8 @@ try {
     privacySchema($db);
     $input = ['email'=>'test@example.org','kind'=>'erase'];
     $start = privacyStart($db, [], $input);
+    checkPrivacy(str_contains($mail, '15 minute') && str_contains($mail, PRIVACY_TYPES['erase']));
+    checkPrivacy(str_contains($mail, 'De confirmat') && !str_contains($mail, 'Finalizată'));
     preg_match('/[0-9]{8}/',$mail,$matches);
     checkPrivacy(!privacyInbox($db));
     rejected(fn()=>privacyConfirm($db,$start+['code'=>'00000000']));
@@ -39,6 +41,7 @@ try {
     checkPrivacy(privacyInbox($db)[0]['status']==='working');
     privacyUpdate($db,[],$finish,'admin');
     checkPrivacy(privacyInbox($db)[0]['status']==='resolved' && str_contains($mail,'&lt;test&gt;'));
+    checkPrivacy(str_contains($mail, 'Răspuns la') && !str_contains($mail, 'FIȘIER ATAȘAT'));
     rejected(fn()=>privacyUpdate($db,[],$finish,'admin'));
     // Exercise the same table definitions used by the shop, inside this disposable DB.
     $source = file_get_contents(__DIR__ . '/../api.php') . file_get_contents(__DIR__ . '/../newsletter.php');
@@ -84,6 +87,9 @@ try {
         checkPrivacy((int)$db->query("SELECT COUNT(*) FROM shop_customers")->fetchColumn()===2);
         $result = privacyUpdate($db,[],$apply,'admin');
         checkPrivacy($result['success'] && $recipient==='client@example.org');
+        checkPrivacy(str_contains($mail, 'Finalizată') && str_contains($mail, htmlspecialchars($result['reply'])));
+        checkPrivacy(str_contains($mail, 'FIȘIER ATAȘAT') === (bool)$attachments);
+        if ($attachments) checkPrivacy(str_contains($mail, $attachments[0]['file_name']) && !str_contains($mail, 'Camera'));
         rejected(fn()=>privacyUpdate($db,[],$apply,'admin'));
         if (in_array($kind,['access','portable'],true)) {
             checkPrivacy(count($attachments)===1 && $attachments[0]['content']===$plan['file']);
