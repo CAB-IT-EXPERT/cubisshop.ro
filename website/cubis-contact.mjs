@@ -1,6 +1,6 @@
 import { icon, initShell } from "./cubis-storefront.mjs?v=20261012-contact";
 
-const WHATSAPP_NUMBER = "40726285155";
+let WHATSAPP_NUMBER = "40726285155";
 const form = document.querySelector("[data-contact-form]");
 const status = document.querySelector("[data-contact-status]");
 const submitLabel = document.querySelector("[data-submit-label]");
@@ -88,4 +88,5 @@ form?.addEventListener("submit", event => {
 });
 
 updateMessageCount();
-await shellPromise;
+const { config } = await shellPromise;
+if (config?.company?.whatsapp_number) WHATSAPP_NUMBER = config.company.whatsapp_number;

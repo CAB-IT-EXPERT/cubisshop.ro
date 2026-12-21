@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const website = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(website, file), 'utf8');
@@ -53,6 +54,20 @@ assert.match(catalogModule, /const targets = \{ category: state\.categories/, 'c
 const product = read('cubis-product.mjs');
 assert.ok(product.includes('publicProductReviews'), 'product page must read public reviews');
 assert.ok(product.includes('safeRichText'), 'product description must be sanitized');
+const richText = product.slice(product.indexOf('function safeRichText'), product.indexOf('function stars'));
+assert.match(richText, /"FIGURE"/, 'keep the width of images added in the product editor');
+assert.match(richText, /"IMG"/, 'photos in the long description must survive sanitization');
+assert.match(richText, /node\.removeAttribute\(attribute\.name\)/, 'strip attributes before restoring approved image properties');
+assert.match(richText, /url\.protocol === "https:"/, 'only load secure photos or images on the local server');
+assert.ok(read('produs.html').includes('data-sticky-purchase'), 'keep the purchase controls available below the summary');
+const relatedProducts = vm.runInNewContext(product.slice(product.indexOf('function relatedProducts('), product.indexOf('async function renderRelated(')) + '\nrelatedProducts');
+const current = { id: 'case', category_id: 7, categorySlug: 'insta360-x5' };
+const same = { id: 'battery', category_id: '7' };
+const other = { id: 'cable', category_id: 8, categorySlug: current.categorySlug };
+const bySlug = { id: 'mount', categorySlug: current.categorySlug };
+assert.deepEqual(relatedProducts(current, [current, same, other, bySlug]), [same, bySlug]);
+assert.deepEqual(relatedProducts(current, [current, other]), [], 'do not fill empty spots with unrelated items');
+assert.deepEqual(relatedProducts({ id: 'a' }, [{ id: 'b' }]), [], 'uncategorized products cannot be matched');
 assert.doesNotMatch(product, /Produs fără recenzii/, 'products without reviews must not render a negative review label');
 assert.match(product, /rating\.hidden = !hasReviews/, 'the summary rating row must disappear when there are no reviews');
 assert.match(product, /main\.animate/, 'product image changes must use a visible transition');

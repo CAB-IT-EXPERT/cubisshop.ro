@@ -43,5 +43,9 @@
     </section>
   </main>
   <footer><div><span>© 2026 Cubis Shop</span><span>Piese mici. Posibilități mari.</span></div></footer>
+  <script type="module">
+    import { data, renderWhatsApp } from "/cubis-storefront.mjs";
+    data.config().then(config => renderWhatsApp(config.company)).catch(() => {});
+  </script>
 </body>
 </html>

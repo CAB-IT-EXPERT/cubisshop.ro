@@ -1,0 +1,17 @@
+.cs-whatsapp-float {
+  position:fixed; z-index:80; right:max(22px,env(safe-area-inset-right)); bottom:calc(22px + env(safe-area-inset-bottom));
+  width:58px; height:58px; display:grid; place-items:center; color:white; border:2px solid white; border-radius:50%;
+  background:linear-gradient(145deg,#29db75,#0aaf5b); box-shadow:0 7px 22px #05683e40,0 2px 5px #0f393131;
+  transition:transform .2s,box-shadow .2s;
+}
+.cs-whatsapp-float .cs-icon { width:32px; height:32px; color:white; }
+.cs-whatsapp-float span { position:absolute; right:calc(100% + 10px); padding:10px 14px; white-space:nowrap; border-radius:14px; background:#073a33; color:white; font-size:13px; font-weight:700; opacity:0; pointer-events:none; transition:opacity .2s; }
+.cs-whatsapp-float:focus-visible { outline:3px solid #075aaa; outline-offset:3px; }
+@media (hover:hover) {
+  .cs-whatsapp-float:hover { transform:translateY(-3px); box-shadow:0 10px 26px #05683e50; }
+  .cs-whatsapp-float:hover span { opacity:1; }
+}
+@media (max-width:768px) {
+  .cs-whatsapp-float { right:14px; bottom:calc(16px + env(safe-area-inset-bottom)); width:50px; height:50px; }
+  .cs-whatsapp-float .cs-icon { width:27px; height:27px; }
+}
