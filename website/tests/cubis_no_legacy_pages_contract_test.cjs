@@ -71,6 +71,7 @@ assert.deepEqual(assetFiles, [
   "assets/cubis-home-hero-desktop.png",
   "assets/cubis-home-hero-mobile.png",
   "assets/cubis-popular-brands-strip.png",
+  "assets/cubis-privacy-shield.png",
   "assets/cubis-shop-icon.png",
   "assets/cubis-shop-logo.png",
 ]);
