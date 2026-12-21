@@ -51,7 +51,7 @@ if (is_file($nirBundlePath) && filesize($nirBundlePath) > 0) require_once $nirBu
 
 const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026101003;
+const CUBIS_SHOP_SCHEMA_VERSION = 2026122101;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 
 final class CubisShopSchemaUnavailable extends RuntimeException {}
@@ -286,6 +286,14 @@ function shopCategoryIsProtected(array $category): bool {
     return !empty($category['is_protected'])
         || (string)($category['system_key'] ?? '') === SHOP_CATEGORY_SECOND_HAND_KEY
         || (string)($category['id'] ?? '') === SHOP_CATEGORY_SECOND_HAND_ID;
+}
+
+function ensurePrivacyAndWhatsAppSchema(PDO $db): void {
+    require_once __DIR__ . '/privacy-requests.php';
+    privacySchema($db);
+    if (!$db->query("SHOW COLUMNS FROM shop_company_settings LIKE 'whatsapp_enabled'")->fetch()) {
+        $db->exec("ALTER TABLE shop_company_settings ADD COLUMN whatsapp_enabled TINYINT(1) NOT NULL DEFAULT 0 AFTER phone");
+    }
 }
 
 function ensureShopSchema(PDO $db): void {
@@ -1455,6 +1463,7 @@ function ensureShopSchema(PDO $db): void {
     if (!$db->query("SHOW COLUMNS FROM shop_company_settings LIKE 'vat_rate'")->fetch()) {
         $db->exec("ALTER TABLE shop_company_settings ADD COLUMN vat_rate DECIMAL(5,2) NOT NULL DEFAULT 19.00 AFTER vat_payer");
     }
+    ensurePrivacyAndWhatsAppSchema($db);
     if (!$db->query("SHOW COLUMNS FROM shop_company_settings LIKE 'physical_address'")->fetch()) {
         $db->exec("ALTER TABLE shop_company_settings ADD COLUMN physical_address VARCHAR(255) NOT NULL DEFAULT 'București–Ilfov' AFTER country");
     }
@@ -3797,8 +3806,17 @@ function paymentSettings(PDO $db, ?array $config = null): array {
     ];
 }
 
+function companyWhatsAppNumber(string $phone): string {
+    if (!preg_match('/^\+?[0-9 .()\-]+$/D', trim($phone))) return '';
+    $number = preg_replace('/\D/', '', $phone);
+    if (str_starts_with($number, '00')) $number = substr($number, 2);
+    elseif (preg_match('/^0?[237]\d{8}$/D', $number) && !str_starts_with(trim($phone), '+')) $number = '40' . ltrim($number, '0');
+    return preg_match('/^[1-9]\d{7,14}$/D', $number) ? $number : '';
+}
+
 function companySettingsRow(array $row, array $config): array {
     $row['id'] = (int)($row['id'] ?? 0);
+    $row['whatsapp_enabled'] = !empty($row['whatsapp_enabled']) && companyWhatsAppNumber((string)$row['phone']) !== '';
     $row['physical_address'] = trim((string)($row['physical_address'] ?? '')) ?: 'București–Ilfov';
     $row['vat_payer'] = (bool)($row['vat_payer'] ?? false);
     $row['vat_rate'] = (float)($row['vat_rate'] ?? 19);
@@ -3815,6 +3833,9 @@ function companySettingsPayload(array $body): array {
     $field = static fn(string $key, int $max): string => mb_substr(trim((string)($body[$key] ?? '')), 0, $max);
     $email = $field('email', 180);
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Adresa de e-mail a firmei nu este validă.');
+    if (boolValue($body['whatsapp_enabled'] ?? false) && companyWhatsAppNumber($field('phone', 50)) === '') {
+        throw new InvalidArgumentException('Introdu un număr de telefon valid în Detaliile firmei pentru a activa WhatsApp.');
+    }
     $website = $field('website', 180);
     if ($website !== '' && !filter_var($website, FILTER_VALIDATE_URL)) throw new InvalidArgumentException('Adresa website-ului nu este validă.');
     $vatRate = round((float)str_replace(',', '.', (string)($body['vat_rate'] ?? 19)), 2);
@@ -3832,6 +3853,7 @@ function companySettingsPayload(array $body): array {
         'physical_address' => $field('physical_address', 255) ?: 'București–Ilfov',
         'email' => $email,
         'phone' => $field('phone', 50),
+        'whatsapp_enabled' => boolValue($body['whatsapp_enabled'] ?? false) && companyWhatsAppNumber($field('phone', 50)) !== '',
         'website' => $website,
         'bank_name' => $field('bank_name', 180),
         'iban' => strtoupper(str_replace(' ', '', $field('iban', 80))),
@@ -5441,6 +5463,11 @@ try {
         jsonResponse(['google_client_id' => trim((string)($config['google_client_id'] ?? ''))]);
     }
 
+    if ($method === 'POST' && in_array($action, ['startPrivacyRequest', 'confirmPrivacyRequest'], true)) {
+        require_once __DIR__ . '/privacy-requests.php';
+        jsonResponse($action === 'startPrivacyRequest' ? privacyStart($db, $config, $body) : privacyConfirm($db, $body));
+    }
+
     if ($action === 'subscribePublicNewsletter') {
         if ($method !== 'POST') {
             header('Allow: POST');
@@ -6080,7 +6107,7 @@ try {
 
     if ($action === 'publicShopConfig' && $method === 'GET') {
         $shipping = $db->query('SELECT * FROM shop_shipping_methods WHERE is_active = 1 ORDER BY sort_order ASC, name ASC')->fetchAll();
-        $companyTax = $db->query('SELECT legal_name, trade_name, cui, registration_number, address, city, county, postal_code, country, physical_address, email, phone, website, bank_name, iban, share_capital, vat_payer, vat_rate FROM shop_company_settings ORDER BY is_default DESC, id ASC LIMIT 1')->fetch() ?: [];
+        $companyTax = $db->query('SELECT legal_name, trade_name, cui, registration_number, address, city, county, postal_code, country, physical_address, email, phone, whatsapp_enabled, website, bank_name, iban, share_capital, vat_payer, vat_rate FROM shop_company_settings ORDER BY is_default DESC, id ASC LIMIT 1')->fetch() ?: [];
         $publicPayments = paymentSettings($db, $config);
         $publicPayments['card_enabled'] = $publicPayments['card_enabled'] && $publicPayments['stripe_configured'];
         unset($publicPayments['stripe_synced_products'], $publicPayments['stripe_sync_errors']);
@@ -6104,6 +6131,7 @@ try {
                 'physical_address' => trim((string)($companyTax['physical_address'] ?? '')) ?: 'București–Ilfov',
                 'email' => (string)($companyTax['email'] ?? ''),
                 'phone' => (string)($companyTax['phone'] ?? ''),
+                'whatsapp_number' => !empty($companyTax['whatsapp_enabled']) ? companyWhatsAppNumber((string)$companyTax['phone']) : '',
                 'website' => (string)($companyTax['website'] ?? ''),
                 'bank_name' => (string)($companyTax['bank_name'] ?? ''),
                 'iban' => (string)($companyTax['iban'] ?? ''),
@@ -6492,6 +6520,12 @@ try {
     }
 
     $currentUser = validateAuthToken($db, $config, $body);
+
+    if (($action === 'listPrivacyRequests' && $method === 'GET') || ($action === 'updatePrivacyRequest' && $method === 'POST')) {
+        if ($currentUser['role'] !== 'admin') jsonResponse(['error' => 'Acces administrator necesar.'], 403);
+        require_once __DIR__ . '/privacy-requests.php';
+        jsonResponse($method === 'GET' ? privacyInbox($db) : privacyUpdate($db, $config, $body, $currentUser['id']));
+    }
 
     if ($action === 'listUsers' && $method === 'GET') {
         if ((string)$currentUser['role'] !== 'admin') jsonResponse(['error' => 'Acces administrator necesar.'], 403);
@@ -9083,8 +9117,8 @@ try {
         $company = companySettingsPayload($body);
         $stampPath = !empty($body['stamp_base64']) ? saveShopImage((string)$body['stamp_base64'], 'company') : null;
         if ($company['is_default']) $db->exec('UPDATE shop_company_settings SET is_default = 0');
-        $stmt = $db->prepare('INSERT INTO shop_company_settings (legal_name, trade_name, cui, registration_number, address, city, county, postal_code, country, physical_address, email, phone, website, bank_name, iban, share_capital, stamp_path, is_default, vat_payer, vat_rate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        $stmt->execute([$company['legal_name'], $company['trade_name'], $company['cui'], $company['registration_number'], $company['address'], $company['city'], $company['county'], $company['postal_code'], $company['country'], $company['physical_address'], $company['email'], $company['phone'], $company['website'], $company['bank_name'], $company['iban'], $company['share_capital'], $stampPath, $company['is_default'] ? 1 : 0, $company['vat_payer'] ? 1 : 0, $company['vat_rate']]);
+        $stmt = $db->prepare('INSERT INTO shop_company_settings (legal_name, trade_name, cui, registration_number, address, city, county, postal_code, country, physical_address, email, phone, whatsapp_enabled, website, bank_name, iban, share_capital, stamp_path, is_default, vat_payer, vat_rate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $stmt->execute([$company['legal_name'], $company['trade_name'], $company['cui'], $company['registration_number'], $company['address'], $company['city'], $company['county'], $company['postal_code'], $company['country'], $company['physical_address'], $company['email'], $company['phone'], (int)$company['whatsapp_enabled'], $company['website'], $company['bank_name'], $company['iban'], $company['share_capital'], $stampPath, $company['is_default'] ? 1 : 0, $company['vat_payer'] ? 1 : 0, $company['vat_rate']]);
         $id = (int)$db->lastInsertId();
         if (!$company['is_default'] && (int)$db->query('SELECT COUNT(*) FROM shop_company_settings WHERE is_default = 1')->fetchColumn() === 0) $db->prepare('UPDATE shop_company_settings SET is_default = 1 WHERE id = ?')->execute([$id]);
         $stmt = $db->prepare('SELECT * FROM shop_company_settings WHERE id = ?'); $stmt->execute([$id]);
@@ -9099,13 +9133,16 @@ try {
         $currentStmt = $db->prepare('SELECT * FROM shop_company_settings WHERE id = ?'); $currentStmt->execute([$id]);
         $currentCompany = $currentStmt->fetch();
         if (!$currentCompany) jsonResponse(['error' => 'Firma nu există.'], 404);
+        if (!array_key_exists('whatsapp_enabled', $body)) {
+            $company['whatsapp_enabled'] = !empty($currentCompany['whatsapp_enabled']) && companyWhatsAppNumber($company['phone']) !== '';
+        }
         $stampPath = (string)($currentCompany['stamp_path'] ?? '');
         $oldStampPath = '';
         if (boolValue($body['remove_stamp'] ?? false)) { $oldStampPath = $stampPath; $stampPath = ''; }
         if (!empty($body['stamp_base64'])) { $newPath = saveShopImage((string)$body['stamp_base64'], 'company'); $oldStampPath = $stampPath; $stampPath = (string)$newPath; }
         if ($company['is_default']) $db->exec('UPDATE shop_company_settings SET is_default = 0');
-        $stmt = $db->prepare('UPDATE shop_company_settings SET legal_name = ?, trade_name = ?, cui = ?, registration_number = ?, address = ?, city = ?, county = ?, postal_code = ?, country = ?, physical_address = ?, email = ?, phone = ?, website = ?, bank_name = ?, iban = ?, share_capital = ?, stamp_path = ?, is_default = ?, vat_payer = ?, vat_rate = ? WHERE id = ?');
-        $stmt->execute([$company['legal_name'], $company['trade_name'], $company['cui'], $company['registration_number'], $company['address'], $company['city'], $company['county'], $company['postal_code'], $company['country'], $company['physical_address'], $company['email'], $company['phone'], $company['website'], $company['bank_name'], $company['iban'], $company['share_capital'], $stampPath ?: null, $company['is_default'] ? 1 : 0, $company['vat_payer'] ? 1 : 0, $company['vat_rate'], $id]);
+        $stmt = $db->prepare('UPDATE shop_company_settings SET legal_name = ?, trade_name = ?, cui = ?, registration_number = ?, address = ?, city = ?, county = ?, postal_code = ?, country = ?, physical_address = ?, email = ?, phone = ?, whatsapp_enabled = ?, website = ?, bank_name = ?, iban = ?, share_capital = ?, stamp_path = ?, is_default = ?, vat_payer = ?, vat_rate = ? WHERE id = ?');
+        $stmt->execute([$company['legal_name'], $company['trade_name'], $company['cui'], $company['registration_number'], $company['address'], $company['city'], $company['county'], $company['postal_code'], $company['country'], $company['physical_address'], $company['email'], $company['phone'], (int)$company['whatsapp_enabled'], $company['website'], $company['bank_name'], $company['iban'], $company['share_capital'], $stampPath ?: null, $company['is_default'] ? 1 : 0, $company['vat_payer'] ? 1 : 0, $company['vat_rate'], $id]);
         if (!$company['is_default'] && (int)$db->query('SELECT COUNT(*) FROM shop_company_settings WHERE is_default = 1')->fetchColumn() === 0) $db->prepare('UPDATE shop_company_settings SET is_default = 1 WHERE id = ?')->execute([$id]);
         if ($oldStampPath && $oldStampPath !== $stampPath) removeShopImage($oldStampPath);
         $stmt = $db->prepare('SELECT * FROM shop_company_settings WHERE id = ?'); $stmt->execute([$id]);
