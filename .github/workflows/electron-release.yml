@@ -33,6 +33,9 @@ jobs:
         working-directory: electron-app
         run: npm ci
 
+      - name: Verifică actualizarea automată
+        run: node electron-app/tests/updater-config.test.js
+
       - name: Construiește aplicația Windows
         working-directory: electron-app
         run: npm run dist:win:ci
@@ -54,6 +57,12 @@ jobs:
             $file.FullName
           }
 
-          gh release create $env:RELEASE_TAG @assets `
+          $manifest = Get-Content -Raw -LiteralPath 'electron-app/release/latest.yml'
+          $checksum = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes($assets[0])))
+          $lines = $manifest -split '\r?\n'
+          if ($lines -cnotcontains "version: $version" -or $lines -cnotcontains "path: $installer" -or $lines -cnotcontains "sha512: $checksum") {
+            throw 'Metadatele actualizării nu corespund instalatorului.'
+          }
+          gh release create $env:RELEASE_TAG @assets --verify-tag `
             --title "Cubis Shop Desktop $env:RELEASE_TAG" `
             --generate-notes
