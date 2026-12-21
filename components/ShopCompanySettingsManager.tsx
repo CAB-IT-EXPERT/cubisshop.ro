@@ -2,6 +2,7 @@ import { Theme } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { ShopCompanySettings, shopApi } from '@/services/shopApi';
 import * as ImagePicker from 'expo-image-picker';
+import Svg, { Path } from 'react-native-svg';
 import {
   AlertCircle,
   Building2,
@@ -35,8 +36,12 @@ import {
 
 const FieldFocusContext = React.createContext<((target: number) => void) | undefined>(undefined);
 
+function WhatsAppLogo() {
+  return <Svg width={24} height={24} viewBox="0 0 24 24"><Path fill="#fff" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.198.297-.767.966-.94 1.164-.173.198-.347.223-.644.074-.297-.149-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.009-.371-.011-.57-.011s-.52.074-.792.372c-.272.297-1.04 1.016-1.04 2.479s1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.262.489 1.694.626.712.227 1.36.195 1.871.118.57-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.981.998-3.646-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.894 9.891-9.894 2.641 0 5.124 1.03 6.99 2.898a9.825 9.825 0 0 1 2.9 6.994c-.003 5.45-4.447 9.893-9.897 9.893m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.3-1.654a11.88 11.88 0 0 0 5.69 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.481-8.413Z" /></Svg>;
+}
+
 type DialogState = {
-  kind: 'success' | 'error' | 'delete';
+  kind: 'success' | 'error' | 'delete' | 'whatsapp';
   title: string;
   message: string;
 } | null;
@@ -55,6 +60,7 @@ const emptyCompany = (): ShopCompanySettings => ({
   physical_address: 'București–Ilfov',
   email: '',
   phone: '',
+  whatsapp_enabled: false,
   website: 'https://cubisshop.ro',
   bank_name: '',
   iban: '',
@@ -74,6 +80,7 @@ export default function ShopCompanySettingsManager({ onFieldFocus }: { onFieldFo
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
+  const phoneRef = React.useRef<TextInput>(null);
   const [stampMenuOpen, setStampMenuOpen] = useState(false);
 
   const selectCompany = (next: ShopCompanySettings) => {
@@ -97,8 +104,12 @@ export default function ShopCompanySettingsManager({ onFieldFocus }: { onFieldFo
 
   useEffect(() => { void load(); }, [load]);
 
+  const hasPhone = /[0-9]/.test(company.phone || '');
   const update = <K extends keyof ShopCompanySettings>(key: K, value: ShopCompanySettings[K]) => {
-    setCompany((current) => ({ ...current, [key]: value }));
+    setCompany((current) => ({
+      ...current, [key]: value,
+      ...(key === 'phone' && !/[0-9]/.test(String(value)) ? { whatsapp_enabled: false } : {}),
+    }));
   };
 
   const completion = useMemo(() => {
@@ -276,7 +287,17 @@ export default function ShopCompanySettingsManager({ onFieldFocus }: { onFieldFo
           <Field label="Țară" value={company.country} onChangeText={(value) => update('country', value)} />
         </Row>
         <Field label="E-mail" value={company.email} onChangeText={(value) => update('email', value)} keyboardType="email-address" autoCapitalize="none" />
-        <Field label="Telefon" value={company.phone} onChangeText={(value) => update('phone', value)} keyboardType="phone-pad" />
+        <Field inputRef={phoneRef} label="Telefon" value={company.phone} onChangeText={(value) => update('phone', value)} keyboardType="phone-pad" />
+        <Pressable style={[styles.waRow, hasPhone && company.whatsapp_enabled && styles.waActive]}
+          accessibilityRole={hasPhone ? "switch" : "button"} accessibilityState={{checked:hasPhone && !!company.whatsapp_enabled}} accessibilityLabel="Buton de WhatsApp"
+          onPress={() => hasPhone ? update('whatsapp_enabled', !company.whatsapp_enabled) :
+            setDialog({ kind: 'whatsapp', title: 'Adaugă un număr de telefon', message: 'În Detaliile firmei, completează câmpul Telefon înainte de a activa butonul de WhatsApp.' })}>
+          <View style={styles.waLogo}><WhatsAppLogo /></View>
+          <View style={styles.flexCopy}><Text style={styles.sheetActionTitle}>Buton de WhatsApp</Text>
+            <Text style={styles.waInfo}>{!hasPhone ? 'Adaugă un telefon pentru activare.' : company.whatsapp_enabled ? company.phone : 'Pe toate paginile magazinului'}</Text></View>
+          <View pointerEvents="none"><Switch disabled={!hasPhone} value={hasPhone && !!company.whatsapp_enabled}
+            trackColor={{ false: '#D5DFE6', true: '#16B866' }} thumbColor="#fff" /></View>
+        </Pressable>
         <Field label="Website" value={company.website} onChangeText={(value) => update('website', value)} autoCapitalize="none" />
       </Section>
 
@@ -317,7 +338,10 @@ export default function ShopCompanySettingsManager({ onFieldFocus }: { onFieldFo
     </View>
 
     <StampSheet visible={stampMenuOpen} hasStamp={Boolean(stampPreview)} onClose={() => setStampMenuOpen(false)} onPick={() => void pickStamp()} onRemove={removeStamp} />
-    <CompanyDialog dialog={dialog} busy={deleting} onClose={() => !deleting && setDialog(null)} onConfirmDelete={() => void confirmCompanyRemoval()} />
+    <CompanyDialog onAddPhone={() => {
+      setDialog(null);
+      setTimeout(() => phoneRef.current?.focus(), 300);
+    }} dialog={dialog} busy={deleting} onClose={() => !deleting && setDialog(null)} onConfirmDelete={() => void confirmCompanyRemoval()} />
   </FieldFocusContext.Provider>;
 }
 
@@ -339,14 +363,15 @@ function Row({ children }: React.PropsWithChildren) {
   return <View style={styles.row}>{children}</View>;
 }
 
-function Field(props: React.ComponentProps<typeof TextInput> & { label: string }) {
+function Field(props: React.ComponentProps<typeof TextInput> & { label: string; inputRef?: React.Ref<TextInput> }) {
   const revealField = React.useContext(FieldFocusContext);
   const [focused, setFocused] = useState(false);
-  const { label, onFocus, onBlur, ...input } = props;
+  const { label, inputRef, onFocus, onBlur, ...input } = props;
   return <View style={styles.field}>
     <Text style={[styles.label, focused && styles.labelFocused]}>{label}</Text>
     <TextInput
       {...input}
+      ref={inputRef}
       onFocus={(event) => {
         setFocused(true);
         onFocus?.(event);
@@ -387,20 +412,23 @@ function StampSheet({ visible, hasStamp, onClose, onPick, onRemove }: { visible:
   </Modal>;
 }
 
-function CompanyDialog({ dialog, busy, onClose, onConfirmDelete }: { dialog: DialogState; busy: boolean; onClose: () => void; onConfirmDelete: () => void }) {
+function CompanyDialog({ dialog, busy, onClose, onConfirmDelete, onAddPhone }: { onAddPhone: () => void; dialog: DialogState; busy: boolean; onClose: () => void; onConfirmDelete: () => void }) {
   if (!dialog) return null;
   const isDelete = dialog.kind === 'delete';
   const isSuccess = dialog.kind === 'success';
   return <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
     <Pressable style={styles.dialogBackdrop} onPress={onClose}>
       <Pressable style={styles.dialogCard} onPress={(event) => event.stopPropagation()}>
-        <View style={[styles.dialogIconLarge, isSuccess ? styles.dialogIconSuccess : dialog.kind === 'error' || isDelete ? styles.dialogIconError : null]}>
+        {dialog.kind === 'whatsapp' ? <View style={styles.waLogo}><WhatsAppLogo /></View> : <View style={[styles.dialogIconLarge, isSuccess ? styles.dialogIconSuccess : dialog.kind === 'error' || isDelete ? styles.dialogIconError : null]}>
           {isSuccess ? <CheckCircle2 size={28} color={Theme.colors.state.success} /> : <AlertCircle size={28} color={Theme.colors.state.error} />}
-        </View>
+        </View>}
         <Text style={styles.dialogTitle}>{dialog.title}</Text>
         <Text style={styles.dialogMessage}>{dialog.message}</Text>
         <View style={styles.dialogActions}>
-          {isDelete ? <>
+          {dialog.kind === 'whatsapp' ? <>
+            <TouchableOpacity style={styles.dialogSecondary} onPress={onClose}><Text style={styles.dialogSecondaryText}>Închide</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.waPhone} onPress={onAddPhone}><Text style={styles.waButtonText}>Adaugă telefon</Text><ChevronRight size={16} color={Theme.colors.text.onBrand}/></TouchableOpacity>
+          </> : isDelete ? <>
             <TouchableOpacity disabled={busy} style={styles.dialogSecondary} onPress={onClose}><Text style={styles.dialogSecondaryText}>Renunță</Text></TouchableOpacity>
             <TouchableOpacity disabled={busy} style={[styles.dialogDestructive, busy && styles.disabled]} onPress={onConfirmDelete}>{busy ? <ActivityIndicator color={Theme.colors.text.onBrand} /> : <Text style={styles.dialogDestructiveText}>Șterge firma</Text>}</TouchableOpacity>
           </> : <TouchableOpacity style={styles.dialogPrimary} onPress={onClose}><Text style={styles.dialogPrimaryText}>Am înțeles</Text></TouchableOpacity>}
@@ -411,6 +439,12 @@ function CompanyDialog({ dialog, busy, onClose, onConfirmDelete }: { dialog: Dia
 }
 
 const styles = StyleSheet.create({
+  waRow: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 10, borderRadius: 16, backgroundColor: Theme.colors.surface.subtle, borderWidth: 1, borderColor: Theme.colors.border.default },
+  waActive: { backgroundColor: Theme.colors.state.successSoft, borderColor: '#BDEBD4' },
+  waInfo: { fontFamily: Theme.typography.medium, marginTop: 2, color: Theme.colors.text.secondary, fontSize: 11, lineHeight: 16 },
+  waPhone: { minHeight: 44, paddingHorizontal: 10, borderRadius: 13, flexDirection: 'row', gap: 4, alignItems:'center', justifyContent: 'center', backgroundColor: Theme.colors.state.success },
+  waButtonText: { color: Theme.colors.text.onBrand, fontFamily: Theme.typography.bold, fontSize: 12 },
+  waLogo: { width: 38, height: 38, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#12B762' },
   page: { paddingHorizontal: 14, paddingTop: 13, gap: 14 },
   flexCopy: { minWidth: 0, flex: 1 },
   loading: { minHeight: 430, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
@@ -514,7 +548,7 @@ const styles = StyleSheet.create({
   dialogIconError: { backgroundColor: Theme.colors.state.errorSoft },
   dialogTitle: { marginTop: 18, color: Theme.colors.text.primary, fontFamily: Theme.typography.bold, fontSize: 21, lineHeight: 27 },
   dialogMessage: { marginTop: 7, color: Theme.colors.text.secondary, fontFamily: Theme.typography.regular, fontSize: 13, lineHeight: 19 },
-  dialogActions: { marginTop: 22, flexDirection: 'row', justifyContent: 'flex-end', gap: 9 },
+  dialogActions: { marginTop: 22, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 9 },
   dialogPrimary: { minHeight: 48, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: Theme.colors.brand.primaryAction },
   dialogPrimaryText: { color: Theme.colors.text.onBrand, fontFamily: Theme.typography.bold, fontSize: 12 },
   dialogSecondary: { minHeight: 48, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: Theme.colors.surface.muted },
