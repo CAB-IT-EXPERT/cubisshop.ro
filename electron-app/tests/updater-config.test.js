@@ -16,7 +16,24 @@ assert.deepEqual(packageJson.build.publish, [{
   repo: 'cubisshop.ro',
   releaseType: 'release',
 }]);
-assert.equal(packageJson.version, '1.2.71');
+const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
+assert.equal(lock.version, packageJson.version);
+assert.equal(lock.packages[''].version, packageJson.version);
+const state = { updateState: { status: 'idle' }, updateCheckInFlight: false, updateDownloadInFlight: false };
+const busy = require('node:vm').runInNewContext(
+  main.slice(main.indexOf('function updateInProgress('), main.indexOf('function runAutomaticUpdateCheck(')) + '\nupdateInProgress',
+  state
+);
+for (const status of ['available', 'downloading', 'downloaded', 'installing']) {
+  state.updateState.status = status;
+  assert.equal(busy(), true, 'Preserve the active update during ' + status);
+}
+state.updateState.status = 'error';
+assert.equal(busy(), false, 'Allow retry after an error');
+state.updateCheckInFlight = true;
+assert.equal(busy(), true);
+assert.match(main, /if \(updateInProgress\(\)\) return \{ \.\.\.updateState \};/);
 assert.match(main, /autoUpdater\.autoDownload = true;/);
 assert.match(main, /setupAutoUpdater\(\);\s*\n\s*createWindow\(\);/);
 assert.match(main, /\[4000, 25000, 90000\]/);

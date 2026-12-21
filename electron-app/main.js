@@ -316,7 +316,7 @@ function setupAutoUpdater() {
     broadcastUpdateState({
       status: 'checking',
       percent: 0,
-      message: 'Se verifica daca exista o versiune noua...',
+      message: 'Se verifică dacă există o versiune nouă…',
     });
   });
 
@@ -327,7 +327,7 @@ function setupAutoUpdater() {
       status: 'available',
       availableVersion: info.version || '',
       percent: 0,
-      message: `Versiunea ${info.version} este disponibila. Descarcarea porneste automat.`,
+      message: `Versiunea ${info.version} este disponibilă. Descărcarea pornește automat.`,
     });
   });
 
@@ -337,7 +337,7 @@ function setupAutoUpdater() {
       status: 'current',
       availableVersion: '',
       percent: 100,
-      message: `Ai deja cea mai noua versiune (${app.getVersion()}).`,
+      message: `Ai deja cea mai nouă versiune (${app.getVersion()}).`,
     });
   });
 
@@ -346,7 +346,7 @@ function setupAutoUpdater() {
     broadcastUpdateState({
       status: 'downloading',
       percent,
-      message: `Se descarca actualizarea... ${percent.toFixed(0)}%`,
+      message: `Se descarcă actualizarea… ${percent.toFixed(0)}%`,
     });
   });
 
@@ -356,7 +356,7 @@ function setupAutoUpdater() {
       status: 'downloaded',
       availableVersion: info.version || updateState.availableVersion,
       percent: 100,
-      message: `Versiunea ${info.version || updateState.availableVersion} este pregatita pentru instalare.`,
+      message: `Versiunea ${info.version || updateState.availableVersion} este pregătită pentru instalare.`,
     });
   });
 
@@ -372,9 +372,13 @@ function setupAutoUpdater() {
   });
 }
 
+function updateInProgress() {
+  return updateCheckInFlight || updateDownloadInFlight ||
+    ['available', 'downloading', 'downloaded', 'installing'].includes(updateState.status);
+}
+
 function runAutomaticUpdateCheck(source = 'periodic') {
-  if (!app.isPackaged || updateCheckInFlight || updateDownloadInFlight) return;
-  if (['available', 'downloading', 'downloaded', 'installing'].includes(updateState.status)) return;
+  if (!app.isPackaged || updateInProgress()) return;
   updateCheckInFlight = true;
   autoUpdater.checkForUpdates().catch((error) => {
     updateCheckInFlight = false;
@@ -391,7 +395,7 @@ ipcMain.handle('app-update:check', async () => {
       message: 'Verificarea update-ului functioneaza in aplicatia instalata.',
     });
   }
-  if (updateCheckInFlight) return { ...updateState };
+  if (updateInProgress()) return { ...updateState };
   updateCheckInFlight = true;
   try {
     await autoUpdater.checkForUpdates();
