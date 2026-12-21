@@ -10,6 +10,7 @@ import {
   productCard,
   PREVIEW_DEMO,
   productRoute,
+  previewUrl,
 } from "./cubis-storefront.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 
@@ -33,7 +34,7 @@ function productIdentifier() {
 function safeRichText(html) {
   const template = document.createElement("template");
   template.innerHTML = String(html || "");
-  const allowed = new Set(["P", "BR", "STRONG", "B", "EM", "I", "UL", "OL", "LI", "H2", "H3", "H4", "A", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"]);
+  const allowed = new Set(["P", "BR", "DIV", "SPAN", "U", "S", "FIGURE", "FIGCAPTION", "IMG", "HR", "BLOCKQUOTE", "STRONG", "B", "EM", "I", "UL", "OL", "LI", "H2", "H3", "H4", "A", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"]);
   const nodes = [...template.content.querySelectorAll("*")];
   nodes.forEach(node => {
     if (!allowed.has(node.tagName)) {
@@ -41,7 +42,28 @@ function safeRichText(html) {
       return;
     }
     const href = node.tagName === "A" ? String(node.getAttribute("href") || "") : "";
+    const src = node.getAttribute("src")?.trim();
+    const alt = node.getAttribute("alt") || "";
+    const width = node.style?.width || "";
+    const fontSize = node.style?.fontSize || "";
     [...node.attributes].forEach(attribute => node.removeAttribute(attribute.name));
+    if (node.tagName === "IMG") {
+      let url;
+      try { url = new URL(src || "", location.origin); } catch { node.remove(); return; }
+      if (!src || !(url.protocol === "https:" || (url.protocol === "http:" && url.origin === location.origin))) {
+        node.remove();
+        return;
+      }
+      node.alt = alt;
+      node.loading = "lazy";
+      node.decoding = "async";
+      node.referrerPolicy = "no-referrer";
+      node.src = url.href;
+    }
+    if (["FIGURE", "IMG"].includes(node.tagName) && /^\d{1,3}(?:\.\d+)?%$/.test(width)) {
+      node.style.width = Math.max(24, Math.min(100, parseFloat(width))) + "%";
+    }
+    if (/^\d{1,2}px$/.test(fontSize)) node.style.fontSize = Math.max(12, Math.min(36, parseInt(fontSize, 10))) + "px";
     if (node.tagName === "A") {
       if (!/^(https?:|mailto:|tel:|\/)/i.test(href)) node.removeAttribute("href");
       else {
@@ -149,7 +171,7 @@ function renderSummary(product, config) {
   document.querySelector("[data-product-title]").textContent = product.name;
   document.querySelector("[data-product-subtitle]").textContent = product.short_description || product.categoryName || "Detalii din catalogul Cubis Shop";
   document.querySelector("[data-product-sku]").textContent = product.sku ? `SKU: ${product.sku}` : "";
-  document.querySelector("[data-product-brand]").textContent = product.brandNames.length ? `Brand: ${product.brandNames.join(", ")}` : product.manufacturerName ? `Producător: ${product.manufacturerName}` : "";
+  document.querySelector("[data-product-brand]").textContent = product.brandNames.length ? `Compatibilități: ${product.brandNames.join(", ")}` : product.manufacturerName ? `Producător: ${product.manufacturerName}` : "";
   const badge = document.querySelector("[data-product-badge]");
   const badgeText = productBadge(product);
   badge.textContent = badgeText;
@@ -162,27 +184,15 @@ function renderSummary(product, config) {
     ? `${stars(product.rating)}<strong>${product.rating.toFixed(1)}</strong><a href="#reviews">${product.reviewCount} ${product.reviewCount === 1 ? "recenzie" : "recenzii"}</a>`
     : "";
 
-  document.querySelector("[data-product-price]").innerHTML = `<strong>${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}`;
+  const price = escapeHtml(money(product.price, product.currency));
+  const tax = config.tax?.vat_payer && config.tax?.prices_include_vat ? '<small>TVA inclus</small>' : "";
+  document.querySelector("[data-product-price]").innerHTML = `<strong>${price}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}${tax}`;
   const stock = document.querySelector("[data-product-stock]");
   stock.classList.toggle("is-out", !product.inStock);
   stock.innerHTML = product.inStock
-    ? `${icon("check")}<strong>În stoc</strong>${product.stockMode === "tracked" ? `<small>${product.stockQuantity} bucăți disponibile</small>` : ""}`
-    : `<strong>Stoc epuizat</strong><small>Produsul nu poate fi adăugat momentan.</small>`;
-
-  const shipping = (config.shipping_methods || []).find(method => method.is_active !== false) || null;
-  document.querySelector("[data-delivery-card]").innerHTML = shipping
-    ? `${icon("truck")}<div><strong>Livrare estimată: ${escapeHtml(shipping.eta_label || "conform metodei active")}</strong><span>Cost ${escapeHtml(money(shipping.cost, product.currency))}${Number(shipping.free_above || 0) > 0 ? ` · gratuit peste ${escapeHtml(money(shipping.free_above, product.currency))}` : ""}; confirmarea finală se face la checkout.</span></div>`
-    : `${icon("truck")}<div><strong>Livrarea se confirmă la checkout</strong><span>Nu există momentan o estimare publică pentru această comandă.</span></div>`;
-
-  const add = document.querySelector("[data-main-add]");
-  add.querySelector("[data-main-add-icon]").innerHTML = icon("cart");
-  add.disabled = !product.inStock;
-  add.querySelector("strong").textContent = product.inStock ? "Adaugă în coș" : "Indisponibil";
-  add.addEventListener("click", () => {
-    commerce.add(product.id, Number(document.querySelector("[data-quantity]").value || 1));
-    add.classList.add("is-added");
-    add.querySelector("strong").textContent = "Adăugat în coș";
-  });
+    ? `${icon("check")}<strong>În stoc</strong>${product.stockMode === "tracked" ? `<small>${product.stockQuantity} ${product.stockQuantity === 1 ? "bucată disponibilă" : "bucăți disponibile"}</small>` : ""}`
+    : "<strong>Stoc epuizat</strong>";
+  bindPurchase(product, price);
   const favorite = document.querySelector("[data-main-favorite]");
   const syncFavorite = () => {
     const active = commerce.favorites().includes(product.id);
@@ -196,18 +206,80 @@ function renderSummary(product, config) {
   syncFavorite();
 
   const benefits = [
-    ["lock", "Plată securizată", config.payments?.card_enabled ? "Tranzacție protejată" : "Metode la checkout"],
-    ["rotate", "Retur simplu", "Conform politicii de retur"],
-    ["truck", "Livrare rapidă", shipping?.eta_label || "Confirmată la checkout"],
-    ["headset", "Suport dedicat", "Ajutor înainte de comandă"],
+    ["lock", "Plată securizată"], ["rotate", "Retur simplu"],
+    ["truck", "Livrare rapidă"], ["headset", "Suport dedicat"],
   ];
-  document.querySelector("[data-product-benefits]").innerHTML = benefits.map(([name, title, detail]) => `<span>${icon(name)}<b>${title}</b><small>${escapeHtml(detail)}</small></span>`).join("");
+  document.querySelector("[data-product-benefits]").innerHTML = benefits.map(([name, title]) => `<span>${icon(name)}<b>${title}</b></span>`).join("");
+}
+
+function bindPurchase(product, price) {
+  const toolbar = document.querySelector(".cs-product-actions");
+  const bar = document.querySelector("[data-sticky-purchase]");
+  const stockLabel = product.inStock ? "În stoc" : "Stoc epuizat";
+  bar.innerHTML = `<div class="cs-sticky-summary"><b>${escapeHtml(product.name)}</b><strong>${price}</strong><span class="${product.inStock ? "" : "is-out"}">${stockLabel}</span></div>`;
+  bar.append(toolbar.querySelector(".cs-quantity").cloneNode(true), toolbar.querySelector("[data-main-add]").cloneNode(true));
+  const controls = [toolbar, bar];
+  const inputs = controls.map(host => host.querySelector("[data-quantity]"));
+  const max = product.stockMode === "tracked" ? Math.max(1, Math.min(99, product.stockQuantity)) : 99;
+  let amount = 1;
+  let reset;
+  function sync(value) {
+    amount = Math.min(max, Math.max(1, Math.trunc(Number(value)) || 1));
+    controls.forEach((host, i) => {
+      inputs[i].value = String(amount);
+      host.querySelector("[data-quantity-minus]").disabled = !product.inStock || amount <= 1;
+      host.querySelector("[data-quantity-plus]").disabled = !product.inStock || amount >= max;
+    });
+  }
+  function showAdded(added) {
+    for (const host of controls) {
+      const button = host.querySelector("[data-main-add]");
+      button.classList.toggle("is-added", added);
+      button.querySelector("strong").textContent = !product.inStock ? "Indisponibil" : added ? "Adăugat în coș" : "Adaugă în coș";
+    }
+  }
+  controls.forEach((host, i) => {
+    const input = inputs[i];
+    input.disabled = !product.inStock;
+    input.max = String(max);
+    input.addEventListener("input", () => { if (input.value) sync(input.value); });
+    input.addEventListener("change", () => sync(input.value));
+    const minus = host.querySelector("[data-quantity-minus]");
+    const plus = host.querySelector("[data-quantity-plus]");
+    minus.innerHTML = icon("minus");
+    plus.innerHTML = icon("plus");
+    minus.onclick = () => sync(amount - 1);
+    plus.onclick = () => sync(amount + 1);
+    const add = host.querySelector("[data-main-add]");
+    add.querySelector("[data-main-add-icon]").innerHTML = icon("cart");
+    add.disabled = !product.inStock;
+    add.onclick = () => {
+      if (!product.inStock) return;
+      commerce.add(product.id, amount);
+      showAdded(true);
+      clearTimeout(reset);
+      reset = setTimeout(() => showAdded(false), 1800);
+    };
+  });
+  sync(1);
+  showAdded(false);
+  const header = document.querySelector("[data-site-header]");
+  const update = () => {
+    const past = toolbar.getBoundingClientRect().bottom <= Math.max(0, header.getBoundingClientRect().bottom);
+    bar.hidden = !past || !toolbar.getClientRects().length;
+    document.body.classList.toggle("cs-buy-visible", !bar.hidden);
+  };
+  window.addEventListener("scroll", update, { passive: true });
+  const observer = new ResizeObserver(update);
+  observer.observe(header);
+  observer.observe(toolbar);
+  observer.observe(document.querySelector("[data-product-detail]"));
 }
 
 function renderFacts(product) {
   const rows = [
     product.categoryName && ["package", "Categorie", product.categoryName],
-    product.brandNames.length && ["shield", "Brand", product.brandNames.join(", ")],
+    product.brandNames.length && ["shield", "Compatibilități", product.brandNames.join(", ")],
     product.manufacturerName && ["info", "Producător", product.manufacturerName],
     product.product_model && ["check", "Model", product.product_model],
     product.unit_of_measure && ["package", "Unitate", product.unit_of_measure],
@@ -232,7 +304,7 @@ function specsMarkup(product) {
 
 function compatibilityMarkup(product) {
   const values = [
-    product.brandNames.length && ["Branduri", product.brandNames.join(", ")],
+    product.brandNames.length && ["Compatibilități", product.brandNames.join(", ")],
     product.product_model && ["Model", product.product_model],
     product.product_identifier && ["Identificator", product.product_identifier],
     product.categoryName && ["Categorie", product.categoryName],
@@ -256,7 +328,7 @@ async function reviewsMarkup(product) {
 
 async function renderPanels(product, config) {
   const description = safeRichText(product.description_html || "") || `<p>${escapeHtml(product.short_description || "Descrierea detaliată nu este încă publicată.")}</p>`;
-  document.querySelector('[data-product-panel="description"]').innerHTML = `<div class="cs-description-layout"><div class="cs-rich-text"><h2>${escapeHtml(product.description_title || "Descriere produs")}</h2>${description}</div><aside class="cs-catalog-note"><span>${icon("shield")}</span><div><small>DETALII VERIFICATE</small><h3>Informații din catalogul oficial</h3></div></aside></div>`;
+  document.querySelector('[data-product-panel="description"]').innerHTML = `<div class="cs-rich-text"><h2>${escapeHtml(product.description_title || "Descriere produs")}</h2>${description}</div>`;
   document.querySelector('[data-product-panel="specifications"]').innerHTML = specsMarkup(product);
   document.querySelector('[data-product-panel="compatibility"]').innerHTML = compatibilityMarkup(product);
   document.querySelector('[data-product-panel="reviews"]').innerHTML = `<div class="cs-panel-loading">Se încarcă recenziile…</div>`;
@@ -290,19 +362,12 @@ function bindTabs() {
 }
 
 function bindControls() {
-  const quantity = document.querySelector("[data-quantity]");
-  const minus = document.querySelector("[data-quantity-minus]");
-  const plus = document.querySelector("[data-quantity-plus]");
   const previous = document.querySelector("[data-gallery-prev]");
   const next = document.querySelector("[data-gallery-next]");
   const zoomLabel = document.querySelector("[data-product-zoom-label]");
-  minus.innerHTML = icon("minus");
-  plus.innerHTML = icon("plus");
   previous.innerHTML = icon("chevron");
   next.innerHTML = icon("chevron");
   zoomLabel.innerHTML = `${icon("zoom")}<span>Mărește</span>`;
-  minus.addEventListener("click", () => { quantity.value = String(Math.max(1, Number(quantity.value || 1) - 1)); });
-  plus.addEventListener("click", () => { quantity.value = String(Math.min(99, Number(quantity.value || 1) + 1)); });
   previous.addEventListener("click", () => setImage(currentImageIndex - 1));
   next.addEventListener("click", () => setImage(currentImageIndex + 1));
   const dialog = document.querySelector("[data-gallery-dialog]");
@@ -385,6 +450,7 @@ function bindRelatedCarousel(section) {
     const overflowing = hasOverflow();
     const index = logicalIndex();
     controls.hidden = !overflowing;
+    rail.querySelectorAll(".is-carousel-clone").forEach(card => { card.hidden = !overflowing; });
     count.textContent = `${String(index + 1).padStart(2, "0")} / ${String(cardCount).padStart(2, "0")}`;
     previous.disabled = !overflowing;
     next.disabled = !overflowing;
@@ -499,16 +565,20 @@ function bindRelatedCarousel(section) {
   schedule(1000);
 }
 
+function relatedProducts(product, allProducts) {
+  return allProducts.filter(candidate => {
+    if (candidate.id === product.id) return false;
+    if (product.category_id && candidate.category_id) return String(product.category_id) === String(candidate.category_id);
+    return !!product.categorySlug && candidate.categorySlug === product.categorySlug;
+  }).slice(0, 6);
+}
+
 async function renderRelated(product, allProducts) {
-  const matched = allProducts.filter(candidate => candidate.id !== product.id && (
-    (product.category_id && String(candidate.category_id) === String(product.category_id))
-    || product.brandNames.some(brand => candidate.brandNames.includes(brand))
-  ));
-  const matchedIds = new Set(matched.map(candidate => candidate.id));
-  const rows = [...matched, ...allProducts.filter(candidate => candidate.id !== product.id && !matchedIds.has(candidate.id))].slice(0, 6);
+  const rows = relatedProducts(product, allProducts);
   const section = document.querySelector("[data-related-section]");
   section.hidden = rows.length === 0;
   if (rows.length) {
+    section.querySelector(".cs-related-heading a").href = previewUrl("/magazin?category=" + encodeURIComponent(product.category_id || product.categorySlug));
     document.querySelector("[data-related-grid]").innerHTML = rows.map(item => productCard(item)).join("");
     commerce.registerProducts(rows);
     bindRelatedCarousel(section);

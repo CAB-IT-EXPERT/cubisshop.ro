@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/cubis-storefront.css?v=20261012-product-modern-6">
+  <link rel="stylesheet" href="/cubis-storefront.css?v=20261221-purchase">
   <title>Produs | Cubis Shop</title>
 </head>
 <body class="cs-page cs-product-page">
@@ -60,7 +60,6 @@
             <div class="cs-product-price" data-product-price></div>
             <div class="cs-product-stock" data-product-stock></div>
           </div>
-          <div class="cs-delivery-card" data-delivery-card></div>
           <div class="cs-product-actions">
             <label class="cs-quantity" aria-label="Cantitate"><button type="button" data-quantity-minus aria-label="Scade cantitatea">−</button><input data-quantity type="number" min="1" max="99" value="1" inputmode="numeric"><button type="button" data-quantity-plus aria-label="Crește cantitatea">+</button></label>
             <button class="cs-product-add" type="button" data-main-add><span data-main-add-icon aria-hidden="true"></span><strong>Adaugă în coș</strong></button>
@@ -101,6 +100,8 @@
     </div>
   </main>
 
+  <aside class="cs-sticky-purchase" data-sticky-purchase aria-label="Cumpărare rapidă" hidden></aside>
+
   <dialog class="cs-gallery-dialog" data-gallery-dialog aria-label="Imagine produs mărită">
     <button type="button" data-gallery-close aria-label="Închide imaginea">×</button>
     <img data-gallery-dialog-image src="" alt="">
@@ -123,6 +124,6 @@
   </section>
 
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-product.mjs?v=20261012-product-modern-6"></script>
+  <script type="module" src="/cubis-product.mjs?v=20261221-purchase"></script>
 </body>
 </html>
