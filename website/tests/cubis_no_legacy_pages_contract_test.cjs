@@ -26,6 +26,8 @@ assert.deepEqual(htmlFiles, [
   "cont.html",
   "contact.html",
   "cos.html",
+  "despre-noi.html",
+  "download-app-admin-only/index.html",
   "favorite.html",
   "garantii-si-reclamatii.html",
   "index.html",

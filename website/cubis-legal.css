@@ -190,3 +190,11 @@
 @media (prefers-reduced-motion: reduce) {
   .cs-legal-action { transition: none; }
 }
+
+.cs-privacy:not([hidden]) { display:grid; gap:16px; margin-top:22px; justify-items:start; }
+.cs-privacy label { display:grid; width:100%; min-width:0; gap:7px; color:#103a6d; font-size:14px; font-weight:800; }
+.cs-privacy :is(input,textarea,select) { width:100%; min-width:0; padding:12px; border-radius:10px; border:1px solid #b8cfe4; background:white; color:#103a6d; font-family:inherit; font-size:16px; font-weight:400; }
+.cs-privacy small { color:#526780; line-height:1.55; }
+.cs-privacy button { margin-top:0; cursor:pointer; }
+.cs-privacy button:disabled { opacity:.65; cursor:wait; }
+[data-privacy-message] { overflow-wrap:anywhere; font-weight:700; }

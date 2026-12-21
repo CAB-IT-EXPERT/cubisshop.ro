@@ -1,4 +1,5 @@
-import { escapeHtml, icon, initShell, money, safeUrl } from "./cubis-storefront.mjs?v=20261013-legal-1";
+import { STORAGE_KEYS } from "./cubis-commerce-api.mjs";
+import { api, escapeHtml, icon, initShell, money, safeUrl } from "./cubis-storefront.mjs?v=20261013-legal-1";
 import { getCookieConsent } from "./cubis-cookie-consent.mjs?v=20261013-legal-1";
 
 const FALLBACK_COMPANY = Object.freeze({
@@ -173,6 +174,59 @@ function appendOrganizationSchema(company) {
 document.querySelectorAll("[data-legal-icon]").forEach(host => { host.innerHTML = icon(host.dataset.legalIcon); });
 window.addEventListener("cubis:consent-changed", renderConsentState);
 
+function bindPrivacyRequest(form) {
+  const confirm = document.querySelector("[data-privacy-confirm]");
+  const message = document.querySelector("[data-privacy-message]");
+  let id;
+  form.hidden = false;
+  try {
+    if (localStorage.getItem(STORAGE_KEYS.customerToken)) {
+      form.elements.email.value = JSON.parse(localStorage.getItem(STORAGE_KEYS.customerProfile))?.email || "";
+    }
+  } catch { /* Formularul rămâne disponibil fără acces la stocare. */ }
+  confirm.querySelector("[data-privacy-back]").onclick = () => {
+    confirm.reset();
+    confirm.hidden = true;
+    form.hidden = false;
+    message.textContent = "";
+    form.elements.email.focus();
+  };
+  for (const step of [form, confirm]) {
+    step.addEventListener("submit", async event => {
+      event.preventDefault();
+      const buttons = step.querySelectorAll("button");
+      if (buttons[0].disabled) return;
+      const body = Object.fromEntries(new FormData(step));
+      const first = step === form;
+      if (!first) body.id = id;
+      buttons.forEach(button => { button.disabled = true; });
+      message.textContent = first ? "Trimitem codul…" : "Verificăm codul…";
+      try {
+        const result = await api(first ? "startPrivacyRequest" : "confirmPrivacyRequest",
+          { method: "POST", auth: false, body, timeout: 30000 });
+        if (first && result.id) {
+          id = result.id;
+          form.hidden = true;
+          confirm.hidden = false;
+          message.textContent = "Am trimis un cod de 8 cifre la " + body.email + ". Este valabil 15 minute.";
+          confirm.elements.code.focus();
+        } else if (!first && result.success) {
+          confirm.hidden = true;
+          form.reset();
+          confirm.reset();
+          message.textContent = "Solicitarea a fost înregistrată. Vei primi răspunsul prin e-mail.";
+        } else throw new Error("Solicitarea nu a fost confirmată. Încearcă din nou.");
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        buttons.forEach(button => { button.disabled = false; });
+      }
+    });
+  }
+}
+
+const privacyForm = document.querySelector("[data-privacy-form]");
+if (privacyForm) bindPrivacyRequest(privacyForm);
 const { config } = await initShell();
 const company = companyFromConfig(config?.company);
 companyBindings(company);

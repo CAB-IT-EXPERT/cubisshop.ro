@@ -75,3 +75,7 @@
   .cs-account-navpanel b { top: 3px; right: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .cs-account-loading span { animation-duration: 1.5s; }.cs-account-panel { animation: none; } }
+
+.cs-account-privacy { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:16px 18px; margin:0 0 20px; border:1px solid #d5e9fb; border-radius:14px; background:#f3f9ff; color:#103a6d; font-size:14px; font-weight:800; }
+.cs-account-privacy span { color:#0564bc; }
+.cs-account-privacy:hover span { text-decoration:underline; }
