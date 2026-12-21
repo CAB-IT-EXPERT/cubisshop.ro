@@ -1,4 +1,4 @@
-import { data, commerce, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs";
+import { data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 
 const shellPromise = initShell({ active: "home" });
@@ -23,6 +23,41 @@ function renderHero() {
     ["headset", "Suport clienți", "Luni - Vineri, 09:00 - 18:00"],
   ];
   benefitHost.innerHTML = benefits.map(([name, title, detail]) => `<span>${icon(name)}<b>${title}</b><small>${detail}</small></span>`).join("");
+}
+
+function renderDepartments(categories, products) {
+  const host = document.querySelector("[data-home-categories]");
+  const roots = categories.filter(row => !row.parent_id);
+  if (!roots.length) return;
+  const byId = new Map(categories.flatMap(row => [row.id, row.slug].filter(Boolean).map(key => [String(key), row])));
+  const fallback = new Map();
+  for (const product of products) {
+    if (!product.imageUrl) continue;
+    let row = byId.get(String(product.category_id)) || byId.get(product.categorySlug);
+    const visited = new Set();
+    while (row?.parent_id && !visited.has(row)) {
+      visited.add(row);
+      row = byId.get(String(row.parent_id));
+    }
+    if (row && !fallback.has(row)) fallback.set(row, product.imageUrl);
+  }
+  host.innerHTML = roots.map(row => {
+    const url = previewUrl("/magazin?category=" + encodeURIComponent(row.id || row.slug));
+    const photo = row.thumbnail_url && safeUrl(row.thumbnail_url);
+    const alternative = fallback.has(row) && safeUrl(fallback.get(row));
+    return `<a href="${escapeHtml(url)}">
+      <div>${photo || alternative ? `<img alt="" decoding="async" src="${escapeHtml(photo || alternative)}" data-alt-photo="${escapeHtml(alternative || "")}">` : icon("grid")}</div>
+      <strong>${escapeHtml(row.name)}</strong>${icon("chevron")}
+    </a>`;
+  }).join("");
+  for (const image of host.querySelectorAll("img")) {
+    image.onerror = () => {
+      if (image.dataset.altPhoto && image.src !== image.dataset.altPhoto) image.src = image.dataset.altPhoto;
+      else image.parentElement.innerHTML = icon("grid");
+    };
+    if (image.complete && !image.naturalWidth) image.onerror();
+  }
+  host.closest("section").hidden = false;
 }
 
 function renderProducts(products) {
@@ -240,7 +275,8 @@ async function initialize() {
   renderBrands();
   bindNewsletter({ previewDemo: PREVIEW_DEMO });
   try {
-    const [, products] = await Promise.all([shellPromise, data.catalog()]);
+    const [{ filters }, products] = await Promise.all([shellPromise, data.catalog()]);
+    renderDepartments(filters.categories || [], products);
     renderProducts(products);
   } catch (error) {
     document.querySelectorAll(".cs-loading-card").forEach(node => {

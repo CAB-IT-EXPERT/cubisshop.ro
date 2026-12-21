@@ -107,5 +107,5 @@ assert.match(home, /scheduleAuto\(1000 \+ carouselIndex \* CAROUSEL_STAGGER\)/);
 assert.doesNotMatch(home, /pointerenter|focusin/, 'hoverul și focusul nu trebuie să blocheze auto-derularea');
 assert.match(home, /prefers-reduced-motion: reduce/);
 assert.match(home, /touchstart/);
-assert.ok(home.indexOf('  renderHero();') < home.indexOf('    const [, products] = await'), 'hero must not wait for API');
+assert.ok(home.indexOf('  renderHero();') < home.indexOf('await Promise.all([shellPromise, data.catalog()])'), 'hero must not wait for API');
 console.log('cubis-home: OK · cart toggle, animations, additive quantity flow, 20-item sorting, alternating smooth infinite carousels, static hero and brands');
