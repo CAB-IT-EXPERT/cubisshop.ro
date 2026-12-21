@@ -355,9 +355,52 @@
 }
 
 :root[data-theme="cubis-light"] #tab-shop-products .commerce-stock {
+  gap: 7px;
   border-color: #b7e1c9;
   color: #168457;
   background: #effaf5;
+}
+
+:root[data-theme="cubis-light"] #tab-shop-products .commerce-stock > small {
+  border-radius: 999px;
+  padding: 3px 6px;
+  color: #fff;
+  background: linear-gradient(135deg, #087ff5, #09b8d4);
+  font-size: 6px;
+  font-weight: 850;
+  letter-spacing: .45px;
+}
+
+:root[data-theme="cubis-light"] #tab-shop-products .commerce-stock .smartbill-association-mark,
+:root[data-theme="cubis-light"] #shop-product-detail-modal .smartbill-association-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(8, 127, 245, .16);
+  border-radius: 999px;
+  padding: 3px 7px 3px 4px;
+  color: #075b9e;
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(8, 127, 245, .1);
+  font-size: 6px;
+  font-style: normal;
+  font-weight: 850;
+  letter-spacing: .25px;
+  line-height: 1;
+}
+
+:root[data-theme="cubis-light"] #tab-shop-products .commerce-stock .smartbill-association-mark img,
+:root[data-theme="cubis-light"] #shop-product-detail-modal .smartbill-association-mark img {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+}
+
+:root[data-theme="cubis-light"] #tab-shop-products .commerce-stock.physical.linked {
+  gap: 6px;
+  border-color: #92d8c0;
+  color: #0f7350;
+  background: linear-gradient(135deg, #eefbf6, #edf7ff);
 }
 
 :root[data-theme="cubis-light"] #tab-shop-products .commerce-stock.low {
@@ -730,6 +773,17 @@
 
 :root[data-theme="cubis-light"] #shop-product-detail-modal .shop-detail-stock-overview article.physical strong {
   color: #2567a6;
+}
+
+:root[data-theme="cubis-light"] #shop-product-detail-modal .shop-detail-stock-overview article.physical.linked {
+  border-color: #9edcc2;
+  background: linear-gradient(145deg, #f0fbf6, #f1f8ff);
+}
+
+:root[data-theme="cubis-light"] #shop-product-detail-modal .shop-detail-stock-overview article.physical .smartbill-association-mark {
+  align-self: flex-start;
+  margin-top: 7px;
+  color: #0f7350;
 }
 
 :root[data-theme="cubis-light"] #shop-product-detail-modal .shop-detail-stock-overview article em {
@@ -1335,6 +1389,11 @@
   box-shadow: 0 0 0 4px rgba(31, 185, 113, .08);
 }
 
+:root[data-theme="cubis-light"] #shop-product-modal label:has(.shop-sku-feedback.found) #shop-product-slug {
+  border-color: rgba(31, 185, 113, .58);
+  box-shadow: 0 0 0 4px rgba(31, 185, 113, .08);
+}
+
 :root[data-theme="cubis-light"] #shop-product-modal .shop-sku-feedback.missing {
   border-color: #f3c5c9;
   color: #b13846;
@@ -1349,6 +1408,11 @@
 }
 
 :root[data-theme="cubis-light"] #shop-product-modal label:has(.shop-sku-feedback.missing) #shop-product-sku {
+  border-color: rgba(229, 82, 97, .58);
+  box-shadow: 0 0 0 4px rgba(229, 82, 97, .07);
+}
+
+:root[data-theme="cubis-light"] #shop-product-modal label:has(.shop-sku-feedback.missing) #shop-product-slug {
   border-color: rgba(229, 82, 97, .58);
   box-shadow: 0 0 0 4px rgba(229, 82, 97, .07);
 }
@@ -1684,6 +1748,38 @@
   color: #73889b;
 }
 
+#shop-product-modal .shop-rich-toolbar .shop-rich-width {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+#shop-product-modal .shop-rich-toolbar #shop-rich-font-size,
+#shop-product-modal .shop-rich-toolbar #shop-rich-width {
+  width: auto;
+  min-width: 0;
+  min-height: 35px;
+  height: 35px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+#shop-product-modal .shop-rich-toolbar #shop-rich-font-size {
+  cursor: pointer;
+  appearance: auto;
+}
+
+#shop-product-modal .shop-rich-toolbar #shop-rich-width { width: 62px; }
+#shop-product-modal .shop-rich-width:has(input:disabled) { opacity: .6; }
+
 :root[data-theme="cubis-light"] #shop-product-modal .shop-rich-toolbar {
   min-height: 52px;
   border: 1px solid #cadbe8;
@@ -1720,7 +1816,8 @@
 }
 
 :root[data-theme="cubis-light"] #shop-product-modal .shop-rich-toolbar .shop-rich-hint {
-  color: #718699;
+  color: #536b81;
+  font-size: 11px;
 }
 
 :root[data-theme="cubis-light"] #shop-product-modal .shop-rich-editor {

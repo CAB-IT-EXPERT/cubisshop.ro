@@ -6,9 +6,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'shop-commerce.js'), 'utf8');
-const match = source.match(/function syncInvoiceIssuePanel\(\) \{[\s\S]*?\n  \}\n  async function submitInvoiceIssue/);
+const match = source.match(/function syncInvoiceIssuePanel\(\) \{[\s\S]*?\r?\n  \}\r?\n  async function submitInvoiceIssue/);
 assert.ok(match, 'Funcția syncInvoiceIssuePanel nu a fost găsită.');
-const functionSource = match[0].replace(/\n  async function submitInvoiceIssue$/, '');
+const functionSource = match[0].replace(/\r?\n  async function submitInvoiceIssue$/, '');
 
 const classList = { toggle() {} };
 const emailToggle = { checked: false, disabled: false, closest: () => ({ classList }) };

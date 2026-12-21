@@ -52,10 +52,18 @@ app.whenReady().then(async () => {
       company_name:index % 2 ? 'Atelier Urban SRL' : '', company_cui:index % 2 ? 'RO45881230' : '',
       payment_method:index % 3 === 0 ? 'cash_on_delivery' : 'card',
       payment_status:index % 4 === 0 ? 'pending' : (index % 5 === 0 ? 'failed' : 'paid'),
-      status:statuses[index % statuses.length],
+      status:index === 5 ? 'return_requested' : statuses[index % statuses.length],
       total:263.9 + index * 17.5,
       invoice:index % 4 === 2 ? { id:'invoice-' + index, provider:'smartbill', display_number:'CUB ' + (1200 + index), status:'issued', spv_status:'not_sent', total:263.9 + index * 17.5, currency:'RON' } : null,
-      return_invoice:index === 6 ? { id:'return-1', invoice_type:'return', display_number:'CUBR 12', total:-87.5, currency:'RON' } : null
+      return_invoice:index === 6 ? { id:'return-1', invoice_type:'return', display_number:'CUBR 12', total:-87.5, currency:'RON' } : null,
+      return_reason:index === 5 ? 'Retragere fără motiv declarat' : '',
+      return_bank_account_holder:index === 5 ? 'Alexie Popescu' : '',
+      return_bank_iban:index === 5 ? 'RO49AAAA1B31007593840000' : '',
+      return_shipping_payer:index === 5 ? 'customer' : null,
+      return_shipping_cost:index === 5 ? 5 : null,
+      configured_return_shipping_cost:index === 5 ? 5 : null,
+      return_refund_amount:index === 5 ? 258.9 : null,
+      return_items:index === 5 ? [{ order_item_id:'item-1', product_name:'Cască urbană Cubis Air', product_sku:'CUBIS-AIR-01', requested_quantity:1, decision_status:'accepted', accepted_quantity:1, decision_reason:'' }] : [],
     }));
     window.SHOP_API = {
       listOrders: async () => orders,
@@ -121,6 +129,31 @@ app.whenReady().then(async () => {
   const bottomPath = path.join(outputDir, 'order-modal-bottom.png');
   fs.writeFileSync(bottomPath, (await win.webContents.capturePage()).toPNG());
 
+  await win.webContents.executeJavaScript(`document.querySelector('#shop-order-modal [data-commerce-close="shop-order-modal"]').click()`);
+  await wait(220);
+  await win.webContents.executeJavaScript(`document.querySelectorAll('#shop-orders-content [data-order-open]')[5].click()`);
+  await wait(320);
+  await win.webContents.executeJavaScript(`(() => { const scroll = document.getElementById('shop-order-details'); const field = scroll.querySelector('.shop-order-return-field'); scroll.scrollTop = Math.max(0, field.offsetTop - 12); })()`);
+  await wait(180);
+  const returnPath = path.join(outputDir, 'order-return-material-3.png');
+  fs.writeFileSync(returnPath, (await win.webContents.capturePage()).toPNG());
+  const returnLayout = await win.webContents.executeJavaScript(`(() => {
+    const field = document.querySelector('.shop-order-return-field');
+    const shipping = document.querySelector('.shop-order-return-shipping-choice');
+    const decision = document.querySelector('.shop-order-return-decisions button');
+    const fieldRect = field.getBoundingClientRect();
+    const shippingRect = shipping.getBoundingClientRect();
+    const rgb = (getComputedStyle(decision).backgroundColor.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
+    return {
+      visible: fieldRect.top < innerHeight && fieldRect.bottom > 0,
+      shippingUsesWidth: shippingRect.width >= fieldRect.width * .9,
+      decisionsLight: rgb.reduce((sum, value) => sum + value, 0) > 500,
+      payerCards: document.querySelectorAll('.shop-order-return-payer-options > label').length,
+      metricCards: document.querySelectorAll('.shop-order-return-field > footer > span').length,
+      noHorizontalOverflow: field.scrollWidth <= field.clientWidth + 1,
+    };
+  })()`);
+
   const passed = !pageLayout.horizontalOverflow
     && pageLayout.titleIcon
     && pageLayout.kpis === 6
@@ -139,8 +172,14 @@ app.whenReady().then(async () => {
     && modalLayout.lockedNotices === 2
     && modalLayout.footerButtons === 2
     && modalLayout.scrollable
+    && returnLayout.visible
+    && returnLayout.shippingUsesWidth
+    && returnLayout.decisionsLight
+    && returnLayout.payerCards === 2
+    && returnLayout.metricCards === 2
+    && returnLayout.noHorizontalOverflow
     && errors.length === 0;
-  console.log(JSON.stringify({ passed, pageLayout, modalLayout, errors, screenshots: { pagePath, modalPath, workflowPath, bottomPath } }, null, 2));
+  console.log(JSON.stringify({ passed, pageLayout, modalLayout, returnLayout, errors, screenshots: { pagePath, modalPath, workflowPath, bottomPath, returnPath } }, null, 2));
   await win.destroy();
   app.exit(passed ? 0 : 1);
 }).catch(error => { console.error(error); app.exit(1); });
