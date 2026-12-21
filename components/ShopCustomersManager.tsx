@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import PrivacyInbox from './PrivacyInbox';
 import useAndroidSearchBack from '@/hooks/useAndroidSearchBack';
 import {
   ActivityIndicator,
@@ -60,7 +61,7 @@ function initials(name: string) {
 }
 
 export default function ShopCustomersManager({ onSearchFocus, onOpenOrder }: { onSearchFocus?: () => void; onOpenOrder?: (orderId: string) => void }) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const compact = width < 720;
@@ -154,6 +155,7 @@ export default function ShopCustomersManager({ onSearchFocus, onOpenOrder }: { o
       <TouchableOpacity style={styles.refresh} onPress={() => void load()} accessibilityLabel="Actualizează clienții"><RefreshCw size={18} color={Colors.white} /></TouchableOpacity>
     </View>
 
+    {token && user?.role === 'admin' && <PrivacyInbox key={token} token={token} onChanged={load} />}
     <View style={[styles.metrics, compact && styles.metricsCompact]}>
       <Metric compact={compact} Icon={UserRound} color="#087FF5" label="CLIENȚI" value={String(items.length)} note={`${totals.active} activi`} />
       <Metric compact={compact} Icon={ShoppingBag} color="#087FF5" label="COMENZI" value={String(totals.orders)} note="înregistrate" />
