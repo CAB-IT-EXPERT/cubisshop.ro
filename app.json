@@ -66,12 +66,17 @@
       "policy": "appVersion"
     },
     "updates": {
-      "enabled": false,
-      "checkAutomatically": "NEVER",
-      "fallbackToCacheTimeout": 0
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/95932500-8d27-454b-905c-7fc5cfeae1de"
     },
     "extra": {
-      "router": {}
-    }
+      "router": {},
+      "eas": {
+        "projectId": "95932500-8d27-454b-905c-7fc5cfeae1de"
+      }
+    },
+    "owner": "cubisshop"
   }
 }
