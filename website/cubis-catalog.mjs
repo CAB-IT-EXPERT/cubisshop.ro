@@ -1,4 +1,4 @@
-import { commerce, data, escapeHtml, icon, initShell, money, previewUrl, productCard, safeUrl } from "./cubis-storefront.mjs?v=20261221-1";
+import { commerce, data, escapeHtml, icon, initShell, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261221-1";
 import { normalize, trigrams } from "./cubis-search-normalize.mjs";
 
 const state = {
@@ -58,14 +58,6 @@ function quickCategoryRows() {
   return state.filters.categories.filter(category => !category.parent_id);
 }
 
-const unavailableCategoryImages = new Set();
-
-function categoryImageUrl(category) {
-  const raw = String(category?.thumbnail_url || "").trim();
-  const image = raw ? safeUrl(raw) : "";
-  return image && !unavailableCategoryImages.has(image) ? image : "";
-}
-
 function categoryProductCount(category) {
   const rows = state.filters.categories || [];
   const ids = new Set([identity(category)]);
@@ -86,64 +78,6 @@ function categoryProductCount(category) {
     if (row.slug) values.add(String(row.slug));
   });
   return state.products.filter(product => values.has(String(product.category_id || "")) || values.has(String(product.categorySlug || ""))).length;
-}
-
-let updateCategoryCarousel = () => {};
-
-function renderCategoryTabs() {
-  const host = document.querySelector("[data-catalog-categories]");
-  const categories = quickCategoryRows();
-  host.innerHTML = categories.length ? categories.map(category => {
-    const productCount = categoryProductCount(category);
-    const active = state.categories.has(identity(category)) || state.categories.has(String(category.slug || ""));
-    const countLabel = `${productCount} ${productCount === 1 ? "produs" : "produse"}`;
-    return `<button type="button" data-category-tab="${escapeHtml(identity(category))}" class="${active ? "is-active" : ""}" aria-pressed="${active}" title="${escapeHtml(category.name)}">
-      <span class="cs-category-tabs__content"><span class="cs-category-tabs__text"><strong>${escapeHtml(category.name)}</strong></span></span>
-      <span class="cs-category-tabs__footer"><span class="cs-category-tabs__count" aria-label="${escapeHtml(countLabel)}">${productCount}</span></span>
-    </button>`;
-  }).join("") : `<div class="cs-empty-state">Categoriile nu sunt disponibile momentan.</div>`;
-  requestAnimationFrame(updateCategoryCarousel);
-}
-
-function bindCategoryCarousel() {
-  const carousel = document.querySelector("[data-category-carousel]");
-  const rail = carousel?.querySelector("[data-catalog-categories]");
-  const previous = carousel?.querySelector("[data-category-prev]");
-  const next = carousel?.querySelector("[data-category-next]");
-  if (!carousel || !rail || !previous || !next) return;
-
-  let updateTimer = 0;
-  const metrics = () => {
-    const firstCard = rail.querySelector(":scope > [data-category-tab]");
-    const gap = Number.parseFloat(getComputedStyle(rail).columnGap || getComputedStyle(rail).gap) || 0;
-    const step = firstCard ? firstCard.getBoundingClientRect().width + gap : rail.clientWidth * .8;
-    return { max: Math.max(0, rail.scrollWidth - rail.clientWidth), step };
-  };
-
-  updateCategoryCarousel = () => {
-    const { max } = metrics();
-    const hasOverflow = max > 2;
-    carousel.classList.toggle("has-overflow", hasOverflow);
-    previous.hidden = !hasOverflow;
-    next.hidden = !hasOverflow;
-    previous.disabled = rail.scrollLeft <= 2;
-    next.disabled = rail.scrollLeft >= max - 2;
-  };
-
-  const move = direction => {
-    const { step } = metrics();
-    const visibleCards = Math.max(1, Math.floor((rail.clientWidth + 1) / step));
-    rail.scrollBy({ left: direction * step * visibleCards, behavior: "smooth" });
-  };
-
-  previous.addEventListener("click", () => move(-1));
-  next.addEventListener("click", () => move(1));
-  rail.addEventListener("scroll", () => {
-    clearTimeout(updateTimer);
-    updateTimer = setTimeout(updateCategoryCarousel, 60);
-  }, { passive: true });
-  new ResizeObserver(updateCategoryCarousel).observe(rail);
-  updateCategoryCarousel();
 }
 
 function productsForCategories(selection) {
@@ -306,17 +240,12 @@ function paginationSequence(pageCount) {
   return output;
 }
 
-let lastCategory, lastCompatibility;
+let lastCategory;
 function renderCatalog({ scroll = false } = {}) {
   const category = [...state.categories][0] || "";
   if (category !== lastCategory) {
     lastCategory = category;
     renderFilterGroups();
-  }
-  const compatibility = JSON.stringify([category, [...state.brands], [...state.manufacturers]]);
-  if (compatibility !== lastCompatibility) {
-    lastCompatibility = compatibility;
-    syncCompatibility();
   }
   const rows = filteredRows();
   const pageCount = Math.max(1, Math.ceil(rows.length / state.pageSize));
@@ -338,7 +267,6 @@ function renderCatalog({ scroll = false } = {}) {
   const pager = document.querySelector("[data-catalog-pagination]");
   pager.innerHTML = `<button class="is-nav is-prev" type="button" data-page="${state.page - 1}" ${state.page <= 1 ? "disabled" : ""} aria-label="Pagina anterioară">${icon("chevron")}</button>${paginationSequence(pageCount).map(page => page === "…" ? `<span class="cs-pagination__ellipsis">…</span>` : `<button type="button" data-page="${page}" class="${page === state.page ? "is-active" : ""}" ${page === state.page ? 'aria-current="page"' : ""} aria-label="Pagina ${page}">${page}</button>`).join("")}<button class="is-nav is-next" type="button" data-page="${state.page + 1}" ${state.page >= pageCount ? "disabled" : ""} aria-label="Pagina următoare">${icon("chevron")}</button>`;
   renderChips();
-  renderCategoryTabs();
   const loadMore = document.querySelector("[data-mobile-load-more]");
   if (loadMore) loadMore.hidden = start + visible.length >= rows.length;
   commerce.sync();
@@ -465,13 +393,6 @@ function bindFilters() {
     }
     const page = event.target.closest("[data-page]");
     if (page && !page.disabled) { state.page = Number(page.dataset.page); renderCatalog({ scroll: true }); return; }
-    const tab = event.target.closest("[data-category-tab]");
-    if (tab) {
-      state.categories.clear();
-      if (tab.dataset.categoryTab) state.categories.add(tab.dataset.categoryTab);
-      panel.querySelectorAll('input[name="category"]').forEach(input => { input.checked = state.categories.has(input.value); });
-      state.page = 1; renderCatalog({ scroll: true });
-    }
   });
   document.querySelectorAll("[data-catalog-sort]").forEach(select => select.addEventListener("change", event => {
     state.sort = event.target.value;
@@ -538,58 +459,6 @@ function bindFilterDrawer() {
   document.addEventListener("keydown", event => { if (event.key === "Escape") close(); });
 }
 
-function optionMarkup(rows, placeholder) {
-  return `<option value="">${placeholder}</option>${rows.map(row => `<option value="${escapeHtml(identity(row))}">${escapeHtml(row.name)}</option>`).join("")}`;
-}
-
-let syncCompatibility = () => {};
-function bindCompatibility() {
-  const form = document.querySelector("[data-catalog-compatibility]");
-  const category = form.elements.category;
-  const brand = form.elements.brand;
-  const manufacturer = form.elements.manufacturer;
-  const mobileToggle = form.querySelector("[data-compatibility-mobile-toggle]");
-  category.innerHTML = optionMarkup(state.filters.categories, "Selectează categoria");
-  const update = () => {
-    const categoryProducts = productsForCategories(new Set(category.value ? [category.value] : []));
-    const brandRows = [...new Map(categoryProducts.flatMap(product => product.brands || []).map(row => [identity(row), row])).values()].filter(row => identity(row));
-    const previous = brand.value;
-    brand.innerHTML = optionMarkup(brandRows, brandRows.length ? "Selectează compatibilitatea" : "Fără compatibilități");
-    brand.disabled = !brandRows.length;
-    if (brandRows.some(row => identity(row) === previous)) brand.value = previous;
-    const manufacturerRows = state.filters.manufacturers.filter(row => categoryProducts.some(product =>
-      [product.manufacturer_id, product.manufacturer_slug].map(String).includes(identity(row))
-      && (!brand.value || (product.brands || []).some(item => identity(item) === brand.value))));
-    manufacturer.innerHTML = optionMarkup(manufacturerRows, manufacturerRows.length ? "Selectează producătorul" : "Nu există producători disponibili"); manufacturer.disabled = !manufacturerRows.length;
-  };
-  syncCompatibility = () => {
-    category.value = [...state.categories][0] || "";
-    brand.value = "";
-    update();
-    if (state.brands.size === 1) {
-      brand.value = [...state.brands][0];
-      update();
-    }
-    if (state.manufacturers.size === 1) manufacturer.value = [...state.manufacturers][0];
-  };
-  category.addEventListener("change", () => { brand.value = ""; update(); });
-  brand.addEventListener("change", update);
-  mobileToggle?.addEventListener("click", () => {
-    const open = form.classList.toggle("is-mobile-open");
-    mobileToggle.setAttribute("aria-expanded", String(open));
-  });
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    state.categories = new Set(category.value ? [category.value] : []);
-    state.brands = new Set(brand.value ? [brand.value] : []);
-    state.manufacturers = new Set(manufacturer.value ? [manufacturer.value] : []);
-    document.querySelectorAll("[data-filter-panel] input[type='checkbox']").forEach(input => { input.checked = filterSet(input.name)?.has(input.value) || false; });
-    form.classList.remove("is-mobile-open");
-    mobileToggle?.setAttribute("aria-expanded", "false");
-    state.page = 1; renderCatalog({ scroll: true });
-  });
-}
-
 function applyUrlState() {
   const params = new URLSearchParams(location.search);
   state.query = params.get("q") || "";
@@ -609,13 +478,9 @@ function applyUrlState() {
 }
 
 async function initialize() {
-  bindCategoryCarousel();
   document.querySelector("[data-assistance-icon]").innerHTML = icon("user");
   document.querySelector("[data-filter-icon]").innerHTML = icon("filter");
   document.querySelector("[data-brand-search-icon]").innerHTML = icon("search");
-  document.querySelector("[data-compatibility-icon]").innerHTML = icon("search");
-  document.querySelector("[data-compatibility-search-icon]").innerHTML = icon("search");
-  document.querySelector("[data-compatibility-mobile-icon]").innerHTML = icon("search");
   document.querySelectorAll("[data-reset-filter-icon]").forEach(node => { node.innerHTML = icon("rotate"); });
   document.querySelector("[data-filter-help-icon]").innerHTML = icon("headset");
   document.querySelectorAll("[data-filter-close-icon]").forEach(node => { node.innerHTML = icon("close"); });
@@ -640,12 +505,10 @@ async function initialize() {
     applyUrlState();
     bindFilters();
     bindFilterDrawer();
-    bindCompatibility();
     syncPriceTrack();
     panel.querySelectorAll("input[type='checkbox']").forEach(input => { input.checked = filterSet(input.name)?.has(input.value) || false; });
     renderCatalog();
   } catch (error) {
-    document.querySelector("[data-catalog-categories]").innerHTML = `<div class="cs-empty-state">Categoriile nu sunt disponibile momentan.</div>`;
     document.querySelector("[data-catalog-grid]").innerHTML = `<div class="cs-empty-state">${icon("info")}<strong>Catalogul nu a putut fi încărcat</strong><p>${escapeHtml(error.message)}</p><button type="button" onclick="location.reload()">Încearcă din nou</button></div>`;
   }
 }

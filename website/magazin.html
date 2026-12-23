@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261221-1">
-  <link rel="stylesheet" href="/cubis-catalog.css?v=20261221-1">
+  <link rel="stylesheet" href="/cubis-catalog.css?v=20261223-1">
   <title>Toate produsele | Cubis Shop</title>
 </head>
 <body class="cs-page cs-catalog-page">
@@ -29,11 +29,6 @@
             <p>Descoperă toate produsele și folosește filtrele pentru a găsi rapid ceea ce ți se potrivește.</p>
           </div>
           <a class="cs-assistance-card" href="/contact" aria-label="Ai nevoie de ajutor? Contactează-ne"><span class="cs-assistance-card__icon" data-assistance-icon></span><div><strong>Ai nevoie de ajutor?</strong><small>Te ajutăm să alegi produsul potrivit.</small></div><span class="cs-assistance-card__arrow" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></a>
-        </div>
-        <div class="cs-category-carousel" data-category-carousel>
-          <button class="cs-category-carousel__control is-prev" type="button" data-category-prev aria-label="Categoriile anterioare" hidden><span aria-hidden="true">‹</span></button>
-          <div class="cs-category-tabs" data-catalog-categories aria-label="Categorii principale"><div class="cs-loading-card">Se încarcă categoriile…</div></div>
-          <button class="cs-category-carousel__control is-next" type="button" data-category-next aria-label="Următoarele categorii" hidden><span aria-hidden="true">›</span></button>
         </div>
       </section>
 
@@ -56,15 +51,6 @@
         <button class="cs-filter-scrim" type="button" data-filter-scrim data-filter-close aria-label="Închide filtrele" hidden></button>
 
         <section class="cs-catalog-results" aria-labelledby="catalog-results-title">
-          <form class="cs-compatibility-panel is-catalog" data-catalog-compatibility>
-            <button class="cs-compatibility-mobile-summary" type="button" data-compatibility-mobile-toggle aria-expanded="false"><span data-compatibility-mobile-icon></span><span><strong>Găsește produsul potrivit</strong><small>Alege categoria, compatibilitatea și producătorul.</small></span><span aria-hidden="true">›</span></button>
-            <div class="cs-compatibility-panel__intro"><span class="cs-compatibility-icon" data-compatibility-icon aria-hidden="true"></span><div><h2>Găsește produsul potrivit</h2><p>Alege categoria, compatibilitatea și producătorul.</p></div></div>
-            <label><span><b>1</b>Alege categoria</span><select name="category"><option value="">Selectează categoria</option></select></label>
-            <label><span><b>2</b>Alege compatibilitatea</span><select name="brand" disabled><option value="">Selectează compatibilitatea</option></select></label>
-            <label><span><b>3</b>Alege producătorul</span><select name="manufacturer" disabled><option value="">Selectează producătorul</option></select></label>
-            <button type="submit" class="cs-button cs-button--primary"><span data-compatibility-search-icon></span>Caută produse</button>
-          </form>
-
           <div class="cs-catalog-toolbar">
             <div><p id="catalog-results-title">Se afișează <strong data-results-range>0 produse</strong></p><div class="cs-active-filters" data-active-filters></div></div>
             <label>Sortare:<select name="sort" data-catalog-sort><option value="recommended">Recomandate</option><option value="price_asc">Preț crescător</option><option value="price_desc">Preț descrescător</option><option value="name_asc">Nume A–Z</option><option value="rating_desc">Rating</option></select></label>
@@ -86,6 +72,6 @@
     </div>
   </main>
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-catalog.mjs?v=20261221-1"></script>
+  <script type="module" src="/cubis-catalog.mjs?v=20261223-1"></script>
 </body>
 </html>

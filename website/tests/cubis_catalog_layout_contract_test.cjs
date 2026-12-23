@@ -10,16 +10,20 @@ const script = read('cubis-catalog.mjs');
 const css = read('cubis-catalog.css');
 const storefront = read('cubis-storefront.mjs');
 
+for (const page of fs.readdirSync(website).filter(name => name.endsWith('.html'))) {
+  assert.doesNotMatch(read(page), /data-category-carousel|data-catalog-categories|data-catalog-compatibility|data-compatibility-mobile-toggle|Găsește produsul potrivit/, page);
+}
+assert.doesNotMatch(script, /data-category-tab|data-catalog-categories|data-catalog-compatibility|data-compatibility-|bindCategoryCarousel|bindCompatibility/);
+assert.match(html, /class="cs-catalog-results"[^>]*>\s*<div class="cs-catalog-toolbar">/, 'the toolbar should lead the result list');
+
 for (const marker of [
   'cubis-catalog.css',
   'cs-catalog-intro',
   '<h1 id="catalog-page-title">Magazin</h1>',
-  'data-category-carousel',
-  'data-category-prev',
-  'data-category-next',
   'cs-mobile-catalog-controls',
-  'data-compatibility-mobile-toggle',
-  '<span><b>1</b>Alege categoria</span>',
+  'data-filter-categories',
+  'data-filter-brands',
+  'data-filter-manufacturers',
   'data-mobile-load-more',
   'data-filter-group-toggle',
   'data-filter-chevron',
@@ -31,8 +35,6 @@ for (const marker of [
 for (const marker of [
   'quickCategoryRows',
   'categoryProductCount',
-  'bindCategoryCarousel',
-  'new ResizeObserver(updateCategoryCarousel)',
   'filterBrandOptions',
   'syncPriceTrack',
   'data-mobile-load-more',
@@ -45,15 +47,7 @@ for (const marker of [
 assert.match(css, /\.cs-catalog-page \.cs-product-grid--catalog \{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/, 'desktop catalog must use a wrapping rail that fills the final row');
 assert.match(css, /\.cs-product-grid--catalog \.cs-product-card \{[^}]*flex:\s*1 1 calc\(\(100% - 40px\) \/ 5\)/, 'desktop catalog must preserve five columns while allowing sparse final rows to expand');
 assert.match(css, /\.cs-catalog-page \.cs-catalog-hero \{[^}]*linear-gradient\(135deg,\s*#fff,\s*#f1f8ff\)/, 'catalog hero must use the compact light panel');
-assert.match(css, /\.cs-catalog-page \.cs-category-tabs \{[^}]*display:\s*flex[^}]*overflow-x:\s*auto[^}]*scroll-snap-type:\s*x mandatory/, 'categories must use a single horizontal carousel rail');
-assert.match(css, /@media \(max-width: 768px\)[\s\S]*\.cs-catalog-page \.cs-category-tabs > button \{[^}]*flex:\s*0 0 min\(54vw,\s*200px\)/, 'mobile category cards must stay compact in one swipeable band');
-assert.match(css, /\.cs-category-carousel__control\.is-prev\s*\{[^}]*left:/, 'desktop category carousel must expose a previous control');
-assert.match(css, /\.cs-category-carousel__control\.is-next\s*\{[^}]*right:/, 'desktop category carousel must expose a next control');
-assert.match(css, /\.cs-category-tabs__count \{[^}]*min-width:\s*30px[^}]*color:\s*#fff[^}]*linear-gradient\(135deg,\s*#087cf4,\s*#0668d8\)[^}]*font-size:\s*11px/, 'category counters must use readable white numbers on blue pills');
 assert.match(css, /@media \(max-width: 768px\)[\s\S]*\.cs-catalog-page \.cs-catalog-hero__eyebrow,[\s\S]*\.cs-catalog-page \.cs-assistance-card \{ display:\s*none;/, 'mobile catalog header must show only the Magazin title');
-assert.match(css, /\.cs-compatibility-mobile-summary \{[^}]*grid-column:\s*1 \/ -1 !important/, 'mobile compatibility summary must span the complete card width');
-assert.match(css, /\.is-mobile-open > button\[type="submit"\][^}]*grid-column:\s*1 \/ -1 !important/, 'expanded mobile compatibility action must span the complete card width');
-assert.doesNotMatch(css, /cs-category-tabs[^{}]*nth-child[^{}]*\{[^}]*display:\s*none/, 'main categories must not be hidden on mobile');
 assert.match(css, /@media \(max-width: 768px\)[\s\S]*cs-product-grid--catalog \.cs-product-card \{[^}]*flex-basis:\s*calc\(\(100% - 9px\) \/ 2\)/, 'mobile catalog must keep two flexible product columns');
 assert.match(css, /cs-catalog-card-enter/, 'catalog cards must animate smoothly into the product grid');
 assert.match(css, /@media \(min-width: 769px\) and \(hover: hover\)[\s\S]*\.cs-add-button--media \{[^}]*opacity:\s*0[^}]*translateY\(14px\)[\s\S]*\.cs-product-card:hover \.cs-add-button--media/, 'desktop add-to-cart actions must reveal over the image on card hover');
@@ -123,22 +117,15 @@ const categoryState = {
   ],
 };
 const categoryBehavior = vm.runInNewContext(
-  script.slice(script.indexOf('function identity('), script.indexOf('function renderCategoryTabs('))
-    + '\n({ quickCategoryRows, categoryProductCount, categoryImageUrl, unavailableCategoryImages })',
-  { state: categoryState, safeUrl: value => new URL(value, 'https://cubisshop.ro/').href },
+  script.slice(script.indexOf('function identity('), script.indexOf('function productsForCategories('))
+    + '\n({ quickCategoryRows, categoryProductCount })',
+  { state: categoryState },
 );
 assert.equal(categoryBehavior.quickCategoryRows().length, 9, 'all API root categories must be shown without a fixed limit');
 assert.equal(categoryBehavior.categoryProductCount(categories[0]), 4, 'parent total must include direct products and all descendants without double-counting ID/slug matches');
 assert.equal(categoryBehavior.categoryProductCount(categories[1]), 2, 'subcategory total must include deeper descendants');
 assert.equal(categoryBehavior.categoryProductCount(categories[2]), 1, 'slug-only products must count');
 assert.equal(categoryBehavior.categoryProductCount(categories[4]), 0, 'empty categories must remain at zero');
-for (const thumbnail_url of [null, undefined, '', '  ']) {
-  assert.equal(categoryBehavior.categoryImageUrl({ thumbnail_url }), '', 'missing images must not become an origin URL');
-}
-const photo = 'https://cubisshop.ro/category.png';
-assert.equal(categoryBehavior.categoryImageUrl({ thumbnail_url: photo }), photo);
-categoryBehavior.unavailableCategoryImages.add(photo);
-assert.equal(categoryBehavior.categoryImageUrl({ thumbnail_url: photo }), '', 'failed images must not return on the next render');
 assert.match(script, /filterOption\("category", identity\(row\), row\.name, categoryProductCount\(row\)/, 'sidebar counts must use hierarchical totals');
 assert.match(script, /grid\.dataset\.visibleCount = String\(Math\.min\(visible\.length, 5\)\)/, 'catalog must expose the visible product count for adaptive sparse-result layouts');
 assert.match(css, /data-visible-count="1"[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'a single desktop result must use the available catalog width');
@@ -193,4 +180,4 @@ renderScope();
 assert.equal(node('catalog-page-title').textContent, 'Magazin');
 assert.equal(node('[data-count-out-stock]').textContent, '1');
 
-console.log('cubis-catalog: OK · responsive layout, category carousel, hierarchical totals and optional photos');
+console.log('cubis-catalog: OK · responsive layout, compact results and hierarchical filters');
