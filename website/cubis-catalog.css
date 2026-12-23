@@ -223,7 +223,6 @@
 }
 
 @media (min-width: 901px) {
-  .cs-catalog-page .cs-catalog-main > .cs-container { width: calc(100% - 40px); max-width: none; }
   .cs-catalog-page .cs-filter-panel { top: 220px; max-height: calc(100vh - 232px); }
 }
 

@@ -1,4 +1,4 @@
-import { commerce, data, escapeHtml, icon, initShell, money, productRoute } from "./cubis-storefront.mjs?v=20261221-1";
+import { cartProductId, cartSelection, commerce, data, escapeHtml, icon, initShell, money, productRoute } from "./cubis-storefront.mjs?v=20261223-3";
 
 const state = { products: [], toastTimer: 0 };
 const elements = {
@@ -39,7 +39,10 @@ function cartRows() {
   state.products.forEach(product => {
     [product.id, product.slug, product.apiId, product.sku].filter(Boolean).forEach(key => byId.set(String(key), product));
   });
-  return commerce.cart().map(row => ({ ...row, product: byId.get(row.id) || commerce.products[row.id] || null }));
+  return commerce.cart().map(row => {
+    const id = cartProductId(row.id);
+    return { ...row, product: cartSelection(byId.get(id) || commerce.products[id], row.id) };
+  });
 }
 
 function cartItem({ id, quantity, product }) {

@@ -15,6 +15,7 @@
   src: url(/assets/fonts/manrope-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+.cs-hero { container-type:inline-size; border-radius:22px; }
 .cs-hero__actions .cs-button .cs-action-icon { display:inline-flex; align-items:center; justify-content:center; flex:none; margin-left:3px; width:1.2em; height:1.2em; font-size:inherit; }
 .cs-action-icon svg { width:100%; height:100%; }
 .cs-hero__actions .cs-button .cs-icon-start { margin-left:0; margin-right:3px; }
@@ -24,7 +25,7 @@
 /* Each slide fills the grid behind the single shared benefits strip and controls. */
 .cs-hero.has-carousel .cs-hero__grid {
   position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr);
-  grid-template-rows:1fr auto auto; width:100%; min-height:clamp(540px,min(40.6vw,calc(100svh - 208px)),800px);
+  grid-template-rows:1fr auto auto; width:100%; min-height:clamp(540px,min(40.6cqw,calc(100svh - 208px)),800px);
   align-items:stretch; padding:0; gap:0;
 }
 .cs-scenes { grid-area:1/1/4/2; display:grid; grid-template-columns:minmax(0,1fr); overflow:hidden; isolation:isolate; }
@@ -37,23 +38,23 @@
 .has-carousel .cs-hero__visual img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:65% 38%; }
 .cs-slide:not(.cs-slide--original) .cs-hero__visual::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgba(6,23,54,.96),rgba(7,29,60,.68) 37%,rgba(0,20,45,.03) 78%); }
 .cs-slide--original { background:#eaf7ff url("/assets/cubis-home-hero-background.png") center/cover no-repeat; color:#06245b; }
-.cs-slide--original .cs-hero__copy { width:max(44%,560px); max-width:100%; padding:28px 0 16px max(40px,4vw); }
+.cs-slide--original .cs-hero__copy { width:max(44%,560px); max-width:100%; padding:28px 0 16px max(40px,4cqw); }
 .cs-slide--original .cs-hero__visual img { object-position:right center; object-fit:contain; mask-image:linear-gradient(90deg,transparent 40%,#000 60%,#000 90%,transparent); }
 .cs-slide--original :is(h1,.cs-hero__measure-title) {
-  font-size:clamp(42px,3.35vw,68px); font-weight:800; max-width:760px; margin:0; line-height:1.02; letter-spacing:-.055em;
+  font-size:clamp(42px,3.35cqw,68px); font-weight:800; max-width:760px; margin:0; line-height:1.02; letter-spacing:-.055em;
 }
 .cs-hero .cs-hero__copy .cs-banner-text { color:inherit; }
 .cs-hero .cs-hero__copy :is(h1,.cs-hero__measure-title,.cs-hero__lead) { overflow-wrap:anywhere; }
-.cs-slide:not(.cs-slide--original) .cs-hero__copy { grid-area:1/1; width:min(63%,940px); margin:0; padding:clamp(45px,5vw,110px) 0 25px max(5vw,42px); overflow-wrap:anywhere; text-align:left; }
-.cs-slide:not(.cs-slide--original) :is(h1,.cs-hero__measure-title) { font-weight:800; margin:0; max-width:860px; color:white; font-size:clamp(40px,4.35vw,78px); line-height:1.04; letter-spacing:-.05em; text-wrap:balance; }
-.cs-slide:not(.cs-slide--original) .cs-hero__lead { color:#f6faff; font-size:clamp(16px,1.35vw,22px); line-height:1.48; margin:15px 0 0; max-width:650px; white-space:pre-line; }
+.cs-slide:not(.cs-slide--original) .cs-hero__copy { grid-area:1/1; width:min(63%,940px); margin:0; padding:clamp(45px,5cqw,110px) 0 25px max(5cqw,42px); overflow-wrap:anywhere; text-align:left; }
+.cs-slide:not(.cs-slide--original) :is(h1,.cs-hero__measure-title) { font-weight:800; margin:0; max-width:860px; color:white; font-size:clamp(40px,4.35cqw,78px); line-height:1.04; letter-spacing:-.05em; text-wrap:balance; }
+.cs-slide:not(.cs-slide--original) .cs-hero__lead { color:#f6faff; font-size:clamp(16px,1.35cqw,22px); line-height:1.48; margin:15px 0 0; max-width:650px; white-space:pre-line; }
 .cs-hero .cs-hero__actions { display:flex; flex-wrap:wrap; gap:12px; }
-.cs-hero .cs-hero__actions a { white-space:normal; overflow-wrap:anywhere; }
+.cs-hero .cs-hero__actions a { max-width:100%; text-align:center; white-space:normal; overflow-wrap:anywhere; }
 .cs-hero .cs-hero__actions a + a { background:#f9fcff; color:#0a3775; box-shadow:none; }
 .cs-slide:not(.cs-slide--original) .cs-hero__actions { display:flex; justify-content:flex-start; margin:24px 0 0; }
 .cs-slide:not(.cs-slide--original) .cs-hero__actions a { width:auto; min-width:0; min-height:48px; border-radius:12px; padding:12px 23px; }
-.cs-hero.has-carousel .cs-hero__benefits { grid-area:3/1; position:relative; inset:auto; align-self:end; margin:0 max(40px,4vw) clamp(22px,2.4vw,38px); color:#06245b; }
-.cs-slides { grid-area:2/1; position:relative; display:flex; justify-content:flex-end; align-items:center; padding:4px max(40px,4vw) 14px; }
+.cs-hero.has-carousel .cs-hero__benefits { grid-area:3/1; position:relative; inset:auto; align-self:end; margin:0 max(40px,4cqw) clamp(22px,2.4cqw,38px); color:#06245b; }
+.cs-slides { grid-area:2/1; position:relative; display:flex; justify-content:flex-end; align-items:center; padding:4px max(40px,4cqw) 14px; }
 .cs-slides.on-light .cs-slides__dots button::after { background:#45698e7a; }
 .cs-slides.on-light .cs-slides__dots [aria-current=true]::after { background:#0867ee; }
 .cs-slides.on-light .cs-slides__nav button { background:#ffffffec; color:#0867ee; border-color:#cfe3f8; }
@@ -70,7 +71,7 @@
 .cs-slides__status { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%); }
 @media(max-width:900px) {
   .cs-hero.has-carousel .cs-hero__grid { min-height:520px; }
-  .cs-hero:not(.has-carousel) .cs-hero__actions a { flex:1 1 138px; }
+  .cs-hero:not(.has-carousel) .cs-hero__actions a { flex:auto; }
   .cs-hero.has-carousel .cs-hero__visual { width:100%; margin:0; mask-image:none; }
   .cs-slide:not(.cs-slide--original) .cs-hero__visual img { object-position:69% 45%; }
   .cs-slide:not(.cs-slide--original) .cs-hero__visual::after { background:linear-gradient(0deg,#071d3c 8%,#081d3af0 30%,#061a37a8 65%,#071d3c13 100%); }
@@ -86,6 +87,7 @@
   .cs-hero.has-carousel .cs-hero__benefits { margin:0 24px 24px; }
 }
 @media(max-width:768px) {
+  .cs-hero { border-radius:17px 17px 0 0; }
   .cs-hero:not(.has-carousel) .cs-hero__grid {
     min-height:0;
     grid-template-rows:auto auto auto;
@@ -112,10 +114,13 @@
   :is(.cs-hero:not(.has-carousel),.cs-slide--original) .cs-hero__copy { max-width:540px; width:100%; justify-self:center; padding:0; }
   :is(.cs-hero:not(.has-carousel),.cs-slide--original) :is(h1,.cs-hero__measure-title) { font-size:clamp(22px,7vw,36px); letter-spacing:-.05em; line-height:1.1; }
   :is(.cs-hero:not(.has-carousel),.cs-slide--original) .cs-hero__lead { font-size:clamp(13px,3.55vw,16px); margin:11px 0 15px; line-height:1.5; }
-  :is(.cs-hero:not(.has-carousel),.cs-slide--original) .cs-hero__actions { gap:8px; }
-  :is(.cs-hero:not(.has-carousel),.cs-slide--original) .cs-button { min-height:46px; padding:10px 12px; font-size:15px; }
+  /* Above the image, keep one full-width action per row for both single banners and slides. */
+  :is(.cs-hero:not(.has-carousel),.cs-slide--original) .cs-hero__actions {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:8px;
+  }
+  :is(.cs-hero:not(.has-carousel),.cs-slide--original) .cs-button { width:100%; min-width:0; min-height:46px; padding:10px 12px; font-size:15px; }
   :is(.cs-hero:not(.has-carousel),.cs-slide--original) .cs-hero__visual {
-    width:min(100vw,560px); aspect-ratio:941/800; justify-self:center; min-height:0; margin:0;
+    width:min(100cqw,560px); aspect-ratio:941/800; justify-self:center; min-height:0; margin:0;
     mask-image:linear-gradient(180deg,transparent,#000 13%,#000 84%,transparent);
   }
   .cs-hero .cs-hero__benefits {

@@ -1,5 +1,5 @@
 import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261013-checkout";
-import { commerce, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261221-1";
+import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261223-3";
 
 migrateHistoricalStorage();
 
@@ -68,6 +68,7 @@ function cartQuantity() {
 function orderItems() {
   return state.rows.filter(row => row.product?.apiId).map(row => ({
     product_id: row.product.apiId,
+    variant_id: row.product.variantId || null,
     quantity: row.quantity,
   }));
 }
@@ -396,7 +397,7 @@ async function boot() {
   }
   try {
     const [rawProducts, config] = await Promise.all([
-      checkoutApi.products(state.cart.map(row => row.id)),
+      checkoutApi.products([...new Set(state.cart.map(row => cartProductId(row.id)))]),
       catalogApi.config(),
       loadCustomer(),
       shellPromise,
@@ -406,7 +407,7 @@ async function boot() {
     commerce.registerProducts(products);
     const byId = new Map();
     products.forEach(product => [product.id, product.slug, product.apiId, product.sku].filter(Boolean).forEach(key => byId.set(String(key), product)));
-    state.rows = state.cart.map(row => ({ ...row, product: byId.get(row.id) || null }));
+    state.rows = state.cart.map(row => ({ ...row, product: cartSelection(byId.get(cartProductId(row.id)), row.id) }));
     renderProducts();
     renderShippingMethods();
     renderPaymentMethods();

@@ -1,4 +1,4 @@
-import { applyBranding } from "./cubis-branding.mjs?v=20261223-1";
+import { applyBranding } from "./cubis-branding.mjs?v=20261223-3";
 const STORAGE_KEY = "cubis-shop-cookie-consent-v1";
 const CONSENT_VERSION = 1;
 

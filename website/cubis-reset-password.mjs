@@ -1,5 +1,5 @@
 import { customerApi } from "./cubis-commerce-api.mjs";
-import { icon, initShell } from "./cubis-storefront.mjs?v=20261221-1";
+import { icon, initShell } from "./cubis-storefront.mjs?v=20261223-3";
 
 const params = new URLSearchParams(location.search);
 const email = String(params.get("email") || "").trim().toLowerCase();

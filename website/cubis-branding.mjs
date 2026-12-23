@@ -16,12 +16,33 @@ function updateImage(image) {
     image.src = defaults[role];
   };
   image.src = source;
-  image.style.objectFit = "contain";
-  image.style.clipPath = "none";
+  image.style.objectFit = current[role] ? "contain" : "";
+  image.style.clipPath = current[role] ? "none" : "";
+}
+
+// Keep the icon and wordmark available until the full logo has actually loaded.
+function updateBrandLink(link) {
+  const previous = link.querySelector(".cs-brand__logo");
+  if (previous && previous.src === current.logo) return;
+  previous?.remove();
+  if (!current.logo) return;
+
+  const logo = new Image();
+  logo.className = "cs-brand__logo";
+  logo.alt = "";
+  logo.hidden = true;
+  logo.onload = () => {
+    logo.classList.toggle("is-wide", logo.naturalWidth >= 4 * logo.naturalHeight);
+    logo.hidden = false;
+  };
+  logo.onerror = () => logo.remove();
+  link.prepend(logo);
+  logo.src = current.logo;
 }
 
 export function applyBranding(root = document) {
   root.querySelectorAll('img[data-cubis-brand],img[src="/assets/cubis-shop-icon.png"],img[src="/assets/cubis-shop-logo.png"],img[src="https://cubisshop.ro/assets/cubis-shop-logo.png"]').forEach(updateImage);
+  root.querySelectorAll(".cs-brand, .cs-mobile-drawer__brand").forEach(updateBrandLink);
 }
 
 async function refresh() {

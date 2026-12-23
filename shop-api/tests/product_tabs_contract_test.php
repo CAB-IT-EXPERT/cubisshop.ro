@@ -10,6 +10,32 @@ $assert = static function (bool $condition, string $message): void {
 
 $root = dirname(__DIR__, 2);
 $html = (string)file_get_contents($root . '/website/produs.html');
+if (str_contains($html, '/cubis-product.mjs')) {
+    $module = (string)file_get_contents($root . '/website/cubis-product.mjs');
+    $storefront = (string)file_get_contents($root . '/website/cubis-storefront.css');
+    foreach (['cubis-product.mjs', 'cubis-storefront.css'] as $asset) {
+        $assert((bool)preg_match('~/' . preg_quote($asset, '~') . '\?v=[^"]+~', $html), "Lipsește versiunea pentru {$asset}");
+    }
+    preg_match_all('/<button\b[^>]*role="tab"[^>]*data-product-tab="([^"]+)"/', $html, $tabs);
+    preg_match_all('/<section\b[^>]*role="tabpanel"[^>]*data-product-panel="([^"]+)"/', $html, $panels);
+    $assert($tabs[1] === ['description', 'specifications', 'compatibility', 'reviews', 'delivery'], 'Lista secțiunilor este incompletă.');
+    $assert($tabs[1] === $panels[1], 'Fiecare buton trebuie să aibă propriul panou în aceeași ordine.');
+    foreach ($tabs[1] as $tab) {
+        $assert(str_contains($module, '[data-product-panel="' . $tab . '"]'), "Nu se încarcă datele pentru {$tab}.");
+    }
+    foreach (['tab.dataset.productTab', 'aria-controls', 'aria-labelledby', 'aria-selected', 'ArrowRight', 'ArrowLeft',
+              'reduced.matches', 'previous.animate(', 'next.animate(', 'stack.animate('] as $feature) {
+        $assert(str_contains($module, $feature), "Lipsește comportamentul taburilor pentru {$feature}");
+    }
+    foreach (['.cs-product-tabs button[aria-selected="true"]', '.cs-product-tabs-more', '.cs-product-tabs-back',
+              '.cs-rich-text figure', '.cs-rich-text img', 'height: auto', 'max-width: 100%'] as $rule) {
+        $assert(str_contains($storefront, $rule), "Lipsește stilul pentru {$rule}");
+    }
+    echo "product_tabs_contract_test: OK (Cubis)\n";
+    return;
+}
+
+// Older deployments use the separate product, live-data and FAQ assets.
 $js = (string)file_get_contents($root . '/website/produs.js');
 $liveJs = (string)file_get_contents($root . '/website/shop-live.js');
 $css = (string)file_get_contents($root . '/website/produs.css');

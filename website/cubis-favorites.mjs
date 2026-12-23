@@ -1,4 +1,4 @@
-import { commerce, data, escapeHtml, icon, initShell, money, productRoute } from "./cubis-storefront.mjs?v=20261221-1";
+import { commerce, data, escapeHtml, icon, initShell, money, productRoute } from "./cubis-storefront.mjs?v=20261223-3";
 
 const state = {
   products: [],
@@ -33,7 +33,7 @@ function favoriteCard(product) {
       <div class="cs-favorite-card__title-row"><label class="cs-favorite-card__select"><input type="checkbox" data-favorite-select="${escapeHtml(product.id)}" ${selected ? "checked" : ""} aria-label="Selectează ${escapeHtml(product.name)}"><span aria-hidden="true"></span></label><a class="cs-favorite-card__title" href="${route}">${escapeHtml(product.name)}</a></div>
       ${ratingMarkup(product)}
       <div class="cs-favorite-card__price"><strong>${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}</div>
-      <div class="cs-favorite-card__actions"><a class="cs-favorite-card__details" href="${route}"><span>Vezi detalii</span>${icon("arrow")}</a><button class="cs-add-button" type="button" data-product-add="${escapeHtml(product.id)}" ${product.inStock ? "" : "disabled"}><span data-add-icon="cart">${icon("cart")}</span><span data-add-label>${product.inStock ? "Adaugă în coș" : "Indisponibil"}</span></button></div>
+      <div class="cs-favorite-card__actions"><a class="cs-favorite-card__details" href="${route}"><span>Vezi detalii</span>${icon("arrow")}</a>${product.variants?.length ? `<a class="cs-add-button" href="${route}">Alege opțiunea ${icon("arrow")}</a>` : `<button class="cs-add-button" type="button" data-product-add="${escapeHtml(product.id)}" ${product.inStock ? "" : "disabled"}><span data-add-icon="cart">${icon("cart")}</span><span data-add-label>${product.inStock ? "Adaugă în coș" : "Indisponibil"}</span></button>`}</div>
     </div>
   </article>`;
 }
@@ -117,7 +117,7 @@ function renderFavorites() {
 
 function addProductsToCart(products) {
   const inCart = new Set(commerce.cart().map(row => row.id));
-  const available = products.filter(product => product?.inStock);
+  const available = products.filter(product => product?.inStock && !product.variants?.length);
   let added = 0;
   available.forEach(product => {
     if (inCart.has(product.id)) return;
@@ -125,7 +125,8 @@ function addProductsToCart(products) {
     inCart.add(product.id);
     added += 1;
   });
-  if (added) showToast(`${added} ${added === 1 ? "produs a fost adăugat" : "produse au fost adăugate"} în coș.`);
+  if (products.some(product => product.variants?.length)) showToast(`${added ? "Am adăugat produsele simple. " : ""}Alege opțiunile din pagina fiecărui produs.`);
+  else if (added) showToast(`${added} ${added === 1 ? "produs a fost adăugat" : "produse au fost adăugate"} în coș.`);
   else showToast(available.length ? "Produsele selectate sunt deja în coș." : "Produsele selectate nu sunt disponibile momentan.");
 }
 

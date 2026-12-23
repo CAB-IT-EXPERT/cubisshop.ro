@@ -1,8 +1,8 @@
 import { normalize } from "./cubis-search-normalize.mjs";
 import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
-import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-1";
-import { applyBranding } from "./cubis-branding.mjs?v=20261223-1";
+import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-3";
+import { applyBranding } from "./cubis-branding.mjs?v=20261223-3";
 
 export const API_URL = "/shop-api/api-v2.php";
 const previewParams = new URLSearchParams(location.search);
@@ -56,7 +56,7 @@ const PRODUCT_FIELDS = Object.freeze([
   "price_before_promotion", "promotion_discount_percent", "active_promotion",
   "meta_title", "meta_description", "legal_warranty_months",
   "commercial_warranty_months", "discovery_enrichment_enabled", "is_boomag_source",
-  "is_accessory_category", "review_count", "review_average", "view_count", "created_at",
+  "is_accessory_category", "review_count", "review_average", "view_count", "created_at", "variants",
 ]);
 
 let demoFixturePromise = null;
@@ -165,6 +165,9 @@ export function icon(name, className = "") {
     minus: '<path d="M5 12h14"></path>',
     check: '<path d="m5 12 4 4L19 6"></path>',
     filter: '<path d="M4 5h16M7 12h10M10 19h4"></path>',
+    specs: '<path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"></path>',
+    puzzle: '<path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 1 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 0 0-6z"></path>',
+    factory: '<path d="M3 21V4h4l1 10 6-4v4l7-4v11zM7 17h1m4 0h1m4 0h1"></path>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path><path d="m9 12 2 2 4-4"></path>',
     package: '<path d="m21 8-9 5-9-5 9-5 9 5Z"></path><path d="m3 8 9 5 9-5v9l-9 5-9-5V8Z"></path>',
@@ -242,7 +245,11 @@ export function normalizeProduct(raw) {
     .filter(image => image.url && !(diagnosticProduct && /\b(fictiv|test|diagnostic)\b/i.test(String(image.alt_text || ""))));
   const stockMode = String(product.stock_mode || "tracked");
   const stockQuantity = Number(product.stock_quantity || 0);
-  const inStock = stockMode === "unlimited" || stockQuantity > 0 || product.stock_available === true;
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const baseInStock = stockMode === "unlimited" || stockQuantity > 0 || product.stock_available === true;
+  const inStock = variants.length
+    ? variants.some(option => option.sku ? Number(option.stock_quantity) > 0 : baseInStock)
+    : baseInStock;
   const id = String(product.slug || product.id || "");
   return {
     ...product,
@@ -260,7 +267,7 @@ export function normalizeProduct(raw) {
     currency: String(product.currency || "RON"),
     price: effectivePrice,
     oldPrice,
-    inStock,
+    variants, baseInStock, inStock,
     stockMode,
     stockQuantity,
     rating: product.review_average === null || product.review_average === undefined ? null : Number(product.review_average),
@@ -272,6 +279,40 @@ export function normalizeProduct(raw) {
     featured: Boolean(product.is_featured),
     diagnostic: diagnosticProduct,
   };
+}
+
+// Cart keys distinguish choices even if they share the very same SmartBill code.
+export function cartProductId(key) { return key.split("::")[0]; }
+
+export function selectVariant(product, option) {
+  const hasPrice = option.price != null;
+  const price = hasPrice ? Number(option.promotion_price ?? option.price) : product.price;
+  const oldPrice = hasPrice ? Number(option.price) > price ? Number(option.price) : null : product.oldPrice;
+  const byId = new Map(product.images.map(image => [image.id, image]));
+  const gallery = (option.image_ids || []).map(id => byId.get(id)).filter(Boolean);
+  const imageUrl = gallery[0]?.url || (option.image_url && safeUrl(option.image_url)) || product.imageUrl;
+  return {
+    ...product, price, oldPrice, imageUrl,
+    promotion_discount_percent: hasPrice ? 0 : product.promotion_discount_percent,
+    active_promotion: hasPrice ? null : product.active_promotion,
+    variantId: option.id, cartId: `${product.id}::${option.id}`,
+    variantLabel: `${option.attribute}: ${option.value}`,
+    images: gallery.length ? gallery : product.images,
+    sku: option.sku || product.sku,
+    stockMode: option.sku ? "tracked" : product.stockMode,
+    stockQuantity: option.sku ? Number(option.stock_quantity) : product.stockQuantity,
+    inStock: option.sku ? Number(option.stock_quantity) > 0 : product.baseInStock,
+  };
+}
+
+export function cartSelection(product, key) {
+  if (!product) return null;
+  const variantId = key.split("::")[1];
+  if (!variantId && !product.variants?.length) return product;
+  const option = product.variants?.find(row => row.id === variantId);
+  if (!option) return null;
+  const selected = selectVariant(product, option);
+  return { ...selected, name: `${product.name} · ${selected.variantLabel}` };
 }
 
 class StorefrontData {
@@ -486,7 +527,8 @@ class CommerceStore extends EventTarget {
 export const commerce = new CommerceStore();
 
 export function productRoute(product) {
-  return previewUrl(`/magazin/produs/${encodeURIComponent(product?.slug || product?.id || "")}/`);
+  const query = product?.variantId ? `?optiune=${encodeURIComponent(product.variantId)}` : "";
+  return previewUrl(`/magazin/produs/${encodeURIComponent(product?.slug || product?.id || "")}/${query}`);
 }
 
 export function productBadge(product) {
@@ -503,6 +545,12 @@ export function productBadge(product) {
 
 export function productCard(product, { compact = false, showDescription = false } = {}) {
   const route = productRoute(product);
+  if (product.variants?.length) {
+    const choices = product.variants.map(option => selectVariant(product, option));
+    const cheapest = choices.reduce((min, row) => row.price < min.price ? row : min);
+    product = { ...product, price: cheapest.price, oldPrice: cheapest.oldPrice, active_promotion: cheapest.active_promotion,
+      promotion_discount_percent: cheapest.promotion_discount_percent, fromPrice: choices.some(row => row.price !== cheapest.price) };
+  }
   const badge = productBadge(product);
   const badgeClass = badge === "Popular" ? " is-popular" : badge.startsWith("-") ? " is-discount" : "";
   const categoryLabel = product.categoryName || product.brandNames.join(", ") || product.manufacturerName || "Catalog Cubis Shop";
@@ -517,7 +565,9 @@ export function productCard(product, { compact = false, showDescription = false 
   const rating = product.rating !== null && Number.isFinite(product.rating)
     ? `<div class="cs-product-card__rating" aria-label="Rating ${product.rating.toFixed(1)} din 5">${icon("star")}<strong>${product.rating.toFixed(1)}</strong><span>(${product.reviewCount})</span></div>`
     : "";
-  const addButton = placement => `<button class="cs-add-button${placement ? ` cs-add-button--${placement}` : ""}" type="button" data-product-add="${escapeHtml(product.id)}" ${product.inStock ? "" : "disabled"}><span class="cs-add-button__icon" data-add-icon="cart">${icon("cart")}</span><span data-add-label>${product.inStock ? "Adaugă în coș" : "Indisponibil"}</span></button>`;
+  const addButton = placement => product.variants?.length
+    ? `<a class="cs-add-button${placement ? ` cs-add-button--${placement}` : ""}" href="${route}"><span>Alege opțiunea</span>${icon("arrow")}</a>`
+    : `<button class="cs-add-button${placement ? ` cs-add-button--${placement}` : ""}" type="button" data-product-add="${escapeHtml(product.id)}" ${product.inStock ? "" : "disabled"}><span class="cs-add-button__icon" data-add-icon="cart">${icon("cart")}</span><span data-add-label>${product.inStock ? "Adaugă în coș" : "Indisponibil"}</span></button>`;
   return `<article class="cs-product-card${compact ? " is-compact" : ""}${product.oldPrice ? " is-discounted" : ""}" data-product-card="${escapeHtml(product.id)}">
     <div class="cs-product-card__media">
       ${PREVIEW_DEMO ? `<span class="cs-demo-chip">DEMO</span>` : badge ? `<span class="cs-product-badge${badgeClass}">${escapeHtml(badge)}</span>` : ""}
@@ -534,7 +584,7 @@ export function productCard(product, { compact = false, showDescription = false 
       ${showDescription && shortDescription ? `<p class="cs-product-card__description">${escapeHtml(shortDescription)}</p>` : ""}
       ${showDescription ? "" : `<p class="cs-product-card__compatibility">${escapeHtml(categoryLabel)}</p>`}
       ${rating}
-      <div class="cs-product-card__price"><strong>${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}</div>
+      <div class="cs-product-card__price"><strong>${product.fromPrice ? "De la " : ""}${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}</div>
       ${addButton(showDescription ? "body" : "")}
     </div>
   </article>`;

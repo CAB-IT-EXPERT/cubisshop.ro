@@ -1,4 +1,4 @@
-import { icon, initShell } from "./cubis-storefront.mjs?v=20261221-1";
+import { icon, initShell } from "./cubis-storefront.mjs?v=20261223-3";
 
 let WHATSAPP_NUMBER = "40726285155";
 const form = document.querySelector("[data-contact-form]");

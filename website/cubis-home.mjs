@@ -1,5 +1,5 @@
-import { data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261221-1";
-import { startHero } from "./cubis-hero.mjs";
+import { data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261223-3";
+import { startHero } from "./cubis-hero.mjs?v=20261223-2";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 
 const mode = new URLSearchParams(location.search).get('cubisPreview');

@@ -30,6 +30,47 @@ const home = read('index.html');
 const homeModule = read('cubis-home.mjs');
 const catalogModule = read('cubis-catalog.mjs');
 const commerceApi = read('cubis-commerce-api.mjs');
+// The full logo must never displace a usable icon and wordmark until it loads.
+const branding = read('cubis-branding.mjs');
+const brandState = { logo: null };
+let brandImage;
+const brandLink = {
+  querySelector() { return brandImage; },
+  prepend(img) { brandImage = img; },
+};
+const updateBrandLink = vm.runInNewContext(
+  branding.slice(branding.indexOf('function updateBrandLink('), branding.indexOf('export function applyBranding(')) + '\nupdateBrandLink',
+  { current: brandState, Image: class {
+    constructor() {
+      this.naturalWidth = 301;
+      this.naturalHeight = 62;
+      this.classList = { toggle: (name, value) => { this.wide = name === 'is-wide' && value; } };
+    }
+    remove() { if (brandImage === this) brandImage = undefined; }
+  } },
+);
+updateBrandLink(brandLink);
+assert.equal(brandImage, undefined);
+brandState.logo = '/first.png';
+updateBrandLink(brandLink);
+const firstLogo = brandImage;
+assert.equal(firstLogo.hidden, true);
+firstLogo.onload();
+updateBrandLink(brandLink);
+assert.equal(brandImage, firstLogo);
+assert.equal(brandImage.hidden, false);
+assert.equal(brandImage.wide, true);
+brandState.logo = '/second.png';
+updateBrandLink(brandLink);
+assert.equal(brandImage.src, brandState.logo);
+brandImage.onerror();
+assert.equal(brandImage, undefined);
+updateBrandLink(brandLink);
+brandImage.onload();
+brandState.logo = null;
+updateBrandLink(brandLink);
+assert.equal(brandImage, undefined);
+
 for (const action of ['publicCatalogFilters', 'publicProductsPage', 'publicProduct', 'publicShopConfig']) {
   assert.ok(core.includes(action) || commerceApi.includes(action), `storefront core is missing live API action ${action}`);
 }
@@ -54,6 +95,15 @@ assert.match(catalogModule, /const targets = \{ category: state\.categories/, 'c
 const product = read('cubis-product.mjs');
 assert.ok(product.includes('publicProductReviews'), 'product page must read public reviews');
 assert.ok(product.includes('safeRichText'), 'product description must be sanitized');
+const descriptionMarkup = vm.runInNewContext(product.slice(product.indexOf('function descriptionMarkup('), product.indexOf('async function renderPanels(')) + '\ndescriptionMarkup', {
+  safeRichText: html => html,
+  escapeHtml: text => text.replaceAll('&', '&amp;'),
+});
+for (const description_title of [null, '', '  ', 'Descriere produs', ' DESCRIERE PRODUS ']) {
+  assert.equal(descriptionMarkup({ description_title, description_html: '<p>Detalii</p>' }), '<div class="cs-rich-text"><p>Detalii</p></div>');
+}
+assert.equal(descriptionMarkup({ description_title: 'Foto & video', short_description: 'Accesorii' }),
+  '<div class="cs-rich-text"><h2>Foto &amp; video</h2><p>Accesorii</p></div>');
 const richText = product.slice(product.indexOf('function safeRichText'), product.indexOf('function stars'));
 assert.match(richText, /"FIGURE"/, 'keep the width of images added in the product editor');
 assert.match(richText, /"IMG"/, 'photos in the long description must survive sanitization');
@@ -98,7 +148,9 @@ assert.match(product, /main\.animate/, 'product image changes must use a visible
 assert.doesNotMatch(product, /Prețul, stocul și atributele afișate sunt încărcate direct din API-ul magazinului/, 'technical API copy must stay out of the customer-facing product description');
 assert.match(product, /function bindRelatedCarousel/, 'related products must use an interactive carousel');
 assert.match(product, /schedule\(1000\)/, 'related products must start automatic scrolling');
-assert.doesNotMatch(product, /createPublicReview|createPublicOrder|cancel/i, 'Phase C preview must not issue commerce or fiscal mutations');
+// Stopping an in-flight Web Animation is local to the gallery.
+const commerceSource = product.replace(/\bgalleryAnimation\??\.cancel\(\)/g, '');
+assert.doesNotMatch(commerceSource, /createPublicReview|createPublicOrder|cancel/i, 'Phase C preview must not issue commerce or fiscal mutations');
 
 const css = read('cubis-storefront.css');
 for (const width of ['1280px', '900px', '768px', '520px']) assert.ok(css.includes(width), `responsive CSS is missing ${width}`);
@@ -106,7 +158,16 @@ assert.match(css, /cs-category-flyout/, 'responsive CSS must style cascading cat
 assert.match(css, /\.cs-product-thumbs button[\s\S]*?overflow: hidden/, 'product thumbnails must clip images inside their frame');
 assert.match(css, /\.cs-product-tabs::-webkit-scrollbar[\s\S]*?display: none/, 'the touch-scrollable product tabs must hide their visual scrollbar');
 assert.match(css, /\.cs-product-card__image-backdrop \{ display: none; \}/, 'product cards must not stack the decorative backdrop as a second product image');
-assert.match(css, /min-width: 2200px[\s\S]*width: 73%/, 'large screens must constrain only the site width');
+assert.match(home, /class="cs-container cs-hero"/, 'the hero must share the categories container');
+assert.match(home, /class="cs-container cs-departments"/);
+const mobileHero = read('cubis-hero.css').split('@media(max-width:768px)')[1];
+assert.match(mobileHero, /:is\(\.cs-hero:not\(\.has-carousel\),\.cs-slide--original\) \.cs-hero__actions\s*\{\s*display:grid;\s*grid-template-columns:minmax\(0,1fr\)/, 'actions above the mobile image must stack for single banners and carousels');
+assert.match(css, /\.cs-header,\s*\.cs-page > main\s*\{[^}]*width: var\(--cs-page-width\)/, 'desktop sections must share the same width');
+for (const page of [home, read('produs.html')]) {
+  assert.match(page, /<\/main>[\s\S]*<section class="cs-newsletter"[\s\S]*data-site-footer/, 'newsletter and footer must sit outside the desktop frame');
+}
+assert.doesNotMatch(css, /(?:^|\s)body\s*\{[^}]*\s(?:max-)?width:\s*\d+(?:%|px)/, 'the shipping bar must span even ultra-wide screens');
+assert.doesNotMatch(read('cubis-catalog.css'), /\.cs-catalog-main > \.cs-container\s*\{[^}]*\bwidth:/, 'the catalog must not override the shared page width');
 for (const asset of ['cubis-home-hero-background.png', 'cubis-home-hero-desktop.png', 'cubis-home-hero-mobile.png']) {
   assert.ok(fs.existsSync(path.join(website, 'assets', asset)), `homepage hero asset is missing: ${asset}`);
 }

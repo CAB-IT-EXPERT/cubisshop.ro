@@ -205,6 +205,7 @@ function carousel(section, slides, common, autoplay, interval, transition, initi
     clearTimeout(timer);
     cancel();
     rail.disconnect();
+    cancelAnimationFrame(railFrame);
     controller.abort();
     section.classList.remove('has-carousel');
     section.removeAttribute('aria-roledescription');
@@ -252,7 +253,12 @@ function carousel(section, slides, common, autoplay, interval, transition, initi
     const bottom = parseFloat(getComputedStyle(benefits).marginBottom) || 0;
     grid.style.setProperty('--cs-rail', (bottom + benefits.offsetHeight + controls.offsetHeight) + 'px');
   };
-  const rail = new ResizeObserver(reserve);
+  // The preview also observes the hero. Finish measuring before changing its height.
+  let railFrame;
+  const rail = new ResizeObserver(() => {
+    cancelAnimationFrame(railFrame);
+    railFrame = requestAnimationFrame(reserve);
+  });
   rail.observe(benefits);
   rail.observe(controls);
   select(initial, false);
