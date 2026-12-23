@@ -12,6 +12,7 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import * as SplashScreen from 'expo-splash-screen';
+import { BrandingProvider } from '@/contexts/BrandingContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import MobileLoginGate from '@/components/MobileLoginGate';
 import MobileUpdateStartupNotifier from '@/components/MobileUpdateStartupNotifier';
@@ -70,16 +71,18 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      {appMounted ? (
-        <AuthProvider>
-          <MobileLoginGate>
-            <ShopNavigationProvider>
-              <ShopApp />
-            </ShopNavigationProvider>
-          </MobileLoginGate>
-        </AuthProvider>
-      ) : null}
-      {showStartupLoader ? <AppStartupLoader overlay={appMounted} /> : null}
+      <BrandingProvider>
+        {appMounted ? (
+          <AuthProvider>
+            <MobileLoginGate>
+              <ShopNavigationProvider>
+                <ShopApp />
+              </ShopNavigationProvider>
+            </MobileLoginGate>
+          </AuthProvider>
+        ) : null}
+        {showStartupLoader ? <AppStartupLoader overlay={appMounted} /> : null}
+      </BrandingProvider>
     </GestureHandlerRootView>
   );
 }

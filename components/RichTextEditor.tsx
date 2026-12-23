@@ -37,7 +37,7 @@ function readFileAsDataUrl(file: Blob) {
 }
 
 export default function RichTextEditor({ value, onChange, onUploadImage, minHeight = 300 }: Props) {
-  const nativeRef = useRef<WebView>(null);
+  const nativeRef = useRef<WebView<unknown>>(null);
   const webRef = useRef<any>(null);
   const webRangeRef = useRef<any>(null);
   const selectedWebImageRef = useRef<any>(null);
@@ -354,7 +354,7 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
           },
         })
       ) : (
-        <WebView
+        <WebView<unknown>
           ref={nativeRef}
           source={nativeSource}
           style={{ height: nativeEditorHeight, backgroundColor: Theme.colors.surface.subtle }}

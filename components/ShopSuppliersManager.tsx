@@ -205,7 +205,7 @@ export default function ShopSuppliersManager() {
       </View>)}
     </View> : <View style={styles.state}><View style={styles.emptyIcon}><Handshake size={29} color="#078F88" /></View><Text style={styles.emptyTitle}>Niciun furnizor adăugat</Text><Text style={styles.stateText}>Adaugă primul partener comercial și datele lui de contact.</Text><TouchableOpacity style={styles.emptyButton} onPress={() => edit()}><Plus size={16} color="#172B40" /><Text style={styles.emptyButtonText}>Adaugă furnizor</Text></TouchableOpacity></View>}
 
-    <Modal visible={Boolean(form)} transparent animationType="slide" onRequestClose={() => !saving && setForm(null)}>
+    <Modal visible={Boolean(form)} transparent animationType="slide" onRequestClose={() => { if (!saving) setForm(null); }}>
       <KeyboardAvoidingView style={styles.modalRoot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.backdrop}>
           <View style={[styles.sheet, { paddingBottom: Math.max(20, insets.bottom) }]}>

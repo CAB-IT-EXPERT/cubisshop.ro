@@ -1,6 +1,7 @@
+import { BrandImage } from '@/contexts/BrandingContext';
 import { Theme } from '@/constants/colors';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Easing, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Easing, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { CalendarDays, Check, FileSpreadsheet, FolderArchive, X } from 'lucide-react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -64,7 +65,7 @@ export default function ShopRegistryExportButton({ kind, total = 0 }: { kind: Ki
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (!busy) setVisible(false); }}>
       <View style={[s.overlay, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}><View style={s.panel}>
         {busy ? <View style={s.busy}>
-          <View style={s.orbit}><Animated.View style={[s.ring, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]} /><Image source={require('../assets/images/cubis-shop-icon.png')} style={s.logo} resizeMode="contain" /></View>
+          <View style={s.orbit}><Animated.View style={[s.ring, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]} /><BrandImage style={s.logo} /></View>
           <Text style={s.eyebrow}>EXPORT CUBIS SHOP CRM</Text><Text style={s.title}>{progress === 100 ? 'Export finalizat' : 'Pregătim fișierele'}</Text>
           <Text style={s.hint}>{invoices && complete ? 'Centralizator, PDF, XLSX și RO e-Factura XML pentru fiecare factură.' : `Centralizăm ${titles[kind].toLowerCase()} în XLSX.`}</Text>
           <View style={s.progressLabels}><Text style={s.percent}>{progress}%</Text><Text style={s.hint}>{elapsed < estimate ? `Estimare: ~${Math.max(1, Math.ceil(estimate - elapsed))} secunde` : 'Procesarea continuă…'}</Text></View>

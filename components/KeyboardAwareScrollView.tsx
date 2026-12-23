@@ -22,7 +22,7 @@ export default function KeyboardAwareScrollView({
   ...props
 }: Props) {
   const { height: windowHeight } = useWindowDimensions();
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const keyboardVisibleRef = useRef(false);
   const keyboardTopRef = useRef(windowHeight);
   const scrollYRef = useRef(0);

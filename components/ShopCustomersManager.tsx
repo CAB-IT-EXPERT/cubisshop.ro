@@ -180,7 +180,7 @@ export default function ShopCustomersManager({ onSearchFocus, onOpenOrder }: { o
       <TouchableOpacity accessibilityLabel="Pagina următoare" disabled={page === totalPages} style={[styles.pageDirection, page === totalPages && styles.pageDisabled]} onPress={() => setPage((current) => Math.min(totalPages, current + 1))}><Text style={styles.pageDirectionText}>›</Text></TouchableOpacity>
     </View> : null}
 
-    <Modal visible={Boolean(selected) || detailLoading} transparent animationType="fade" onRequestClose={() => !detailLoading && setSelected(null)}>
+    <Modal visible={Boolean(selected) || detailLoading} transparent animationType="fade" onRequestClose={() => { if (!detailLoading) setSelected(null); }}>
       <View style={[styles.backdrop, compact && styles.backdropCompact]}>
         <View style={[styles.sheet, compact && styles.sheetCompact, { paddingBottom: Math.max(16, insets.bottom) }]}>
           {detailLoading && !selected ? <View style={styles.detailLoading}><ActivityIndicator color={Colors.orange} /><Text style={styles.loadingTitle}>Se deschide fișa clientului</Text></View> : selected ? <>
@@ -200,7 +200,7 @@ export default function ShopCustomersManager({ onSearchFocus, onOpenOrder }: { o
       </View>
     </Modal>
 
-    <Modal visible={Boolean(statusDialog)} transparent animationType="fade" statusBarTranslucent onRequestClose={() => !statusSaving && setStatusDialog(null)}>
+    <Modal visible={Boolean(statusDialog)} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (!statusSaving) setStatusDialog(null); }}>
       <View style={styles.confirmBackdrop}>
         <View style={[styles.confirmCard, compact && styles.confirmCardCompact, { paddingBottom: Math.max(20, insets.bottom + 12) }]}>
           <View style={[styles.confirmHandle, compact && styles.confirmHandleCompact]} />

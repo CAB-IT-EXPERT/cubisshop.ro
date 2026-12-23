@@ -80,7 +80,7 @@ export default function ShopCompanySettingsManager({ onFieldFocus }: { onFieldFo
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
-  const phoneRef = React.useRef<TextInput>(null);
+  const phoneRef = React.useRef<React.ComponentRef<typeof TextInput>>(null);
   const [stampMenuOpen, setStampMenuOpen] = useState(false);
 
   const selectCompany = (next: ShopCompanySettings) => {
@@ -363,7 +363,7 @@ function Row({ children }: React.PropsWithChildren) {
   return <View style={styles.row}>{children}</View>;
 }
 
-function Field(props: React.ComponentProps<typeof TextInput> & { label: string; inputRef?: React.Ref<TextInput> }) {
+function Field(props: React.ComponentProps<typeof TextInput> & { label: string; inputRef?: React.Ref<React.ComponentRef<typeof TextInput>> }) {
   const revealField = React.useContext(FieldFocusContext);
   const [focused, setFocused] = useState(false);
   const { label, inputRef, onFocus, onBlur, ...input } = props;

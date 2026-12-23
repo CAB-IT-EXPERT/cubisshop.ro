@@ -20,7 +20,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
-import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   cancelAnimation,
   Easing as ReanimatedEasing,
@@ -72,7 +72,11 @@ import {
   UserCog,
   Zap,
   X,
+  Palette,
 } from 'lucide-react-native';
+import { BrandingMenu, BrandingOverview } from '@/components/ShopBrandingNavigation';
+import ShopHeroManager from '@/components/ShopHeroManager';
+import ShopBrandingManager from '@/components/ShopBrandingManager';
 import Header from '@/components/Header';
 import ShopOrdersManager from '@/components/ShopOrdersManager';
 import ShopProductsManager from '@/components/ShopProductsManager';
@@ -108,7 +112,7 @@ import {
 import ShopRegistryExportButton from '@/components/ShopRegistryExportButton';
 
 type CatalogView = 'categories' | 'brands' | 'manufacturers';
-type SettingsView = 'sources' | 'suppliers' | 'nirs' | 'invoices' | 'invoice-configurator' | 'automations' | 'payments' | 'shipping' | 'customers' | 'newsletter' | 'discounts' | 'company' | 'users';
+type SettingsView = 'sources' | 'suppliers' | 'nirs' | 'invoices' | 'invoice-configurator' | 'automations' | 'payments' | 'shipping' | 'customers' | 'newsletter' | 'discounts' | 'company' | 'branding' | 'logos' | 'hero' | 'users';
 type PrimaryTab = 'home' | 'orders' | 'products' | 'more';
 type ShopView = PrimaryTab | CatalogView | SettingsView;
 type DeleteTarget = { type: 'category'; item: ShopCategory } | { type: 'brand'; item: ShopBrand } | { type: 'manufacturer'; item: ShopManufacturer };
@@ -205,7 +209,7 @@ const MAX_SNAPSHOT_RECENT_ORDERS = 5;
 let persistedShopDashboardSnapshot: ShopDashboardSnapshot | null = null;
 const SHOP_VIEW_STORAGE_KEY = 'cubisshop.shopView.v2';
 const SHOP_DASHBOARD_PREFERENCES_STORAGE_KEY = 'cubisshop.shopDashboardPreferences.v1';
-const shopViews = new Set<ShopView>(['home', 'orders', 'products', 'more', 'categories', 'brands', 'manufacturers', 'invoices', 'invoice-configurator', 'automations', 'payments', 'shipping', 'customers', 'newsletter', 'discounts', 'company', 'users']);
+const shopViews = new Set<ShopView>(['home', 'orders', 'products', 'more', 'categories', 'brands', 'manufacturers', 'invoices', 'invoice-configurator', 'automations', 'payments', 'shipping', 'customers', 'newsletter', 'discounts', 'company', 'branding', 'logos', 'hero', 'users']);
 const dashboardPeriodValues = new Set<DashboardPeriod>(['24h', 'today', 'yesterday', '7d', '14d', '28d', '30d', '3m', '6m', '12m', '16m', 'current_week_sun', 'current_week_mon', 'previous_week_sun', 'previous_week_mon', 'current_month', 'previous_month', 'current_year', 'previous_year', 'all', 'custom']);
 
 function readStoredDashboardPreferences(raw: string | null) {
@@ -334,6 +338,7 @@ const moreAreaGroups = [
       { key: 'invoice-configurator', title: 'Facturare SmartBill', description: 'Serii, emitere și sincronizare direct din SmartBill.', Icon: FileCog, color: Theme.colors.brand.secondary },
       { key: 'automations', title: 'Automatizări', description: 'Emitere și trimitere automată a facturilor.', Icon: Zap, color: Theme.colors.state.warningBright },
       { key: 'company', title: 'Datele firmei', description: 'Identitate juridică, adresă, contact și date bancare.', Icon: Building2, color: Theme.colors.brand.primaryText },
+      { key: 'branding', title: 'Personalizare', description: 'Sigla, logo-ul și pictograma site-ului.', Icon: Palette, color: Theme.colors.brand.primaryText },
       { key: 'users', title: 'Utilizatori', description: 'Conturi și acces la aplicațiile Cubis Shop.', Icon: UserCog, color: Theme.colors.brand.primaryText },
     ],
   },
@@ -363,10 +368,16 @@ export default function ShopModuleScreen() {
     return hour < 12 ? 'Bună dimineața' : hour < 18 ? 'Bună ziua' : 'Bună seara';
   });
   const [view, setView] = useState<ShopView>(persistedShopView);
+  const [brandingExpanded, setBrandingExpanded] = useState(false);
   const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const viewRef = useRef<ShopView>(persistedShopView);
-  const settingsScrollRef = useRef<ScrollView | null>(null);
+  useEffect(() => {
+    if (view !== 'branding' && view !== 'logos' && view !== 'hero') return;
+    if (user?.role !== 'admin') setView('more');
+    else setBrandingExpanded(true);
+  }, [view, user?.role]);
+  const settingsScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const revealSettingsField = useCallback((target: number) => {
     setTimeout(() => {
       const responder = settingsScrollRef.current?.getScrollResponder?.() as { scrollResponderScrollNativeHandleToKeyboard?: (nodeHandle: number, extraHeight: number, preventNegativeScrollOffset: boolean) => void } | undefined;
@@ -480,7 +491,7 @@ export default function ShopModuleScreen() {
       const current = viewRef.current;
       if (current === 'home') return false;
       const primary: ShopView[] = ['orders', 'products', 'more'];
-      setView(primary.includes(current) ? 'home' : 'more');
+      setView(current === 'logos' || current === 'hero' ? 'branding' : primary.includes(current) ? 'home' : 'more');
       return true;
     });
     return () => subscription.remove();
@@ -1031,6 +1042,13 @@ export default function ShopModuleScreen() {
                     </View>
                     <View style={styles.moreList}>
                       {group.areas.map(({ key, title, description, Icon, color }) => {
+                        if (key === 'branding') {
+                          return user?.role === 'admin' ? (
+                            <BrandingMenu key={key} expanded={brandingExpanded}
+                              onToggle={() => setBrandingExpanded(open => !open)}
+                              onOverview={() => setView('branding')} onLogos={() => setView('logos')} onHero={() => setView('hero')} />
+                          ) : null;
+                        }
                         const openArea = () => {
                           if (key === 'categories' || key === 'brands' || key === 'manufacturers') openCatalog(key);
                           else setView(key);
@@ -1124,11 +1142,15 @@ export default function ShopModuleScreen() {
     );
   }
 
-  if (view === 'sources' || view === 'suppliers' || view === 'payments' || view === 'shipping' || view === 'customers' || view === 'newsletter' || view === 'discounts' || view === 'company' || view === 'automations' || view === 'users') {
-    const title = view === 'sources' ? 'Surse de aprovizionare' : view === 'suppliers' ? 'Furnizori' : view === 'payments' ? 'Metode de plată' : view === 'shipping' ? 'Livrări' : view === 'customers' ? 'Clienți' : view === 'newsletter' ? 'Abonați newsletter' : view === 'company' ? 'Datele firmei' : view === 'automations' ? 'Automatizări' : view === 'users' ? 'Utilizatori' : 'Reduceri';
+  if (view === 'hero') {
+    return user?.role === 'admin' && token ? <ShopHeroManager token={token} onBack={() => setView('branding')} /> : null;
+  }
+
+  if (view === 'sources' || view === 'suppliers' || view === 'payments' || view === 'shipping' || view === 'customers' || view === 'newsletter' || view === 'discounts' || view === 'company' || view === 'automations' || view === 'branding' || view === 'logos' || view === 'users') {
+    const title = view === 'sources' ? 'Surse de aprovizionare' : view === 'suppliers' ? 'Furnizori' : view === 'payments' ? 'Metode de plată' : view === 'shipping' ? 'Livrări' : view === 'customers' ? 'Clienți' : view === 'newsletter' ? 'Abonați newsletter' : view === 'company' ? 'Datele firmei' : view === 'automations' ? 'Automatizări' : view === 'branding' ? 'Personalizare' : view === 'logos' ? 'Logo-uri' : view === 'users' ? 'Utilizatori' : 'Reduceri';
     return (
       <View style={styles.container}>
-        <Header title={title} showBack onBack={() => setView('more')} right={notificationButton} />
+        <Header title={title} showBack onBack={() => setView(view === 'logos' ? 'branding' : 'more')} right={notificationButton} />
         <KeyboardAvoidingView style={styles.settingsKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
           <ScrollView
             key={view}
@@ -1138,7 +1160,7 @@ export default function ShopModuleScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             automaticallyAdjustKeyboardInsets>
-            {view === 'sources' ? <ShopProductSourcesManager /> : view === 'suppliers' ? <ShopSuppliersManager /> : view === 'payments' ? <ShopPaymentMethodsManager /> : view === 'shipping' ? <ShopShippingManager /> : view === 'customers' ? <ShopCustomersManager onSearchFocus={() => setTimeout(() => settingsScrollRef.current?.scrollTo({ y: 390, animated: true }), 120)} onOpenOrder={(orderId) => openOrders('all', orderId)} /> : view === 'newsletter' ? <ShopNewsletterSubscribersManager onSearchFocus={() => setTimeout(() => settingsScrollRef.current?.scrollTo({ y: 370, animated: true }), 120)} /> : view === 'company' ? <ShopCompanySettingsManager onFieldFocus={revealSettingsField} /> : view === 'automations' ? <ShopAutomationsManager /> : view === 'users' ? <ShopUsersManager /> : <ShopDiscountsManager />}
+            {view === 'sources' ? <ShopProductSourcesManager /> : view === 'suppliers' ? <ShopSuppliersManager /> : view === 'payments' ? <ShopPaymentMethodsManager /> : view === 'shipping' ? <ShopShippingManager /> : view === 'customers' ? <ShopCustomersManager onSearchFocus={() => setTimeout(() => settingsScrollRef.current?.scrollTo({ y: 390, animated: true }), 120)} onOpenOrder={(orderId) => openOrders('all', orderId)} /> : view === 'newsletter' ? <ShopNewsletterSubscribersManager onSearchFocus={() => setTimeout(() => settingsScrollRef.current?.scrollTo({ y: 370, animated: true }), 120)} /> : view === 'company' ? <ShopCompanySettingsManager onFieldFocus={revealSettingsField} /> : view === 'automations' ? <ShopAutomationsManager /> : view === 'branding' ? (user?.role === 'admin' ? <BrandingOverview onLogos={() => setView('logos')} onHero={() => setView('hero')} /> : null) : view === 'logos' ? (user?.role === 'admin' && token ? <ShopBrandingManager token={token} /> : null) : view === 'users' ? <ShopUsersManager /> : <ShopDiscountsManager />}
           </ScrollView>
         </KeyboardAvoidingView>
         <ShopBottomNavigation activeTab="more" onSelect={(tab) => setView(tab)} bottomInset={insets.bottom} />
@@ -1209,7 +1231,7 @@ export default function ShopModuleScreen() {
 
       <ShopBottomNavigation activeTab="more" onSelect={(tab) => setView(tab)} bottomInset={insets.bottom} />
 
-      <Modal visible={categoryModal} transparent animationType="slide" onRequestClose={() => !saving && closeCategoryForm()}>
+      <Modal visible={categoryModal} transparent animationType="slide" onRequestClose={() => { if (!saving) closeCategoryForm(); }}>
         <Pressable style={styles.modalBackdrop} onPress={() => !saving && closeCategoryForm()}>
           <Pressable style={[styles.modalCard, { paddingBottom: Math.max(20, insets.bottom) }]} onPress={(event) => event.stopPropagation()}>
             <View style={styles.modalHeader}>
@@ -1257,7 +1279,7 @@ export default function ShopModuleScreen() {
         </Pressable>
       </Modal>
 
-      <Modal visible={brandModal} transparent animationType="slide" onRequestClose={() => !saving && setBrandModal(false)}>
+      <Modal visible={brandModal} transparent animationType="slide" onRequestClose={() => { if (!saving) setBrandModal(false); }}>
         <Pressable style={styles.modalBackdrop} onPress={() => !saving && setBrandModal(false)}>
           <Pressable style={[styles.modalCard, styles.brandModal, { paddingBottom: Math.max(20, insets.bottom) }]} onPress={(event) => event.stopPropagation()}>
             <View style={styles.modalHeader}>
@@ -1282,7 +1304,7 @@ export default function ShopModuleScreen() {
         </Pressable>
       </Modal>
 
-      <Modal visible={manufacturerModal} transparent animationType="slide" onRequestClose={() => !saving && setManufacturerModal(false)}>
+      <Modal visible={manufacturerModal} transparent animationType="slide" onRequestClose={() => { if (!saving) setManufacturerModal(false); }}>
         <Pressable style={styles.modalBackdrop} onPress={() => !saving && setManufacturerModal(false)}>
           <Pressable style={[styles.modalCard, styles.brandModal, { paddingBottom: Math.max(20, insets.bottom) }]} onPress={(event) => event.stopPropagation()}>
             <View style={styles.modalHeader}>
@@ -1307,7 +1329,7 @@ export default function ShopModuleScreen() {
         </Pressable>
       </Modal>
 
-      <Modal visible={!!deleteTarget} transparent animationType="fade" onRequestClose={() => !saving && setDeleteTarget(null)}>
+      <Modal visible={!!deleteTarget} transparent animationType="fade" onRequestClose={() => { if (!saving) setDeleteTarget(null); }}>
         <Pressable style={[styles.modalBackdrop, styles.deleteBackdrop]} onPress={() => !saving && setDeleteTarget(null)}>
           <Pressable style={styles.deletePanel} onPress={(event) => event.stopPropagation()}>
             <View style={styles.deleteIcon}><Trash2 size={25} color={Colors.error} /></View>
@@ -1599,7 +1621,7 @@ const AnimatedChartLine = React.memo(function AnimatedChartLine({ values, maximu
   return <ReanimatedSvgPath animatedProps={animatedProps} d={geometry.path} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />;
 });
 
-function DashboardTrendChart({ rows, selected, granularity, dismissRef, scrollGesture }: { rows: ShopDashboardStats['daily_stats']; selected: DashboardSeriesKey[]; granularity: DashboardGranularity; dismissRef: React.MutableRefObject<(() => void) | null>; scrollGesture: NativeGesture }) {
+function DashboardTrendChart({ rows, selected, granularity, dismissRef, scrollGesture }: { rows: ShopDashboardStats['daily_stats']; selected: DashboardSeriesKey[]; granularity: DashboardGranularity; dismissRef: React.MutableRefObject<(() => void) | null>; scrollGesture: ReturnType<typeof Gesture.Native> }) {
   const { width: windowWidth } = useWindowDimensions();
   const width = Math.max(260, Math.min(windowWidth - 64, 720));
   const height = 176;

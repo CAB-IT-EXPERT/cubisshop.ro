@@ -1,10 +1,9 @@
+import { BrandImage } from '@/contexts/BrandingContext';
 import React from 'react';
-import { Image, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Colors, Theme } from '@/constants/colors';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
-
-const appIcon = require('../assets/images/cubis-shop-icon.png');
 
 interface Props {
   title: string;
@@ -31,7 +30,7 @@ export default function Header({ title, right, showBack, onBack }: Props) {
         ) : (
           <View style={styles.brandSlot} accessibilityLabel="Cubis Shop">
             <View style={styles.brandIcon}>
-              <Image source={appIcon} style={styles.brandImage} resizeMode="cover" />
+              <BrandImage style={styles.brandImage} />
             </View>
           </View>
         )}

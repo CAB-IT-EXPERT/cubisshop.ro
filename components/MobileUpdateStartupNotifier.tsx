@@ -12,7 +12,7 @@ type CubisShopGlobal = typeof globalThis & {
 const mobileCurrentVersion =
   Constants.expoConfig?.version ||
   (Constants as any).manifest2?.extra?.expoClient?.version ||
-  '1.2.23';
+  '1.2.24';
 
 export default function MobileUpdateStartupNotifier() {
   const router = useRouter();

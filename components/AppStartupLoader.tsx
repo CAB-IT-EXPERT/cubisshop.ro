@@ -1,5 +1,6 @@
+import { BrandImage } from '@/contexts/BrandingContext';
 import { useEffect } from 'react';
-import { Image, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -13,8 +14,6 @@ import Animated, {
 import { StatusBar } from 'expo-status-bar';
 import { Colors, Theme } from '@/constants/colors';
 import { AppAuroraGlows, appAuroraStyles } from '@/components/AppAuroraBackground';
-
-const appIcon = require('../assets/images/cubis-shop-icon.png');
 
 type AppStartupLoaderProps = {
   overlay?: boolean;
@@ -49,10 +48,8 @@ export default function AppStartupLoader({
         exiting={FadeOut.duration(220)}
         style={styles.spinner}>
         <Animated.View style={[styles.spinnerRing, spinnerStyle]} />
-        <Image
-          source={appIcon}
+        <BrandImage
           style={styles.logo}
-          resizeMode="cover"
           accessibilityLabel="Cubis Shop"
         />
       </Animated.View>

@@ -1,7 +1,7 @@
+import { BrandImage } from '@/contexts/BrandingContext';
 import { useEffect } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Modal,
   Pressable,
   StyleSheet,
@@ -15,8 +15,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn, FadeOut, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { LogOut, ShieldCheck, X } from 'lucide-react-native';
 import { Colors, Theme } from '@/constants/colors';
-
-const appLogo = require('../assets/images/cubis-shop-icon.png');
 
 type Props = {
   visible: boolean;
@@ -63,7 +61,7 @@ export default function LogoutConfirmModal({
             style={styles.cardGlow}>
             <View style={styles.topRow}>
               <View style={styles.logoStack}>
-                <Image source={appLogo} style={styles.logo} />
+                <BrandImage style={styles.logo} />
                 <Animated.View entering={ZoomIn.duration(260).delay(80)} style={styles.statusDot}>
                   <ShieldCheck size={12} color={Colors.orange} />
                 </Animated.View>

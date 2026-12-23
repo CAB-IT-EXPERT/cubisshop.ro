@@ -3,6 +3,7 @@ node_modules/
 .expo/
 dist/
 web-build/
+.build-branding/
 expo-env.d.ts
 
 # Desktop, website and backend artifacts are not part of the mobile bundle

@@ -1,6 +1,7 @@
+import { BrandImage } from '@/contexts/BrandingContext';
 import { Theme } from '@/constants/colors';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Easing, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Easing, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { CalendarDays, Check, FileSpreadsheet, X } from 'lucide-react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -102,7 +103,7 @@ export default function ShopInventoryExportButton() {
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (!busy) setVisible(false); }}>
       <View style={[s.overlay, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}><View style={s.panel}>
         {busy ? <View style={s.busy}>
-          <View style={s.orbit}><Animated.View style={[s.ring, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]} /><Image source={require('../assets/images/cubis-shop-icon.png')} style={s.logo} resizeMode="contain" /></View>
+          <View style={s.orbit}><Animated.View style={[s.ring, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]} /><BrandImage style={s.logo} /></View>
           <Text style={s.eyebrow}>EXPORT STOCURI CUBIS SHOP</Text><Text style={s.title}>{stage}</Text>
           {estimate ? <View style={s.counts}><View><Text style={s.countValue}>{estimate.product_count}</Text><Text style={s.countLabel}>PRODUSE</Text></View><View><Text style={s.countValue}>{estimate.movement_count}</Text><Text style={s.countLabel}>MIȘCĂRI</Text></View><View><Text style={s.countValue}>{estimate.document_count}</Text><Text style={s.countLabel}>DOCUMENTE</Text></View></View> : <Text style={s.hint}>Verificăm volumul real al perioadei selectate.</Text>}
           <View style={s.progressLabels}><Text style={s.percent}>{progress}%</Text><Text style={s.hint}>{remaining === null ? 'Calculăm timpul…' : remaining > 0 ? `Timp estimat rămas: ~${remaining} sec.` : progress < 100 ? 'Finalizăm fișierul…' : 'Gata'}</Text></View>

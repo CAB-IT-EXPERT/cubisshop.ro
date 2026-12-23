@@ -887,7 +887,7 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
       }) : <View style={styles.empty}><PackageCheck size={34} color="#087FF5" /><Text style={styles.emptyTitle}>{hasActiveSearch ? 'Nicio comandă găsită' : 'Nicio comandă'}</Text><Text style={styles.emptyText}>{hasActiveSearch ? 'Schimbă căutarea sau resetează filtrele.' : 'Comenzile trimise de pe site vor apărea automat aici.'}</Text>{hasActiveSearch ? <TouchableOpacity style={styles.emptyReset} onPress={resetFilters}><Text style={styles.emptyResetText}>Resetează filtrele</Text></TouchableOpacity> : null}</View>}
       <ShopPagination page={page} pageSize={pageSize} total={ordersTotal} onPageChange={setPage} onPageSizeChange={setPageSize} />
 
-      <Modal visible={Boolean(selected)} animationType="slide" onRequestClose={() => productPanelId ? closeProductPanel() : (!saving && closeOrder())}>
+      <Modal visible={Boolean(selected)} animationType="slide" onRequestClose={() => { if (productPanelId) closeProductPanel(); else if (!saving) closeOrder(); }}>
         <SafeAreaView style={styles.modalSafe} edges={['top', 'bottom']}>
           <View style={styles.modalHeader}><TouchableOpacity accessibilityLabel="Închide comanda" style={styles.close} onPress={closeOrder}><X size={21} color={Colors.textSecondary} /></TouchableOpacity><View style={styles.modalHeaderCopy}><Text style={styles.modalKicker}>COMANDA SHOP</Text><Text style={styles.modalTitle}>{selected?.order_number}</Text></View><TouchableOpacity style={[styles.save, (saving || detailLoading || Boolean(detailErrorMessage)) && styles.disabled]} onPress={() => void save()} disabled={saving || detailLoading || Boolean(detailErrorMessage)}>{saving ? <ActivityIndicator color={Colors.white} /> : <><Save size={17} color={Colors.white} /><Text style={styles.saveText}>Salveaza</Text></>}</TouchableOpacity></View>
           {selected ? <ScrollView contentContainerStyle={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 20) + 30 }]} showsVerticalScrollIndicator={false}>
@@ -1103,7 +1103,7 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
           </Pressable>
         </Pressable>
       </Modal>
-      <Modal visible={Boolean(invoicePromptOrder)} transparent animationType="fade" statusBarTranslucent onRequestClose={() => !invoiceBusy && setInvoicePromptOrder(null)}>
+      <Modal visible={Boolean(invoicePromptOrder)} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (!invoiceBusy) setInvoicePromptOrder(null); }}>
         <Pressable style={styles.invoicePromptBackdrop} onPress={() => !invoiceBusy && setInvoicePromptOrder(null)}>
           <Pressable style={styles.invoicePrompt} onPress={(event) => event.stopPropagation()}>
             <View style={styles.invoicePromptGlow} />

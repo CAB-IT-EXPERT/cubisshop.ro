@@ -1,6 +1,7 @@
+import { BrandImage } from '@/contexts/BrandingContext';
 import { Theme } from '@/constants/colors';
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Easing, Image, Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Easing, Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { FileSpreadsheet, X } from 'lucide-react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -73,7 +74,7 @@ export default function ShopProductExportButton({ sources, total, compact = fals
       <View style={[styles.overlay, { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 18 }]}>
         <View style={styles.panel}>
           {busy ? <View style={styles.progressPanel}>
-            <View style={styles.orbit}><Animated.View style={[styles.ring, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]} /><Image source={require('../assets/images/cubis-shop-icon.png')} style={styles.logo} resizeMode="contain" /></View>
+            <View style={styles.orbit}><Animated.View style={[styles.ring, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]} /><BrandImage style={styles.logo} /></View>
             <Text style={styles.eyebrow}>EXPORT XLSX</Text><Text style={styles.title}>Pregătim catalogul</Text><Text style={styles.description}>{stage}</Text>
             <View style={styles.progressLabels}><Text style={styles.percent}>{progress}%</Text><Text style={styles.eta}>{elapsed < estimate ? `Estimare: ~${Math.max(1, Math.ceil(estimate - elapsed))} secunde` : 'Catalog mare · procesarea continuă…'}</Text></View>
             <View style={styles.track}><View style={[styles.fill, { width: `${progress}%` }]} /></View>

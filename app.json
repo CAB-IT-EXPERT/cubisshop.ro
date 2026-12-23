@@ -2,7 +2,7 @@
   "expo": {
     "name": "Cubis Shop",
     "slug": "cubisshop",
-    "version": "1.2.23",
+    "version": "1.2.24",
     "orientation": "portrait",
     "icon": "./assets/images/cubis-shop-icon.png",
     "scheme": "cubisshop",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "ro.cabit.cubisshop",
-      "versionCode": 23,
+      "versionCode": 24,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/cubis-shop-icon.png",
         "backgroundColor": "#FFFFFF"

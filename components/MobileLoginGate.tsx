@@ -1,3 +1,4 @@
+import { BrandImage } from '@/contexts/BrandingContext';
 import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -22,13 +23,12 @@ import { Colors, Theme } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import AppAuroraBackground from '@/components/AppAuroraBackground';
 
-const appIcon = require('../assets/images/cubis-shop-icon.png');
 const cabItLogo = require('../assets/images/cab-it-logo.png');
 
 export default function MobileLoginGate({ children }: { children: React.ReactNode }) {
   const { user, login, loading, initializing, rememberedUsername, rememberedLogin } = useAuth();
-  const usernameRef = useRef<TextInput | null>(null);
-  const passwordRef = useRef<TextInput | null>(null);
+  const usernameRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [username, setUsername] = useState(rememberedUsername);
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(rememberedLogin);
@@ -48,7 +48,7 @@ export default function MobileLoginGate({ children }: { children: React.ReactNod
         <StatusBar style="dark" />
         <View style={styles.initialLoader}>
           <View style={styles.initialLoaderMark}>
-            <Image source={appIcon} style={styles.initialLoaderImage} resizeMode="cover" />
+            <BrandImage style={styles.initialLoaderImage} />
           </View>
           <ActivityIndicator size="small" color={Theme.colors.brand.primary} />
           <Text style={styles.initialLoaderText}>Pregătim spațiul tău de lucru…</Text>
@@ -105,7 +105,7 @@ export default function MobileLoginGate({ children }: { children: React.ReactNod
             <View style={styles.loginContent}>
             <Pressable style={styles.brandRow} onPress={Keyboard.dismiss}>
               <View style={styles.brandIconWrap}>
-                <Image source={appIcon} style={styles.brandIcon} resizeMode="cover" accessibilityLabel="Cubis Shop" />
+                <BrandImage style={styles.brandIcon} accessibilityLabel="Cubis Shop" />
               </View>
               <View style={styles.brandNameWrap}>
                 <Text style={styles.brandName}>Cubis Shop</Text>
