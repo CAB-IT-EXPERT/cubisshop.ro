@@ -1497,7 +1497,7 @@ function gomagSyncSupplierStock(PDO $db, array $config): array {
 
     shopNirEnsureBoomagKidotoysReferences($db);
 
-    // Sincronizarea furnizorului poate propaga în Stripe TEST numai produsele
+    // Sincronizarea furnizorului poate propaga în Stripe numai produsele
     // schimbate; vechile canale Merchant și Shopify au fost eliminate.
     $stripeSyncResults = [];
     if (function_exists('stripeSyncProductSafe')) {

@@ -1171,6 +1171,7 @@ export type ShopPaymentSettings = {
   cash_on_delivery_label: string;
   stripe_configured: boolean;
   stripe_test_mode: boolean;
+  stripe_mode?: 'test' | 'live' | null;
   stripe_synced_products: number;
   stripe_sync_errors: number;
   updated_at?: string | null;
@@ -1751,6 +1752,7 @@ export const shopApi = {
   listProductOptionIds: (token: string) => shopCall<string[]>('listProductOptionIds', token, { method: 'POST', body: '{}' }),
   getProduct: (token: string, id: string) => shopCall<ShopProduct>('getProduct', token, undefined, id),
   getProductStats: (token: string, id: string) => shopCall<ShopProductStats>('getProductStats', token, undefined, id),
+  checkProductSlug: (token: string, slug: string, excludeId = '') => shopCall<{ slug: string; available: boolean; reason: 'required' | 'already_used' | 'available' }>('checkProductSlug', token, undefined, undefined, 0, { slug, exclude_id: excludeId }),
   createProduct: (token: string, payload: ShopProductPayload) => shopCall<ShopProduct>('createProduct', token, { method: 'POST', body: JSON.stringify(payload) }),
   updateProduct: (token: string, id: string, payload: ShopProductPayload) => shopCall<ShopProduct>('updateProduct', token, { method: 'PUT', body: JSON.stringify(payload) }, id),
   getSmartBillSettings: (token: string) => shopCall<ShopSmartBillSettings>('getSmartBillSettings', token),

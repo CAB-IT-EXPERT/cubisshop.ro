@@ -42,7 +42,7 @@ foreach (['merchant.php', 'shopify.php', 'meta.php', 'syncMerchantCatalog', 'syn
     isolationAssert(!str_contains($api, $needle), "SHOP API still references removed integration: {$needle}");
 }
 isolationAssert(str_contains($api, "cabitro_cubisshop.ro"), 'SHOP API database guard is missing.');
-isolationAssert(str_contains($api, "^cs_test_"), 'Checkout status must accept Stripe TEST sessions only.');
+isolationAssert(str_contains($api, 'stripeSessionMatchesMode($sessionId, $config)'), 'Checkout status must enforce the configured Stripe mode.');
 isolationAssert(str_contains($api, "['cubisshop.ro', 'www.cubisshop.ro', 'localhost', '127.0.0.1', '::1']"), 'SHOP API endpoint allowlist is missing.');
 
 $gomag = $read($shop . '/gomag.php');
@@ -52,11 +52,11 @@ isolationAssert(str_contains($productPages, "empty(\$config['indexnow_enabled'])
 isolationAssert(!str_contains($productPages, 'e9da45c430d2234931472c94c3523db1'), 'Copied IndexNow key remains in the Cubis source.');
 
 $stripe = $read($shop . '/stripe.php');
-isolationAssert(str_contains($stripe, "str_starts_with(\$key, 'sk_test_')"), 'Stripe configuration is not TEST-only.');
+isolationAssert(str_contains($stripe, "foreach (['test', 'live'] as \$mode)"), 'Stripe configuration must accept only coherent TEST or LIVE key pairs.');
 isolationAssert(str_contains($stripe, 'cubisshop_project'), 'Stripe objects must carry Cubis ownership metadata.');
 isolationAssert(!str_contains($stripe, 'g_trots_') && !str_contains($stripe, 'gtrots-'), 'Legacy Stripe metadata/idempotency keys remain.');
-isolationAssert(str_contains($stripe, "(\$event['livemode'] ?? null) !== false"), 'Stripe webhook must reject live-mode events.');
-isolationAssert(str_contains($stripe, "^cs_test_"), 'Stripe webhook/session application must reject live checkout sessions.');
+isolationAssert(str_contains($stripe, "(bool)\$event['livemode'] !== \$expectedLiveMode"), 'Stripe webhook must reject events from the opposite configured mode.');
+isolationAssert(str_contains($stripe, 'stripeSessionMatchesMode($sessionId, $config)'), 'Stripe session application must enforce the configured checkout mode.');
 
 $trackingFiles = [
     'legal-footer.js', 'cookie-consent.js', 'checkout-status.js', 'checkout.js',

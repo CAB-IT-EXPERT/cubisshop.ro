@@ -62,7 +62,9 @@ function confirmCashOnDelivery() {
 
 async function confirmPayment() {
   const sessionId = String(params.get("session_id") || "").trim();
-  if (!/^cs_test_[A-Za-z0-9]+$/.test(sessionId)) {
+  // Formatul este verificat aici pentru linkuri deteriorate; API-ul validează
+  // ulterior că sesiunea aparține exact modului Stripe configurat (TEST/LIVE).
+  if (!/^cs_(?:test|live)_[A-Za-z0-9]+$/.test(sessionId)) {
     render({ type: "error", eyebrow: "Verificare imposibilă", title: "Linkul de confirmare nu este valid", copy: "Nu am găsit identificatorul securizat al plății. Coșul tău a rămas neschimbat.", primaryHref: "/checkout", primaryLabel: "Înapoi la checkout", showAccount: false });
     return;
   }

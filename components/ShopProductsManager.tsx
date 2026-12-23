@@ -5,6 +5,7 @@ import {
   Animated,
   AppState,
   Easing,
+  Image,
   Modal,
   PanResponder,
   ScrollView,
@@ -73,6 +74,11 @@ type EditorQuestion = ShopProductQuestion & { key: string };
 
 const MOBILE_GALLERY_STEP = 182;
 const DETAIL_REVIEWS_PAGE_SIZE = 5;
+const smartBillLogo = require('../assets/images/smartbill-logo.png');
+
+function isSmartBillProductLinked(product: Pick<ShopProduct, 'smartbill_link_status' | 'smartbill_product_id'>) {
+  return product.smartbill_link_status === 'linked' && Boolean(product.smartbill_product_id);
+}
 
 function detailPaginationItems(totalPages: number, currentPage: number): (number | 'ellipsis')[] {
   if (totalPages <= 5) return Array.from({ length: totalPages }, (_, index) => index + 1);
@@ -271,6 +277,18 @@ function slugify(value: string) {
     .slice(0, 200);
 }
 
+function generatedMetaTitle(name: string) {
+  const cleanName = name.trim().replace(/\s+/g, ' ');
+  return cleanName ? `${cleanName} | Cubis Shop`.slice(0, 180) : '';
+}
+
+function generatedMetaDescription(name: string, shortDescription = '') {
+  const cleanDescription = shortDescription.trim().replace(/\s+/g, ' ');
+  if (cleanDescription) return cleanDescription.slice(0, 320);
+  const cleanName = name.trim().replace(/\s+/g, ' ');
+  return cleanName ? `Descoperă ${cleanName} la Cubis Shop. Vezi detaliile produsului, prețul și disponibilitatea actualizată.`.slice(0, 320) : '';
+}
+
 function money(value: number) {
   return new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value) + ' lei';
 }
@@ -342,12 +360,16 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const [reviewReplies, setReviewReplies] = useState<Record<string, string>>({});
   const [galleryDragging, setGalleryDragging] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
+  const [metaTitleTouched, setMetaTitleTouched] = useState(false);
+  const [metaDescriptionTouched, setMetaDescriptionTouched] = useState(false);
+  const [slugAvailability, setSlugAvailability] = useState<{ status: 'idle' | 'checking' | 'available' | 'unavailable' | 'error'; slug: string; message: string }>({ status: 'idle', slug: '', message: 'Slug-ul va fi verificat automat.' });
   const [form, setForm] = useState<FormState>(emptyForm);
   const [smartBillSettings, setSmartBillSettings] = useState<ShopSmartBillSettings | null>(null);
   const [smartBillLookup, setSmartBillLookup] = useState<ShopSmartBillSkuLookup | null>(null);
   const [smartBillLookupBusy, setSmartBillLookupBusy] = useState(false);
   const [smartBillLookupError, setSmartBillLookupError] = useState('');
   const smartBillLookupSequence = useRef(0);
+  const slugLookupSequence = useRef(0);
   const requestSequence = useRef(0);
   const metadataLoaded = useRef(Boolean(initialBootstrap?.categories?.length));
   const hasLoaded = useRef(Boolean(initialBootstrap));
@@ -400,6 +422,28 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     }, 450);
     return () => clearTimeout(timer);
   }, [editorLoading, editorVisible, form.sku, form.smartbill_warehouse_id, smartBillSettings?.read_enabled, token]);
+
+  useEffect(() => {
+    const slug = slugify(form.slug);
+    const sequence = ++slugLookupSequence.current;
+    if (!editorVisible || editorLoading || !token || !slug) {
+      setSlugAvailability({ status: 'idle', slug, message: slug ? 'Slug-ul va fi verificat automat.' : 'Introdu un nume sau un slug pentru verificare.' });
+      return;
+    }
+    setSlugAvailability({ status: 'checking', slug, message: `Verificăm „${slug}”…` });
+    const timer = setTimeout(() => {
+      shopApi.checkProductSlug(token, slug, form.id || '').then((result) => {
+        if (sequence !== slugLookupSequence.current) return;
+        setSlugAvailability(result.available
+          ? { status: 'available', slug: result.slug, message: `Slug-ul „${result.slug}” este disponibil.` }
+          : { status: 'unavailable', slug: result.slug, message: `Slug-ul „${result.slug}” este deja folosit de alt produs.` });
+      }).catch(() => {
+        if (sequence !== slugLookupSequence.current) return;
+        setSlugAvailability({ status: 'error', slug, message: 'Nu am putut verifica slug-ul. Încearcă din nou.' });
+      });
+    }, 420);
+    return () => clearTimeout(timer);
+  }, [editorLoading, editorVisible, form.id, form.slug, token]);
 
   useEffect(() => {
     persistedProductManagerUi = { ...persistedProductManagerUi, query, page, pageSize };
@@ -503,6 +547,9 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     setEditorLoading(false);
     setGalleryDragging(false);
     setSlugTouched(false);
+    setMetaTitleTouched(false);
+    setMetaDescriptionTouched(false);
+    setSlugAvailability({ status: 'idle', slug: '', message: 'Slug-ul va fi verificat automat.' });
     setSmartBillLookup(null);
     setSmartBillLookupBusy(false);
     setSmartBillLookupError('');
@@ -513,6 +560,8 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     const next = emptyForm();
     setForm(next);
     setSlugTouched(false);
+    setMetaTitleTouched(false);
+    setMetaDescriptionTouched(false);
     setEditorLoading(false);
     setEditorVisible(true);
   };
@@ -547,8 +596,8 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
         short_description: full.short_description || '',
         description_title: full.description_title || '',
         description_html: full.description_html || '',
-        meta_title: full.meta_title || '',
-        meta_description: full.meta_description || '',
+        meta_title: full.meta_title || generatedMetaTitle(full.name),
+        meta_description: full.meta_description || generatedMetaDescription(full.name, full.short_description || ''),
         cost_price: String(full.cost_price || 0),
         price: String(full.price),
         supplier_base_price: full.supplier_base_price == null ? '' : String(full.supplier_base_price),
@@ -587,7 +636,9 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
         specifications: (full.specifications || []).map((item, index) => ({ ...item, key: `spec-${index}-${Date.now()}` })),
         questions: (full.questions || []).map((item, index) => ({ ...item, key: `question-${index}-${Date.now()}` })),
       });
-      setSlugTouched(false);
+      setSlugTouched(Boolean(full.slug));
+      setMetaTitleTouched(Boolean(full.meta_title?.trim()));
+      setMetaDescriptionTouched(Boolean(full.meta_description?.trim()));
     } catch (editError) {
       Alert.alert('Produs indisponibil', editError instanceof Error ? editError.message : 'Nu s-a putut deschide produsul.');
       resetEditor();
@@ -711,6 +762,19 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
       Alert.alert('Campuri obligatorii', 'Completeaza numele, slug-ul si pretul produsului.');
       return;
     }
+    try {
+      const checkedSlug = await shopApi.checkProductSlug(token, form.slug, form.id || '');
+      if (!checkedSlug.available) {
+        setSlugAvailability({ status: 'unavailable', slug: checkedSlug.slug, message: `Slug-ul „${checkedSlug.slug}” este deja folosit de alt produs.` });
+        Alert.alert('Slug indisponibil', 'Alege un slug diferit înainte de salvare.');
+        return;
+      }
+      setSlugAvailability({ status: 'available', slug: checkedSlug.slug, message: `Slug-ul „${checkedSlug.slug}” este disponibil.` });
+    } catch {
+      setSlugAvailability({ status: 'error', slug: form.slug, message: 'Nu am putut verifica slug-ul. Încearcă din nou.' });
+      Alert.alert('Verificare indisponibilă', 'Nu am putut confirma disponibilitatea slug-ului. Încearcă din nou.');
+      return;
+    }
     const price = Number(form.price.replace(',', '.'));
     const costPrice = Number(form.cost_price.replace(',', '.'));
     const discountText = form.discount_value || '';
@@ -779,13 +843,32 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     setSavingMode(form.id ? 'edit' : 'create');
     setSaving(true);
     try {
+      const selectedWarehouseId = form.smartbill_warehouse_id.trim();
+      const smartBillAssociationRequested = Boolean(selectedWarehouseId);
+      if (smartBillAssociationRequested && (
+        smartBillLookup?.status !== 'verified'
+        || !smartBillLookup.match?.id
+        || form.sku.trim().toLocaleUpperCase('ro-RO') !== smartBillLookup.sku.trim().toLocaleUpperCase('ro-RO')
+      )) {
+        throw new Error('Așteaptă verificarea SKU-ului în SmartBill înainte de salvare. Asocierea nu poate rămâne neconfirmată.');
+      }
       let saved = form.id
         ? await shopApi.updateProduct(token, form.id, payload)
         : await shopApi.createProduct(token, payload);
-      const selectedWarehouseId = form.smartbill_warehouse_id;
-      if (smartBillLookup?.status === 'verified' && selectedWarehouseId && saved.sku === smartBillLookup.sku) {
-        await shopApi.linkProductSmartBill(token, saved.id, smartBillLookup.sku, selectedWarehouseId);
-        saved = await shopApi.getProduct(token, saved.id);
+      setForm((current) => ({ ...current, id: saved.id }));
+      if (smartBillAssociationRequested) {
+        try {
+          const linkResult = await shopApi.linkProductSmartBill(token, saved.id, saved.sku || smartBillLookup!.sku, selectedWarehouseId);
+          if (!linkResult.success || linkResult.status !== 'linked') throw new Error('API-ul nu a confirmat asocierea.');
+          saved = await shopApi.getProduct(token, saved.id);
+          const associationPersisted = saved.smartbill_link_status === 'linked'
+            && Boolean(saved.smartbill_product_id)
+            && String(saved.smartbill_sku || '').trim() === String(saved.sku || '').trim()
+            && String(saved.smartbill_warehouse_id || '').trim() === selectedWarehouseId;
+          if (!associationPersisted) throw new Error('Verificarea finală a produsului nu conține asocierea salvată.');
+        } catch (linkError) {
+          throw new Error(`Produsul a fost salvat, dar asocierea SmartBill nu a fost confirmată: ${linkError instanceof Error ? linkError.message : 'eroare necunoscută'}`);
+        }
       }
       resetEditor();
       await load(true, { page, pageSize, query, includeMetadata: false });
@@ -859,7 +942,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
                 ? 'not_found'
                 : 'checking';
   const smartBillFeedbackTitle = smartBillSkuState === 'verified'
-    ? 'Produs găsit în SmartBill'
+    ? (form.smartbill_warehouse_id ? 'Produs găsit · salvează asocierea' : 'Produs găsit · alege gestiunea')
     : smartBillSkuState === 'not_found'
       ? 'Produs negăsit în SmartBill'
       : smartBillSkuState === 'ambiguous'
@@ -872,7 +955,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
               ? 'Verificare indisponibilă'
               : 'Verificare SmartBill';
   const smartBillFeedbackText = smartBillSkuState === 'verified'
-    ? (smartBillLookup?.match?.name || `Codul ${smartBillSku} există în nomenclator.`)
+    ? `${smartBillLookup?.match?.name || `Codul ${smartBillSku} există în nomenclator.`}${form.smartbill_warehouse_id ? ' Asocierea va fi confirmată când salvezi produsul.' : ' Selectează gestiunea înainte de salvare.'}`
     : smartBillSkuState === 'not_found'
       ? `Nu există niciun produs cu codul „${smartBillSku}”.`
       : smartBillSkuState === 'ambiguous'
@@ -887,7 +970,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const smartBillStatusLabel = form.smartbill_link_status === 'linked' && form.smartbill_sku === form.sku
     ? 'ASOCIAT'
     : smartBillSkuState === 'verified'
-      ? 'GĂSIT'
+      ? (form.smartbill_warehouse_id ? 'GĂSIT · SALVEAZĂ' : 'ALEGE GESTIUNEA')
       : smartBillSkuState === 'not_found'
         ? 'NEGĂSIT'
         : smartBillSkuState === 'ambiguous'
@@ -899,6 +982,10 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
               : smartBillSkuState === 'disabled'
                 ? 'INDISPONIBIL'
                 : 'AȘTEAPTĂ SKU';
+  const smartBillStockManaged = form.smartbill_link_status === 'linked'
+    && form.smartbill_sku === form.sku
+    && Boolean(form.smartbill_product_id)
+    && form.stock_mode === 'tracked';
 
   if (loading) return <ScrollView style={styles.wrap} contentContainerStyle={styles.scrollContent}><View style={styles.pageHeader}>{header}</View><View style={styles.state}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se incarca produsele...</Text></View></ScrollView>;
   if (error) return <ScrollView style={styles.wrap} contentContainerStyle={styles.scrollContent}><View style={styles.pageHeader}>{header}</View><View style={styles.state}><Text style={styles.error}>{error}</Text><TouchableOpacity style={styles.retry} onPress={() => void load(false, { page, pageSize, query, includeMetadata: !metadataLoaded.current })}><Text style={styles.retryText}>Incearca din nou</Text></TouchableOpacity></View></ScrollView>;
@@ -935,6 +1022,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
               <View style={styles.productTitleRow}><AutoScrollProductName value={product.name} style={styles.productName} containerStyle={styles.productNameMotion} />{product.is_featured ? <View style={styles.featuredIcon}><Star size={12} color="#D97706" fill="#FBBF24" /></View> : null}</View>
               <View style={styles.productCodeRow}><Text style={styles.productCodeLabel}>COD</Text><AutoScrollProductName value={product.sku || product.supplier_product_code || 'Fără cod'} style={styles.productCode} containerStyle={styles.productCodeMotion} /></View>
               <Text numberOfLines={1} style={styles.productSource}>{product.source_domain || 'cubisshop.ro'}</Text>
+              {isSmartBillProductLinked(product) ? <View style={styles.productSmartBillRow}><Text numberOfLines={1} style={styles.productSmartBillWarehouse}>{product.smartbill_warehouse_name || 'Gestiune asociată'}</Text><Text style={styles.productSmartBillSeparator}>·</Text><View style={styles.productSmartBillBadge}><Image source={smartBillLogo} resizeMode="contain" style={styles.productSmartBillLogo} /><Text style={styles.productSmartBillText}>SMARTBILL</Text></View></View> : null}
             </View>
             <View style={styles.productOpen}><ChevronRight size={18} color="#087FF5" /></View>
           </TouchableOpacity>
@@ -961,6 +1049,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
           {detailLoading || !detail ? <View style={styles.detailLoading}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se încarcă fișa produsului...</Text></View> : <ScrollView contentContainerStyle={[styles.detailContent, { paddingBottom: Math.max(insets.bottom, 24) + 30 }]} showsVerticalScrollIndicator={false}>
             {detail.product.images.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.detailGallery}>{detail.product.images.map((image, index) => <View key={image.id || index} style={[styles.detailImage, { width: detailImageWidth, height: detailImageHeight }]}><ShopProductPicture image={image} width={detailImageWidth} height={detailImageHeight} borderRadius={24} />{index === 0 ? <View style={styles.mainBadge}><Text style={styles.mainBadgeText}>IMAGINE PRINCIPALĂ</Text></View> : null}<View style={styles.imageIndex}><Text style={styles.imageIndexText}>{index + 1}/{detail.product.images.length}</Text></View></View>)}</ScrollView> : <View style={[styles.detailImageEmpty, { height: detailImageHeight }]}><Package size={34} color="#087FF5" /><Text style={styles.detailImageEmptyTitle}>Fără imagini</Text><Text style={styles.detailImageEmptyText}>Adaugă fotografii din modul de editare.</Text></View>}
             <View style={styles.detailCommerce}><View><Text style={styles.detailCommerceLabel}>PREȚ ACTUAL</Text><Text style={styles.detailCommercePrice}>{money(detail.product.promotion_price ?? detail.product.sale_price ?? detail.product.price)}</Text>{detail.product.promotion_price || detail.product.sale_price ? <Text style={styles.detailCommerceOldPrice}>{money(detail.product.price)}</Text> : null}</View><View style={styles.detailCommerceRight}><View style={[styles.detailStatePill, detail.product.is_active ? styles.detailStatePillActive : styles.detailStatePillInactive]}><View style={[styles.detailStateDot, { backgroundColor: detail.product.is_active ? '#20BD75' : Theme.colors.text.muted }]} /><Text style={styles.detailStateText}>{detail.product.is_active ? 'ACTIV' : 'INACTIV'}</Text></View><Text style={[styles.detailStock, detail.product.stock_mode === 'tracked' && detail.product.stock_quantity <= detail.product.low_stock_threshold && styles.stockLow]}>{detail.product.stock_mode === 'unlimited' ? 'Stoc nelimitat' : `${detail.product.stock_quantity} bucăți în stoc`}</Text></View></View>
+            <View style={[styles.detailSmartBillCard, isSmartBillProductLinked(detail.product) ? styles.detailSmartBillCardLinked : styles.detailSmartBillCardUnlinked]}><View style={styles.detailSmartBillLogoWrap}>{isSmartBillProductLinked(detail.product) ? <Image source={smartBillLogo} resizeMode="contain" style={styles.detailSmartBillLogo} /> : <Package size={20} color={Theme.colors.text.muted} />}</View><View style={styles.detailSmartBillCopy}><Text style={styles.detailSmartBillLabel}>GESTIUNE SMARTBILL</Text><Text style={styles.detailSmartBillTitle}>{isSmartBillProductLinked(detail.product) ? (detail.product.smartbill_warehouse_name || 'Gestiune asociată') : 'Produs neasociat'}</Text><Text style={styles.detailSmartBillText}>{isSmartBillProductLinked(detail.product) ? `Asociere confirmată pentru SKU ${detail.product.smartbill_sku || detail.product.sku || '—'}` : 'Asociază produsul din modul de editare.'}</Text></View>{isSmartBillProductLinked(detail.product) ? <View style={styles.detailSmartBillCheck}><Check size={16} color="#FFFFFF" /></View> : null}</View>
             {detail.product.ean ? <View style={styles.detailIdentity}><View style={styles.detailIdentityMain}><Text style={styles.detailIdentityLabel}>COD EAN</Text><Text selectable style={styles.detailIdentityCode}>{detail.product.ean}</Text></View></View> : null}
             <View style={styles.metricGrid}>
               <Metric label="TOTAL VÂNZĂRI" value={money(detail.revenue)} />
@@ -1002,8 +1091,14 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
               <Choice label="Fără sursă · produs Cubis Shop" selected={form.source_id === null} onPress={() => { patchForm('source_id', null); patchForm('source_domain', 'cubisshop.ro'); }} />
               {sources.filter((source) => source.is_active || (Boolean(form.id) && source.id === form.source_id)).map((source) => <Choice key={source.id} label={`${source.name} · ${source.domain}${source.is_default ? ' (implicita)' : ''}${!source.is_active ? ' · ascunsa pe site' : ''}`} selected={form.source_id === source.id} onPress={() => { patchForm('source_id', source.id); patchForm('source_domain', source.domain); }} />)}
             </View>
-            <Field label="NUME PRODUS *" value={form.name} onChangeText={(value) => { patchForm('name', value); if (!slugTouched) patchForm('slug', slugify(value)); }} placeholder="Ex: Anvelopa G10 All-Terrain" error={duplicateProductName ? 'Acest nume de produs exista deja.' : undefined} />
-            <Field label="SLUG *" value={form.slug} onChangeText={(value) => { setSlugTouched(true); patchForm('slug', slugify(value)); }} placeholder="anvelopa-g10-all-terrain" autoCapitalize="none" prefix="cubisshop.ro/magazin/produs/" />
+            <Field label="NUME PRODUS *" value={form.name} onChangeText={(value) => setForm((current) => ({ ...current, name: value, slug: slugTouched ? current.slug : slugify(value), meta_title: metaTitleTouched ? current.meta_title : generatedMetaTitle(value), meta_description: metaDescriptionTouched ? current.meta_description : generatedMetaDescription(value, current.short_description) }))} placeholder="Ex: Anvelopa G10 All-Terrain" error={duplicateProductName ? 'Acest nume de produs exista deja.' : undefined} />
+            <Field label="SLUG *" value={form.slug} onChangeText={(value) => { setSlugTouched(true); patchForm('slug', slugify(value)); }} placeholder="anvelopa-g10-all-terrain" autoCapitalize="none" autoCorrect={false} prefix="cubisshop.ro/magazin/produs/" />
+            <View style={[styles.skuFeedback, slugAvailability.status === 'available' && styles.skuFeedbackSuccess, (slugAvailability.status === 'unavailable' || slugAvailability.status === 'error') && styles.skuFeedbackError]}>
+              <View style={[styles.skuFeedbackIcon, slugAvailability.status === 'available' && styles.skuFeedbackIconSuccess, (slugAvailability.status === 'unavailable' || slugAvailability.status === 'error') && styles.skuFeedbackIconError]}>
+                {slugAvailability.status === 'checking' ? <ActivityIndicator size="small" color={Theme.colors.brand.primary} /> : slugAvailability.status === 'available' ? <CircleCheck size={19} color={Theme.colors.state.success} /> : slugAvailability.status === 'unavailable' || slugAvailability.status === 'error' ? <CircleX size={19} color={Theme.colors.state.error} /> : <Info size={19} color={Theme.colors.state.info} />}
+              </View>
+              <View style={styles.skuFeedbackCopy}><Text style={[styles.skuFeedbackTitle, slugAvailability.status === 'available' && styles.skuFeedbackTitleSuccess, (slugAvailability.status === 'unavailable' || slugAvailability.status === 'error') && styles.skuFeedbackTitleError]}>{slugAvailability.status === 'checking' ? 'Se verifică slug-ul…' : slugAvailability.status === 'available' ? 'Slug disponibil' : slugAvailability.status === 'unavailable' ? 'Slug indisponibil' : slugAvailability.status === 'error' ? 'Verificare nereușită' : 'Verificare automată'}</Text><Text style={styles.skuFeedbackText}>{slugAvailability.message}</Text></View>
+            </View>
             <Field label="SKU / COD PRODUS" value={form.sku} onChangeText={(value) => patchForm('sku', value)} placeholder="Codul exact din SmartBill" autoCapitalize="characters" maxLength={80} />
             <View style={[styles.skuFeedback, smartBillSkuState === 'verified' && styles.skuFeedbackSuccess, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.skuFeedbackError]}>
               <View style={[styles.skuFeedbackIcon, smartBillSkuState === 'verified' && styles.skuFeedbackIconSuccess, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.skuFeedbackIconError]}>
@@ -1012,7 +1107,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
               <View style={styles.skuFeedbackCopy}><Text style={[styles.skuFeedbackTitle, smartBillSkuState === 'verified' && styles.skuFeedbackTitleSuccess, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.skuFeedbackTitleError]}>{smartBillFeedbackTitle}</Text><Text style={styles.skuFeedbackText}>{smartBillFeedbackText}</Text></View>
             </View>
             <View style={styles.smartBillCard}>
-              <View style={styles.smartBillHead}><View style={styles.smartBillHeadCopy}><Text style={styles.smartBillKicker}>SMARTBILL</Text><Text style={styles.smartBillTitle}>Asociere produs și gestiune</Text></View><View style={[styles.smartBillStatus, (form.smartbill_link_status === 'linked' && form.smartbill_sku === form.sku || smartBillSkuState === 'verified') && styles.smartBillStatusOk, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.smartBillStatusError]}><Text style={styles.smartBillStatusText}>{smartBillStatusLabel}</Text></View></View>
+              <View style={styles.smartBillHead}><View style={styles.smartBillHeadCopy}><Text style={styles.smartBillKicker}>SMARTBILL</Text><Text style={styles.smartBillTitle}>Asociere produs și gestiune</Text></View><View style={[styles.smartBillStatus, form.smartbill_link_status === 'linked' && form.smartbill_sku === form.sku && styles.smartBillStatusOk, smartBillSkuState === 'verified' && !(form.smartbill_link_status === 'linked' && form.smartbill_sku === form.sku) && styles.smartBillStatusPending, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.smartBillStatusError]}><Text style={styles.smartBillStatusText}>{smartBillStatusLabel}</Text></View></View>
               {smartBillLookup?.match ? <View style={styles.smartBillMatch}><Text style={styles.smartBillMatchName}>{smartBillLookup.match.name}</Text><Text style={styles.smartBillHelp}>ID: {smartBillLookup.match.id} · U.M.: {smartBillLookup.match.measuring_unit || form.unit_of_measure}</Text></View> : null}
               <Text style={styles.label}>GESTIUNE SMARTBILL</Text>
               <View style={styles.smartBillWarehouses}>{(smartBillSettings?.warehouses || []).map((warehouse) => <TouchableOpacity key={warehouse.id} onPress={() => setForm((current) => ({ ...current, smartbill_warehouse_id: warehouse.id, smartbill_warehouse_name: warehouse.name }))} style={[styles.smartBillWarehouse, form.smartbill_warehouse_id === warehouse.id && styles.smartBillWarehouseActive]}><Text style={styles.smartBillWarehouseName}>{warehouse.name}</Text><Text style={styles.smartBillWarehouseId}>{warehouse.id}</Text></TouchableOpacity>)}</View>
@@ -1028,7 +1123,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
             </ScrollView>
 
             <SectionTitle number="03" title="Descriere" text="Formatarea și stilurile lipite din alte pagini sunt păstrate." />
-            <Field label="DESCRIERE SCURTA" value={form.short_description} onChangeText={(value) => patchForm('short_description', value)} placeholder="Rezumatul afisat in liste si in Google" multiline />
+            <Field label="DESCRIERE SCURTA" value={form.short_description} onChangeText={(value) => setForm((current) => ({ ...current, short_description: value, meta_description: metaDescriptionTouched ? current.meta_description : generatedMetaDescription(current.name, value) }))} placeholder="Rezumatul afisat in liste si in Google" multiline />
             <Field label="TITLU DESCRIERE LUNGA" value={form.description_title} onChangeText={(value) => patchForm('description_title', value)} placeholder="Ex: Aderenta sigura pentru traseele tale zilnice." maxLength={220} />
             <Text style={styles.label}>DESCRIERE COMPLETA</Text>
             <RichTextEditor
@@ -1079,15 +1174,17 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
             <SectionTitle number="08" title="Garanția produsului" text="Este afișată public pe pagina produsului atunci când are o valoare mai mare de zero." />
             <View style={styles.twoColumns}><View style={styles.column}><Field label="GARANTIE LEGALA · LUNI" value={form.legal_warranty_months} onChangeText={(value) => patchForm('legal_warranty_months', value)} keyboardType="number-pad" placeholder="Nesetat" /></View><View style={styles.column}><Field label="GARANTIE COMERCIALA · LUNI" value={form.commercial_warranty_months} onChangeText={(value) => patchForm('commercial_warranty_months', value)} keyboardType="number-pad" placeholder="Nesetat" /></View></View>
 
-            <SectionTitle number="09" title="Stoc" text={isBoomagProduct ? 'Alege stoc automat din Boomag sau din receptiile NIR, ori stoc nelimitat pentru aprovizionare din alte surse.' : 'Alege stoc online nelimitat sau cantitate urmarita automat.'} />
+            <SectionTitle number="09" title="Stoc" text={smartBillStockManaged ? 'Cantitatea este preluată automat din gestiunea SmartBill asociată și nu poate fi modificată local.' : isBoomagProduct ? 'Alege stoc automat din Boomag sau stoc nelimitat pentru aprovizionare din alte surse.' : 'Alege stoc online nelimitat sau cantitate urmărită.'} />
             <View style={styles.sourceRow}><Choice label="Stoc cu numar" selected={form.stock_mode === 'tracked'} onPress={() => patchForm('stock_mode', 'tracked')} /><Choice label="Stoc nelimitat" selected={form.stock_mode === 'unlimited'} onPress={() => patchForm('stock_mode', 'unlimited')} /></View>
-            {isBoomagProduct
+            {smartBillStockManaged
+              ? <><View style={styles.nirNote}><Text style={styles.nirNoteTitle}>Stoc SmartBill activ</Text><Text style={styles.nirNoteText}>{form.smartbill_warehouse_name || 'Gestiunea asociată'} · SKU {form.smartbill_sku}. Cantitatea este sincronizată automat și afișată identic în aplicații și pe website.</Text></View><View style={styles.twoColumns}><View style={styles.column}><Field label="CANTITATE SMARTBILL" value={form.stock_quantity} editable={false} placeholder="0" keyboardType="number-pad" hint="Câmp protejat: SmartBill este sursa de adevăr." /></View><View style={styles.column}><Field label="ALERTA SUB" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /></View></View></>
+              : isBoomagProduct
               ? <View style={styles.nirNote}><Text style={styles.nirNoteTitle}>Online: {form.stock_quantity} · Boomag: {form.supplier_stock_quantity} · Fizic NIR: {form.accounting_stock_quantity} buc.</Text><Text style={styles.nirNoteText}>{form.stock_mode === 'unlimited' ? 'Stocul online ramane nelimitat chiar daca Boomag si stocul fizic ajung la zero.' : 'Produsul ramane disponibil automat din Boomag sau din stocul fizic receptionat prin NIR, indiferent de furnizorul NIR.'}</Text></View>
               : form.stock_mode === 'tracked' ? <View style={styles.twoColumns}><View style={styles.column}><Field label="CANTITATE" value={form.stock_quantity} onChangeText={(value) => patchForm('stock_quantity', value)} placeholder="0" keyboardType="number-pad" /></View><View style={styles.column}><Field label="ALERTA SUB" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /></View></View> : null}
-            {isBoomagProduct && form.stock_mode === 'tracked' ? <Field label="ALERTA SUB" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /> : null}
+            {isBoomagProduct && form.stock_mode === 'tracked' && !smartBillStockManaged ? <Field label="ALERTA SUB" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /> : null}
             <SectionTitle number="10" title="SEO și Google" text="Controlează titlul și descrierea din rezultatele căutării." />
-            <Field label="META TITLU" value={form.meta_title} onChangeText={(value) => patchForm('meta_title', value)} placeholder={form.name || 'Titlul produsului'} />
-            <Field label="META DESCRIERE" value={form.meta_description} onChangeText={(value) => patchForm('meta_description', value)} placeholder="Descriere pentru Google" multiline />
+            <Field label="META TITLU" value={form.meta_title} onChangeText={(value) => { setMetaTitleTouched(true); patchForm('meta_title', value); }} placeholder={form.name || 'Titlul produsului'} hint="Se generează din numele produsului și rămâne complet editabil." />
+            <Field label="META DESCRIERE" value={form.meta_description} onChangeText={(value) => { setMetaDescriptionTouched(true); patchForm('meta_description', value); }} placeholder="Descriere pentru Google" multiline hint="Se generează din descrierea scurtă și rămâne complet editabilă." />
             <View style={styles.googlePreview}>
               {form.images[0]?.preview_uri ? <ShopProductPicture image={form.images[0]} width={78} height={78} borderRadius={10} /> : null}
               <View style={styles.googleCopy}><Text style={styles.googleSite}>Cubis Shop · cubisshop.ro</Text><Text numberOfLines={2} style={styles.googleTitle}>{seoTitle}</Text><Text numberOfLines={3} style={styles.googleDescription}>{seoDescription}</Text><Text style={styles.googleUrl}>https://cubisshop.ro/magazin/produs/{form.slug || 'slug-produs'}</Text></View>
@@ -1296,6 +1393,7 @@ const styles = StyleSheet.create({
   productCopy: { flex: 1, minWidth: 0 }, productTitleRow: { minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 6 }, productNameMotion: { flex: 1, height: 20 }, productName: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 14, lineHeight: 18 },
   featuredIcon: { width: 23, height: 23, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#FFF7DF' },
   productCodeRow: { width: '100%', maxWidth: '100%', alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, backgroundColor: Theme.colors.surface.muted }, productCodeLabel: { flexShrink: 0, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: .55 }, productCodeMotion: { flex: 1, height: 13 }, productCode: { color: Theme.colors.text.secondary, fontFamily: 'Inter-SemiBold', fontSize: 8.5, lineHeight: 12 }, productSource: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8.5, marginTop: 5 },
+  productSmartBillRow: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }, productSmartBillWarehouse: { flexShrink: 1, color: Theme.colors.state.success, fontFamily: 'Inter-SemiBold', fontSize: 8.5 }, productSmartBillSeparator: { color: Theme.colors.text.muted, fontFamily: 'Inter-Bold', fontSize: 9 }, productSmartBillBadge: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: '#B8DDF8', borderRadius: 999, paddingLeft: 4, paddingRight: 7, paddingVertical: 3, backgroundColor: '#FFFFFF' }, productSmartBillLogo: { width: 14, height: 14 }, productSmartBillText: { color: '#075B9E', fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: .45 },
   productOpen: { width: 34, height: 34, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Theme.colors.surface.brandSoft },
   productCardFooter: { minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: Theme.colors.border.subtle },
   productCommercial: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }, productPrice: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 15 },
@@ -1311,6 +1409,7 @@ const styles = StyleSheet.create({
   imageIndex: { position: 'absolute', right: 10, bottom: 10, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 9, backgroundColor: '#10243CC8' }, imageIndexText: { color: '#FFFFFF', fontFamily: 'Inter-Bold', fontSize: 8 },
   detailImageEmpty: { alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: Theme.colors.border.brandSoft, borderRadius: 24, backgroundColor: Theme.colors.surface.brandSoft, marginBottom: 11 }, detailImageEmptyTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13 }, detailImageEmptyText: { color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 9 },
   detailCommerce: { minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 14, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 20, backgroundColor: Theme.colors.surface.base, marginBottom: 10 }, detailCommerceLabel: { color: Theme.colors.text.muted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: .8 }, detailCommercePrice: { marginTop: 4, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 21 }, detailCommerceOldPrice: { marginTop: 2, color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 9, textDecorationLine: 'line-through' }, detailCommerceRight: { alignItems: 'flex-end', gap: 7 }, detailStatePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 10 }, detailStatePillActive: { backgroundColor: Theme.colors.state.successSoft }, detailStatePillInactive: { backgroundColor: Theme.colors.surface.muted }, detailStateDot: { width: 6, height: 6, borderRadius: 3 }, detailStateText: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Bold', fontSize: 7 }, detailStock: { color: Theme.colors.state.success, fontFamily: 'Inter-SemiBold', fontSize: 8.5 },
+  detailSmartBillCard: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 10, borderWidth: 1, borderRadius: 20, padding: 12 }, detailSmartBillCardLinked: { borderColor: '#9EDCC2', backgroundColor: '#F0FBF6' }, detailSmartBillCardUnlinked: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.muted }, detailSmartBillLogoWrap: { width: 48, height: 48, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: '#FFFFFF' }, detailSmartBillLogo: { width: 38, height: 38 }, detailSmartBillCopy: { minWidth: 0, flex: 1 }, detailSmartBillLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: .75 }, detailSmartBillTitle: { marginTop: 3, color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13, lineHeight: 17 }, detailSmartBillText: { marginTop: 2, color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 8.5, lineHeight: 12 }, detailSmartBillCheck: { width: 30, height: 30, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: Theme.colors.state.success },
   detailIdentity: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 19, padding: 13, backgroundColor: Theme.colors.surface.muted, marginBottom: 12 }, detailIdentityMain: { flex: 1, minWidth: 0 }, detailIdentitySide: { maxWidth: '46%', alignItems: 'flex-end' }, detailIdentityLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.9 }, detailIdentityCode: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13, lineHeight: 17, marginTop: 5 }, detailIdentityValue: { color: Theme.colors.state.info, fontFamily: 'Inter-SemiBold', fontSize: 10, marginTop: 5, textAlign: 'right' },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }, metricCard: { width: '48%', minHeight: 72, justifyContent: 'space-between', borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 16, padding: 11, backgroundColor: Theme.colors.surface.base }, metricCardAccent: { borderColor: 'rgba(34,197,94,0.35)', backgroundColor: 'rgba(34,197,94,0.07)' }, metricLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 }, metricLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.55 }, metricValue: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 14, marginTop: 6 }, metricValueAccent: { color: Theme.colors.state.success },
   saleCard: { marginTop: 10, padding: 14, borderRadius: 16, backgroundColor: Theme.colors.surface.muted, borderWidth: 1, borderColor: Theme.colors.border.subtle }, saleHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, saleLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.6 }, saleNumber: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 12, marginTop: 3 }, saleMeta: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, marginTop: 6 }, saleStatus: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5, backgroundColor: Theme.colors.surface.brandSoft }, saleStatusText: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 7, textTransform: 'uppercase' }, saleStats: { flexDirection: 'row', gap: 7, marginTop: 12 }, saleStat: { flex: 1, minWidth: 0, padding: 9, borderRadius: 11, backgroundColor: Theme.colors.surface.base }, saleValue: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 10, marginTop: 5 }, saleProfit: { color: '#28D16F', fontFamily: 'Inter-Bold', fontSize: 10, marginTop: 5 }, detailEmpty: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 10, paddingVertical: 18 },

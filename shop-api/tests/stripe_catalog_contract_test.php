@@ -38,7 +38,14 @@ foreach (["'name'", "'active'", "'description'", "'url'", "'metadata'", "'images
 stripeContractAssert(str_contains($stripe, "'default_price' => \$stripePriceId"), 'Pretul public nou trebuie sa devina pret implicit Stripe.');
 stripeContractAssert(str_contains($stripe, "['active' => 'false']"), 'Preturile si produsele retrase trebuie arhivate in Stripe.');
 stripeContractAssert(str_contains($stripe, "metadata['cubisshop_product_id']") && str_contains($stripe, "metadata['cubisshop_project']"), 'Recuperarea idempotentă trebuie izolată prin metadatele Cubis Shop.');
-stripeContractAssert(str_contains($stripe, "str_starts_with(\$key, 'sk_test_')"), 'Integrarea Stripe trebuie să accepte exclusiv cheia secretă TEST.');
+stripeContractAssert(str_contains($stripe, "foreach (['test', 'live'] as \$mode)"), 'Integrarea Stripe trebuie să accepte o pereche coerentă TEST sau LIVE.');
+stripeContractAssert(stripeMode(['stripe_secret_key' => 'sk_test_contract', 'stripe_publishable_key' => 'pk_test_contract']) === 'test', 'Perechea TEST nu a fost detectată.');
+stripeContractAssert(stripeMode(['stripe_secret_key' => 'sk_live_contract', 'stripe_publishable_key' => 'pk_live_contract']) === 'live', 'Perechea LIVE nu a fost detectată.');
+stripeContractAssert(stripeMode(['stripe_secret_key' => 'sk_live_contract', 'stripe_publishable_key' => 'pk_test_contract']) === '', 'O pereche Stripe mixtă nu trebuie acceptată.');
+stripeContractAssert(stripeSessionMatchesMode('cs_live_contract123', ['stripe_secret_key' => 'sk_live_contract']), 'Sesiunea LIVE validă a fost refuzată.');
+stripeContractAssert(!stripeSessionMatchesMode('cs_test_contract123', ['stripe_secret_key' => 'sk_live_contract']), 'Sesiunea TEST nu trebuie acceptată în modul LIVE.');
+stripeContractAssert(str_contains($stripe, "'cubisshop-' . stripeMode(\$config) . '-product-'"), 'Idempotency key-ul produsului trebuie izolat după modul Stripe.');
+stripeContractAssert(str_contains($stripe, "'cubisshop-' . stripeMode(\$config) . '-price-'"), 'Idempotency key-ul prețului trebuie izolat după modul Stripe.');
 
 $unlimited = [
     'is_active' => true,

@@ -4,28 +4,42 @@ declare(strict_types=1);
 /**
  * Integrarea Stripe folosește API-ul REST direct pentru a evita o dependență
  * Composer pe hostingul shared. Cheia secretă este citită exclusiv din
- * variabile de mediu/config.local.php, fișier ignorat de Git. Copia Cubis
- * refuză explicit orice cheie live.
+ * variabile de mediu/config.local.php, fișier ignorat de Git. Modul activ este
+ * dedus exclusiv din perechea de chei configurată și este verificat pentru
+ * sesiuni și webhook-uri, astfel încât TEST și LIVE să nu se poată amesteca.
  */
 
-function stripeIsConfigured(array $config): bool {
-    $key = trim((string)($config['stripe_secret_key'] ?? ''));
+function stripeMode(array $config): string {
+    $secret = trim((string)($config['stripe_secret_key'] ?? ''));
     $publishable = trim((string)($config['stripe_publishable_key'] ?? ''));
-    return str_starts_with($key, 'sk_test_')
-        && ($publishable === '' || str_starts_with($publishable, 'pk_test_'));
+    foreach (['test', 'live'] as $mode) {
+        if (!str_starts_with($secret, 'sk_' . $mode . '_')) continue;
+        if ($publishable !== '' && !str_starts_with($publishable, 'pk_' . $mode . '_')) return '';
+        return $mode;
+    }
+    return '';
+}
+
+function stripeIsConfigured(array $config): bool {
+    return stripeMode($config) !== '';
 }
 
 function stripeIsTestMode(array $config): bool {
-    return strpos(trim((string)($config['stripe_secret_key'] ?? '')), 'sk_test_') === 0;
+    return stripeMode($config) === 'test';
+}
+
+function stripeIsLiveMode(array $config): bool {
+    return stripeMode($config) === 'live';
+}
+
+function stripeSessionMatchesMode(string $sessionId, array $config): bool {
+    $mode = stripeMode($config);
+    return $mode !== '' && preg_match('/^cs_' . preg_quote($mode, '/') . '_[A-Za-z0-9]+$/', trim($sessionId)) === 1;
 }
 
 function stripeRequest(array $config, string $method, string $path, array $params = [], ?string $idempotencyKey = null): array {
     $secret = trim((string)($config['stripe_secret_key'] ?? ''));
-    $publishable = trim((string)($config['stripe_publishable_key'] ?? ''));
-    if (str_starts_with($secret, 'sk_live_') || str_starts_with($publishable, 'pk_live_')) {
-        throw new RuntimeException('Cheile Stripe live sunt interzise în Cubis Shop. Configurează exclusiv chei TEST.');
-    }
-    if (!stripeIsConfigured($config)) throw new RuntimeException('Stripe TEST nu este configurat pe server.');
+    if (!stripeIsConfigured($config)) throw new RuntimeException('Stripe nu este configurat corect pe server sau cheile TEST/LIVE nu corespund.');
     if (!function_exists('curl_init')) throw new RuntimeException('Extensia cURL este necesara pentru Stripe.');
 
     $method = strtoupper($method);
@@ -198,7 +212,7 @@ function stripeSyncProduct(PDO $db, array $config, string $productId): array {
                 'POST',
                 'products',
                 stripeProductParams($product, $config),
-                'cubisshop-test-product-' . $productId
+                'cubisshop-' . stripeMode($config) . '-product-' . $productId
             );
             $stripeProductId = (string)($created['id'] ?? '');
         }
@@ -240,7 +254,7 @@ function stripeSyncProduct(PDO $db, array $config, string $productId): array {
                 'cubisshop_product_id' => (string)$product['id'],
                 'cubisshop_price_source' => $product['sale_price'] === null ? 'standard' : 'sale',
             ],
-        ], 'cubisshop-test-price-' . hash('sha256', $productId . '|' . $currency . '|' . $amount));
+        ], 'cubisshop-' . stripeMode($config) . '-price-' . hash('sha256', $productId . '|' . $currency . '|' . $amount));
         $stripePriceId = (string)($createdPrice['id'] ?? '');
         if ($stripePriceId === '') throw new RuntimeException('Stripe nu a returnat ID-ul pretului.');
         if (!(bool)($createdPrice['active'] ?? true)) {
@@ -310,7 +324,7 @@ function stripeArchiveProduct(PDO $db, array $config, string $productId): void {
         } catch (Throwable $error) {
             // Un pret implicit poate ramane arhivat logic prin produsul inactiv.
             // Nu blocam stergerea catalogului local din acest motiv.
-            error_log('[Cubis Shop Stripe TEST] Pretul ' . $priceId . ' nu a putut fi dezactivat dupa arhivarea produsului: ' . $error->getMessage());
+            error_log('[Cubis Shop Stripe ' . strtoupper(stripeMode($config)) . '] Pretul ' . $priceId . ' nu a putut fi dezactivat dupa arhivarea produsului: ' . $error->getMessage());
         }
     }
 }
@@ -519,7 +533,7 @@ function stripeCreateCheckoutSession(PDO $db, array $config, array $order, array
                 'cubisshop_order_id' => (string)$order['id'],
                 'cubisshop_promotion_code' => (string)($order['promotion_code'] ?? ''),
             ],
-        ], 'cubisshop-test-coupon-' . (string)$order['id']);
+        ], 'cubisshop-' . stripeMode($config) . '-coupon-' . (string)$order['id']);
         $couponId = trim((string)($coupon['id'] ?? ''));
         if ($couponId === '') throw new RuntimeException('Reducerea nu a putut fi pregătită pentru plata Stripe.');
         $params['discounts'] = [['coupon' => $couponId]];
@@ -540,7 +554,7 @@ function stripeCreateCheckoutSession(PDO $db, array $config, array $order, array
         ],
     ]];
 
-    $session = stripeRequest($config, 'POST', 'checkout/sessions', $params, 'cubisshop-test-checkout-' . (string)$order['id']);
+    $session = stripeRequest($config, 'POST', 'checkout/sessions', $params, 'cubisshop-' . stripeMode($config) . '-checkout-' . (string)$order['id']);
     $sessionId = trim((string)($session['id'] ?? ''));
     $checkoutUrl = trim((string)($session['url'] ?? ''));
     if ($sessionId === '' || $checkoutUrl === '') throw new RuntimeException('Stripe nu a returnat linkul de plata.');
@@ -608,8 +622,8 @@ function stripeDiscardUnpaidCheckout(PDO $db, string $orderId, string $reason): 
 
 function stripeApplyCheckoutSession(PDO $db, array $session, ?array $config = null): ?array {
     $sessionId = trim((string)($session['id'] ?? ''));
-    if (!preg_match('/^cs_test_[A-Za-z0-9]+$/', $sessionId)) {
-        throw new InvalidArgumentException('Sesiunea Stripe nu aparține modului TEST Cubis Shop.');
+    if ($config === null || !stripeSessionMatchesMode($sessionId, $config)) {
+        throw new InvalidArgumentException('Sesiunea Stripe nu aparține modului configurat pentru Cubis Shop.');
     }
     if ((string)($session['metadata']['cubisshop_project'] ?? '') !== 'cubisshop') {
         throw new InvalidArgumentException('Sesiunea Stripe nu aparține proiectului Cubis Shop.');
@@ -762,8 +776,9 @@ function stripeProcessWebhook(PDO $db, array $config, string $payload, string $s
     }
     $event = json_decode($payload, true);
     if (!is_array($event) || empty($event['id']) || empty($event['type'])) throw new InvalidArgumentException('Eveniment Stripe invalid.');
-    if (($event['livemode'] ?? null) !== false) {
-        throw new InvalidArgumentException('Webhook-ul Cubis Shop acceptă exclusiv evenimente Stripe TEST.');
+    $expectedLiveMode = stripeIsLiveMode($config);
+    if (!array_key_exists('livemode', $event) || (bool)$event['livemode'] !== $expectedLiveMode) {
+        throw new InvalidArgumentException('Webhook-ul Stripe nu aparține modului configurat pentru Cubis Shop.');
     }
     $eventId = (string)$event['id'];
     $eventType = (string)$event['type'];

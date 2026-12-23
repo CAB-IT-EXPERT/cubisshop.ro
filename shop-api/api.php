@@ -119,9 +119,14 @@ function shopConfig(): array {
             throw new RuntimeException('Izolare refuzată: website_base_url trebuie să indice rădăcina Cubis Shop.');
         }
     }
-    if (str_starts_with(trim((string)($config['stripe_secret_key'] ?? '')), 'sk_live_')
-        || str_starts_with(trim((string)($config['stripe_publishable_key'] ?? '')), 'pk_live_')) {
-        throw new RuntimeException('Izolare refuzată: Cubis Shop acceptă numai chei Stripe TEST.');
+    $stripeSecret = trim((string)($config['stripe_secret_key'] ?? ''));
+    $stripePublishable = trim((string)($config['stripe_publishable_key'] ?? ''));
+    if ($stripeSecret !== '' || $stripePublishable !== '') {
+        $secretMode = str_starts_with($stripeSecret, 'sk_test_') ? 'test' : (str_starts_with($stripeSecret, 'sk_live_') ? 'live' : '');
+        $publishableMode = $stripePublishable === '' ? $secretMode : (str_starts_with($stripePublishable, 'pk_test_') ? 'test' : (str_starts_with($stripePublishable, 'pk_live_') ? 'live' : ''));
+        if ($secretMode === '' || $publishableMode !== $secretMode) {
+            throw new RuntimeException('Izolare refuzată: perechea de chei Stripe este invalidă sau amestecă modurile TEST și LIVE.');
+        }
     }
     foreach (['smartbill_v1_email', 'smartbill_v1_token', 'smartbill_v3_token', 'smartbill_cif'] as $smartBillKey) {
         $environmentName = 'CUBIS_' . strtoupper($smartBillKey);
@@ -2370,6 +2375,40 @@ function uniqueSlug(PDO $db, string $table, string $name, ?string $excludeId = n
     return $base . '-' . substr(bin2hex(random_bytes(4)), 0, 8);
 }
 
+function productSlugAvailability(PDO $db, string $value, ?string $excludeId = null): array {
+    $value = trim($value);
+    if ($value === '') {
+        return [
+            'slug' => '',
+            'available' => false,
+            'reason' => 'required',
+        ];
+    }
+
+    $slug = mb_substr(slugBase($value), 0, 200);
+    $sql = 'SELECT id FROM shop_products WHERE slug = ?' . ($excludeId ? ' AND id <> ?' : '') . ' LIMIT 1';
+    $stmt = $db->prepare($sql);
+    $stmt->execute($excludeId ? [$slug, $excludeId] : [$slug]);
+    $existingId = $stmt->fetchColumn();
+
+    return [
+        'slug' => $slug,
+        'available' => !$existingId,
+        'reason' => $existingId ? 'already_used' : 'available',
+    ];
+}
+
+function requireAvailableProductSlug(PDO $db, string $value, ?string $excludeId = null): string {
+    $availability = productSlugAvailability($db, $value, $excludeId);
+    if ($availability['slug'] === '') {
+        throw new InvalidArgumentException('Slug-ul produsului este obligatoriu.');
+    }
+    if (!$availability['available']) {
+        throw new InvalidArgumentException('Slug-ul „' . $availability['slug'] . '” este deja folosit de alt produs.');
+    }
+    return (string)$availability['slug'];
+}
+
 function uniqueProductSku(PDO $db, ?string $value, ?string $excludeId = null): ?string {
     $base = strtoupper(trim((string)$value));
     $base = preg_replace('/[^A-Z0-9_-]+/', '-', $base) ?? '';
@@ -3225,6 +3264,8 @@ function productListSql(): string {
                    p.price, p.supplier_base_price, p.sale_price, p.discount_type, p.discount_value, p.currency, p.unit_of_measure,
                    p.stock_mode, p.stock_quantity, p.supplier_stock_quantity,
                    p.accounting_stock_quantity, p.is_accounting_stock_tracked, p.low_stock_threshold, p.is_active,
+                   p.smartbill_product_id, p.smartbill_sku, p.smartbill_warehouse_id, p.smartbill_warehouse_name,
+                   p.smartbill_stock_quantity, p.smartbill_link_status, p.smartbill_last_synced_at, p.smartbill_last_error,
                    p.is_featured, c.name AS category_name, m.name AS manufacturer_name,
                    (SELECT GROUP_CONCAT(b.name SEPARATOR " ") FROM shop_product_brands pb INNER JOIN shop_brands b ON b.id = pb.brand_id WHERE pb.product_id = p.id) AS search_brand_names,
                    s.name AS source_name,
@@ -3258,6 +3299,14 @@ function productListRows(array $rows, array $config): array {
         $row['supplier_stock_quantity'] = (int)($row['supplier_stock_quantity'] ?? 0);
         $row['accounting_stock_quantity'] = (int)($row['accounting_stock_quantity'] ?? 0);
         $row['is_accounting_stock_tracked'] = !array_key_exists('is_accounting_stock_tracked', $row) || (bool)$row['is_accounting_stock_tracked'];
+        $row['smartbill_product_id'] = empty($row['smartbill_product_id']) ? null : (string)$row['smartbill_product_id'];
+        $row['smartbill_sku'] = empty($row['smartbill_sku']) ? null : (string)$row['smartbill_sku'];
+        $row['smartbill_warehouse_id'] = empty($row['smartbill_warehouse_id']) ? null : (string)$row['smartbill_warehouse_id'];
+        $row['smartbill_warehouse_name'] = empty($row['smartbill_warehouse_name']) ? null : (string)$row['smartbill_warehouse_name'];
+        $row['smartbill_stock_quantity'] = $row['smartbill_stock_quantity'] === null ? null : (float)$row['smartbill_stock_quantity'];
+        $row['smartbill_link_status'] = (string)($row['smartbill_link_status'] ?? 'unlinked');
+        $row['smartbill_last_synced_at'] = empty($row['smartbill_last_synced_at']) ? null : (string)$row['smartbill_last_synced_at'];
+        $row['smartbill_last_error'] = empty($row['smartbill_last_error']) ? null : (string)$row['smartbill_last_error'];
         $row['low_stock_threshold'] = (int)($row['low_stock_threshold'] ?? 0);
         $row['is_active'] = (bool)($row['is_active'] ?? false);
         $row['is_featured'] = (bool)($row['is_featured'] ?? false);
@@ -3799,6 +3848,7 @@ function paymentSettings(PDO $db, ?array $config = null): array {
         'card_label' => (string)($row['card_label'] ?? 'Card online'),
         'cash_on_delivery_label' => (string)($row['cash_on_delivery_label'] ?? 'Ramburs la curier'),
         'stripe_configured' => $stripeConfigured,
+        'stripe_mode' => $stripeConfigured ? stripeMode($config ?? []) : null,
         'stripe_test_mode' => $stripeConfigured && stripeIsTestMode($config ?? []),
         'stripe_synced_products' => $stripeSyncedProducts,
         'stripe_sync_errors' => $stripeSyncErrors,
@@ -5929,6 +5979,15 @@ try {
     $isCheckoutCatalogRequest = $action === 'publicCheckoutProducts' && $method === 'POST';
     $isPublicCatalogRequest = in_array($action, ['publicProducts', 'publicProductsCompact', 'publicProductsPage'], true) && $method === 'GET';
     if ($isPublicCatalogRequest || $isCheckoutCatalogRequest) {
+        // SmartBill este autoritatea stocului. Sincronizarea este fail-soft și
+        // rulează cel mult o dată pe interval, în lot, înaintea catalogului.
+        if (!empty($config['smartbill_inventory_authority']) && !empty($config['smartbill_read_enabled'])) {
+            try {
+                CubisSmartBillService::syncLinkedProductStocks($db, $config, false);
+            } catch (Throwable $error) {
+                error_log('[Cubis public catalog SmartBill sync] ' . $error->getMessage());
+            }
+        }
         $catalogStartedAt = microtime(true);
         $where = [
             'p.is_active = 1',
@@ -6024,6 +6083,13 @@ try {
     }
 
     if ($action === 'publicProduct' && $method === 'GET') {
+        if (!empty($config['smartbill_inventory_authority']) && !empty($config['smartbill_read_enabled'])) {
+            try {
+                CubisSmartBillService::syncLinkedProductStocks($db, $config, false);
+            } catch (Throwable $error) {
+                error_log('[Cubis public product SmartBill sync] ' . $error->getMessage());
+            }
+        }
         $idOrSlug = trim((string)($_GET['id'] ?? $_GET['slug'] ?? ''));
         if ($idOrSlug === '') jsonResponse(['error' => 'Produsul nu a fost specificat.'], 400);
         try {
@@ -6227,7 +6293,7 @@ try {
 
     if ($action === 'stripeCheckoutStatus' && in_array($method, ['GET', 'POST'], true)) {
         $sessionId = trim((string)($_GET['session_id'] ?? ($body['session_id'] ?? '')));
-        if (!preg_match('/^cs_test_[A-Za-z0-9]+$/', $sessionId)) throw new InvalidArgumentException('Este acceptată numai o sesiune Stripe TEST validă.');
+        if (!stripeSessionMatchesMode($sessionId, $config)) throw new InvalidArgumentException('Sesiunea Stripe nu corespunde modului configurat.');
         $session = stripeRequest($config, 'GET', 'checkout/sessions/' . rawurlencode($sessionId));
         $order = stripeApplyCheckoutSession($db, $session, $config);
         if (!$order) jsonResponse(['error' => 'Comanda Stripe nu a fost gasita.'], 404);
@@ -6706,8 +6772,10 @@ try {
 
     if ($action === 'getSmartBillSettings' && $method === 'GET') {
         $autoSync = CubisSmartBillService::autoSyncReferences($db, $config, false);
+        $stockSync = CubisSmartBillService::syncLinkedProductStocks($db, $config, false);
         $settings = CubisSmartBillService::settings($db, $config);
         $settings['auto_sync'] = $autoSync;
+        $settings['stock_sync'] = $stockSync;
         jsonResponse($settings);
     }
 
@@ -6750,7 +6818,9 @@ try {
     if ($action === 'syncSmartBillReferences' && $method === 'POST') {
         if ((string)$currentUser['role'] !== 'admin') jsonResponse(['error' => 'Acces administrator necesar.'], 403);
         try {
-            jsonResponse(CubisSmartBillService::syncReferences($db, $config));
+            $settings = CubisSmartBillService::syncReferences($db, $config);
+            $settings['stock_sync'] = CubisSmartBillService::syncLinkedProductStocks($db, $config, true);
+            jsonResponse($settings);
         } catch (RuntimeException $error) {
             jsonResponse(['error' => $error->getMessage()], 502);
         }
@@ -8137,10 +8207,18 @@ try {
         }
     }
 
+    if ($action === 'checkProductSlug' && $method === 'GET') {
+        $slug = mb_substr(trim((string)($_GET['slug'] ?? '')), 0, 200);
+        $excludeId = mb_substr(trim((string)($_GET['exclude_id'] ?? '')), 0, 36);
+        jsonResponse(productSlugAvailability($db, $slug, $excludeId !== '' ? $excludeId : null));
+    }
+
     if ($action === 'createProduct' && $method === 'POST') {
         $payload = productPayload($db, $body);
         if (!empty($config['smartbill_inventory_authority'])) {
-            $payload['stock_quantity'] = 0;
+            // Produsul nou nu este încă asociat SmartBill, deci cantitatea
+            // introdusă rămâne doar stocul online provizoriu. După asociere,
+            // SmartBill suprascrie automat valoarea pentru modul tracked.
             $payload['is_accounting_stock_tracked'] = false;
         }
         ensureUniqueProductName($db, $payload['name']);
@@ -8148,10 +8226,11 @@ try {
         $db->beginTransaction();
         try {
             $productSku = uniqueProductSku($db, $payload['sku'] ?? generatedProductSku($payload['name'], $payload['source_domain']));
+            $productSlug = requireAvailableProductSlug($db, $payload['slug_source']);
             $stmt = $db->prepare('INSERT INTO shop_products (id, category_id, manufacturer_id, source_id, sku, supplier_product_code, ean, source_domain, source_url, name, slug, short_description, description_title, description_html, specifications_json, questions_json, manufacturer_address, manufacturer_email, eu_responsible_person_name, eu_responsible_person_address, eu_responsible_person_email, product_model, product_identifier, safety_warnings_ro, safety_documents_json, ce_marking_applicable, compliance_documents_json, legal_warranty_months, commercial_warranty_months, software_updates_until, repairability_info, spare_parts_info, meta_title, meta_description, cost_price, price, sale_price, discount_type, discount_value, currency, unit_of_measure, stock_mode, stock_quantity, is_accounting_stock_tracked, low_stock_threshold, is_active, is_featured) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
             $stmt->execute([
                 $id, $payload['category_id'], $payload['manufacturer_id'], $payload['source_id'], $productSku, $payload['supplier_product_code'], $payload['ean'], $payload['source_domain'], $payload['source_url'],
-                $payload['name'], uniqueSlug($db, 'shop_products', $payload['slug_source']), $payload['short_description'], $payload['description_title'], $payload['description_html'], $payload['specifications_json'], $payload['questions_json'],
+                $payload['name'], $productSlug, $payload['short_description'], $payload['description_title'], $payload['description_html'], $payload['specifications_json'], $payload['questions_json'],
                 $payload['manufacturer_address'], $payload['manufacturer_email'], $payload['eu_responsible_person_name'], $payload['eu_responsible_person_address'], $payload['eu_responsible_person_email'],
                 $payload['product_model'], $payload['product_identifier'], $payload['safety_warnings_ro'], $payload['safety_documents_json'], $payload['ce_marking_applicable'], $payload['compliance_documents_json'],
                 $payload['legal_warranty_months'], $payload['commercial_warranty_months'], $payload['software_updates_until'], $payload['repairability_info'], $payload['spare_parts_info'],
@@ -8190,9 +8269,13 @@ try {
         $oldSlug = (string)($current['slug'] ?? '');
         $payload = productPayload($db, $body, true);
         if (!empty($config['smartbill_inventory_authority'])) {
-            $payload['stock_quantity'] = $current['smartbill_stock_quantity'] === null
-                ? (int)$current['stock_quantity']
-                : max(0, (int)floor((float)$current['smartbill_stock_quantity']));
+            $smartBillLinked = (string)($current['smartbill_link_status'] ?? '') === 'linked'
+                && trim((string)($current['smartbill_product_id'] ?? '')) !== '';
+            if ($smartBillLinked && (string)$payload['stock_mode'] === 'tracked') {
+                $payload['stock_quantity'] = $current['smartbill_stock_quantity'] === null
+                    ? (int)$current['stock_quantity']
+                    : max(0, (int)floor((float)$current['smartbill_stock_quantity']));
+            }
             $payload['is_accounting_stock_tracked'] = false;
         }
         if (!array_key_exists('is_accounting_stock_tracked', $body)) {
@@ -8209,7 +8292,8 @@ try {
                 throw new InvalidArgumentException('Urmărirea contabilă poate fi oprită numai după ce stocul contabil, loturile și ieșirile fără cost asociat ajung la zero. Stocul online, facturarea și SPV nu sunt afectate.');
             }
         }
-        if (mb_strtolower(trim((string)$payload['source_domain'])) === 'boomag.ro') {
+        if (mb_strtolower(trim((string)$payload['source_domain'])) === 'boomag.ro'
+            && ((string)($current['smartbill_link_status'] ?? '') !== 'linked' || trim((string)($current['smartbill_product_id'] ?? '')) === '')) {
             $payload['stock_quantity'] = boomagOnlineStockQuantity(
                 (int)($current['supplier_stock_quantity'] ?? 0),
                 $current['accounting_stock_quantity'] ?? 0,
@@ -8244,10 +8328,11 @@ try {
                 $requestedSku !== '' ? $requestedSku : (trim((string)($current['sku'] ?? '')) !== '' ? (string)$current['sku'] : generatedProductSku($payload['name'], $payload['source_domain'])),
                 $id
             );
+            $productSlug = requireAvailableProductSlug($db, $payload['slug_source'], $id);
             $stmt = $db->prepare('UPDATE shop_products SET category_id = ?, manufacturer_id = ?, source_id = ?, sku = ?, supplier_product_code = ?, ean = ?, source_domain = ?, source_url = ?, name = ?, slug = ?, short_description = ?, description_title = ?, description_html = ?, specifications_json = ?, questions_json = ?, manufacturer_address = ?, manufacturer_email = ?, eu_responsible_person_name = ?, eu_responsible_person_address = ?, eu_responsible_person_email = ?, product_model = ?, product_identifier = ?, safety_warnings_ro = ?, safety_documents_json = ?, ce_marking_applicable = ?, compliance_documents_json = ?, legal_warranty_months = ?, commercial_warranty_months = ?, software_updates_until = ?, repairability_info = ?, spare_parts_info = ?, meta_title = ?, meta_description = ?, cost_price = ?, price = ?, sale_price = ?, discount_type = ?, discount_value = ?, currency = ?, unit_of_measure = ?, stock_mode = ?, stock_quantity = ?, is_accounting_stock_tracked = ?, low_stock_threshold = ?, is_active = ?, is_featured = ?, content_status = ? WHERE id = ?');
             $stmt->execute([
                 $payload['category_id'], $payload['manufacturer_id'], $payload['source_id'], $productSku, $payload['supplier_product_code'], $payload['ean'], $payload['source_domain'], $payload['source_url'],
-                $payload['name'], uniqueSlug($db, 'shop_products', $payload['slug_source'], $id), $payload['short_description'], $payload['description_title'], $payload['description_html'], $payload['specifications_json'], $payload['questions_json'],
+                $payload['name'], $productSlug, $payload['short_description'], $payload['description_title'], $payload['description_html'], $payload['specifications_json'], $payload['questions_json'],
                 $payload['manufacturer_address'], $payload['manufacturer_email'], $payload['eu_responsible_person_name'], $payload['eu_responsible_person_address'], $payload['eu_responsible_person_email'],
                 $payload['product_model'], $payload['product_identifier'], $payload['safety_warnings_ro'], $payload['safety_documents_json'], $payload['ce_marking_applicable'], $payload['compliance_documents_json'],
                 $payload['legal_warranty_months'], $payload['commercial_warranty_months'], $payload['software_updates_until'], $payload['repairability_info'], $payload['spare_parts_info'],

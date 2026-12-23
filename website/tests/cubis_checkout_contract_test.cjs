@@ -39,6 +39,7 @@ assert.match(stripe, /\/plata-finalizata\?session_id=\{CHECKOUT_SESSION_ID\}/);
 assert.match(stripe, /\/plata-esuata\?comanda=/);
 assert.match(api, /stripeDiscardUnpaidCheckout\(\$db, \(string\)\$order\['id'\], 'Sesiunea Stripe nu a putut fi creata\.'/);
 assert.match(payment, /checkoutApi\.stripeStatus/);
+assert.match(payment, /\(\?:test\|live\)/, "pagina de confirmare trebuie să accepte identificatori Stripe TEST și LIVE înaintea validării server-side");
 assert.match(payment, /checkoutApi\.cancelStripe/);
 assert.match(payment, /commerce\.clearCart\(\)/);
 assert.match(payment, /Comanda ta a fost înregistrată!/);

@@ -11,11 +11,12 @@ require_once __DIR__ . '/stripe.php';
 $configFile = __DIR__ . '/config.local.php';
 if (!is_file($configFile)) throw new RuntimeException('Lipseste config.local.php.');
 $config = include $configFile;
-if (!is_array($config) || !stripeIsConfigured($config) || !stripeIsTestMode($config)) {
-    throw new RuntimeException('Stripe TEST nu este configurat. Cheile live sunt interzise.');
+if (!is_array($config) || !stripeIsConfigured($config)) {
+    throw new RuntimeException('Stripe nu este configurat cu o pereche coerentă de chei TEST sau LIVE.');
 }
 
-$webhookUrl = 'https://cubisshop.ro/shop-api/api-v2.php?action=stripeWebhook';
+$mode = stripeMode($config);
+$webhookUrl = 'https://cubisshop.ro/shop-api/api-v2.php?action=stripeWebhook&source=' . rawurlencode($mode);
 $existing = stripeRequest($config, 'GET', 'webhook_endpoints', ['limit' => 100]);
 foreach (is_array($existing['data'] ?? null) ? $existing['data'] : [] as $endpoint) {
     if (($endpoint['url'] ?? '') !== $webhookUrl || ($endpoint['status'] ?? '') !== 'enabled') continue;
@@ -28,14 +29,14 @@ foreach (is_array($existing['data'] ?? null) ? $existing['data'] : [] as $endpoi
 
 $endpoint = stripeRequest($config, 'POST', 'webhook_endpoints', [
     'url' => $webhookUrl,
-    'description' => 'Cubis Shop checkout TEST',
+    'description' => 'Cubis Shop checkout ' . strtoupper($mode),
     'enabled_events' => [
         'checkout.session.completed',
         'checkout.session.async_payment_succeeded',
         'checkout.session.async_payment_failed',
         'checkout.session.expired',
     ],
-], 'cubisshop-test-webhook-v1');
+], 'cubisshop-' . $mode . '-webhook-v1');
 
 $secret = trim((string)($endpoint['secret'] ?? ''));
 if ($secret === '') throw new RuntimeException('Stripe nu a returnat secretul webhook.');

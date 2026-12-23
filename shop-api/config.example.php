@@ -40,7 +40,8 @@ return [
     'admin_email_enabled' => $flag('CUBIS_ADMIN_EMAIL_ENABLED', false),
     'spv_enabled' => $flag('CUBIS_SPV_ENABLED', false),
 
-    // Stripe is deliberately TEST-only. Live keys are rejected in code.
+    // Stripe accepts a matching TEST or LIVE key pair. Defaults remain empty;
+    // production secrets belong only in environment/config.local.php.
     'stripe_secret_key' => $env('CUBIS_STRIPE_SECRET_KEY'),
     'stripe_publishable_key' => $env('CUBIS_STRIPE_PUBLISHABLE_KEY'),
     'stripe_webhook_secret' => $env('CUBIS_STRIPE_WEBHOOK_SECRET'),

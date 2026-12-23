@@ -126,6 +126,11 @@ smartBillAssert(str_contains($source, 'este deja în curs sau are un rezultat ex
 smartBillAssert(str_contains($source, 'Selectează explicit gestiunea SmartBill pentru acest produs.'), 'Asocierea nu trebuie să folosească implicit aceeași gestiune pentru toate produsele.');
 smartBillAssert(str_contains($source, 'autoSyncReferences($db, $config, true)'), 'Emiterea trebuie să forțeze sincronizarea referințelor SmartBill înainte de facturare.');
 smartBillAssert(str_contains($source, 'syncWarehouses') && str_contains($source, 'syncSeries'), 'Sincronizarea automată trebuie să actualizeze independent gestiunile V3 și seriile V1.');
+smartBillAssert(str_contains($source, 'syncLinkedProductStocks') && str_contains($source, "'warehouseName' => \$warehouse"), 'Stocul produselor asociate trebuie citit în lot pentru fiecare gestiune SmartBill.');
+smartBillAssert(str_contains($source, "stock_quantity = CASE WHEN stock_mode = 'tracked'"), 'Numai produsele cu stoc numeric trebuie să primească automat cantitatea SmartBill.');
+smartBillAssert(str_contains($source, 'Toate produsele comenzii trebuie asociate explicit cu produsul și gestiunea SmartBill.'), 'O comandă mixtă trebuie blocată dacă măcar un produs nu este asociat complet în SmartBill.');
+smartBillAssert(str_contains($source, 'Stoc SmartBill insuficient pentru'), 'Emiterea trebuie blocată când SmartBill nu confirmă stocul necesar pentru fiecare SKU asociat.');
+smartBillAssert(str_contains($source, "'saveToDb' => false") && str_contains($source, "'useSBProductName' => true"), 'Facturarea trebuie să folosească exclusiv produsele deja existente în nomenclatorul SmartBill.');
 smartBillAssert(!preg_match('/sb_(?:live|test)_[A-Za-z0-9._-]{20,}/i', $source), 'Fișierul nu trebuie să conțină tokenuri SmartBill.');
 
 $apiSource = (string)file_get_contents(dirname(__DIR__) . '/api.php');
@@ -153,6 +158,7 @@ smartBillAssert(str_contains($mobileLayout, '<SmartBillAutoSync />'), 'Sincroniz
 $mobileProducts = (string)file_get_contents($projectRoot . '/components/ShopProductsManager.tsx');
 smartBillAssert(str_contains($mobileProducts, 'smartbill_warehouse_id') && str_contains($mobileProducts, 'lookupSmartBillSku'), 'Aplicația mobilă trebuie să păstreze SKU-ul și gestiunea SmartBill exclusiv în fișa produsului.');
 smartBillAssert(str_contains($mobileProducts, "AppState.addEventListener('change'") && str_contains($mobileProducts, 'setInterval(() => void refreshSmartBillSettings()'), 'Fișa produsului mobil trebuie să primească automat gestiunile SmartBill noi.');
+smartBillAssert(str_contains($mobileProducts, 'const smartBillStockManaged') && str_contains($mobileProducts, 'editable={false}') && str_contains($mobileProducts, 'CANTITATE SMARTBILL'), 'Editorul mobil trebuie să blocheze vizual cantitatea preluată din SmartBill.');
 
 $desktopOrders = (string)file_get_contents($projectRoot . '/electron-app/renderer/js/shop-commerce.js');
 $desktopApi = (string)file_get_contents($projectRoot . '/electron-app/renderer/js/shop-api.js');
@@ -166,7 +172,8 @@ smartBillAssert(!str_contains($desktopOrders, 'Nomenclator produse') && !str_con
 smartBillAssert(!str_contains($desktopApi, 'saveSmartBillCredentials') && !str_contains($desktopApi, 'listSmartBillProducts'), 'Clientul desktop nu trebuie să includă operații de conectare sau nomenclator global SmartBill.');
 smartBillAssert(str_contains($desktopOrders, 'startSmartBillAutoSync') && str_contains($desktopOrders, "window.addEventListener('focus'"), 'Aplicația desktop trebuie să sincronizeze SmartBill la pornire, periodic și la revenirea în prim-plan.');
 smartBillAssert(str_contains($desktopOrders, 'shop-smartbill-product-warehouse') && str_contains($desktopOrders, 'linkProductSmartBill'), 'Aplicația desktop trebuie să păstreze SKU-ul și gestiunea SmartBill exclusiv în fișa produsului.');
-smartBillAssert(str_contains($desktopOrders, "fillSelect(warehouseSelect, settings.warehouses || []"), 'Fișa produsului desktop trebuie să primească automat gestiunile SmartBill noi.');
+smartBillAssert(str_contains($desktopOrders, 'renderSmartBillWarehousePicker(settings.warehouses || [], selectedWarehouseId)'), 'Fișa produsului desktop trebuie să primească automat gestiunile SmartBill noi.');
+smartBillAssert(str_contains($desktopOrders, 'const smartBillManaged = tracked') && str_contains($desktopOrders, "$('shop-product-stock').disabled = !tracked || smartBillManaged || supplierManaged"), 'Editorul desktop trebuie să blocheze cantitatea când produsul este asociat SmartBill.');
 
 CubisSmartBillService::setTransport(null);
 echo "SmartBill service contract: OK\n";

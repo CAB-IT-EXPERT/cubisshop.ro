@@ -764,6 +764,117 @@ final class CubisSmartBillService
         return ['sku' => $sku, 'warehouse_name' => $warehouseName, 'quantity' => $quantity, 'found' => $found, 'checked_at' => date('Y-m-d H:i:s')];
     }
 
+    /**
+     * Refreshes every explicitly linked product from SmartBill in one request
+     * per warehouse. The website quantity is overwritten only for tracked
+     * products; unlimited products keep their public availability rule while
+     * still receiving the SmartBill quantity for audit/preview purposes.
+     */
+    public static function syncLinkedProductStocks(PDO $db, array $config, bool $force = false): array
+    {
+        $config = self::effectiveConfig($db, $config);
+        $interval = self::autoSyncInterval($config);
+        $report = [
+            'enabled' => !empty($config['smartbill_read_enabled']) && !empty($config['smartbill_inventory_authority']),
+            'status' => 'skipped',
+            'interval_seconds' => $interval,
+            'warehouses' => 0,
+            'linked_products' => 0,
+            'updated_products' => 0,
+            'missing_products' => 0,
+            'error' => null,
+        ];
+        if (!$report['enabled']) return $report;
+        self::assertV1Configured($config);
+
+        $linked = $db->query(
+            "SELECT id, sku, smartbill_sku, smartbill_warehouse_name, stock_mode, smartbill_last_synced_at
+             FROM shop_products
+             WHERE is_active = 1 AND smartbill_link_status = 'linked'
+               AND smartbill_product_id IS NOT NULL AND smartbill_sku IS NOT NULL
+               AND smartbill_warehouse_name IS NOT NULL
+             ORDER BY smartbill_warehouse_name ASC, smartbill_sku ASC"
+        )->fetchAll();
+        $report['linked_products'] = count($linked);
+        if (!$linked) {
+            $report['status'] = 'no_linked_products';
+            return $report;
+        }
+        if (!$force) {
+            $stale = array_filter($linked, static function (array $product) use ($interval): bool {
+                $timestamp = strtotime((string)($product['smartbill_last_synced_at'] ?? ''));
+                return $timestamp === false || $timestamp < time() - $interval;
+            });
+            if (!$stale) {
+                $report['status'] = 'fresh';
+                return $report;
+            }
+        }
+
+        $byWarehouse = [];
+        foreach ($linked as $product) {
+            $warehouse = trim((string)$product['smartbill_warehouse_name']);
+            $sku = trim((string)$product['smartbill_sku']);
+            if ($warehouse === '' || $sku === '') continue;
+            $byWarehouse[$warehouse][$sku][] = $product;
+        }
+        $report['warehouses'] = count($byWarehouse);
+
+        try {
+            foreach ($byWarehouse as $warehouse => $productsBySku) {
+                $payload = self::v1($db, $config, 'GET', '/stocks', [
+                    'cif' => self::cif($config),
+                    'date' => date('Y-m-d'),
+                    'warehouseName' => $warehouse,
+                ], null, !$force);
+                $stockBySku = [];
+                foreach ((array)($payload['list'] ?? $payload['stocks'] ?? []) as $row) {
+                    if (!is_array($row)) continue;
+                    $rowWarehouse = trim((string)($row['warehouse']['warehouseName'] ?? $row['warehouseName'] ?? ''));
+                    if ($rowWarehouse !== '' && $rowWarehouse !== $warehouse) continue;
+                    $rowProducts = isset($row['products']) && is_array($row['products']) ? $row['products'] : [$row];
+                    foreach ($rowProducts as $stockProduct) {
+                        if (!is_array($stockProduct)) continue;
+                        $sku = trim((string)($stockProduct['productCode'] ?? $stockProduct['code'] ?? ''));
+                        if ($sku === '' || !isset($productsBySku[$sku])) continue;
+                        $stockBySku[$sku] = ($stockBySku[$sku] ?? 0.0) + (float)($stockProduct['quantity'] ?? $stockProduct['stock'] ?? 0);
+                    }
+                }
+
+                $db->beginTransaction();
+                try {
+                    $update = $db->prepare(
+                        "UPDATE shop_products
+                         SET smartbill_stock_quantity = ?,
+                             stock_quantity = CASE WHEN stock_mode = 'tracked' THEN ? ELSE stock_quantity END,
+                             smartbill_last_synced_at = NOW(), smartbill_last_error = ?
+                         WHERE id = ? AND smartbill_link_status = 'linked'"
+                    );
+                    foreach ($productsBySku as $sku => $products) {
+                        $found = array_key_exists($sku, $stockBySku);
+                        $quantity = $found ? (float)$stockBySku[$sku] : 0.0;
+                        $error = $found ? null : 'SKU-ul asociat nu a fost găsit în răspunsul de stoc al gestiunii SmartBill.';
+                        foreach ($products as $product) {
+                            $update->execute([$quantity, max(0, (int)floor($quantity)), $error, (string)$product['id']]);
+                            $report['updated_products'] += $update->rowCount();
+                            if (!$found) $report['missing_products']++;
+                        }
+                    }
+                    $db->commit();
+                } catch (Throwable $error) {
+                    if ($db->inTransaction()) $db->rollBack();
+                    throw $error;
+                }
+            }
+            $report['status'] = 'success';
+        } catch (Throwable $error) {
+            $report['status'] = 'error';
+            $report['error'] = self::safeError($error->getMessage());
+            error_log('[Cubis SmartBill stock sync] ' . $report['error']);
+        }
+        return $report;
+    }
+
     public static function previewInvoice(PDO $db, array $config, string $orderId): array
     {
         $config = self::effectiveConfig($db, $config);
