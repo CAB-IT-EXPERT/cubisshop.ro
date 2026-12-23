@@ -67,6 +67,7 @@ assert.deepEqual(assetFiles, [
   "assets/brands/xiaomi.svg",
   "assets/cab-it-original.png",
   "assets/cubis-favicon.png",
+  "assets/cubis-hero-icons.svg",
   "assets/cubis-home-hero-background.png",
   "assets/cubis-home-hero-desktop.png",
   "assets/cubis-home-hero-mobile.png",
@@ -74,6 +75,9 @@ assert.deepEqual(assetFiles, [
   "assets/cubis-privacy-shield.png",
   "assets/cubis-shop-icon.png",
   "assets/cubis-shop-logo.png",
+  "assets/fonts/Manrope-LICENSE.txt",
+  "assets/fonts/manrope-latin-ext.woff2",
+  "assets/fonts/manrope-latin.woff2",
 ]);
 
 const visibleLegacyIdentity = /G-Trots|GTrots|g-trots|assets\/logo\.(?:png|svg)|theme\.(?:css|js)/i;

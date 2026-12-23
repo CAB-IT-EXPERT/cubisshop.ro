@@ -1,7 +1,106 @@
 import { data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261221-1";
+import { startHero } from "./cubis-hero.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 
-const shellPromise = initShell({ active: "home" });
+const mode = new URLSearchParams(location.search).get('cubisPreview');
+const preview = (mode === 'hero' || mode === 'page') && (parent !== window || !!window.ReactNativeWebView);
+const heroOnly = preview && mode === 'hero';
+const shellPromise = heroOnly ? null : initShell({ active: "home", preview });
+
+// Drafts exist only in this embedded document. Never put them into the URL, storage or the public API.
+function connectPreview(section, render, select, replay, stepSlide, setEditing) {
+  let demo, pendingTest = 0, timeout, editing = false;
+  const cancel = () => { pendingTest++; clearTimeout(timeout); cancelAnimationFrame(demo); };
+  function turn(delta) {
+    cancel();
+    if (!heroOnly) window.scrollTo({top:0, behavior:'instant'});
+    stepSlide(delta);
+  }
+  for (const type of ['wheel','touchstart','pointerdown','keydown']) {
+    window.addEventListener(type, cancel, {passive:true});
+  }
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  function demonstrate(action) {
+    cancel();
+    if (motion.matches) return;
+    window.scrollTo({top:0, behavior:'instant'});
+    if (action === 'replay') return replay();
+    if (heroOnly) document.body.classList.add('cs-scroll-sample');
+    // Scroll the actual page under its sticky header and return to the start.
+    const distance = heroOnly ? Math.min(256,section.offsetHeight*.42) : Math.min(document.documentElement.scrollHeight - innerHeight,
+      section.offsetTop + section.offsetHeight * .64 - (document.querySelector('[data-site-header]')?.offsetHeight || 0));
+    const start = performance.now();
+    function step(now) {
+      const t = Math.min(1, (now - start) / 3600);
+      window.scrollTo({top:distance * (.5 - .5 * Math.cos(2 * Math.PI * t)), behavior:'instant'});
+      if (t < 1 && !motion.matches) demo = requestAnimationFrame(step);
+    }
+    demo = requestAnimationFrame(step);
+  }
+  const native = window.ReactNativeWebView;
+  const send = payload => {
+    const message = { source: 'cubis-preview', ...payload };
+    if (native) native.postMessage(JSON.stringify(message));
+    else parent.postMessage(message, '*');
+  };
+  document.documentElement.classList.add('cs-preview');
+  if (heroOnly) document.body.classList.add('cs-only-hero');
+  let hideDestination;
+  const destination = document.createElement('output');
+  destination.className = 'cs-link-preview';
+  destination.hidden = true;
+  section.append(destination);
+  for (const type of ['click', 'auxclick', 'submit']) {
+    document.addEventListener(type, event => {
+      if (event.target.closest('.cs-slides')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const action = event.target.closest('.cs-hero__actions a');
+      if (action) {
+        const url = action.getAttribute('href');
+        const text = url.replace(/^tel:/,'Apel către ').replace(/^mailto:/,'E-mail către ').replace(/^https:\/\/wa.me\/(\d+).*$/,'WhatsApp către +$1');
+        destination.textContent = 'Previzualizare · ' + text;
+        destination.hidden = false;
+        clearTimeout(hideDestination);
+        hideDestination = setTimeout(()=>destination.hidden=true,3200);
+      }
+    }, true);
+  }
+  const handle = event => {
+    if (!native && event.source !== parent) return;
+    let data = event.data;
+    if (native && typeof data === 'string') {
+      try { data = JSON.parse(data); } catch { return; }
+    }
+    if (data?.source !== 'cubis-editor') return;
+    if (heroOnly && data.action === 'editing') {
+      editing = data.value === true;
+      return setEditing(editing);
+    }
+    if (data.action === 'previous' || data.action === 'next') return turn(data.action === 'next' ? 1 : -1);
+    if (data.action === 'scroll' || data.action === 'replay') return demonstrate(data.action);
+    if (!Number.isInteger(data.index) || data.index < 0 || data.index > 4) return;
+    if (data.draft) {
+      cancel();
+      if (heroOnly) window.scrollTo({top:0,behavior:'instant'});
+      render(data.draft, data.index, (index,user) => send({index,user}));
+      if (editing) setEditing(true);
+      if (data.testTransition && !heroOnly && !motion.matches) {
+        const run = pendingTest;
+        const images = section.querySelectorAll('.cs-hero__visual img');
+        const ready = [images[data.index], images[(data.index+1)%images.length]].map(img=>img?.decode?.());
+        Promise.allSettled(ready).then(()=>{
+          if (run === pendingTest) timeout = setTimeout(()=>turn(1),750);
+        });
+      }
+    } else { cancel(); window.scrollTo({top:0,behavior:'instant'}); select(data.index); }
+  };
+  window.addEventListener('message', handle);
+  if (native) document.addEventListener('message', handle);
+  new ResizeObserver(() => send({ height: section.offsetHeight })).observe(section);
+  motion.addEventListener('change', () => send({reduced:motion.matches}));
+  send({ready:true, reduced:motion.matches});
+}
 
 function renderIcons() {
   document.querySelectorAll("[data-icon]").forEach(node => { node.innerHTML = icon(node.dataset.icon); });
@@ -272,8 +371,13 @@ function renderBrands() {
 async function initialize() {
   renderIcons();
   renderHero();
+  startHero(preview ? connectPreview : undefined);
+  if (heroOnly) {
+    data.filters().then(filters=>renderDepartments(filters.categories || [],[])).catch(()=>{});
+    return;
+  }
   renderBrands();
-  bindNewsletter({ previewDemo: PREVIEW_DEMO });
+  if (!preview) bindNewsletter({ previewDemo: PREVIEW_DEMO });
   try {
     const [{ filters }, products] = await Promise.all([shellPromise, data.catalog()]);
     renderDepartments(filters.categories || [], products);

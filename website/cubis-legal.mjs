@@ -1,3 +1,4 @@
+import { publicBranding } from "./cubis-branding.mjs?v=20261223-1";
 import { STORAGE_KEYS } from "./cubis-commerce-api.mjs";
 import { api, escapeHtml, icon, initShell, money, safeUrl } from "./cubis-storefront.mjs?v=20261221-1";
 import { getCookieConsent } from "./cubis-cookie-consent.mjs?v=20261013-legal-1";
@@ -133,14 +134,14 @@ function renderConsentState() {
   });
 }
 
-function appendOrganizationSchema(company) {
-  if (document.querySelector("[data-cubis-organization-schema]")) return;
+function appendOrganizationSchema(company, logo) {
+  const existing = document.querySelector("[data-cubis-organization-schema]");
   const schema = {
     "@context": "https://schema.org",
     "@type": "OnlineStore",
     name: company.trade_name || company.legal_name || "Cubis Shop",
     url: "https://cubisshop.ro/",
-    logo: "https://cubisshop.ro/assets/cubis-shop-logo.png",
+    logo: logo || "https://cubisshop.ro/assets/cubis-shop-logo.png",
     hasMerchantReturnPolicy: {
       "@type": "MerchantReturnPolicy",
       applicableCountry: "RO",
@@ -164,11 +165,11 @@ function appendOrganizationSchema(company) {
     addressRegion: company.county || undefined,
     addressCountry: "RO",
   };
-  const script = document.createElement("script");
+  const script = existing || document.createElement("script");
   script.type = "application/ld+json";
   script.dataset.cubisOrganizationSchema = "";
   script.textContent = JSON.stringify(schema);
-  document.head.append(script);
+  if (!existing) document.head.append(script);
 }
 
 document.querySelectorAll("[data-legal-icon]").forEach(host => { host.innerHTML = icon(host.dataset.legalIcon); });
@@ -235,4 +236,5 @@ renderShipping(config?.shipping_methods);
 renderPayments(config?.payments);
 renderTax(config);
 renderConsentState();
-appendOrganizationSchema(company);
+publicBranding.then(brand => appendOrganizationSchema(company, brand.logo));
+window.addEventListener("cubis-branding-change", event => appendOrganizationSchema(company, event.detail.logo));

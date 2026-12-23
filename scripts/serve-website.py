@@ -202,16 +202,54 @@ class CleanUrlHandler(SimpleHTTPRequestHandler):
         return super().send_head()
 
 
+class MobilePreviewHandler(CleanUrlHandler):
+    """Expose just the home page and its public reads to Expo on the development LAN."""
+
+    def send_head(self):
+        path = unquote(urlsplit(self.path).path)
+        if path == "/":
+            return super().send_head()
+        asset = (WEBSITE_ROOT / path.lstrip("/")).resolve()
+        if (asset.is_relative_to(WEBSITE_ROOT) and asset.is_file()
+                and ((asset.parent == WEBSITE_ROOT and asset.suffix in {".mjs", ".css"})
+                     or (asset.is_relative_to(WEBSITE_ROOT / "assets")
+                         and asset.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2"}))):
+            return super().send_head()
+        self.send_error(404)
+
+    def do_GET(self):
+        if self._is_shop_api_request():
+            params = parse_qs(urlsplit(self.path).query)
+            allowed = {"publicCatalogFilters", "publicShopConfig", "publicFreeShippingBanners", "publicProductsPage"}
+            action = params.get("action", [""])[0]
+            if action not in allowed or self.headers.get("Content-Length", "0") != "0":
+                return self.send_error(403)
+            query = "action=" + action
+            if action == "publicProductsPage":
+                page = params.get("page", ["1"])[0]
+                if not page.isdecimal() or len(page) > 5:
+                    return self.send_error(400)
+                query += "&page_size=200&page=" + page
+            self.path = "/shop-api/api-v2.php?" + query
+            return self._proxy_shop_api()
+        return SimpleHTTPRequestHandler.do_GET(self)
+
+    def do_POST(self):
+        self.send_error(405)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Servește previewul local Cubis Shop.")
     parser.add_argument("port", nargs="?", type=int, default=4173)
+    parser.add_argument("--mobile-preview", metavar="LAN_IP", help="previzualizare Expo pe adresa locală indicată, doar citire")
     parser.add_argument("--demo-fixtures", action="store_true", help="expune fixture-urile locale numai pentru validare vizuală")
     args = parser.parse_args()
     global DEMO_FIXTURES_ENABLED
     DEMO_FIXTURES_ENABLED = bool(args.demo_fixtures)
-    server = ThreadingHTTPServer(("localhost", args.port), CleanUrlHandler)
+    host = args.mobile_preview or "localhost"
+    server = ThreadingHTTPServer((host, args.port), MobilePreviewHandler if args.mobile_preview else CleanUrlHandler)
     mode = " cu fixture-uri DEMO" if DEMO_FIXTURES_ENABLED else ""
-    print(f"Cubis Shop website available at http://localhost:{args.port}{mode}", flush=True)
+    print(f"Cubis Shop website available at http://{host}:{args.port}{mode}", flush=True)
     server.serve_forever()
 
 

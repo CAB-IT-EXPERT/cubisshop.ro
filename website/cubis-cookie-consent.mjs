@@ -1,3 +1,4 @@
+import { applyBranding } from "./cubis-branding.mjs?v=20261223-1";
 const STORAGE_KEY = "cubis-shop-cookie-consent-v1";
 const CONSENT_VERSION = 1;
 
@@ -71,6 +72,7 @@ function openConsent({ customize = true } = {}) {
     </div>
     <a href="/politica-cookies">Citește politica de cookie-uri</a>
   </section>`;
+  applyBranding(layer);
   document.body.append(layer);
   document.body.classList.add("cs-cookie-open");
 

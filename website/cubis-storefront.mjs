@@ -1,7 +1,8 @@
 import { normalize } from "./cubis-search-normalize.mjs";
 import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
-import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261013-legal-1";
+import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-1";
+import { applyBranding } from "./cubis-branding.mjs?v=20261223-1";
 
 export const API_URL = "/shop-api/api-v2.php";
 const previewParams = new URLSearchParams(location.search);
@@ -975,8 +976,8 @@ export function renderWhatsApp(company) {
   document.body.append(link);
 }
 
-export async function initShell({ active = "" } = {}) {
-  initCookieConsent();
+export async function initShell({ active = "", preview = false } = {}) {
+  if (!preview) initCookieConsent();
   document.documentElement.dataset.theme = "light";
   document.documentElement.style.colorScheme = "light";
   document.body.classList.toggle("cs-demo-mode", PREVIEW_DEMO);
@@ -996,7 +997,9 @@ export async function initShell({ active = "" } = {}) {
   }
   if (header) header.innerHTML = shellHeader(active, filters, config, freeShippingMethods);
   if (footer) footer.innerHTML = shellFooter(filters, config);
+  applyBranding();
   renderWhatsApp(config?.company);
+  if (preview) return { filters, config };
   bindFooterSections();
   bindShellInteractions();
   bindGlobalSearch();
