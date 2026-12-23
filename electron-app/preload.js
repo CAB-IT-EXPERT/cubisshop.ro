@@ -1,5 +1,13 @@
 // Expose only the commercial file, deep-link and update bridges.
 const { ipcRenderer } = require('electron');
+window.cubisHero = {
+  model: require(require('fs').existsSync(__dirname + '/shared/hero.js') ? './shared/hero' : '../shared/hero'),
+  request: (token, body) => ipcRenderer.invoke('hero:request', token, body),
+};
+window.cubisBranding = {
+  read: () => ipcRenderer.invoke('branding:read'),
+  save: (token, changes) => ipcRenderer.invoke('branding:save', token, changes),
+};
 window.saveExcel = (defaultName, buffer) => ipcRenderer.invoke('save-excel', { defaultName, buffer });
 window.savePdf = (defaultName, buffer) => ipcRenderer.invoke('save-pdf', { defaultName, buffer });
 window.saveRemoteFiles = (files) => ipcRenderer.invoke('save-remote-files', { files });

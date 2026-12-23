@@ -1613,7 +1613,7 @@
       if (!ids.length) return;
       busy = true;
       const estimate = Math.max(3, sources.reduce((sum, source) => sum + (ids.includes(source.id) ? Number(source.product_count || 0) : 0), 0) * 0.014);
-      overlay.querySelector('section').innerHTML = '<div class="shop-product-export-progress"><div class="shop-export-orbit"><img src="../assets/cubis-shop-icon.png" alt="Cubis Shop" /><i></i></div><small>EXPORT XLSX</small><h2>Pregătim catalogul</h2><p data-export-stage>Centralizăm produsele și furnizorii…</p><div class="shop-export-progress-labels"><b data-export-percent>0%</b><span data-export-eta>Estimăm timpul rămas…</span></div><div class="shop-export-track"><i data-export-fill></i></div><p class="shop-export-note">Progres estimat până la primirea fișierului.</p></div>';
+      overlay.querySelector('section').innerHTML = '<div class="shop-product-export-progress"><div class="shop-export-orbit"><img data-cubis-mark src="../assets/cubis-shop-icon.png" alt="Cubis Shop" /><i></i></div><small>EXPORT XLSX</small><h2>Pregătim catalogul</h2><p data-export-stage>Centralizăm produsele și furnizorii…</p><div class="shop-export-progress-labels"><b data-export-percent>0%</b><span data-export-eta>Estimăm timpul rămas…</span></div><div class="shop-export-track"><i data-export-fill></i></div><p class="shop-export-note">Progres estimat până la primirea fișierului.</p></div>';
       const started = Date.now();
       const showProgress = value => { overlay.querySelector('[data-export-percent]').textContent = `${value}%`; overlay.querySelector('[data-export-fill]').style.width = `${value}%`; };
       const timer = setInterval(() => {
@@ -1689,7 +1689,7 @@
       busy = true;
       const section = overlay.querySelector('section'); section.className = 'shop-product-export-panel';
       section.removeAttribute('aria-labelledby'); section.setAttribute('aria-label', 'Export în curs');
-      section.innerHTML = '<div class="shop-product-export-progress"><div class="shop-export-orbit"><img src="../assets/cubis-shop-icon.png" alt="Cubis Shop" /><i></i></div><small>EXPORT CUBIS SHOP CRM</small><h2>Pregătim fișierele</h2><p data-stage></p><div class="shop-export-progress-labels"><b data-percent>0%</b><span data-eta>Estimăm timpul rămas…</span></div><div class="shop-export-track"><i data-fill></i></div><p class="shop-export-note">Progres estimat până la primirea fișierului.</p></div>';
+      section.innerHTML = '<div class="shop-product-export-progress"><div class="shop-export-orbit"><img data-cubis-mark src="../assets/cubis-shop-icon.png" alt="Cubis Shop" /><i></i></div><small>EXPORT CUBIS SHOP CRM</small><h2>Pregătim fișierele</h2><p data-stage></p><div class="shop-export-progress-labels"><b data-percent>0%</b><span data-eta>Estimăm timpul rămas…</span></div><div class="shop-export-track"><i data-fill></i></div><p class="shop-export-note">Progres estimat până la primirea fișierului.</p></div>';
       section.querySelector('[data-stage]').textContent = kind === 'invoices' && complete ? 'Centralizator, PDF, XLSX și XML pentru fiecare factură.' : `Centralizăm ${titles[kind].toLowerCase()} în XLSX.`;
       const estimate = Math.max(3, kind === 'invoices' && complete ? state.invoices.length * 1.1 : 3);
       const started = Date.now();
@@ -4354,7 +4354,7 @@
     const previewNumber = `${String(state.invoiceSettingsDraft.invoice_series || 'CS').trim().toUpperCase() || 'CS'} ${String(Math.max(1, Math.trunc(Number(state.invoiceSettingsDraft.next_number) || 1))).padStart(3, '0')}`;
     return `<div class="shop-invoice-theme-paper" style="--invoice-accent:${palette.accent};--invoice-dark:${palette.accentDark};--invoice-soft:${palette.soft}">
       <i class="paper-accent"></i>
-      <header><img src="../assets/cubis-shop-icon.png" alt=""><span><strong>CUBIS SHOP</strong><small>DATE FIRMĂ NECOMPLETATE</small></span><aside><small>FACTURĂ</small><b>${esc(previewNumber)}</b></aside></header>
+      <header><img data-cubis-mark src="../assets/cubis-shop-icon.png" alt=""><span><strong>CUBIS SHOP</strong><small>DATE FIRMĂ NECOMPLETATE</small></span><aside><small>FACTURĂ</small><b>${esc(previewNumber)}</b></aside></header>
       <div class="paper-status"><b>NEACHITATĂ</b><span>Emisă la 02.09.2026</span></div>
       <div class="paper-parties"><span><small>FURNIZOR</small><b>FIRMA CUBIS SHOP</b><em>Completează datele firmei înainte de emitere</em></span><span><small>CLIENT</small><b>EXEMPLU CLIENT SRL</b><em>CUI RO12345678 · România</em></span></div>
       <div class="paper-table"><header><b>PRODUS</b><b>CANT.</b><b>PREȚ</b><b>TOTAL</b></header><div><span><b>Produs demonstrativ A</b><em>SKU CS-DEMO-001</em></span><small>2</small><small>30,00 lei</small><strong>60,00 lei</strong></div><div><span><b>Produs demonstrativ B</b><em>SKU CS-DEMO-002</em></span><small>1</small><small>42,50 lei</small><strong>42,50 lei</strong></div></div>

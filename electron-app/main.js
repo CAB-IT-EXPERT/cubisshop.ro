@@ -219,6 +219,8 @@ app.on('child-process-gone', (_event, details) => {
 });
 
 // Handle save-file dialog for Excel export
+require('./branding').registerBranding(() => mainWindow);
+
 ipcMain.handle('save-excel', async (_event, { defaultName, buffer }) => {
   const { filePath, canceled } = await dialog.showSaveDialog({
     defaultPath: defaultName,

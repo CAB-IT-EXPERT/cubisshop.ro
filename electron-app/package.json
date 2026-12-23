@@ -5,8 +5,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win",
-    "dist:win:ci": "electron-builder --win --publish never",
+    "dist:win": "node ../prepare-branding.cjs electron && electron-builder --win -c.win.icon=.build-branding/icon.png",
+    "dist:win:ci": "npm run dist:win -- --publish never",
     "dist:mac": "electron-builder --mac"
   },
   "dependencies": {
@@ -43,6 +43,9 @@
     "files": [
       "main.js",
       "window-bounds.js",
+      "branding.js",
+      { "from": "../shared/hero.js", "to": "shared/hero.js" },
+      { "from": "../shared/hero-icons.json", "to": "shared/hero-icons.json" },
       "preload.js",
       "package.json",
       "renderer/**/*",

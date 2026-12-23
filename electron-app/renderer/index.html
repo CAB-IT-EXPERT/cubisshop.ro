@@ -2,7 +2,7 @@
 <html lang="ro" data-theme="cubis-light" style="color-scheme: light;">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src https://cubisshop.ro; media-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src https://cubisshop.ro; media-src 'self' data: blob:; object-src 'none'; frame-src http://127.0.0.1:4173; base-uri 'self'; form-action 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cubis Shop CRM</title>
   <link rel="icon" href="../assets/cubis-shop-icon.png" />
@@ -128,6 +128,8 @@
   <link rel="stylesheet" href="theme/customers.css" />
   <link rel="stylesheet" href="theme/shipping.css" />
   <link rel="stylesheet" href="theme/orders.css" />
+  <link rel="stylesheet" href="theme/branding.css" />
+  <link rel="stylesheet" href="theme/hero.css" />
 </head>
 <body>
 
@@ -313,6 +315,26 @@
       <button class="nav-btn" data-tab="shop-company">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5l8-3 8 3v16"/><path d="M9 21v-5h6v5M8 8h1m3 0h1m3 0h1M8 12h1m3 0h1m3 0h1"/></svg><span>Datele firmei</span>
       </button>
+      <div class="brand-nav" data-admin-only="true">
+        <div class="brand-nav-heading">
+          <button type="button" class="nav-btn" data-tab="shop-branding" data-admin-only="true" title="Personalizare">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g id="brand-palette"><path d="M21 11.5C21 6.3 16.9 3 12 3a9 9 0 1 0 0 18c1.7 0 2.4-1.6 1.5-2.9-1.3-2.1-.1-3.5 1.9-3.5H18c2 0 3-1.2 3-3.1Z"/><circle cx="7" cy="12" r=".7"/><circle cx="10" cy="8" r=".7"/><circle cx="15" cy="8" r=".7"/></g></svg><span>Personalizare</span>
+          </button>
+          <button type="button" id="brand-nav-toggle" aria-label="Submeniul Personalizare" aria-controls="brand-nav-list" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <div id="brand-nav-list" inert>
+          <div class="brand-nav-inner">
+            <button type="button" class="nav-btn" data-tab="shop-logos" data-admin-only="true" title="Logo-uri">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="16" height="15" rx="3"/><path d="M7 6V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11M3 17l5-5 5 5 3-3 3 3"/><circle cx="14" cy="10" r="1"/></svg><span>Logo-uri</span>
+            </button>
+            <button type="button" class="nav-btn" data-tab="shop-hero" data-admin-only="true" title="Bannere">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M1 7v10M23 7v10M5 15l4-4 3 3 3-3 4 4"/><circle cx="13" cy="9" r="1"/></svg><span>Bannere</span>
+            </button>
+          </div>
+        </div>
+      </div>
       <button class="nav-btn" data-tab="settings" data-admin-only="true">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Utilizatori &amp; aplicație</span>
       </button>
@@ -418,6 +440,61 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+  <div class="tab-panel shop-tab-panel" id="tab-shop-branding">
+    <div class="branding-page">
+      <div class="branding-hero">
+        <div>
+          <div class="branding-kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#brand-palette"/></svg>Configurare</div>
+          <h1>Personalizare</h1>
+          <p>Identitatea vizuală a magazinului tău</p>
+        </div>
+        <div class="branding-stack" aria-hidden="true">
+          <img src="../assets/cubis-shop-logo.png" alt="">
+          <img src="../assets/cubis-shop-icon.png" alt="">
+        </div>
+      </div>
+      <button class="branding-link" type="button" data-shop-open="shop-logos">
+        <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="16" height="15" rx="3"/><path d="M7 6V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11M3 17l5-5 5 5 3-3 3 3"/><circle cx="14" cy="10" r="1"/></svg></span>
+        <span class="branding-link-copy"><strong>Logo-uri</strong><small>Sigla și logo-ul pentru site, aplicații și e-mailuri.</small></span>
+        <span class="branding-link-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
+      </button>
+      <button class="branding-link" type="button" data-shop-open="shop-hero">
+        <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M1 7v10M23 7v10M5 15l4-4 3 3 3-3 4 4"/><circle cx="13" cy="9" r="1"/></svg></span>
+        <span class="branding-link-copy"><strong>Bannere</strong><small>Imagini, texte și butoane pentru prima pagină.</small></span>
+        <span class="branding-link-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
+      </button>
+    </div>
+  </div>
+  <div class="tab-panel shop-tab-panel" id="tab-shop-hero"></div>
+  <div class="tab-panel shop-tab-panel" id="tab-shop-logos">
+    <div class="branding-page">
+      <nav class="branding-crumbs" aria-label="Navigare în personalizare">
+        <button type="button" data-shop-open="shop-branding"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Personalizare</button>
+        <span aria-hidden="true">/</span><strong aria-current="page">Logo-uri</strong>
+      </nav>
+      <section class="branding-card">
+        <button type="button" class="branding-toggle" aria-expanded="true" aria-controls="branding-body">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="16" height="15" rx="3"/><path d="M7 6V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11M3 17l5-5 5 5 3-3 3 3"/><circle cx="14" cy="10" r="1"/></svg>
+          Imaginile magazinului
+          <svg class="branding-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+        </button>
+        <div id="branding-body">
+          <div class="branding-inner">
+            <div class="branding-items"></div>
+            <div class="branding-controls">
+              <small>PNG · max. 2 MB per imagine</small>
+              <button type="button" class="branding-reload" hidden>Reîncarcă</button>
+              <button type="button" class="branding-save" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+                <span>Salvează</span>
+              </button>
+            </div>
+            <p class="branding-status" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
   <!-- TAB: SETĂRI APLICAȚIE ȘI UTILIZATORI -->
@@ -873,6 +950,8 @@
 <script src="js/updater.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/shop-catalog.js"></script>
+<script src="js/shop-branding.js"></script>
+<script src="js/shop-hero.js"></script>
 <script src="js/shop-privacy.js"></script>
 <script src="js/shop-commerce.js"></script>
 <script src="js/app.js"></script>
