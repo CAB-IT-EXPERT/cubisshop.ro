@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as ImagePicker from 'expo-image-picker';
-import { ArrowDown, ArrowUp, Bold, ImagePlus, Italic, List, ListOrdered, Maximize2, Trash2, Underline } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Bold, ImagePlus, Info, Italic, List, ListOrdered, Maximize2, Trash2, Underline } from 'lucide-react-native';
+import { useFormattingGroup, type FormattingTouches } from './useFormattingGroup';
 import { Colors, Theme } from '@/constants/colors';
 
 type Props = {
+  touches: FormattingTouches;
   value: string;
   onChange: (html: string) => void;
   onUploadImage?: (base64: string) => Promise<string>;
@@ -16,15 +18,15 @@ const commands = [
   { command: 'bold', label: 'Aldin', Icon: Bold },
   { command: 'italic', label: 'Cursiv', Icon: Italic },
   { command: 'underline', label: 'Subliniat', Icon: Underline },
-  { command: 'insertUnorderedList', label: 'Lista', Icon: List },
-  { command: 'insertOrderedList', label: 'Lista numerotata', Icon: ListOrdered },
+  { command: 'insertUnorderedList', label: 'Listă cu marcatori', Icon: List },
+  { command: 'insertOrderedList', label: 'Listă numerotată', Icon: ListOrdered },
 ] as const;
 
 const imageCommands = [
-  { command: 'moveUp', label: 'Muta imaginea mai sus', Icon: ArrowUp },
-  { command: 'moveDown', label: 'Muta imaginea mai jos', Icon: ArrowDown },
-  { command: 'resize', label: 'Schimba dimensiunea imaginii', Icon: Maximize2 },
-  { command: 'delete', label: 'Sterge imaginea', Icon: Trash2 },
+  { command: 'moveUp', label: 'Mută imaginea mai sus', Icon: ArrowUp },
+  { command: 'moveDown', label: 'Mută imaginea mai jos', Icon: ArrowDown },
+  { command: 'resize', label: 'Schimbă dimensiunea imaginii', Icon: Maximize2 },
+  { command: 'delete', label: 'Șterge imaginea', Icon: Trash2 },
 ] as const;
 
 function readFileAsDataUrl(file: Blob) {
@@ -36,7 +38,7 @@ function readFileAsDataUrl(file: Blob) {
   });
 }
 
-export default function RichTextEditor({ value, onChange, onUploadImage, minHeight = 300 }: Props) {
+export default function RichTextEditor({ touches, value, onChange, onUploadImage, minHeight = 300 }: Props) {
   const nativeRef = useRef<WebView<unknown>>(null);
   const webRef = useRef<any>(null);
   const webRangeRef = useRef<any>(null);
@@ -48,7 +50,8 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
   const pendingExternalHtmlRef = useRef(value || '');
   const [uploading, setUploading] = useState(false);
   const [imageSelected, setImageSelected] = useState(false);
-  const [message, setMessage] = useState('Poți lipi text și imagini direct în editor');
+  const [activeTools, setActiveTools] = useState('');
+  const [message, setMessage] = useState('Poți lipi text și imagini direct în editor.');
   const [nativeEditorHeight, setNativeEditorHeight] = useState(minHeight);
 
   useEffect(() => {
@@ -61,8 +64,8 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
     const clone = editor.cloneNode(true);
     clone.querySelectorAll('.rich-image-selected').forEach((node: any) => {
       node.classList.remove('rich-image-selected');
-      node.style.borderColor = 'transparent';
-      node.style.removeProperty('box-shadow');
+      node.style.removeProperty('outline');
+      node.style.removeProperty('outline-offset');
     });
     clone.querySelectorAll('[data-rich-editor-ui]').forEach((node: any) => node.remove());
     clone.querySelectorAll('.rich-image-dragging,.rich-drop-before,.rich-drop-after').forEach((node: any) => node.classList.remove('rich-image-dragging', 'rich-drop-before', 'rich-drop-after'));
@@ -71,7 +74,12 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
     return clone.innerHTML;
   };
 
-  const emitWebChange = () => onChange(cleanWebHtml());
+  const emitWebChange = () => {
+    const html = cleanWebHtml();
+    // A parent echo must not replace the live DOM selection or the selected photo.
+    lastEmittedHtmlRef.current = html;
+    onChange(html);
+  };
 
   const normalizeWebImages = () => {
     const editor = webRef.current;
@@ -95,11 +103,21 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
 
   const saveWebSelection = () => {
     if (Platform.OS !== 'web' || !webRef.current) return;
-    const selection = (globalThis as any).window?.getSelection?.();
-    if (!selection?.rangeCount) return;
-    const range = selection.getRangeAt(0);
-    if (webRef.current.contains(range.commonAncestorContainer)) webRangeRef.current = range.cloneRange();
+    const doc = webRef.current.ownerDocument;
+    if (doc.activeElement !== webRef.current) return;
+    const selection = doc.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    webRangeRef.current = range && webRef.current.contains(range.commonAncestorContainer) ? range.cloneRange() : null;
+    setActiveTools(!webRangeRef.current || range.collapsed ? '' :
+      commands.filter(({ command }) => doc.queryCommandState?.(command)).map(item => item.command).join(','));
   };
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const doc = webRef.current.ownerDocument;
+    doc.addEventListener('selectionchange', saveWebSelection);
+    return () => doc.removeEventListener('selectionchange', saveWebSelection);
+  }, []);
 
   const restoreWebSelection = () => {
     const selection = (globalThis as any).window?.getSelection?.();
@@ -111,20 +129,32 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
   const selectWebImage = (figure: any | null) => {
     if (selectedWebImageRef.current) {
       selectedWebImageRef.current.classList?.remove('rich-image-selected');
-      selectedWebImageRef.current.style.borderColor = 'transparent';
-      selectedWebImageRef.current.style.boxShadow = 'none';
+      selectedWebImageRef.current.style.removeProperty('outline');
+      selectedWebImageRef.current.style.removeProperty('outline-offset');
     }
     selectedWebImageRef.current = figure;
     if (figure) {
       figure.classList?.add('rich-image-selected');
-      figure.style.border = '2px solid #087FF5';
-      figure.style.boxShadow = '0 0 0 3px rgba(8,127,245,.14)';
-      setMessage('Imagine selectată: o poți muta, redimensiona sau șterge.');
+      figure.style.outline = '2px solid #087FF5';
+      figure.style.outlineOffset = '2px';
+      setMessage('Poți muta, redimensiona sau șterge fotografia.');
     } else {
-      setMessage('Poți lipi text și imagini direct în editor');
+      setMessage('Poți lipi text și imagini direct în editor.');
     }
     setImageSelected(Boolean(figure));
   };
+
+  const group = useFormattingGroup(touches, () => {
+    if (Platform.OS === 'web') {
+      const selection = webRef.current?.ownerDocument.getSelection();
+      if (selection?.rangeCount && !selection.isCollapsed && webRef.current.contains(selection.anchorNode)) selection.collapseToEnd();
+      if (selectedWebImageRef.current) selectWebImage(null);
+      webRangeRef.current = null;
+    } else {
+      nativeRef.current?.postMessage(JSON.stringify({ type: 'deselect' }));
+    }
+    setActiveTools('');
+  });
 
   const insertWebImage = (url: string) => {
     const editor = webRef.current;
@@ -193,8 +223,14 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
 
   useEffect(() => {
     if (Platform.OS === 'web') {
-      if (webRef.current && cleanWebHtml() !== value) {
-        webRef.current.innerHTML = value || '';
+      const html = value || '';
+      if (webRef.current && (html !== lastEmittedHtmlRef.current || !webRef.current.hasChildNodes()) && cleanWebHtml() !== html) {
+        lastEmittedHtmlRef.current = html;
+        webRangeRef.current = null;
+        selectedWebImageRef.current = null;
+        setImageSelected(false);
+        setActiveTools('');
+        webRef.current.innerHTML = html;
         normalizeWebImages();
       }
       return;
@@ -210,7 +246,7 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
 
   const [initialNativeValue] = useState(value);
   const documentHtml = useMemo(() => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><style>
-    *{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#F7FAFD;color:#172B40;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.55}#editor{min-height:${minHeight - 22}px;padding:16px;outline:none;caret-color:#087FF5;cursor:text;user-select:text;-webkit-user-select:text}#editor:focus{box-shadow:inset 0 0 0 1px rgba(8,127,245,.45)}p{margin:.35em 0 .8em}a{color:#087FF5}ul,ol{padding-left:1.4em}figure[data-rich-image]{position:relative;width:100%;max-width:100%;margin:18px auto;border:2px solid transparent;border-radius:16px;padding:4px;background:#F7FAFD;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:border-color .15s ease,box-shadow .15s ease,opacity .15s ease}figure[data-rich-image].rich-image-selected{border-color:#087FF5;box-shadow:0 0 0 3px rgba(8,127,245,.14);touch-action:pan-y}figure[data-rich-image].rich-image-selected::before{content:attr(data-rich-width);position:absolute;z-index:3;top:10px;left:10px;padding:6px 9px;border:1px solid rgba(8,127,245,.35);border-radius:999px;background:rgba(255,255,255,.94);color:#172B40;font-size:10px;font-weight:900}figure[data-rich-image].rich-image-dragging{opacity:.48;touch-action:none}figure[data-rich-image] img{width:100%;max-width:100%;height:auto;display:block;object-fit:contain;border-radius:12px;pointer-events:none}figure[data-rich-image]::after{content:'Ține și trage pentru mutare';position:absolute;right:50px;bottom:10px;max-width:calc(100% - 70px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 8px;border-radius:999px;background:rgba(255,255,255,.92);color:#087FF5;font-size:9px;font-weight:800}.rich-resize-handle{position:absolute;z-index:4;right:9px;bottom:9px;width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(9,201,229,.55);border-radius:11px;background:linear-gradient(145deg,#09C9E5,#087FF5);color:#fff;font-size:19px;font-weight:900;box-shadow:0 6px 18px rgba(8,127,245,.25);opacity:0;pointer-events:none;touch-action:none;transform:scale(.82);transition:opacity .15s ease,transform .15s ease}.rich-image-selected>.rich-resize-handle{opacity:1;pointer-events:auto;transform:scale(1)}#editor>.rich-drop-before{box-shadow:0 -4px 0 #087FF5,0 -8px 18px rgba(8,127,245,.2)}#editor>.rich-drop-after{box-shadow:0 4px 0 #087FF5,0 8px 18px rgba(8,127,245,.2)}
+    *{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:white;color:#172B40;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.55}#editor{min-height:${minHeight - 22}px;padding:16px;outline:none;caret-color:#087FF5;cursor:text;user-select:text;-webkit-user-select:text}#editor:focus{box-shadow:inset 0 0 0 1px rgba(8,127,245,.45)}p{margin:.35em 0 .8em}a{color:#087FF5}ul,ol{padding-left:1.4em}figure[data-rich-image]{position:relative;width:100%;max-width:100%;margin:18px auto;border:2px solid transparent;border-radius:16px;padding:4px;background:#F7FAFD;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:border-color .15s ease,box-shadow .15s ease,opacity .15s ease}figure[data-rich-image].rich-image-selected{border-color:#087FF5;box-shadow:0 0 0 3px rgba(8,127,245,.14);touch-action:pan-y}figure[data-rich-image].rich-image-selected::before{content:attr(data-rich-width);position:absolute;z-index:3;top:10px;left:10px;padding:6px 9px;border:1px solid rgba(8,127,245,.35);border-radius:999px;background:rgba(255,255,255,.94);color:#172B40;font-size:10px;font-weight:900}figure[data-rich-image].rich-image-dragging{opacity:.48;touch-action:none}figure[data-rich-image] img{width:100%;max-width:100%;height:auto;display:block;object-fit:contain;border-radius:12px;pointer-events:none}figure[data-rich-image]::after{content:'Ține și trage pentru mutare';position:absolute;right:50px;bottom:10px;max-width:calc(100% - 70px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 8px;border-radius:999px;background:rgba(255,255,255,.92);color:#087FF5;font-size:9px;font-weight:800}.rich-resize-handle{position:absolute;z-index:4;right:9px;bottom:9px;width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(9,201,229,.55);border-radius:11px;background:linear-gradient(145deg,#09C9E5,#087FF5);color:#fff;font-size:19px;font-weight:900;box-shadow:0 6px 18px rgba(8,127,245,.25);opacity:0;pointer-events:none;touch-action:none;transform:scale(.82);transition:opacity .15s ease,transform .15s ease}.rich-image-selected>.rich-resize-handle{opacity:1;pointer-events:auto;transform:scale(1)}#editor>.rich-drop-before{box-shadow:0 -4px 0 #087FF5,0 -8px 18px rgba(8,127,245,.2)}#editor>.rich-drop-after{box-shadow:0 4px 0 #087FF5,0 8px 18px rgba(8,127,245,.2)}
   </style></head><body><div id="editor" contenteditable="true">${initialNativeValue || ''}</div><script>
     const editor=document.getElementById('editor');let savedRange=null;let selectedFigure=null;
     const cleanHtml=()=>{const clone=editor.cloneNode(true);clone.querySelectorAll('[data-rich-editor-ui]').forEach(node=>node.remove());clone.querySelectorAll('.rich-image-selected,.rich-image-dragging,.rich-drop-before,.rich-drop-after').forEach(node=>node.classList.remove('rich-image-selected','rich-image-dragging','rich-drop-before','rich-drop-after'));clone.querySelectorAll('figure[data-rich-image]').forEach(node=>node.removeAttribute('data-rich-width'));clone.querySelectorAll('[contenteditable]').forEach(node=>node.removeAttribute('contenteditable'));return clone.innerHTML};
@@ -220,7 +256,16 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
     const updateWidth=figure=>figure.setAttribute('data-rich-width',(Math.round(parseFloat(figure.style.width||'100'))||100)+'%');
     const ensureImageUi=figure=>{figure.contentEditable='false';let handle=figure.querySelector(':scope>[data-rich-editor-ui="resize"]');if(!handle){handle=document.createElement('span');handle.className='rich-resize-handle';handle.setAttribute('data-rich-editor-ui','resize');handle.setAttribute('aria-label','Redimensionează imaginea');handle.textContent='↘';figure.appendChild(handle)}updateWidth(figure)};
     const normalizeImages=()=>{editor.querySelectorAll('img').forEach(image=>{let figure=image.closest('figure[data-rich-image]');if(!figure){figure=document.createElement('figure');figure.setAttribute('data-rich-image','');figure.style.cssText='width:100%;max-width:100%;margin:18px auto;';image.parentNode.insertBefore(figure,image);figure.appendChild(image)}ensureImageUi(figure);image.draggable=false;image.loading='lazy';image.style.cssText+=';width:100%;max-width:100%;height:auto;display:block;object-fit:contain;border-radius:12px';if(!image.__richHeightWired){image.__richHeightWired=true;image.addEventListener('load',reportHeight);image.addEventListener('error',reportHeight)}});reportHeight()};
-    const saveSelection=()=>{const selection=getSelection();if(selection&&selection.rangeCount){const range=selection.getRangeAt(0);if(editor.contains(range.commonAncestorContainer))savedRange=range.cloneRange()}};
+    const tools=${JSON.stringify(commands.map(item => item.command))};
+    let activeTools='';
+    const saveSelection=()=>{
+      const selection=getSelection();
+      if(document.activeElement!==editor)return;
+      const range=selection?.rangeCount?selection.getRangeAt(0):null;
+      savedRange=range && editor.contains(range.commonAncestorContainer)?range.cloneRange():null;
+      const names=!savedRange||savedRange.collapsed?'':tools.filter(name=>document.queryCommandState?.(name)).join(',');
+      if(names!==activeTools){activeTools=names;post({type:'format',names})}
+    };
     const restoreSelection=()=>{if(!savedRange)return;const selection=getSelection();selection.removeAllRanges();selection.addRange(savedRange)};
     const selectImage=figure=>{selectedFigure?.classList.remove('rich-image-selected');selectedFigure=figure;if(figure){ensureImageUi(figure);figure.classList.add('rich-image-selected')}post({type:'imageSelected',selected:Boolean(figure)})};
     const insertImage=url=>{if(!url)return;const figure=document.createElement('figure');figure.setAttribute('data-rich-image','');figure.style.cssText='width:100%;max-width:100%;margin:18px auto;';figure.contentEditable='false';figure.innerHTML='<img src="'+String(url).replace(/"/g,'&quot;')+'" alt="Imagine din descriere" loading="lazy" style="width:100%;max-width:100%;height:auto;display:block;object-fit:contain;border-radius:12px">';ensureImageUi(figure);restoreSelection();const range=savedRange;const anchor=range?.startContainer?.nodeType===3?range.startContainer.parentElement:range?.startContainer;const block=anchor?.closest?.('p,div,h2,h3,h4,blockquote,li');if(block&&block.parentElement===editor)block.insertAdjacentElement('afterend',figure);else if(range)range.insertNode(figure);else editor.appendChild(figure);const paragraph=document.createElement('p');paragraph.innerHTML='<br>';figure.insertAdjacentElement('afterend',paragraph);selectImage(figure);send()};
@@ -236,7 +281,9 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
     editor.addEventListener('pointerdown',onImagePointerDown);editor.addEventListener('pointermove',onImagePointerMove,{passive:false});editor.addEventListener('pointerup',onImagePointerEnd);editor.addEventListener('pointercancel',onImagePointerEnd);
     editor.addEventListener('input',()=>{normalizeImages();send()});editor.addEventListener('blur',()=>{saveSelection();send()});editor.addEventListener('keyup',saveSelection);editor.addEventListener('mouseup',saveSelection);editor.addEventListener('dblclick',event=>{event.preventDefault();event.stopPropagation()});editor.addEventListener('contextmenu',event=>{if(event.target.closest?.('figure[data-rich-image]'))event.preventDefault()});editor.addEventListener('click',event=>{const figure=event.target.closest?.('figure[data-rich-image]');selectImage(figure||null);if(!figure)saveSelection()});
     editor.addEventListener('paste',event=>{const files=[...(event.clipboardData?.items||[])].filter(item=>item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);if(!files.length){setTimeout(()=>{normalizeImages();send()},0);return}event.preventDefault();files.forEach(file=>{const reader=new FileReader();reader.onload=()=>post({type:'pasteImage',base64:String(reader.result||'')});reader.readAsDataURL(file)})});
-    document.addEventListener('selectionchange',saveSelection);document.addEventListener('message',handleMessage);window.addEventListener('message',handleMessage);function handleMessage(event){try{const data=JSON.parse(event.data);if(data.type==='command'){restoreSelection();editor.focus();document.execCommand(data.command,false,null);send()}else if(data.type==='value'&&cleanHtml()!==data.value){editor.innerHTML=data.value||'';normalizeImages()}else if(data.type==='insertImage')insertImage(data.url);else if(data.type==='imageAction')imageAction(data.action)}catch(error){}}normalizeImages();
+    document.addEventListener('selectionchange',saveSelection);document.addEventListener('message',handleMessage);window.addEventListener('message',handleMessage);function handleMessage(event){try{const data=JSON.parse(event.data);if(data.type==='deselect'){
+      getSelection()?.removeAllRanges();savedRange=null;activeTools='';post({type:'format',names:''});selectImage(null);
+    }else if(data.type==='command'){restoreSelection();editor.focus();document.execCommand(data.command,false,null);saveSelection();send()}else if(data.type==='value'&&cleanHtml()!==data.value){savedRange=null;activeTools='';post({type:'format',names:''});selectImage(null);editor.innerHTML=data.value||'';normalizeImages()}else if(data.type==='insertImage')insertImage(data.url);else if(data.type==='imageAction')imageAction(data.action)}catch(error){}}normalizeImages();
     if(typeof ResizeObserver!=='undefined')new ResizeObserver(reportHeight).observe(editor);new MutationObserver(reportHeight).observe(editor,{childList:true,subtree:true,characterData:true});window.addEventListener('resize',reportHeight);document.fonts?.ready?.then(reportHeight);setTimeout(reportHeight,40);setTimeout(reportHeight,240);
   </script></body></html>`, [initialNativeValue, minHeight]);
 
@@ -258,7 +305,7 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
     if (Platform.OS === 'web') {
       const editor = webRef.current;
       const figure = selectedWebImageRef.current;
-      if (!editor || !figure) return;
+      if (!editor || !figure || !editor.contains(figure)) return;
       if (command === 'moveUp') {
         const previous = figure.previousElementSibling;
         if (previous) editor.insertBefore(figure, previous);
@@ -303,32 +350,42 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
     })();
   };
 
+  const renderTool = ({ command, label, Icon }: typeof commands[number]) => {
+    const isActive = activeTools.split(',').includes(command);
+    return <TouchableOpacity key={command} accessibilityRole="button" accessibilityState={{ selected: isActive }}
+      style={[styles.tool, isActive && styles.active]} accessibilityLabel={label}
+      onPressIn={saveWebSelection} onPress={() => runCommand(command)}>
+      <Icon size={18} color={isActive ? '#fff' : '#2f4d6c'} strokeWidth={command === 'bold' ? 2.7 : 2} />
+    </TouchableOpacity>;
+  };
+
   return (
-    <View style={styles.shell}>
+    <View {...group} style={styles.shell}>
       <View style={styles.toolbar}>
-        {commands.map(({ command, label, Icon }) => (
-          <TouchableOpacity key={command} style={styles.tool} accessibilityLabel={label} onPressIn={saveWebSelection} onPress={() => runCommand(command)}>
-            <Icon size={17} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        ))}
-        <View style={styles.separator} />
+        <View style={[styles.toolSet, { flex: 3 }]}>{commands.slice(0, 3).map(renderTool)}</View>
+        <View style={[styles.toolSet, { flex: 2 }]}>{commands.slice(3).map(renderTool)}</View>
         <TouchableOpacity style={[styles.tool, styles.imageTool, uploading && styles.disabled]} accessibilityLabel="Adaugă imagine" disabled={uploading || !onUploadImage} onPress={() => void pickImages()}>
-          <ImagePlus size={18} color={Colors.orange} />
+          <ImagePlus size={19} color="#075abf" />
         </TouchableOpacity>
-        {imageCommands.map(({ command, label, Icon }) => (
-          <TouchableOpacity key={command} style={[styles.tool, command === 'delete' && styles.deleteTool, !imageSelected && styles.disabled]} accessibilityLabel={label} disabled={!imageSelected} onPress={() => runImageCommand(command)}>
-            <Icon size={16} color={imageSelected ? (command === 'delete' ? '#FF817A' : Colors.textPrimary) : Colors.textMuted} />
-          </TouchableOpacity>
-        ))}
+        {imageSelected && <View style={styles.imageActions}>
+          {imageCommands.map(({ command, label, Icon }) => (
+            <TouchableOpacity key={command} style={[styles.tool, command === 'delete' && styles.deleteTool]} accessibilityLabel={label} onPress={() => runImageCommand(command)}>
+              <Icon size={18} color={command === 'delete' ? '#ba3048' : Colors.textPrimary} />
+            </TouchableOpacity>
+          ))}
+        </View>}
       </View>
-      <Text style={[styles.pasteHint, uploading && styles.uploading]}>{message}</Text>
+      <View style={styles.tip}>
+        <Info size={15} color="#4a729c" />
+        <Text style={[styles.pasteHint, uploading && styles.uploading]}>{message}</Text>
+      </View>
       {Platform.OS === 'web' ? (
         React.createElement('div', {
           ref: webRef,
           contentEditable: true,
           suppressContentEditableWarning: true,
           onInput: () => { normalizeWebImages(); emitWebChange(); },
-          onBlur: () => { saveWebSelection(); emitWebChange(); },
+          onBlur: emitWebChange,
           onFocus: saveWebSelection,
           onMouseUp: saveWebSelection,
           onKeyUp: saveWebSelection,
@@ -346,8 +403,8 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
             caretColor: '#087FF5',
             cursor: 'text',
             userSelect: 'text',
-            color: '#F5F5F5',
-            background: '#F7FAFD',
+            color: '#172b40',
+            background: '#fff',
             fontFamily: 'Inter, Arial, sans-serif',
             fontSize: 14,
             lineHeight: 1.55,
@@ -385,11 +442,12 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
                 pendingExternalHtmlRef.current = html;
                 onChange(html);
               }
+              else if (data.type === 'format') setActiveTools(String(data.names || ''));
               else if (data.type === 'pasteImage') void uploadAndInsert(String(data.base64 || ''));
               else if (data.type === 'imageSelected') {
                 const selected = Boolean(data.selected);
                 setImageSelected(selected);
-                setMessage(selected ? 'Imagine selectată: ține și trage pentru mutare, folosește colțul pentru mărime sau coșul pentru ștergere.' : 'Poți lipi text și imagini direct în editor');
+                setMessage(selected ? 'Trage de colț pentru a schimba lățimea fotografiei.' : 'Poți lipi text și imagini direct în editor.');
               }
               else if (data.type === 'editorMessage') setMessage(String(data.message || ''));
             } catch {
@@ -411,13 +469,16 @@ export default function RichTextEditor({ value, onChange, onUploadImage, minHeig
 }
 
 const styles = StyleSheet.create({
-  shell: { overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, backgroundColor: Theme.colors.surface.subtle },
-  toolbar: { minHeight: 51, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, paddingHorizontal: 8, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: '#DEE8F0', backgroundColor: Theme.colors.surface.muted },
-  tool: { width: 35, height: 35, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: Theme.colors.surface.muted },
-  imageTool: { backgroundColor: 'rgba(255,129,38,0.11)', borderWidth: 1, borderColor: 'rgba(255,129,38,0.22)' },
-  deleteTool: { backgroundColor: 'rgba(255,91,82,0.1)', borderWidth: 1, borderColor: 'rgba(255,91,82,0.18)' },
-  separator: { width: 1, height: 24, marginHorizontal: 2, backgroundColor: Theme.colors.surface.muted },
-  disabled: { opacity: 0.32 },
-  pasteHint: { minHeight: 28, paddingHorizontal: 12, paddingVertical: 7, color: Colors.textMuted, backgroundColor: Theme.colors.surface.base, fontFamily: 'Inter-Regular', fontSize: 9 },
+  shell: { overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 13, backgroundColor: '#fff' },
+  toolbar: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7, padding: 8, backgroundColor: '#fff' },
+  toolSet: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, padding: 3, borderRadius: 10, backgroundColor: '#f0f5fa' },
+  tool: { flex: 1, minWidth: 32, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  active: { backgroundColor: '#0965cf' },
+  imageTool: { flex: 0, minWidth: 42, width: 42, height: 44, backgroundColor: '#e9f4ff', borderWidth: 1, borderColor: '#cfdef4' },
+  imageActions: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 4, padding: 3, borderRadius: 10, backgroundColor: '#f0f5fa' },
+  deleteTool: { backgroundColor: '#ffedf0' },
+  disabled: { opacity: 0.4 },
+  tip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: '#f5f9fe', borderColor: '#e8eef5', borderTopWidth: 1, borderBottomWidth: 1 },
+  pasteHint: { flex: 1, color: '#4b6682', fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17 },
   uploading: { color: Colors.orange },
 });

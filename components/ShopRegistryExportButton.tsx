@@ -1,8 +1,9 @@
+import ExcelIcon from './ExcelIcon';
 import { BrandImage } from '@/contexts/BrandingContext';
 import { Theme } from '@/constants/colors';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { CalendarDays, Check, FileSpreadsheet, FolderArchive, X } from 'lucide-react-native';
+import { CalendarDays, Check, FolderArchive, X } from 'lucide-react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -61,7 +62,7 @@ export default function ShopRegistryExportButton({ kind, total = 0 }: { kind: Ki
     finally { clearInterval(timer); active.current = false; setBusy(false); }
   };
   return <>
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Exportă ${titles[kind]} în XLSX`} style={s.trigger} onPress={() => setVisible(true)}><FileSpreadsheet size={20} color="#9FE8C1" /><Text style={s.triggerText}>Exportă</Text></TouchableOpacity>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Exportă ${titles[kind]} în XLSX`} style={s.trigger} onPress={() => setVisible(true)}><ExcelIcon size={23} /><Text style={s.triggerText}>Exportă</Text></TouchableOpacity>
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (!busy) setVisible(false); }}>
       <View style={[s.overlay, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}><View style={s.panel}>
         {busy ? <View style={s.busy}>
@@ -71,18 +72,18 @@ export default function ShopRegistryExportButton({ kind, total = 0 }: { kind: Ki
           <View style={s.progressLabels}><Text style={s.percent}>{progress}%</Text><Text style={s.hint}>{elapsed < estimate ? `Estimare: ~${Math.max(1, Math.ceil(estimate - elapsed))} secunde` : 'Procesarea continuă…'}</Text></View>
           <View style={s.track}><View style={[s.fill, { width: `${progress}%` }]} /></View><Text style={s.note}>Progres estimat până la primirea fișierului.</Text>
         </View> : <>
-          <View style={s.header}><View style={s.icon}><FileSpreadsheet size={25} color="#6EE7C7" /></View><View style={{ flex: 1 }}><Text style={s.eyebrow}>{invoices ? 'EXPORT CONTABIL' : 'CATALOG CUBIS SHOP'}</Text><Text style={s.title}>{invoices ? 'Exportă facturile' : titles[kind]}</Text></View><TouchableOpacity accessibilityLabel="Închide exportul" onPress={() => setVisible(false)} style={s.close}><X size={20} color="#CCC5CF" /></TouchableOpacity></View>
+          <View style={s.header}><View style={s.icon}><ExcelIcon size={30} /></View><View style={{ flex: 1 }}><Text style={s.eyebrow}>{invoices ? 'EXPORT CONTABIL' : 'CATALOG CUBIS SHOP'}</Text><Text style={s.title}>{invoices ? 'Exportă facturile' : titles[kind]}</Text></View><TouchableOpacity accessibilityLabel="Închide exportul" onPress={() => setVisible(false)} style={s.close}><X size={20} color="#CCC5CF" /></TouchableOpacity></View>
           <ScrollView contentContainerStyle={s.body}>
             {invoices ? <>
               <Text style={s.section}>01   Ce vrei să descarci?</Text>
-              {[false, true].map(value => <TouchableOpacity key={String(value)} accessibilityRole="radio" accessibilityState={{ checked: complete === value }} onPress={() => setComplete(value)} style={[s.option, complete === value && s.selected]}>{value ? <FolderArchive size={23} color="#087FF5" /> : <FileSpreadsheet size={23} color="#087FF5" />}<View style={{ flex: 1 }}><Text style={s.optionTitle}>{value ? 'Centralizator + toate facturile' : 'Doar centralizatorul'}</Text><Text style={s.hint}>{value ? 'ZIP · folder Serie-Număr cu PDF, XLSX și XML' : 'Un singur fișier Excel detaliat'}</Text></View>{complete === value && <Check size={18} color="#078F88" />}</TouchableOpacity>)}
+              {[false, true].map(value => <TouchableOpacity key={String(value)} accessibilityRole="radio" accessibilityState={{ checked: complete === value }} onPress={() => setComplete(value)} style={[s.option, complete === value && s.selected]}>{value ? <FolderArchive size={23} color="#087FF5" /> : <ExcelIcon size={23} />}<View style={{ flex: 1 }}><Text style={s.optionTitle}>{value ? 'Centralizator + toate facturile' : 'Doar centralizatorul'}</Text><Text style={s.hint}>{value ? 'ZIP · folder Serie-Număr cu PDF, XLSX și XML' : 'Un singur fișier Excel detaliat'}</Text></View>{complete === value && <Check size={18} color="#078F88" />}</TouchableOpacity>)}
               <Text style={s.section}>02   Pentru ce perioadă?</Text><View style={s.periods}>{periods.map(option => <TouchableOpacity key={option.id} accessibilityRole="radio" accessibilityState={{ checked: period === option.id }} style={[s.period, period === option.id && s.periodActive]} onPress={() => setPeriod(option.id)}><CalendarDays size={18} color={period === option.id ? '#087FF5' : '#087FF5'} /><Text style={s.periodText}>{option.label}</Text></TouchableOpacity>)}</View>
               {period === 'custom' && <View style={s.dates}><View style={{ flex: 1 }}><Text style={s.note}>DE LA</Text><TextInput accessibilityLabel="Data de început" value={from} onChangeText={setFrom} placeholder="AAAA-LL-ZZ" placeholderTextColor="#99919D" style={s.input} /></View><View style={{ flex: 1 }}><Text style={s.note}>PÂNĂ LA</Text><TextInput accessibilityLabel="Data de sfârșit" value={to} onChangeText={setTo} placeholder="AAAA-LL-ZZ" placeholderTextColor="#99919D" style={s.input} /></View></View>}
               <View style={s.summary}><Check size={20} color="#078F88" /><View style={{ flex: 1 }}><Text style={s.optionTitle}>{complete ? 'Arhivă completă' : 'Centralizator Excel'}</Text><Text style={s.hint}>{dates[0] && dates[1] ? `${dates[0]} — ${dates[1]}` : period === 'custom' ? 'Completează ambele date.' : 'Toate facturile emise, inclusiv retururile.'}</Text></View></View>
               <Text style={s.note}>Exportul nu emite facturi și nu trimite documente către ANAF.</Text>
             </> : <Text style={s.hint}>Se exportă toate înregistrările, inclusiv cele inactive, cu starea și numărul produselor asociate. Fișierul include identitatea Cubis Shop și antetul portocaliu.</Text>}
           </ScrollView>
-          <TouchableOpacity style={s.submit} onPress={() => void download()}><FileSpreadsheet size={20} color="#FFFFFF" /><Text style={s.submitText}>Descarcă acum</Text></TouchableOpacity>
+          <TouchableOpacity style={s.submit} onPress={() => void download()}>{invoices && complete ? <FolderArchive size={22} color="#FFFFFF" /> : <ExcelIcon size={23} />}<Text style={s.submitText}>Descarcă acum</Text></TouchableOpacity>
         </>}
       </View></View>
     </Modal>

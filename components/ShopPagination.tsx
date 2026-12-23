@@ -5,7 +5,8 @@ import { Colors, Theme } from '@/constants/colors';
 
 const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
-export default function ShopPagination({ page, pageSize, total, onPageChange, onPageSizeChange, pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS }: {
+export default function ShopPagination({ numbered = false, page, pageSize, total, onPageChange, onPageSizeChange, pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS }: {
+  numbered?: boolean;
   page: number;
   pageSize: number;
   total: number;
@@ -32,41 +33,52 @@ export default function ShopPagination({ page, pageSize, total, onPageChange, on
     onPageSizeChange(nextPageSize);
   };
 
+  const firstNumber = Math.max(1, Math.min(safePage - 1, pageCount - 2));
+  const pageButtons = numbered && pageCount > 1
+    ? Array.from({ length: Math.min(pageCount, 3) }, (_, index) => firstNumber + index)
+    : [];
   return (
-    <View style={styles.wrap}>
-      <View style={styles.controls}>
-        <Text style={styles.rowsLabel}>Rânduri pe pagină:</Text>
+    <View style={[styles.wrap, numbered && styles.catalog]}>
+      <View style={[styles.controls, numbered && styles.catalogControls]}>
+        <Text style={[styles.rowsLabel, numbered && styles.catalogLabel]}>Rânduri pe pagină</Text>
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={`Rânduri pe pagină: ${pageSize}`}
           accessibilityState={{ expanded: showPageSizes }}
-          style={[styles.pageSizeButton, showPageSizes && styles.pageSizeButtonOpen]}
+          style={[styles.pageSizeButton, numbered && styles.catalogSize, showPageSizes && styles.pageSizeButtonOpen]}
           onPress={() => setShowPageSizes((visible) => !visible)}
         >
           <Text style={styles.pageSizeValue}>{pageSize}</Text>
           <ChevronDown size={14} color={showPageSizes ? Colors.orange : Colors.textMuted} />
         </TouchableOpacity>
-        <Text accessibilityLiveRegion="polite" style={styles.range}>{first}–{last} din {total}</Text>
-        <View style={styles.arrows}>
+        <Text accessibilityLiveRegion="polite" style={[styles.range, numbered && styles.catalogRange]}>{first}–{last} din {total}</Text>
+        {(!numbered || pageCount > 1) && <View style={[styles.arrows, numbered && styles.catalogArrows]}>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Pagina anterioară"
             disabled={safePage === 1}
-            style={[styles.button, safePage === 1 && styles.disabled]}
+            style={[styles.button, numbered && styles.navButton, safePage === 1 && styles.disabled]}
             onPress={() => onPageChange(safePage - 1)}
           >
             <ChevronLeft size={19} color={safePage === 1 ? Colors.textMuted : Colors.textSecondary} />
           </TouchableOpacity>
+          {pageButtons.map(number => (
+            <TouchableOpacity key={number} accessibilityLabel={`Pagina ${number}`} accessibilityRole="button"
+              accessibilityState={{ selected: number === safePage }} disabled={number === safePage}
+              onPress={() => onPageChange(number)} style={[styles.button, styles.navButton, number === safePage && styles.current]}>
+              <Text style={[styles.pageNumber, number === safePage && styles.currentText]}>{number}</Text>
+            </TouchableOpacity>
+          ))}
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Pagina următoare"
             disabled={safePage === pageCount}
-            style={[styles.button, safePage === pageCount && styles.disabled]}
+            style={[styles.button, numbered && styles.navButton, safePage === pageCount && styles.disabled]}
             onPress={() => onPageChange(safePage + 1)}
           >
             <ChevronRight size={19} color={safePage === pageCount ? Colors.textMuted : Colors.textSecondary} />
           </TouchableOpacity>
-        </View>
+        </View>}
       </View>
       {showPageSizes ? (
         <View style={styles.pageSizeMenu} accessibilityRole="menu">
@@ -92,11 +104,21 @@ export default function ShopPagination({ page, pageSize, total, onPageChange, on
 }
 
 const styles = StyleSheet.create({
+  catalog: { borderRadius: 16, marginTop: 1, padding: 11 },
+  catalogControls: { justifyContent: 'flex-start', flexWrap: 'wrap', rowGap: 10 },
+  catalogLabel: { fontSize: 12, color: '#526a84', fontFamily: 'Inter-Medium' },
+  catalogSize: { height: 40, marginLeft: 8, minWidth: 57, gap: 7, backgroundColor: '#f5f9fe', borderColor: '#d7e4f0' },
+  catalogRange: { fontSize: 12, marginLeft: 'auto', textAlign: 'right', color: '#264967' },
+  catalogArrows: { width: '100%', justifyContent: 'center', alignItems: 'center', gap: 7, marginLeft: 0 },
+  navButton: { width: 42, height: 42, borderWidth: 1, borderColor: '#d7e4f0' },
+  current: { backgroundColor: '#0965cf', borderColor: '#0965cf' },
+  currentText: { color: '#fff' },
+  pageNumber: { fontFamily: 'Inter-SemiBold', color: '#264967', fontSize: 13, textAlign: 'center', includeFontPadding: false },
   wrap: { borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 18, padding: 8, backgroundColor: Theme.colors.surface.base, marginTop: 10 },
   controls: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   rowsLabel: { flexShrink: 1, color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 10 },
   pageSizeButton: { minWidth: 48, height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, borderWidth: 1, borderColor: 'transparent', borderRadius: 11, marginLeft: 5, backgroundColor: Theme.colors.surface.muted },
-  pageSizeButtonOpen: { borderColor: 'rgba(255,107,0,0.55)', backgroundColor: 'rgba(255,107,0,0.08)' },
+  pageSizeButtonOpen: { borderColor: 'rgba(9,101,207,0.55)', backgroundColor: 'rgba(9,101,207,0.08)' },
   pageSizeValue: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 11 },
   range: { minWidth: 78, marginLeft: 12, color: Colors.textSecondary, fontFamily: 'Inter-Medium', fontSize: 10, textAlign: 'center' },
   arrows: { flexDirection: 'row', marginLeft: 2 },
@@ -104,7 +126,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.28 },
   pageSizeMenu: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, borderTopWidth: 1, borderTopColor: '#E2EAF1', paddingTop: 8, marginTop: 5 },
   pageSizeOption: { minWidth: 52, minHeight: 36, flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 11, backgroundColor: Theme.colors.surface.muted },
-  pageSizeOptionSelected: { borderColor: 'rgba(255,107,0,0.48)', backgroundColor: 'rgba(255,107,0,0.1)' },
+  pageSizeOptionSelected: { borderColor: 'rgba(9,101,207,0.48)', backgroundColor: 'rgba(9,101,207,0.1)' },
   pageSizeOptionText: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 11 },
   pageSizeOptionTextSelected: { color: Colors.orange },
 });

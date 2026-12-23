@@ -1,8 +1,9 @@
+import ExcelIcon from './ExcelIcon';
 import { BrandImage } from '@/contexts/BrandingContext';
 import { Theme } from '@/constants/colors';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { CalendarDays, Check, FileSpreadsheet, X } from 'lucide-react-native';
+import { CalendarDays, Check, X } from 'lucide-react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -98,7 +99,7 @@ export default function ShopInventoryExportButton() {
   const remaining = estimate ? Math.max(0, Math.ceil(estimate.estimated_seconds - elapsed)) : null;
   return <>
     <TouchableOpacity accessibilityRole="button" accessibilityLabel="Exportă stocurile și mișcările în Excel" style={[s.trigger, compact && s.triggerCompact]} onPress={() => setVisible(true)}>
-      <FileSpreadsheet size={18} color="#9FE8C1" />{!compact ? <Text style={s.triggerText}>Exportă</Text> : null}
+      <ExcelIcon size={23} />{!compact ? <Text style={s.triggerText}>Exportă</Text> : null}
     </TouchableOpacity>
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (!busy) setVisible(false); }}>
       <View style={[s.overlay, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}><View style={s.panel}>
@@ -109,7 +110,7 @@ export default function ShopInventoryExportButton() {
           <View style={s.progressLabels}><Text style={s.percent}>{progress}%</Text><Text style={s.hint}>{remaining === null ? 'Calculăm timpul…' : remaining > 0 ? `Timp estimat rămas: ~${remaining} sec.` : progress < 100 ? 'Finalizăm fișierul…' : 'Gata'}</Text></View>
           <View style={s.track}><View style={[s.fill, { width: `${progress}%` }]} /></View><Text style={s.note}>Timpul este o estimare bazată pe numărul real de produse, mișcări și documente.</Text>
         </View> : <>
-          <View style={s.header}><View style={s.icon}><FileSpreadsheet size={24} color="#6EE7C7" /></View><View style={{ flex: 1 }}><Text style={s.eyebrow}>EXPORT CONTABIL DE STOC</Text><Text style={s.title}>Alege perioada</Text></View><TouchableOpacity accessibilityLabel="Închide exportul" onPress={() => setVisible(false)} style={s.close}><X size={20} color="#CCC5CF" /></TouchableOpacity></View>
+          <View style={s.header}><View style={s.icon}><ExcelIcon size={30} /></View><View style={{ flex: 1 }}><Text style={s.eyebrow}>EXPORT CONTABIL DE STOC</Text><Text style={s.title}>Alege perioada</Text></View><TouchableOpacity accessibilityLabel="Închide exportul" onPress={() => setVisible(false)} style={s.close}><X size={20} color="#CCC5CF" /></TouchableOpacity></View>
           <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
             <Text style={s.hint}>Primești un singur Excel cu rezumat, stoc pe produse, fișe de magazie, toate mișcările, documentele-sursă și metodologia exportului.</Text>
             <Text style={s.section}>Perioada registrului</Text>
@@ -118,7 +119,7 @@ export default function ShopInventoryExportButton() {
             <View style={s.summary}><Check size={20} color="#078F88" /><View style={{ flex: 1 }}><Text style={s.optionTitle}>Registru Excel complet</Text><Text style={s.hint}>{dates[0] && dates[1] ? `${dates[0]} — ${dates[1]}` : period === 'custom' ? 'Completează ambele date.' : 'Toată perioada disponibilă.'}</Text></View></View>
             <Text style={s.note}>Exportul este doar în citire: nu schimbă stocuri, facturi, comenzi sau documente NIR.</Text>
           </ScrollView>
-          <TouchableOpacity style={s.submit} onPress={() => void download()}><FileSpreadsheet size={20} color="#FFFFFF" /><Text style={s.submitText}>Generează Excel</Text></TouchableOpacity>
+          <TouchableOpacity style={s.submit} onPress={() => void download()}><ExcelIcon size={23} /><Text style={s.submitText}>Generează Excel</Text></TouchableOpacity>
         </>}
       </View></View>
     </Modal>

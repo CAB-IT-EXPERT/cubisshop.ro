@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PrivacyInbox from './PrivacyInbox';
+import { orderStatus } from '@/constants/orderStatus';
 import useAndroidSearchBack from '@/hooks/useAndroidSearchBack';
 import {
   ActivityIndicator,
@@ -42,9 +43,6 @@ const dateTime = (value?: string | null) => value
   ? new Intl.DateTimeFormat('ro-RO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value.replace(' ', 'T')))
   : 'Nicio activitate';
 
-const orderStatus: Record<string, string> = {
-  new: 'În procesare', confirmed: 'Confirmată', processing: 'În pregătire', shipped: 'Predată curierului', completed: 'Livrată', return_requested: 'Retur solicitat', return_refused: 'Retur refuzat', return_confirmed: 'Retur confirmat', refunded: 'Rambursată', cancelled: 'Anulată',
-};
 const CUSTOMER_PAGE_SIZE = 8;
 
 function paginationItems(totalPages: number, currentPage: number): (number | 'ellipsis')[] {

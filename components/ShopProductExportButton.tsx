@@ -1,8 +1,9 @@
+import ExcelIcon from './ExcelIcon';
 import { BrandImage } from '@/contexts/BrandingContext';
 import { Theme } from '@/constants/colors';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { FileSpreadsheet, X } from 'lucide-react-native';
+import { Barcode, Box, ImageIcon, X } from 'lucide-react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -68,7 +69,7 @@ export default function ShopProductExportButton({ sources, total, compact = fals
 
   return <>
     <TouchableOpacity accessibilityRole="button" accessibilityLabel="Exportă produse în XLSX" style={[styles.trigger, compact && styles.triggerCompact]} onPress={open}>
-      <FileSpreadsheet size={20} color="#8BE3B8" />{compact ? null : <Text style={styles.triggerText}>Exportă</Text>}
+      <ExcelIcon size={23} />{compact ? null : <Text style={styles.triggerText}>Exportă</Text>}
     </TouchableOpacity>
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (!busy) setVisible(false); }}>
       <View style={[styles.overlay, { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 18 }]}>
@@ -80,14 +81,43 @@ export default function ShopProductExportButton({ sources, total, compact = fals
             <View style={styles.track}><View style={[styles.fill, { width: `${progress}%` }]} /></View>
             <Text style={styles.note}>Progres estimat până la primirea fișierului.</Text>
           </View> : <>
-            <View style={styles.header}><View style={styles.fileIcon}><FileSpreadsheet size={25} color="#8BE3B8" /></View><View style={{ flex: 1 }}><Text style={styles.eyebrow}>CATALOG CUBIS SHOP</Text><Text style={styles.title}>Exportă produse</Text></View><TouchableOpacity accessibilityLabel="Închide exportul" onPress={() => setVisible(false)} style={styles.close}><X size={20} color="#CCC5CF" /></TouchableOpacity></View>
-            <Text style={styles.description}>Alege sursele incluse în fișier. Se exportă toate produsele din sursele selectate.</Text>
-            <View style={styles.selectAll}><Text style={styles.sourceTitle}>Toate sursele</Text><Switch accessibilityLabel="Toate sursele" value={selected.length === sources.length + 1} onValueChange={value => setSelected(value ? [...sources.map(source => source.id), '__unassigned'] : [])} trackColor={{ false: '#4D4851', true: '#198754' }} /></View>
-            <ScrollView style={styles.sources} contentContainerStyle={{ paddingBottom: 8 }}>
-              {[...sources, { id: '__unassigned', name: 'Fără sursă asociată', domain: 'Produse fără o sursă selectată', product_count: null }].map(source => <View key={source.id} style={styles.source}><View style={{ flex: 1 }}><Text style={styles.sourceTitle}>{source.name}</Text><Text style={styles.sourceMeta}>{source.product_count !== null ? `${source.product_count} produse · ` : ''}{source.domain}</Text></View><Switch accessibilityLabel={`Exportă ${source.name}`} value={selected.includes(source.id)} onValueChange={value => setSelected(current => value ? [...current, source.id] : current.filter(id => id !== source.id))} trackColor={{ false: '#4D4851', true: '#198754' }} /></View>)}
+            <View style={styles.header}>
+              <View style={styles.fileIcon}><ExcelIcon size={30} /></View>
+              <View style={{ flex: 1 }}><Text style={styles.title}>Exportă produse</Text><Text style={styles.eyebrow}>Fișier Excel · XLSX</Text></View>
+              <TouchableOpacity accessibilityLabel="Închide exportul" onPress={() => setVisible(false)} style={styles.close}><X size={19} color="#37546F" /></TouchableOpacity>
+            </View>
+            <ScrollView style={styles.sources}>
+              <Text style={styles.description}>{sources.length ? 'Alege sursele pe care vrei să le incluzi în fișier.' : 'Fișierul va include toate produsele din catalog.'}</Text>
+              <View style={styles.fields}>
+                <View style={styles.field}><ImageIcon size={18} color="#116BCE" /><Text style={styles.fieldText}>Produse și fotografii</Text></View>
+                <View style={styles.field}><Box size={18} color="#116BCE" /><Text style={styles.fieldText}>Stocuri, vânzări și vizualizări</Text></View>
+                <View style={styles.field}><Barcode size={18} color="#116BCE" /><Text style={styles.fieldText}>Coduri și furnizori</Text></View>
+              </View>
+              {sources.length ? <>
+                <View style={styles.selectAll}>
+                  <Text style={styles.sourceTitle}>Toate sursele</Text>
+                  <Switch accessibilityLabel="Toate sursele" value={selected.length === sources.length + 1}
+                    onValueChange={value => setSelected(value ? [...sources.map(source => source.id), '__unassigned'] : [])}
+                    trackColor={{ false: '#C7D4E2', true: '#0875E5' }} thumbColor="#FFF" />
+                </View>
+                {[...sources, { id: '__unassigned', name: 'Fără sursă asociată', domain: 'Produse fără sursă selectată', product_count: null }].map(source =>
+                  <View key={source.id} style={styles.source}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.sourceTitle}>{source.name}</Text>
+                      <Text style={styles.sourceMeta}>{source.product_count !== null ? `${source.product_count} produse · ` : ''}{source.domain}</Text>
+                    </View>
+                    <Switch accessibilityLabel={`Exportă ${source.name}`} value={selected.includes(source.id)}
+                      onValueChange={value => setSelected(current => value ? [...current, source.id] : current.filter(id => id !== source.id))}
+                      trackColor={{ false: '#C7D4E2', true: '#0875E5' }} thumbColor="#FFF" />
+                  </View>)}
+              </> : null}
             </ScrollView>
-            <Text style={styles.note}>Imagini, stocuri, vânzări, vizualizări, coduri și furnizori grupați pe produs.</Text>
-            <TouchableOpacity disabled={!selected.length} style={[styles.submit, !selected.length && { opacity: 0.4 }]} onPress={() => void exportFile()}><FileSpreadsheet size={20} color="#FFFFFF" /><Text style={styles.submitText}>Exportă XLSX</Text></TouchableOpacity>
+            <View style={styles.actions}>
+              <TouchableOpacity style={styles.cancel} onPress={() => setVisible(false)}><Text style={styles.sourceTitle}>Renunță</Text></TouchableOpacity>
+              <TouchableOpacity disabled={!selected.length} style={[styles.submit, !selected.length && { opacity: 0.4 }]} onPress={() => void exportFile()}>
+                <View style={styles.submitIcon}><ExcelIcon size={20} /></View><Text style={styles.submitText}>Exportă XLSX</Text>
+              </TouchableOpacity>
+            </View>
           </>}
         </View>
       </View>
@@ -97,9 +127,27 @@ export default function ShopProductExportButton({ sources, total, compact = fals
 
 const styles = StyleSheet.create({
   trigger: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.state.successSoft }, triggerCompact: { width: 42, minHeight: 42, paddingHorizontal: 0, borderRadius: 13 }, triggerText: { color: Theme.colors.state.success, fontSize: 11, fontFamily: 'Inter-SemiBold' },
-  overlay: { flex: 1, backgroundColor: Theme.colors.overlay.scrim, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16 }, panel: { width: '100%', maxWidth: 520, maxHeight: '100%', backgroundColor: Theme.colors.surface.base, borderRadius: 26, padding: 20, borderWidth: 1, borderColor: Theme.colors.border.default },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 15 }, fileIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: Theme.colors.surface.cyanSoft, justifyContent: 'center', alignItems: 'center' }, close: { padding: 8, backgroundColor: Theme.colors.surface.muted, borderRadius: 13 }, eyebrow: { color: Theme.colors.brand.secondary, fontSize: 9, letterSpacing: 1, fontFamily: 'Inter-Bold', marginBottom: 5 }, title: { color: Theme.colors.text.primary, fontSize: 20, fontFamily: 'Inter-Bold' }, description: { color: '#BBB4BF', fontSize: 12, lineHeight: 19, marginTop: 6, marginBottom: 14 },
-  selectAll: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: '#DEE8F0' }, sources: { maxHeight: 300, flexShrink: 1 }, source: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: '#D8E5EF' }, sourceTitle: { color: Theme.colors.text.primary, fontSize: 13, fontFamily: 'Inter-SemiBold' }, sourceMeta: { color: Theme.colors.text.muted, fontSize: 10, marginTop: 5 }, note: { color: Theme.colors.text.muted, fontSize: 10, lineHeight: 16, marginTop: 12 },
-  submit: { minHeight: 50, borderRadius: 16, backgroundColor: '#198754', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, marginTop: 18 }, submitText: { color: Theme.colors.text.onBrand, fontSize: 14, fontFamily: 'Inter-Bold' },
-  progressPanel: { paddingVertical: 22, alignItems: 'center' }, orbit: { width: 108, height: 108, justifyContent: 'center', alignItems: 'center', marginBottom: 22 }, ring: { position: 'absolute', width: 108, height: 108, borderRadius: 54, borderWidth: 3, borderColor: Theme.colors.border.brandSoft, borderTopColor: '#D8E5EF', borderRightColor: '#09C9E5' }, logo: { width: 66, height: 66, borderRadius: 18 }, progressLabels: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }, percent: { color: Theme.colors.brand.primaryText, fontSize: 23, fontFamily: 'Inter-Bold' }, eta: { color: Theme.colors.text.secondary, fontSize: 10 }, track: { width: '100%', height: 7, borderRadius: 4, backgroundColor: Theme.colors.surface.muted, marginTop: 12, overflow: 'hidden' }, fill: { height: '100%', backgroundColor: Theme.colors.brand.primaryAction, borderRadius: 4 },
+  overlay: { flex: 1, backgroundColor: 'rgba(13,38,64,.35)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 },
+  panel: { width: '100%', maxWidth: 464, maxHeight: '100%', backgroundColor: '#FFF', borderRadius: 20, padding: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  fileIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#EAF8F1', justifyContent: 'center', alignItems: 'center' },
+  close: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DAE5EF', borderRadius: 11 },
+  eyebrow: { color: '#587088', fontSize: 12, fontFamily: 'Inter-Medium', marginTop: 3 },
+  title: { color: '#152E47', fontSize: 17, fontFamily: 'Inter-Bold' },
+  description: { color: '#536C82', fontSize: 13, lineHeight: 19, marginVertical: 14, fontFamily: 'Inter-Regular' },
+  fields: { padding: 13, gap: 12, backgroundColor: '#F4F8FC', borderRadius: 13 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  fieldText: { flex: 1, color: '#25435F', fontFamily: 'Inter-Medium', fontSize: 13 },
+  selectAll: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, marginTop: 6 },
+  sources: { flexShrink: 1, flexGrow: 0 },
+  source: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: '#E4EDF5', paddingVertical: 6 },
+  sourceTitle: { color: '#18334D', fontSize: 13, fontFamily: 'Inter-SemiBold' },
+  sourceMeta: { color: '#536C82', fontSize: 12, marginTop: 4, fontFamily: 'Inter-Regular' },
+  note: { color: '#587088', fontSize: 12, lineHeight: 17, marginTop: 12 },
+  actions: { flexDirection: 'row', alignItems: 'stretch', gap: 9, marginTop: 16 },
+  cancel: { paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1, borderColor: '#DAE5EF' },
+  submit: { flex: 1, minHeight: 46, borderRadius: 11, backgroundColor: '#08744D', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  submitIcon: { backgroundColor: '#FFF', padding: 2, borderRadius: 5 },
+  submitText: { color: '#FFF', fontSize: 13, fontFamily: 'Inter-SemiBold' },
+  progressPanel: { paddingVertical: 22, alignItems: 'center' }, orbit: { width: 108, height: 108, justifyContent: 'center', alignItems: 'center', marginBottom: 22 }, ring: { position: 'absolute', width: 108, height: 108, borderRadius: 54, borderWidth: 3, borderColor: Theme.colors.border.brandSoft, borderTopColor: '#D8E5EF', borderRightColor: '#09C9E5' }, logo: { width: 66, height: 66, borderRadius: 18 }, progressLabels: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }, percent: { color: Theme.colors.brand.primaryText, fontSize: 23, fontFamily: 'Inter-Bold' }, eta: { color: Theme.colors.text.secondary, fontSize: 10 }, track: { width: '100%', height: 7, borderRadius: 4, backgroundColor: Theme.colors.surface.muted, marginTop: 12, overflow: 'hidden' }, fill: { height: '100%', backgroundColor: '#098758', borderRadius: 4 },
 });

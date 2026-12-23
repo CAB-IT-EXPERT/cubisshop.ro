@@ -15,6 +15,7 @@ import {
   TextInput,
   Switch,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,10 +41,10 @@ const orderStatuses = [
 ] satisfies { value: ShopOrder['status']; label: string; shortLabel?: string; description: string; color: string; icon: typeof Clock3 }[];
 
 const paymentStatuses: { value: ShopOrder['payment_status']; label: string }[] = [
-  { value: 'pending', label: 'In asteptare' },
-  { value: 'paid', label: 'Platita' },
-  { value: 'failed', label: 'Esuata' },
-  { value: 'refunded', label: 'Rambursata' },
+  { value: 'pending', label: 'În așteptare' },
+  { value: 'paid', label: 'Plătită' },
+  { value: 'failed', label: 'Eșuată' },
+  { value: 'refunded', label: 'Rambursată' },
 ];
 
 function money(value: number) {
@@ -843,49 +844,63 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
 
   return (
     <View style={styles.wrap}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.statsScroller} contentContainerStyle={styles.stats}>
-        <OrderMetricCard icon={Clock3} color="#087FF5" label="În procesare" value={String(orderSummary.new_count)} help="Comenzi noi" />
-        <OrderMetricCard icon={PackageOpen} color="#09BFD9" label="În pregătire" value={String(orderSummary.processing_count)} help="Se pregătesc" />
-        <OrderMetricCard icon={RotateCcw} color="#F472B6" label={`Retururi · ${orderSummary.returns_count || 0}`} value={money(orderSummary.returns_total || 0)} help="Facturi de retur emise" />
-        <OrderMetricCard icon={WalletCards} color="#087FF5" label="Total" value={money(orderSummary.financial_total)} help="Încasat + ramburs" />
-        <OrderMetricCard icon={CreditCard} color="#34D399" label="Încasat" value={money(orderSummary.collected)} help="Plăți încasate" />
-        <OrderMetricCard icon={HandCoins} color="#FBBF24" label="De încasat" value={money(orderSummary.pending_cash)} help="Ramburs în așteptare" />
-      </ScrollView>
-      <View style={styles.actions}>
-        <View style={styles.search}><Search size={17} color={Colors.textMuted} /><TextInput value={query} onChangeText={(value) => { setQuery(value); setPage(1); }} placeholder="Client, dată, oră, telefon, status, plată sau număr" placeholderTextColor={Colors.textMuted} style={styles.searchInput} /></View>
-        <TouchableOpacity style={[styles.filterButton, (filtersOpen || activeFilterCount > 0) && styles.filterButtonActive]} onPress={() => setFiltersOpen((current) => !current)}>
-          <SlidersHorizontal size={18} color={(filtersOpen || activeFilterCount > 0) ? Colors.orange : Colors.textSecondary} />
-          {activeFilterCount ? <View style={styles.filterBadge}><Text style={styles.filterBadgeText}>{activeFilterCount}</Text></View> : null}
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.refresh} onPress={() => void load()}><RefreshCw size={18} color={Colors.textSecondary} /></TouchableOpacity>
+      <View style={styles.stats}>
+        <OrderMetricCard icon={Clock3} color="#087FF5" label="Comenzi noi" value={String(orderSummary.new_count)} help="Comenzi în procesare" />
+        <OrderMetricCard icon={PackageOpen} color="#c65a0e" label="În pregătire" value={String(orderSummary.processing_count)} help="Se pregătesc" />
+        <OrderMetricCard icon={RotateCcw} color="#c23568" label={`Retururi · ${orderSummary.returns_count || 0}`} value={money(orderSummary.returns_total || 0)} help="Facturi de retur emise" />
+        <OrderMetricCard icon={WalletCards} color="#7051c1" label="Total" value={money(orderSummary.financial_total)} help="Încasat + ramburs" />
+        <OrderMetricCard icon={CreditCard} color="#07805b" label="Încasat" value={money(orderSummary.collected)} help="Plăți încasate" />
+        <OrderMetricCard icon={HandCoins} color="#af7007" label="De încasat" value={money(orderSummary.pending_cash)} help="Ramburs în așteptare" />
+      </View>
+      <View style={styles.orderTools}>
+        <View style={styles.search}>
+          <Search size={17} color="#087FF5" />
+          <TextInput value={query} accessibilityLabel="Caută comenzi" onChangeText={value => { setQuery(value); setPage(1); }}
+            placeholder="Client, comandă, telefon sau produs" placeholderTextColor="#58708a" style={styles.searchInput} />
+          {!!query && <TouchableOpacity style={styles.clearSearch} accessibilityLabel="Șterge căutarea" onPress={() => { setQuery(''); setPage(1); }}>
+            <X size={17} color="#526a84" />
+          </TouchableOpacity>}
+        </View>
+        <View style={styles.actions}>
+          <View style={styles.orderCount}>
+            <ShoppingCart size={17} color="#116cd4" />
+            <Text style={styles.countValue}>{ordersTotal}</Text>
+            <Text style={styles.countLabel}>{hasActiveSearch ? (ordersTotal === 1 ? 'rezultat' : 'rezultate') : (ordersTotal === 1 ? 'comandă' : 'comenzi')}</Text>
+          </View>
+          <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: filtersOpen }}
+            style={[styles.filterButton, (filtersOpen || activeFilterCount > 0) && styles.filterButtonActive]} onPress={() => setFiltersOpen(current => !current)}>
+            <SlidersHorizontal size={16} color="#1263b7" />
+            <Text style={styles.filterText}>Filtre{activeFilterCount ? ' · ' + activeFilterCount : ''}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.refresh} accessibilityLabel="Reîncarcă comenzile" onPress={() => void load()}>
+            <RefreshCw size={17} color="#476582" />
+          </TouchableOpacity>
+        </View>
       </View>
       {filtersOpen ? <View style={styles.filtersPanel}>
-        <View style={styles.filtersHead}><View><Text style={styles.filtersTitle}>Filtre comenzi</Text><Text style={styles.filtersResult}>{ordersTotal} {ordersTotal === 1 ? 'rezultat' : 'rezultate'}</Text></View><TouchableOpacity onPress={resetFilters} disabled={!query && activeFilterCount === 0}><Text style={[styles.resetFilters, !query && activeFilterCount === 0 && styles.resetFiltersDisabled]}>Resetează</Text></TouchableOpacity></View>
-        <Text style={styles.filterGroupLabel}>STATUS COMANDĂ</Text>
+        <View style={styles.filtersHead}><Text style={styles.filtersTitle}>Filtre comenzi</Text><TouchableOpacity onPress={resetFilters} disabled={!query && activeFilterCount === 0}><Text style={[styles.resetFilters, !query && activeFilterCount === 0 && styles.resetFiltersDisabled]}>Resetează</Text></TouchableOpacity></View>
+        <Text style={styles.filterGroupLabel}>Status comandă</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterChipsContent}>
           <FilterChip label="Toate" active={statusFilter === 'all'} onPress={() => { setStatusFilter('all'); setPage(1); }} />
-          <FilterChip label="Returnate" active={statusFilter === 'returned'} color="#F472B6" onPress={() => { setStatusFilter('returned'); setPage(1); }} />
-          {orderStatuses.map((item) => <FilterChip key={item.value} label={item.label} active={statusFilter === item.value} color={item.color} onPress={() => { setStatusFilter(item.value); setPage(1); }} />)}
+          <FilterChip label="Returnate" active={statusFilter === 'returned'} onPress={() => { setStatusFilter('returned'); setPage(1); }} />
+          {orderStatuses.map((item) => <FilterChip key={item.value} label={item.label} active={statusFilter === item.value} onPress={() => { setStatusFilter(item.value); setPage(1); }} />)}
         </ScrollView>
-        <Text style={styles.filterGroupLabel}>METODĂ DE PLATĂ</Text>
-        <View style={styles.filterChipsWrap}><FilterChip label="Toate" active={paymentMethodFilter === 'all'} onPress={() => { setPaymentMethodFilter('all'); setPage(1); }} /><FilterChip label="Card online" active={paymentMethodFilter === 'card'} color="#087FF5" onPress={() => { setPaymentMethodFilter('card'); setPage(1); }} /><FilterChip label="Ramburs" active={paymentMethodFilter === 'cash'} color="#FBBF24" onPress={() => { setPaymentMethodFilter('cash'); setPage(1); }} /></View>
-        <Text style={styles.filterGroupLabel}>STATUS PLATĂ</Text>
+        <Text style={styles.filterGroupLabel}>Metodă de plată</Text>
+        <View style={styles.filterChipsWrap}><FilterChip label="Toate" active={paymentMethodFilter === 'all'} onPress={() => { setPaymentMethodFilter('all'); setPage(1); }} /><FilterChip label="Card online" active={paymentMethodFilter === 'card'} onPress={() => { setPaymentMethodFilter('card'); setPage(1); }} /><FilterChip label="Ramburs" active={paymentMethodFilter === 'cash'} onPress={() => { setPaymentMethodFilter('cash'); setPage(1); }} /></View>
+        <Text style={styles.filterGroupLabel}>Status plată</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterChipsContent}>
           <FilterChip label="Toate" active={paymentStateFilter === 'all'} onPress={() => { setPaymentStateFilter('all'); setPage(1); }} />
-          {paymentStatuses.map((item) => <FilterChip key={item.value} label={item.label} active={paymentStateFilter === item.value} color={item.value === 'paid' ? '#34D399' : item.value === 'failed' ? '#FB7185' : '#FBBF24'} onPress={() => { setPaymentStateFilter(item.value); setPage(1); }} />)}
+          {paymentStatuses.map((item) => <FilterChip key={item.value} label={item.label} active={paymentStateFilter === item.value} onPress={() => { setPaymentStateFilter(item.value); setPage(1); }} />)}
         </ScrollView>
       </View> : null}
-      {pagedOrders.length ? pagedOrders.map((order) => {
-        const statusMeta = orderStatuses.find((item) => item.value === order.status) || orderStatuses[0];
-        return <TouchableOpacity key={order.id} style={styles.orderCard} activeOpacity={0.76} onPress={() => open(order)}>
-          <View style={styles.orderCardMain}><View style={[styles.orderIcon, { backgroundColor: `${statusMeta.color}15` }]}><ShoppingCart size={22} color={statusMeta.color} /></View>
-            <View style={styles.orderCopy}><View style={styles.orderTop}><View style={styles.orderIdentity}><Text style={styles.orderNumber}>{order.order_number}</Text><View style={[styles.customerTypeBadge, isCompanyOrder(order) && styles.customerTypeBadgeCompany]}><Text style={[styles.customerTypeBadgeText, isCompanyOrder(order) && styles.customerTypeBadgeTextCompany]}>{isCompanyOrder(order) ? 'PJ' : 'PF'}</Text></View></View><Text style={[styles.status, { color: statusMeta.color }]}>{(statusMeta.shortLabel || statusMeta.label).toUpperCase()}</Text></View><Text style={styles.customer}>{shopOrderCustomerDisplayName(order)} · {order.customer_phone}</Text></View>
-            <View style={styles.orderArrow}><ChevronRight size={19} color={Theme.colors.brand.primaryText} strokeWidth={2.5} /></View>
-          </View>
-          <View style={styles.orderBottom}><View style={styles.orderDateMeta}><Clock3 size={13} color={Theme.colors.text.secondary} strokeWidth={2.2} /><Text numberOfLines={1} style={styles.orderDate}>{dateTime(order.created_at)}</Text></View><View style={[styles.paymentMethodChip, order.payment_method === 'card' ? styles.paymentMethodCard : styles.paymentMethodCash]}>{order.payment_method === 'card' ? <CreditCard size={12} color={Theme.colors.brand.primaryText} /> : <HandCoins size={12} color={Theme.colors.brand.primaryText} />}<Text style={[styles.paymentMethodText, order.payment_method === 'card' ? styles.paymentMethodCardText : styles.paymentMethodCashText]}>{order.payment_method === 'card' ? 'Card' : 'Ramburs'}</Text></View><Text style={styles.orderTotal}>{money(order.total)}</Text><TouchableOpacity disabled={Boolean(invoiceBusy)} accessibilityLabel={order.invoice ? `Deschide factura ${order.invoice.display_number}` : 'Emite factura'} style={[styles.invoiceQuick, order.invoice && styles.invoiceQuickIssued]} onPress={(event) => { event.stopPropagation(); chooseInvoiceAction(order); }}>{invoiceBusy === order.id || invoiceBusy === order.invoice?.id ? <ActivityIndicator size="small" color={order.invoice ? Theme.colors.state.success : Colors.orange} /> : <FileCheck2 size={18} color={order.invoice ? Theme.colors.state.success : Colors.orange} />}</TouchableOpacity></View>
-        </TouchableOpacity>;
-      }) : <View style={styles.empty}><PackageCheck size={34} color="#087FF5" /><Text style={styles.emptyTitle}>{hasActiveSearch ? 'Nicio comandă găsită' : 'Nicio comandă'}</Text><Text style={styles.emptyText}>{hasActiveSearch ? 'Schimbă căutarea sau resetează filtrele.' : 'Comenzile trimise de pe site vor apărea automat aici.'}</Text>{hasActiveSearch ? <TouchableOpacity style={styles.emptyReset} onPress={resetFilters}><Text style={styles.emptyResetText}>Resetează filtrele</Text></TouchableOpacity> : null}</View>}
-      <ShopPagination page={page} pageSize={pageSize} total={ordersTotal} onPageChange={setPage} onPageSizeChange={setPageSize} />
+      {pagedOrders.length ? pagedOrders.map(order => (
+        <OrderListCard key={order.id} order={order} busy={invoiceBusy} onOpen={open} onInvoice={chooseInvoiceAction} />
+      )) : <View style={styles.empty}>
+        <PackageCheck size={34} color="#087FF5" />
+        <Text style={styles.emptyTitle}>{hasActiveSearch ? 'Nicio comandă găsită' : 'Nicio comandă'}</Text>
+        <Text style={styles.emptyText}>{hasActiveSearch ? 'Schimbă căutarea sau resetează filtrele.' : 'Comenzile trimise de pe site vor apărea aici.'}</Text>
+      </View>}
+      <ShopPagination numbered page={page} pageSize={pageSize} total={ordersTotal} onPageChange={setPage} onPageSizeChange={setPageSize} />
 
       <Modal visible={Boolean(selected)} animationType="slide" onRequestClose={() => { if (productPanelId) closeProductPanel(); else if (!saving) closeOrder(); }}>
         <SafeAreaView style={styles.modalSafe} edges={['top', 'bottom']}>
@@ -1221,15 +1236,79 @@ function OrderStatusTimeline({ order }: { order: ShopOrder }) {
   </Animated.View>;
 }
 
+const paymentInk = { pending: '#985709', paid: '#087650', failed: '#b7314b', refunded: '#6740bb' };
+const listStatusInk: Record<ShopOrder['status'], string> = {
+  new: '#1165bd', confirmed: '#087650', processing: '#a25406', shipped: '#6740bb', completed: '#087650',
+  return_requested: '#af326c', return_refused: '#b7314b', return_confirmed: '#6740bb', refunded: '#a25406', cancelled: '#b7314b',
+};
+
+function OrderListCard({ order, busy, onOpen, onInvoice }: {
+  order: ShopOrder; busy: string | null; onOpen: (order: ShopOrder) => void; onInvoice: (order: ShopOrder) => void;
+}) {
+  const status = orderStatuses.find(item => item.value === order.status) || orderStatuses[0];
+  const ink = listStatusInk[status.value];
+  const company = isCompanyOrder(order);
+  const card = order.payment_method === 'card';
+  const PaymentIcon = card ? CreditCard : HandCoins;
+  const payment = paymentStatuses.find(item => item.value === order.payment_status);
+  const invoiceAllowed = order.invoice || (order.status !== 'cancelled' && order.status !== 'refunded');
+  const invoiceColor = order.invoice ? '#087650' : '#1565c4';
+  return <TouchableOpacity style={styles.orderCard} activeOpacity={0.76} onPress={() => onOpen(order)}>
+    <View style={styles.orderTop}>
+      <Text style={styles.orderNumber}>{order.order_number}</Text>
+      <View style={[styles.orderBadge, { backgroundColor: ink + '15' }]}>
+        <View style={[styles.orderDot, { backgroundColor: ink }]} />
+        <Text style={[styles.status, { color: ink }]}>{status.shortLabel || status.label}</Text>
+      </View>
+    </View>
+    <View style={styles.orderCardMain}>
+      <View style={styles.orderCopy}>
+        <View style={styles.orderIdentity}>
+          <Text style={styles.customer}>{shopOrderCustomerDisplayName(order)}</Text>
+          <View style={[styles.customerTypeBadge, company && styles.customerTypeBadgeCompany]}>
+            <Text style={[styles.customerTypeBadgeText, company && styles.customerTypeBadgeTextCompany]}>{company ? 'PJ' : 'PF'}</Text>
+          </View>
+        </View>
+        <Text style={styles.orderMeta}>{order.customer_phone}</Text>
+        <Text style={styles.orderMeta}>{dateTime(order.created_at)}</Text>
+      </View>
+      <View style={styles.orderArrow}><ChevronRight size={19} color="#1565c4" /></View>
+    </View>
+    <View style={styles.orderBottom}>
+      <View style={styles.orderPayment}>
+        <PaymentIcon size={16} color="#507496" />
+        <View style={styles.orderCopy}>
+          <Text style={styles.paymentMethodText}>{card ? 'Card online' : 'Ramburs'}</Text>
+          {payment && <Text style={[styles.orderMeta, { color: paymentInk[payment.value] }]}>{payment.label}</Text>}
+        </View>
+      </View>
+      <Text style={styles.orderTotal}>{money(order.total)}</Text>
+      {invoiceAllowed && <TouchableOpacity disabled={Boolean(busy)} accessibilityRole="button"
+        accessibilityLabel={order.invoice ? `Deschide factura ${order.invoice.display_number}` : 'Emite factura'}
+        style={[styles.invoiceQuick, order.invoice && styles.invoiceQuickIssued]}
+        onPress={event => { event.stopPropagation(); onInvoice(order); }}>
+        {busy && (busy === order.id || busy === order.invoice?.id)
+          ? <ActivityIndicator size="small" color={invoiceColor} />
+          : <FileCheck2 size={18} color={invoiceColor} />}
+      </TouchableOpacity>}
+    </View>
+  </TouchableOpacity>;
+}
+
 function OrderMetricCard({ icon: Icon, color, label, value, help }: { icon: typeof Clock3; color: string; label: string; value: string; help: string }) {
-  return <View style={[styles.metricCard, { borderColor: `${color}3D`, backgroundColor: `${color}0D` }]}>
-    <View style={[styles.metricIcon, { backgroundColor: `${color}1C` }]}><Icon size={17} color={color} strokeWidth={2.2} /></View>
-    <View style={styles.metricCopy}><Text style={[styles.metricLabel, { color }]}>{label.toUpperCase()}</Text><Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text><Text style={styles.metricHelp} numberOfLines={2}>{help}</Text></View>
+  const compact = useWindowDimensions().width < 380;
+  return <View style={[styles.metricCard, compact && styles.compactMetric]} accessible accessibilityLabel={`${label}, ${value}. ${help}`}>
+    <View style={[styles.metricIcon, { backgroundColor: color + '15' }]}><Icon size={18} color={color} /></View>
+    <View style={styles.metricCopy}>
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text style={[styles.metricValue, compact && styles.compactValue]}>{value}</Text>
+    </View>
   </View>;
 }
 
-function FilterChip({ label, active, onPress, color = Colors.orange }: { label: string; active: boolean; onPress: () => void; color?: string }) {
-  return <TouchableOpacity activeOpacity={0.76} onPress={onPress} style={[styles.filterChip, active && { borderColor: color, backgroundColor: `${color}18` }]}>
+function FilterChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const color = '#1263b7';
+  return <TouchableOpacity accessibilityRole="button" accessibilityState={{selected:active}} activeOpacity={0.76} onPress={onPress} style={[styles.filterChip, active && { borderColor: color, backgroundColor: `${color}18` }]}>
     {active ? <Check size={12} color={color} strokeWidth={3} /> : null}
     <Text style={[styles.filterChipText, active && { color }]}>{label}</Text>
   </TouchableOpacity>;
@@ -1296,11 +1375,58 @@ function DeliveryInfoBlock({ order, editing, canEdit, onToggle, address, city, c
 
 const styles = StyleSheet.create({
   wrap: { marginTop: 16 }, state: { minHeight: 260, alignItems: 'center', justifyContent: 'center', gap: 12, borderRadius: 24, backgroundColor: Theme.colors.surface.base, marginTop: 16 }, stateText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 11 }, error: { color: Theme.colors.state.error, fontFamily: 'Inter-Regular', fontSize: 11, textAlign: 'center', paddingHorizontal: 22 }, retry: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: Colors.orangeDim }, retryText: { color: Colors.orange, fontFamily: 'Inter-SemiBold', fontSize: 10 },
-  actions: { flexDirection: 'row', gap: 7, marginBottom: 10 }, search: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 17, paddingHorizontal: 13, backgroundColor: Theme.colors.surface.base }, searchInput: { flex: 1, color: Colors.textPrimary, fontFamily: 'Inter-Regular', fontSize: 11 }, refresh: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 17, backgroundColor: Theme.colors.surface.muted },
-  filterButton: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 17, backgroundColor: Theme.colors.surface.muted }, filterButtonActive: { borderColor: Theme.colors.border.focus, backgroundColor: Colors.orangeDim }, filterBadge: { position: 'absolute', top: 5, right: 5, minWidth: 16, height: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 8, paddingHorizontal: 4, backgroundColor: Colors.orange }, filterBadgeText: { color: '#17110D', fontFamily: 'Inter-Bold', fontSize: 8 },
-  filtersPanel: { overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 24, padding: 15, backgroundColor: Theme.colors.surface.base, marginBottom: 11 }, filtersHead: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#DEE8F0', paddingBottom: 10, marginBottom: 12 }, filtersTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 13 }, filtersResult: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 9, marginTop: 3 }, resetFilters: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 10, paddingVertical: 8 }, resetFiltersDisabled: { color: Colors.textMuted, opacity: 0.45 }, filterGroupLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.8, marginTop: 4, marginBottom: 8 }, filterChipsContent: { gap: 7, paddingRight: 12, paddingBottom: 12 }, filterChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: 12 }, filterChip: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 999, paddingHorizontal: 12, backgroundColor: Theme.colors.surface.muted }, filterChipText: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 9 },
-  statsScroller: { marginBottom: 10 }, stats: { flexDirection: 'row', gap: 7, paddingRight: 10 }, metricCard: { width: 156, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 8, overflow: 'hidden', borderWidth: 1, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 9 }, metricIcon: { width: 36, height: 36, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }, metricCopy: { flex: 1, minWidth: 0 }, metricLabel: { fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.65 }, metricValue: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 2 }, metricHelp: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 7.5, lineHeight: 10, marginTop: 2 },
-  orderCard: { minHeight: 134, gap: 11, overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.strong, borderRadius: 25, padding: 13, backgroundColor: Theme.colors.surface.base, marginBottom: 10, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 7 }, elevation: 4 }, orderCardMain: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 11 }, orderIcon: { width: 52, height: 52, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 17 }, orderCopy: { flex: 1, minWidth: 0 }, orderTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 }, orderIdentity: { minWidth: 0, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7 }, orderNumber: { flexShrink: 1, color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 12.5, lineHeight: 16 }, customerTypeBadge: { minWidth: 29, height: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 99, paddingHorizontal: 6, backgroundColor: Theme.colors.surface.brandSoft }, customerTypeBadgeCompany: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.cyanSoft }, customerTypeBadgeText: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: 0.5 }, customerTypeBadgeTextCompany: { color: Theme.colors.state.success }, status: { fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: 0.5 }, customer: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Medium', fontSize: 10, marginTop: 6 }, orderBottom: { width: '100%', minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Theme.colors.border.strong, paddingTop: 10 }, orderDateMeta: { flex: 1, minWidth: 0, minHeight: 31, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 11, paddingHorizontal: 8, backgroundColor: Theme.colors.surface.subtle }, orderDate: { flexShrink: 1, color: Theme.colors.text.secondary, fontFamily: 'Inter-SemiBold', fontSize: 8.5 }, paymentMethodChip: { height: 31, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 99, paddingHorizontal: 8 }, paymentMethodCard: { borderColor: Theme.colors.border.brandSoft, backgroundColor: Theme.colors.surface.brandSoft }, paymentMethodCash: { borderColor: Theme.colors.border.strong, backgroundColor: Theme.colors.surface.cyanSoft }, paymentMethodText: { fontFamily: 'Inter-Bold', fontSize: 8 }, paymentMethodCardText: { color: Theme.colors.brand.primaryText }, paymentMethodCashText: { color: Theme.colors.brand.primaryText }, orderTotal: { flexShrink: 0, color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 11.5 }, invoiceQuick: { width: 40, height: 36, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.strong, borderRadius: 13, backgroundColor: Theme.colors.surface.brandSoft }, invoiceQuickIssued: { borderColor: Theme.colors.state.success, backgroundColor: Theme.colors.state.successSoft }, orderArrow: { width: 42, height: 42, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 15, backgroundColor: Theme.colors.surface.brandSoft },
+  orderTools: { padding: 10, gap: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: '#d7e4f0', borderRadius: 16, marginBottom: 10 },
+  actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
+  search: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#cfdeee', borderRadius: 12, paddingHorizontal: 10, backgroundColor: '#f7fafd' },
+  searchInput: { minWidth: 0, flex: 1, minHeight: 40, color: '#14324e', fontFamily: 'Inter-Regular', fontSize: 13 },
+  clearSearch: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
+  orderCount: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 3 },
+  countValue: { color: '#14324e', fontFamily: 'Inter-Bold', fontSize: 17 },
+  countLabel: { flexShrink: 1, color: '#526a84', fontFamily: 'Inter-Medium', fontSize: 13 },
+  refresh: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#dae5f0', borderRadius: 12 },
+  filterButton: { flexDirection: 'row', gap: 6, paddingHorizontal: 11, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#dae5f0', borderRadius: 12 },
+  filterButtonActive: { borderColor: '#b7d7fa', backgroundColor: '#edf5ff' },
+  filterText: { color: '#1263b7', fontFamily: 'Inter-SemiBold', fontSize: 13 },
+  filtersPanel: { overflow: 'hidden', borderWidth: 1, borderColor: '#d7e4f0', borderRadius: 16, paddingHorizontal: 12, backgroundColor: '#fff', marginBottom: 10 },
+  filtersHead: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderBottomWidth: 1, borderBottomColor: '#e8eef5', marginBottom: 10 },
+  filtersTitle: { color: '#14324e', fontFamily: 'Inter-SemiBold', fontSize: 14 },
+  resetFilters: { color: '#1263b7', fontFamily: 'Inter-SemiBold', fontSize: 12, paddingVertical: 11 },
+  resetFiltersDisabled: { color: '#8799ab' },
+  filterGroupLabel: { color: '#526a84', fontFamily: 'Inter-SemiBold', fontSize: 12, marginBottom: 6 },
+  filterChipsContent: { gap: 7, paddingRight: 12, paddingBottom: 12 },
+  filterChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: 12 },
+  filterChip: { minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1, borderColor: '#dae5f0', borderRadius: 11, paddingHorizontal: 11, backgroundColor: '#f7fafd' },
+  filterChipText: { color: '#476582', fontFamily: 'Inter-Medium', fontSize: 12 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, paddingVertical: 12, paddingHorizontal: 3, marginBottom: 10, backgroundColor: '#fff', borderColor: '#d7e4f0', borderWidth: 1, borderRadius: 16 },
+  metricCard: { flexGrow: 1, flexBasis: '33%', minWidth: 126, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 },
+  metricIcon: { width: 33, height: 33, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  metricCopy: { gap: 2, minWidth: 0, flex: 1 },
+  metricLabel: { color: '#526a84', fontFamily: 'Inter-Medium', fontSize: 12 },
+  metricValue: { color: '#14324e', fontFamily: 'Inter-Bold', fontSize: 15 },
+  compactMetric: { paddingHorizontal: 5, gap: 5 },
+  compactValue: { fontSize: 13 },
+  orderCard: { gap: 10, borderWidth: 1, borderColor: '#d7e4f0', borderRadius: 16, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8, backgroundColor: '#fff', marginBottom: 9 },
+  orderCardMain: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  orderCopy: { flex: 1, minWidth: 0, gap: 2 },
+  orderTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 7 },
+  orderIdentity: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  orderNumber: { flexShrink: 1, color: '#14324e', fontFamily: 'Inter-SemiBold', fontSize: 13, lineHeight: 18 },
+  customerTypeBadge: { alignItems: 'center', justifyContent: 'center', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3, backgroundColor: '#edf5ff' },
+  customerTypeBadgeCompany: { backgroundColor: '#f2edfc' },
+  customerTypeBadgeText: { color: '#2465ad', fontFamily: 'Inter-SemiBold', fontSize: 10 },
+  customerTypeBadgeTextCompany: { color: '#65449d' },
+  orderBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 9 },
+  orderDot: { width: 6, height: 6, borderRadius: 3 },
+  status: { fontFamily: 'Inter-SemiBold', fontSize: 11 },
+  customer: { flexShrink: 1, color: '#14324e', fontFamily: 'Inter-SemiBold', fontSize: 14 },
+  orderMeta: { color: '#526a84', fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 16 },
+  orderBottom: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: '#e8eef5', paddingTop: 8 },
+  orderPayment: { flex: 1, minWidth: 102, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  paymentMethodText: { color: '#264967', fontFamily: 'Inter-SemiBold', fontSize: 12 },
+  orderTotal: { color: '#14324e', fontFamily: 'Inter-Bold', fontSize: 15 },
+  invoiceQuick: { width: 42, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#edf5ff' },
+  invoiceQuickIssued: { backgroundColor: '#e8f8f0' },
+  orderArrow: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#edf5ff' },
   empty: { minHeight: 230, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: Theme.colors.surface.base }, emptyTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 15, marginTop: 13 }, emptyText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 10, marginTop: 5 }, emptyReset: { minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 999, paddingHorizontal: 15, backgroundColor: Colors.orangeDim, marginTop: 13 }, emptyResetText: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 9 },
   modalSafe: { flex: 1, backgroundColor: Colors.bg }, modalHeader: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: '#D8E5EF', paddingHorizontal: 12, backgroundColor: Theme.colors.surface.base }, close: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.surface.muted }, modalHeaderCopy: { flex: 1 }, modalKicker: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 1 }, modalTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 15, marginTop: 2 }, save: { minWidth: 96, height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 13, backgroundColor: Colors.orange }, saveText: { color: Colors.white, fontFamily: 'Inter-Bold', fontSize: 9 }, disabled: { opacity: 0.55 }, modalContent: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: 16 },
   productPanelLayer: { ...StyleSheet.absoluteFill, zIndex: 40, elevation: 40, backgroundColor: Theme.colors.surface.base },

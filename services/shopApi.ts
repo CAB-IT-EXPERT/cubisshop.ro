@@ -435,7 +435,21 @@ export type ShopProductReview = {
   created_at: string;
 };
 
+export type ShopVariant = {
+  id: string;
+  attribute: string;
+  value: string;
+  price: number | null;
+  sku: string | null;
+  image_ids: string[];
+  primary_image_id: string | null;
+  color?: string | null;
+  image_url: string | null;
+  stock_quantity: number | null;
+};
+
 export type ShopProduct = {
+  variants?: ShopVariant[];
   id: string;
   category_id: string | null;
   category_ids: string[];
@@ -555,6 +569,8 @@ export type ShopProduct = {
 };
 
 export type ShopProductPayload = {
+  variants?: { id?: string; attribute: string; value: string; price: string | null; sku: string | null; color: string | null; image_indices: number[] }[];
+  variant_warehouse_id?: string;
   category_id: string | null;
   category_ids: string[];
   manufacturer_id: string | null;

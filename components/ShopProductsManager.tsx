@@ -5,6 +5,7 @@ import {
   Animated,
   AppState,
   Easing,
+  Keyboard,
   Image,
   Modal,
   PanResponder,
@@ -21,6 +22,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { runWhenIdle } from '@/utils/runWhenIdle';
 import * as ImagePicker from 'expo-image-picker';
 import {
+  AlignLeft, Banknote, Barcode, Bell, Factory, Hash, Layers, Link2, List, MessageCircle,
+  MoreVertical, Percent, Ruler, ShieldCheck, Truck, Type, Warehouse, type LucideIcon,
   Check,
   CircleCheck,
   CircleX,
@@ -30,6 +33,10 @@ import {
   Eye,
   GripVertical,
   ImagePlus,
+  FileText,
+  Globe,
+  Images,
+  Tag,
   Info,
   MessageSquare,
   Package,
@@ -44,11 +51,15 @@ import {
 } from 'lucide-react-native';
 import { Colors, Theme } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
+import { BrandImage } from '@/contexts/BrandingContext';
+import { ProductLabel, ProductInput } from '@/components/ShopProductControls';
+import { orderStatus } from '@/constants/orderStatus';
+import { useFormattingTouches } from './useFormattingGroup';
 import RichTextEditor from '@/components/RichTextEditor';
 import ShopPagination from '@/components/ShopPagination';
 import ShopProductPicture from '@/components/ShopProductPicture';
+import VariantEditor, { variantDraft, variantPayload, type VariantDraft } from '@/components/ShopProductVariants';
 import ShopProductExportButton from '@/components/ShopProductExportButton';
-import AutoScrollProductName from '@/components/AutoScrollProductName';
 import useAndroidSearchBack from '@/hooks/useAndroidSearchBack';
 import {
   shopApi,
@@ -72,21 +83,22 @@ type EditorImage = ShopProductImage & { key: string; preview_uri: string };
 type EditorSpecification = ShopProductSpecification & { key: string };
 type EditorQuestion = ShopProductQuestion & { key: string };
 
-const MOBILE_GALLERY_STEP = 182;
+const PRODUCT_STEPS = [
+  { title: 'Produs', icon: Package },
+  { title: 'Preț', icon: Tag },
+  { title: 'Imagini', icon: Images },
+  { title: 'Detalii', icon: FileText },
+  { title: 'Site', icon: Globe },
+];
+
+const GALLERY_WIDTH = 164;
+const GALLERY_GAP = 10;
+const MOBILE_GALLERY_STEP = GALLERY_WIDTH + GALLERY_GAP;
 const DETAIL_REVIEWS_PAGE_SIZE = 5;
 const smartBillLogo = require('../assets/images/smartbill-logo.png');
 
 function isSmartBillProductLinked(product: Pick<ShopProduct, 'smartbill_link_status' | 'smartbill_product_id'>) {
   return product.smartbill_link_status === 'linked' && Boolean(product.smartbill_product_id);
-}
-
-function detailPaginationItems(totalPages: number, currentPage: number): (number | 'ellipsis')[] {
-  if (totalPages <= 5) return Array.from({ length: totalPages }, (_, index) => index + 1);
-  const pages = new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1]);
-  if (currentPage <= 2) [2, 3].forEach((page) => pages.add(page));
-  if (currentPage >= totalPages - 1) [totalPages - 2, totalPages - 1].forEach((page) => pages.add(page));
-  const ordered = [...pages].filter((page) => page > 0 && page <= totalPages).sort((a, b) => a - b);
-  return ordered.flatMap((page, index) => index && page - ordered[index - 1] > 1 ? ['ellipsis', page] : [page]);
 }
 
 function DraggableGalleryImage({ image, index, total, isMain, onRemove, onMakeMain, onDrop, onDragStateChange }: {
@@ -130,15 +142,30 @@ function DraggableGalleryImage({ image, index, total, isMain, onRemove, onMakeMa
     onShouldBlockNativeResponder: () => true,
   })).current;
 
-  return <Animated.View {...panResponder.panHandlers} style={[styles.galleryCard, isMain && styles.galleryMain, dragging && styles.galleryDragging, { transform: [{ translateX: dragX }, { scale: dragging ? 1.035 : 1 }] }]}>
+  return <Animated.View style={[styles.galleryCard, isMain && styles.galleryMain, dragging && styles.galleryDragging, { transform: [{ translateX: dragX }, { scale: dragging ? 1.035 : 1 }] }]}>
     <View style={styles.galleryPhoto}>
-      <ShopProductPicture image={image} width={164} height={148} borderRadius={14} />
-      <TouchableOpacity style={styles.galleryRemove} onPress={onRemove}><X size={16} color="#111" /></TouchableOpacity>
-      {isMain ? <View style={styles.mainBadge}><Text style={styles.mainBadgeText}>PRINCIPALA</Text></View> : null}
+      <ShopProductPicture image={image} width={GALLERY_WIDTH - 14} height={134} borderRadius={10} resizeMode="contain" />
+      <TouchableOpacity style={styles.galleryRemove} onPress={onRemove} accessibilityRole="button"
+        accessibilityLabel={`Șterge fotografia ${index + 1}`} hitSlop={5}>
+        <X size={17} color="#485E75" />
+      </TouchableOpacity>
     </View>
     <View style={styles.galleryFooter}>
-      <View style={styles.dragHint}><GripVertical size={17} color={Colors.textMuted} /><Text style={styles.dragHintText}>Tine si trage</Text></View>
-      <TouchableOpacity disabled={isMain} onPress={onMakeMain} style={[styles.makeMain, isMain && styles.makeMainActive]}><Star size={14} color={isMain ? Colors.orange : Colors.textSecondary} fill={isMain ? Colors.orange : 'transparent'} /><Text style={[styles.makeMainText, isMain && styles.makeMainTextActive]}>{isMain ? 'Principala' : 'Alege'}</Text></TouchableOpacity>
+      <View {...panResponder.panHandlers} style={styles.dragHint} accessible accessibilityRole="adjustable"
+        accessibilityLabel={`Poziția fotografiei ${index + 1}`} accessibilityValue={{ min: 1, max: total, now: index + 1 }}
+        accessibilityActions={[{ name: 'decrement' }, { name: 'increment' }]}
+        onAccessibilityAction={({ nativeEvent }) => {
+          const target = index + (nativeEvent.actionName === 'increment' ? 1 : -1);
+          if (target >= 0 && target < total) onDrop(index, target);
+        }}>
+        <GripVertical size={17} color="#607995" /><Text style={styles.dragHintText}>{String(index + 1).padStart(2, '0')}</Text>
+      </View>
+      <TouchableOpacity disabled={isMain} onPress={onMakeMain} style={[styles.makeMain, isMain && styles.makeMainActive]}
+        accessibilityRole="button" accessibilityState={{ selected: isMain }}
+        accessibilityLabel={isMain ? 'Fotografia principală' : `Alege fotografia ${index + 1} ca principală`}>
+        <Star size={15} color={isMain ? '#fff' : '#38536E'} fill={isMain ? '#fff' : 'transparent'} />
+        <Text style={[styles.makeMainText, isMain && styles.makeMainTextActive]}>{isMain ? 'Principală' : 'Alege'}</Text>
+      </TouchableOpacity>
     </View>
   </Animated.View>;
 }
@@ -200,6 +227,7 @@ type FormState = {
   is_active: boolean;
   is_featured: boolean;
   images: EditorImage[];
+  options: VariantDraft;
   specifications: EditorSpecification[];
   questions: EditorQuestion[];
 };
@@ -262,6 +290,7 @@ function emptyForm(): FormState {
     is_active: true,
     is_featured: false,
     images: [],
+    options: variantDraft(),
     specifications: [],
     questions: [],
   };
@@ -333,7 +362,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const insets = useSafeAreaInsets();
   const { width: viewportWidth } = useWindowDimensions();
   const detailImageWidth = Math.min(420, Math.max(250, viewportWidth - 44));
-  const detailImageHeight = Math.min(280, Math.round(detailImageWidth * 0.7));
+  const detailImageHeight = Math.min(220, Math.round(detailImageWidth * 0.52));
   const initialSnapshot = useMemo(() => readProductManagerSnapshot(token || ''), [token]);
   const initialBootstrap = initialSnapshot?.data;
   const [products, setProducts] = useState<ShopProduct[]>(() => initialBootstrap?.products || []);
@@ -351,7 +380,16 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const [savingMode, setSavingMode] = useState<'create' | 'edit'>('create');
   const [error, setError] = useState('');
   const [editorVisible, setEditorVisible] = useState(false);
+  const [editorStep, setEditorStep] = useState(0);
+  const formattingTouches = useFormattingTouches();
+  const editorScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const selectStep = (step: number) => {
+    Keyboard.dismiss();
+    setEditorStep(step);
+    editorScroll.current?.scrollTo({ y: 0, animated: false });
+  };
   const [editorLoading, setEditorLoading] = useState(false);
+  const [detailTab, setDetailTab] = useState(0);
   const [detailVisible, setDetailVisible] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<ShopProductStats | null>(null);
@@ -362,7 +400,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const [slugTouched, setSlugTouched] = useState(false);
   const [metaTitleTouched, setMetaTitleTouched] = useState(false);
   const [metaDescriptionTouched, setMetaDescriptionTouched] = useState(false);
-  const [slugAvailability, setSlugAvailability] = useState<{ status: 'idle' | 'checking' | 'available' | 'unavailable' | 'error'; slug: string; message: string }>({ status: 'idle', slug: '', message: 'Slug-ul va fi verificat automat.' });
+  const [slugAvailability, setSlugAvailability] = useState<{ status: 'idle' | 'checking' | 'available' | 'unavailable' | 'error'; slug: string; message: string }>({ status: 'idle', slug: '', message: 'Adresa se verifică automat.' });
   const [form, setForm] = useState<FormState>(emptyForm);
   const [smartBillSettings, setSmartBillSettings] = useState<ShopSmartBillSettings | null>(null);
   const [smartBillLookup, setSmartBillLookup] = useState<ShopSmartBillSkuLookup | null>(null);
@@ -427,7 +465,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     const slug = slugify(form.slug);
     const sequence = ++slugLookupSequence.current;
     if (!editorVisible || editorLoading || !token || !slug) {
-      setSlugAvailability({ status: 'idle', slug, message: slug ? 'Slug-ul va fi verificat automat.' : 'Introdu un nume sau un slug pentru verificare.' });
+      setSlugAvailability({ status: 'idle', slug, message: slug ? 'Adresa se verifică automat.' : 'Scrie numele pentru a genera adresa.' });
       return;
     }
     setSlugAvailability({ status: 'checking', slug, message: `Verificăm „${slug}”…` });
@@ -435,11 +473,11 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
       shopApi.checkProductSlug(token, slug, form.id || '').then((result) => {
         if (sequence !== slugLookupSequence.current) return;
         setSlugAvailability(result.available
-          ? { status: 'available', slug: result.slug, message: `Slug-ul „${result.slug}” este disponibil.` }
-          : { status: 'unavailable', slug: result.slug, message: `Slug-ul „${result.slug}” este deja folosit de alt produs.` });
+          ? { status: 'available', slug: result.slug, message: `Adresa „${result.slug}” este disponibilă.` }
+          : { status: 'unavailable', slug: result.slug, message: `Adresa „${result.slug}” este deja folosită de alt produs.` });
       }).catch(() => {
         if (sequence !== slugLookupSequence.current) return;
-        setSlugAvailability({ status: 'error', slug, message: 'Nu am putut verifica slug-ul. Încearcă din nou.' });
+        setSlugAvailability({ status: 'error', slug, message: 'Nu am putut verifica adresa. Încearcă din nou.' });
       });
     }, 420);
     return () => clearTimeout(timer);
@@ -549,7 +587,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     setSlugTouched(false);
     setMetaTitleTouched(false);
     setMetaDescriptionTouched(false);
-    setSlugAvailability({ status: 'idle', slug: '', message: 'Slug-ul va fi verificat automat.' });
+    setSlugAvailability({ status: 'idle', slug: '', message: 'Adresa se verifică automat.' });
     setSmartBillLookup(null);
     setSmartBillLookupBusy(false);
     setSmartBillLookupError('');
@@ -557,6 +595,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   };
 
   const openNew = () => {
+    setEditorStep(0);
     const next = emptyForm();
     setForm(next);
     setSlugTouched(false);
@@ -567,6 +606,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   };
 
   const openEdit = async (product: ShopProduct) => {
+    setEditorStep(0);
     if (!token) return;
     // Open first, then hydrate the large editor payload in the background. A
     // product can contain long HTML, many images, specs and FAQ entries, so
@@ -632,6 +672,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
         low_stock_threshold: String(full.low_stock_threshold),
         is_active: full.is_active,
         is_featured: full.is_featured,
+        options: variantDraft(full.variants),
         images: (full.images || []).map((image, index) => ({ ...image, key: image.id || `existing-${index}`, preview_uri: image.url || '' })),
         specifications: (full.specifications || []).map((item, index) => ({ ...item, key: `spec-${index}-${Date.now()}` })),
         questions: (full.questions || []).map((item, index) => ({ ...item, key: `question-${index}-${Date.now()}` })),
@@ -649,6 +690,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
 
   const openDetail = async (product: ShopProduct) => {
     if (!token) return;
+    setDetailTab(0);
     setDetailVisible(true);
     setDetailLoading(true);
     setDetail(null);
@@ -755,24 +797,28 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const save = async () => {
     if (!token || saving) return;
     if (duplicateProductName) {
+      selectStep(0);
       Alert.alert('Produs deja existent', 'Acest nume de produs exista deja. Alege un nume diferit.');
       return;
     }
     if (!form.name.trim() || !form.slug.trim() || !form.price.trim()) {
-      Alert.alert('Campuri obligatorii', 'Completeaza numele, slug-ul si pretul produsului.');
+      const needsName = !form.name.trim() || !form.slug.trim();
+      selectStep(needsName ? 0 : 1);
+      Alert.alert('Câmp obligatoriu', needsName ? 'Completează numele produsului și adresa paginii.' : 'Completează prețul de vânzare.');
       return;
     }
     try {
       const checkedSlug = await shopApi.checkProductSlug(token, form.slug, form.id || '');
       if (!checkedSlug.available) {
-        setSlugAvailability({ status: 'unavailable', slug: checkedSlug.slug, message: `Slug-ul „${checkedSlug.slug}” este deja folosit de alt produs.` });
-        Alert.alert('Slug indisponibil', 'Alege un slug diferit înainte de salvare.');
+        selectStep(0);
+        setSlugAvailability({ status: 'unavailable', slug: checkedSlug.slug, message: `Adresa „${checkedSlug.slug}” este deja folosită de alt produs.` });
+        Alert.alert('Adresă indisponibilă', 'Alege o altă adresă pentru produs.');
         return;
       }
-      setSlugAvailability({ status: 'available', slug: checkedSlug.slug, message: `Slug-ul „${checkedSlug.slug}” este disponibil.` });
+      setSlugAvailability({ status: 'available', slug: checkedSlug.slug, message: `Adresa „${checkedSlug.slug}” este disponibilă.` });
     } catch {
-      setSlugAvailability({ status: 'error', slug: form.slug, message: 'Nu am putut verifica slug-ul. Încearcă din nou.' });
-      Alert.alert('Verificare indisponibilă', 'Nu am putut confirma disponibilitatea slug-ului. Încearcă din nou.');
+      setSlugAvailability({ status: 'error', slug: form.slug, message: 'Nu am putut verifica adresa. Încearcă din nou.' });
+      Alert.alert('Verificare indisponibilă', 'Nu am putut confirma disponibilitatea adresei. Încearcă din nou.');
       return;
     }
     const price = Number(form.price.replace(',', '.'));
@@ -782,6 +828,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     const discountType = form.discount_type || 'percent';
     const invalidDiscount = discountType === 'percent' ? discount >= 100 : discount >= price;
     if (!Number.isFinite(price) || price < 0 || !Number.isFinite(costPrice) || costPrice < 0 || !Number.isFinite(discount) || discount < 0 || (discount > 0 && invalidDiscount)) {
+      selectStep(1);
       Alert.alert('Valori invalide', 'Verifica pretul si reducerea produsului.');
       return;
     }
@@ -844,12 +891,20 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     setSaving(true);
     try {
       const selectedWarehouseId = form.smartbill_warehouse_id.trim();
+      payload.variant_warehouse_id = selectedWarehouseId;
+      try {
+        payload.variants = variantPayload(form.options, form.images, selectedWarehouseId);
+      } catch (error) {
+        selectStep(2);
+        throw error;
+      }
       const smartBillAssociationRequested = Boolean(selectedWarehouseId);
       if (smartBillAssociationRequested && (
         smartBillLookup?.status !== 'verified'
         || !smartBillLookup.match?.id
         || form.sku.trim().toLocaleUpperCase('ro-RO') !== smartBillLookup.sku.trim().toLocaleUpperCase('ro-RO')
       )) {
+        selectStep(0);
         throw new Error('Așteaptă verificarea SKU-ului în SmartBill înainte de salvare. Asocierea nu poate rămâne neconfirmată.');
       }
       let saved = form.id
@@ -923,7 +978,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     ? Math.max(0, discountType === 'percent' ? priceValue * (1 - discountValue / 100) : priceValue - discountValue)
     : null;
   const seoTitle = form.meta_title.trim() || form.name.trim() || 'Titlul produsului';
-  const seoDescription = form.meta_description.trim() || form.short_description.trim() || 'Descrierea produsului va aparea aici.';
+  const seoDescription = form.meta_description.trim() || form.short_description.trim() || 'Descrierea produsului va apărea aici.';
   const smartBillSku = form.sku.trim();
   const smartBillLookupMatchesSku = Boolean(smartBillSku && smartBillLookup?.sku.trim().toLocaleUpperCase('ro-RO') === smartBillSku.toLocaleUpperCase('ro-RO'));
   const smartBillSkuState: 'idle' | 'checking' | 'verified' | 'not_found' | 'ambiguous' | 'disabled' | 'error' = !smartBillSku
@@ -968,20 +1023,20 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
               ? 'Citirea SmartBill este oprită în configurația serverului.'
               : 'Scrie codul produsului pentru verificare.';
   const smartBillStatusLabel = form.smartbill_link_status === 'linked' && form.smartbill_sku === form.sku
-    ? 'ASOCIAT'
+    ? 'Asociat'
     : smartBillSkuState === 'verified'
-      ? (form.smartbill_warehouse_id ? 'GĂSIT · SALVEAZĂ' : 'ALEGE GESTIUNEA')
+      ? (form.smartbill_warehouse_id ? 'Găsit · salvează' : 'Alege gestiunea')
       : smartBillSkuState === 'not_found'
-        ? 'NEGĂSIT'
+        ? 'Negăsit'
         : smartBillSkuState === 'ambiguous'
-          ? 'COD AMBIGUU'
+          ? 'Cod ambiguu'
           : smartBillSkuState === 'checking'
-            ? 'SE VERIFICĂ'
+            ? 'Se verifică'
             : smartBillSkuState === 'error'
-              ? 'EROARE VERIFICARE'
+              ? 'Eroare verificare'
               : smartBillSkuState === 'disabled'
-                ? 'INDISPONIBIL'
-                : 'AȘTEAPTĂ SKU';
+                ? 'Indisponibil'
+                : 'Așteaptă SKU';
   const smartBillStockManaged = form.smartbill_link_status === 'linked'
     && form.smartbill_sku === form.sku
     && Boolean(form.smartbill_product_id)
@@ -1003,36 +1058,56 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
         showsVerticalScrollIndicator={false}>
       <View style={styles.pageHeader}>{header}</View>
       <View style={styles.stickyToolbar}>
-        <View pointerEvents="none" style={styles.toolbarAura} />
         <View style={styles.toolbarSearchRow}>
           <View style={styles.search}><View style={styles.searchIcon}><Search size={17} color="#087FF5" /></View><TextInput value={query} onChangeText={(value) => { setQuery(value); setPage(1); }} placeholder="Caută produse sau coduri" placeholderTextColor={Colors.textMuted} style={styles.searchInput} />{query ? <TouchableOpacity accessibilityLabel="Șterge căutarea" style={styles.clearSearch} onPress={clearSearch}><X size={15} color={Colors.textSecondary} /></TouchableOpacity> : null}</View>
-          <TouchableOpacity accessibilityLabel="Adaugă produs" activeOpacity={0.78} style={styles.add} onPress={openNew}><View pointerEvents="none" style={styles.addHighlight} /><Plus size={23} color={Colors.white} /></TouchableOpacity>
+          <TouchableOpacity accessibilityLabel="Adaugă produs" activeOpacity={0.78} style={styles.add} onPress={openNew}><Plus size={23} color={Colors.white} /></TouchableOpacity>
         </View>
         <View style={styles.toolbarMetaRow}>
-          <View accessibilityLabel={`${productTotal} produse`} style={styles.summary}><View style={styles.summaryIcon}><Package size={16} color="#087FF5" /></View><View style={styles.summaryCopy}><Text style={styles.summaryLabel}>CATALOG PRODUSE</Text><Text style={styles.summaryValue}>{productTotal} {productTotal === 1 ? 'produs disponibil' : 'produse disponibile'}</Text></View></View>
+          <View style={styles.summary}>
+            <Package size={18} color="#116cd4" />
+            <Text style={styles.summaryValue}>{productTotal}</Text>
+            <Text numberOfLines={1} style={styles.summaryLabel}>{query ? (productTotal === 1 ? 'rezultat' : 'rezultate') : (productTotal === 1 ? 'produs' : 'produse')}</Text>
+          </View>
           <View style={styles.toolbarActions}><ShopProductExportButton sources={sources} total={productTotal} compact /><TouchableOpacity accessibilityLabel="Reîmprospătează produsele" activeOpacity={0.72} style={styles.refresh} onPress={() => void load(true, { page, pageSize, query, includeMetadata: false })}>{listRefreshing ? <ActivityIndicator size="small" color="#087FF5" /> : <RefreshCw size={18} color="#536A80" />}</TouchableOpacity></View>
         </View>
       </View>
       <View style={styles.listContent}>
       {filtered.length ? pagedProducts.map((product) => (
         <View key={product.id} style={styles.productCard}>
-          <TouchableOpacity style={styles.productMain} activeOpacity={0.72} onPress={() => void openDetail(product)}>
-            {product.images?.[0]?.url ? <ShopProductPicture image={product.images[0]} width={78} height={78} borderRadius={18} /> : <View style={styles.productImageFallback}><Package size={27} color="#087FF5" /></View>}
-            <View style={styles.productCopy}>
-              <View style={styles.productTitleRow}><AutoScrollProductName value={product.name} style={styles.productName} containerStyle={styles.productNameMotion} />{product.is_featured ? <View style={styles.featuredIcon}><Star size={12} color="#D97706" fill="#FBBF24" /></View> : null}</View>
-              <View style={styles.productCodeRow}><Text style={styles.productCodeLabel}>COD</Text><AutoScrollProductName value={product.sku || product.supplier_product_code || 'Fără cod'} style={styles.productCode} containerStyle={styles.productCodeMotion} /></View>
-              <Text numberOfLines={1} style={styles.productSource}>{product.source_domain || 'cubisshop.ro'}</Text>
-              {isSmartBillProductLinked(product) ? <View style={styles.productSmartBillRow}><Text numberOfLines={1} style={styles.productSmartBillWarehouse}>{product.smartbill_warehouse_name || 'Gestiune asociată'}</Text><Text style={styles.productSmartBillSeparator}>·</Text><View style={styles.productSmartBillBadge}><Image source={smartBillLogo} resizeMode="contain" style={styles.productSmartBillLogo} /><Text style={styles.productSmartBillText}>SMARTBILL</Text></View></View> : null}
+          <TouchableOpacity style={styles.productMain} accessibilityRole="button" accessibilityLabel={`Fișa produsului ${product.name}`} activeOpacity={0.72} onPress={() => void openDetail(product)}>
+            <View style={styles.productImage}>
+              {product.images?.[0]?.url ? <ShopProductPicture image={product.images[0]} width={54} height={54} borderRadius={8} resizeMode="contain" /> : <Package size={24} color="#6991b8" />}
             </View>
-            <View style={styles.productOpen}><ChevronRight size={18} color="#087FF5" /></View>
+            <View style={styles.productCopy}>
+              <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
+              <View style={styles.productCodeRow}>
+                <Text numberOfLines={1} style={styles.productCode}>{product.sku || product.supplier_product_code || 'Fără cod'}</Text>
+                <Text numberOfLines={1} style={styles.productSource}>{product.source_domain || 'cubisshop.ro'}</Text>
+                {product.is_featured ? <Star size={13} color="#a4690d" fill="#ffda7c" /> : null}
+              </View>
+              <View style={styles.productSmartBillRow}>
+                <View style={[styles.statusDot, product.is_active && styles.onlineDot]} />
+                <Text style={[styles.productState, product.is_active && styles.activeText]}>{product.is_active ? 'Activ' : 'Inactiv'}</Text>
+                {isSmartBillProductLinked(product) && <>
+                  <Image source={smartBillLogo} accessibilityLabel="SmartBill" resizeMode="contain" style={styles.productSmartBillLogo} />
+                  <Text numberOfLines={1} style={styles.productSmartBillWarehouse}>{product.smartbill_warehouse_name || 'SmartBill'}</Text>
+                </>}
+              </View>
+            </View>
+            <ChevronRight size={18} color="#6684a2" />
           </TouchableOpacity>
           <View style={styles.productCardFooter}>
-            <View style={styles.productCommercial}><Text style={styles.productPrice}>{money(product.promotion_price ?? product.sale_price ?? product.price)}</Text><View style={[styles.stockPill, product.stock_mode === 'tracked' && product.stock_quantity <= product.low_stock_threshold && styles.stockPillLow]}><View style={[styles.stockDot, product.stock_mode === 'tracked' && product.stock_quantity <= product.low_stock_threshold && styles.stockDotLow]} /><Text style={[styles.stock, product.stock_mode === 'tracked' && product.stock_quantity <= product.low_stock_threshold && styles.stockLow]}>{product.stock_mode === 'unlimited' ? 'Stoc nelimitat' : `${product.stock_quantity} buc.`}</Text></View></View>
+            <View style={styles.productCommercial}>
+              <Text style={styles.productPrice}>{money(product.promotion_price ?? product.sale_price ?? product.price)}</Text>
+              <Text style={[styles.stock, product.stock_mode === 'tracked' && product.stock_quantity <= product.low_stock_threshold && styles.stockLow]}>
+                {product.stock_mode === 'unlimited' ? 'Stoc nelimitat' : product.stock_quantity <= 0 ? 'Epuizat' : `${product.stock_quantity} ${product.unit_of_measure || 'buc'} în stoc`}
+              </Text>
+            </View>
             <View style={styles.productActions}><TouchableOpacity accessibilityLabel="Editează produsul" style={styles.iconAction} onPress={() => void openEdit(product)}><Pencil size={17} color="#087FF5" /></TouchableOpacity><TouchableOpacity accessibilityLabel="Șterge produsul" style={[styles.iconAction, styles.deleteAction]} onPress={() => removeProduct(product)}><Trash2 size={17} color={Colors.error} /></TouchableOpacity></View>
           </View>
         </View>
       )) : <View style={styles.empty}><View style={styles.emptyAura} /><View style={styles.emptyIcon}><Package size={32} color="#087FF5" /></View><Text style={styles.emptyKicker}>CATALOG PRODUSE</Text><Text style={styles.emptyTitle}>Primul produs este la un pas</Text><Text style={styles.emptyText}>Adaugă produsul, imaginile și prețul. Îl vei putea publica imediat în magazin.</Text><TouchableOpacity style={styles.emptyButton} onPress={openNew}><Plus size={17} color="#FFFFFF" /><Text style={styles.emptyButtonText}>Creează produsul</Text></TouchableOpacity></View>}
-      <ShopPagination page={safePage} pageSize={pageSize} total={productTotal} onPageChange={setPage} onPageSizeChange={(nextSize) => { setPage(1); setPageSize(nextSize); }} />
+      <ShopPagination numbered page={safePage} pageSize={pageSize} total={productTotal} onPageChange={setPage} onPageSizeChange={(nextSize) => { setPage(1); setPageSize(nextSize); }} />
       </View>
       </ScrollView>
 
@@ -1040,160 +1115,250 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
         <SafeAreaView style={styles.editorSafe} edges={['top', 'bottom']}>
           <View style={[styles.editorHeader, styles.detailHeader]}>
             <View style={styles.detailHeaderTop}>
-              <TouchableOpacity style={styles.close} onPress={closeDetail}><X size={21} color={Colors.textSecondary} /></TouchableOpacity>
-              <View style={styles.editorHeaderCopy}><Text style={styles.editorKicker}>FIȘĂ PRODUS</Text><Text numberOfLines={2} style={styles.detailHeaderName}>{detail?.product.name || 'Se încarcă produsul...'}</Text></View>
-              {detail ? <TouchableOpacity style={styles.saveTop} onPress={() => { const product = detail.product; closeDetail(); setTimeout(() => void openEdit(product), 0); }}><Pencil size={17} color={Colors.white} /><Text style={styles.saveTopText}>Editează</Text></TouchableOpacity> : null}
+              <TouchableOpacity style={styles.close} accessibilityLabel="Închide fișa produsului" onPress={closeDetail}><X size={20} color={Colors.textSecondary} /></TouchableOpacity>
+              <View style={styles.editorHeaderCopy}>
+                <Text style={styles.editorKicker}>FIȘA PRODUSULUI</Text>
+                <Text style={styles.detailHeaderName}>{detail?.product.name || 'Se încarcă produsul…'}</Text>
+              </View>
+              {detail ? <TouchableOpacity style={[styles.saveTop, viewportWidth < 450 && styles.detailCompactEdit]} accessibilityLabel="Editează produsul" onPress={() => { const product = detail.product; closeDetail(); setTimeout(() => void openEdit(product), 0); }}>
+                <Pencil size={18} color={Colors.white} />{viewportWidth >= 450 && <Text style={styles.saveTopText}>Editează</Text>}
+              </TouchableOpacity> : null}
             </View>
-            <View style={styles.detailHeaderCode}><View style={styles.detailHeaderCodeIcon}><Package size={17} color="#087FF5" /></View><View style={styles.detailHeaderCodeCopy}><Text style={styles.detailHeaderCodeLabel}>COD PRODUS</Text><Text selectable style={styles.productCodeTop}>{detail?.product.sku || detail?.product.supplier_product_code || 'FĂRĂ COD'}</Text></View></View>
+            <View style={styles.detailHeaderCode}>
+              <Hash size={15} color="#0871DB" />
+              <Text style={styles.detailHeaderCodeLabel}>COD PRODUS</Text>
+              <Text selectable style={styles.productCodeTop}>{detail?.product.sku || detail?.product.supplier_product_code || 'FĂRĂ COD'}</Text>
+            </View>
           </View>
-          {detailLoading || !detail ? <View style={styles.detailLoading}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se încarcă fișa produsului...</Text></View> : <ScrollView contentContainerStyle={[styles.detailContent, { paddingBottom: Math.max(insets.bottom, 24) + 30 }]} showsVerticalScrollIndicator={false}>
-            {detail.product.images.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.detailGallery}>{detail.product.images.map((image, index) => <View key={image.id || index} style={[styles.detailImage, { width: detailImageWidth, height: detailImageHeight }]}><ShopProductPicture image={image} width={detailImageWidth} height={detailImageHeight} borderRadius={24} />{index === 0 ? <View style={styles.mainBadge}><Text style={styles.mainBadgeText}>IMAGINE PRINCIPALĂ</Text></View> : null}<View style={styles.imageIndex}><Text style={styles.imageIndexText}>{index + 1}/{detail.product.images.length}</Text></View></View>)}</ScrollView> : <View style={[styles.detailImageEmpty, { height: detailImageHeight }]}><Package size={34} color="#087FF5" /><Text style={styles.detailImageEmptyTitle}>Fără imagini</Text><Text style={styles.detailImageEmptyText}>Adaugă fotografii din modul de editare.</Text></View>}
-            <View style={styles.detailCommerce}><View><Text style={styles.detailCommerceLabel}>PREȚ ACTUAL</Text><Text style={styles.detailCommercePrice}>{money(detail.product.promotion_price ?? detail.product.sale_price ?? detail.product.price)}</Text>{detail.product.promotion_price || detail.product.sale_price ? <Text style={styles.detailCommerceOldPrice}>{money(detail.product.price)}</Text> : null}</View><View style={styles.detailCommerceRight}><View style={[styles.detailStatePill, detail.product.is_active ? styles.detailStatePillActive : styles.detailStatePillInactive]}><View style={[styles.detailStateDot, { backgroundColor: detail.product.is_active ? '#20BD75' : Theme.colors.text.muted }]} /><Text style={styles.detailStateText}>{detail.product.is_active ? 'ACTIV' : 'INACTIV'}</Text></View><Text style={[styles.detailStock, detail.product.stock_mode === 'tracked' && detail.product.stock_quantity <= detail.product.low_stock_threshold && styles.stockLow]}>{detail.product.stock_mode === 'unlimited' ? 'Stoc nelimitat' : `${detail.product.stock_quantity} bucăți în stoc`}</Text></View></View>
-            <View style={[styles.detailSmartBillCard, isSmartBillProductLinked(detail.product) ? styles.detailSmartBillCardLinked : styles.detailSmartBillCardUnlinked]}><View style={styles.detailSmartBillLogoWrap}>{isSmartBillProductLinked(detail.product) ? <Image source={smartBillLogo} resizeMode="contain" style={styles.detailSmartBillLogo} /> : <Package size={20} color={Theme.colors.text.muted} />}</View><View style={styles.detailSmartBillCopy}><Text style={styles.detailSmartBillLabel}>GESTIUNE SMARTBILL</Text><Text style={styles.detailSmartBillTitle}>{isSmartBillProductLinked(detail.product) ? (detail.product.smartbill_warehouse_name || 'Gestiune asociată') : 'Produs neasociat'}</Text><Text style={styles.detailSmartBillText}>{isSmartBillProductLinked(detail.product) ? `Asociere confirmată pentru SKU ${detail.product.smartbill_sku || detail.product.sku || '—'}` : 'Asociază produsul din modul de editare.'}</Text></View>{isSmartBillProductLinked(detail.product) ? <View style={styles.detailSmartBillCheck}><Check size={16} color="#FFFFFF" /></View> : null}</View>
-            {detail.product.ean ? <View style={styles.detailIdentity}><View style={styles.detailIdentityMain}><Text style={styles.detailIdentityLabel}>COD EAN</Text><Text selectable style={styles.detailIdentityCode}>{detail.product.ean}</Text></View></View> : null}
-            <View style={styles.metricGrid}>
-              <Metric label="TOTAL VÂNZĂRI" value={money(detail.revenue)} />
-              <Metric label="PREȚ VÂNZARE MEDIU" value={money(detail.units_sold ? detail.revenue / detail.units_sold : 0)} />
-              <Metric label="BUCĂȚI VÂNDUTE" value={String(detail.units_sold)} />
-              <Metric label="VIZUALIZĂRI PE SITE" value={String(detail.product.view_count)} icon="eye" />
-              <Metric label="NUMĂR RECENZII" value={String(detail.reviews.length)} />
-              <Metric label="MEDIA RECENZIILOR" value={detail.product.review_average ? `${detail.product.review_average.toFixed(1)} ★` : '—'} />
-            </View>
-            <SectionTitle number="01" title="Comenzi și vânzări" text="Comenzile în care apare acest produs." />
-            {detail.orders.length ? pagedDetailSales.map((order) => {
-              const salePrice = Number(order.unit_price || 0);
-              return <TouchableOpacity key={order.id} activeOpacity={0.76} style={styles.saleCard} onPress={() => { closeDetail(); onOpenOrder?.(order.id); }}>
-                <View style={styles.saleHead}><View><Text style={styles.saleLabel}>NUMAR COMANDA</Text><Text style={styles.saleNumber}>{order.order_number}</Text></View><View style={styles.saleStatus}><Text style={styles.saleStatusText}>{order.status}</Text></View></View>
-                <Text style={styles.saleMeta}>{order.customer_display_name || order.customer_name} · {order.created_at} · {order.quantity} buc.</Text>
-                <View style={styles.saleStats}><View style={styles.saleStat}><Text style={styles.saleLabel}>PRET VANZARE</Text><Text style={styles.saleValue}>{money(salePrice)}</Text></View></View>
+          <View style={styles.productSteps} accessibilityRole="tablist">
+            {[{ title: 'Sumar', icon: Package }, { title: 'Comenzi', icon: List }, { title: 'Recenzii', icon: MessageSquare }].map(({ title, icon: Icon }, index) => {
+              const selected = index === detailTab;
+              return <TouchableOpacity key={title} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => setDetailTab(index)}
+                style={[styles.productStep, styles.sheetTab, selected && styles.productStepActive]}>
+                <Icon size={16} color={selected ? '#0765CE' : '#546F86'} />
+                <Text style={[styles.stepLabel, selected && styles.stepLabelActive]}>{title}</Text>
               </TouchableOpacity>;
-            }) : <Text style={styles.detailEmpty}>Produsul nu apare în nicio comandă.</Text>}
-            <DetailGooglePagination label="comenzi" page={detailSalesSafePage} pageSize={DETAIL_SALES_PAGE_SIZE} total={detailSalesTotal} onPageChange={setDetailSalesPage} />
-            <SectionTitle number="02" title="Recenzii" text="Răspunde clienților sau șterge recenziile direct de aici." />
-            {detail.reviews.length ? pagedDetailReviews.map((review) => <View key={review.id} style={styles.reviewCard}><View style={styles.reviewHead}><View><Text style={styles.reviewName}>{review.customer_name}</Text>{review.verified_purchase ? <View style={styles.reviewVerified}><Text style={styles.reviewVerifiedText}>✓ ACHIZIȚIE VERIFICATĂ</Text></View> : review.review_source && review.review_source !== 'cubisshop.ro' ? <Text style={styles.reviewSource}>Sursa: {review.review_source}</Text> : null}<Text style={styles.reviewMeta}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)} · {review.created_at}</Text></View><TouchableOpacity style={styles.reviewDelete} onPress={() => removeReview(review)}><Trash2 size={16} color={Colors.error} /></TouchableOpacity></View><Text style={styles.reviewMessage}>{review.message}</Text><TextInput value={reviewReplies[review.id] || ''} onChangeText={(value) => setReviewReplies((current) => ({ ...current, [review.id]: value }))} placeholder="Scrie răspunsul magazinului..." placeholderTextColor={Colors.textMuted} multiline style={styles.reviewReply} /><TouchableOpacity style={styles.reviewSave} onPress={() => void saveReviewReply(review)}><MessageSquare size={15} color={Colors.white} /><Text style={styles.reviewSaveText}>Salvează răspunsul</Text></TouchableOpacity></View>) : <Text style={styles.detailEmpty}>Produsul nu are încă recenzii.</Text>}
-            <DetailGooglePagination label="recenzii" page={detailReviewSafePage} pageSize={DETAIL_REVIEWS_PAGE_SIZE} total={detailReviewTotal} onPageChange={setDetailReviewPage} />
+            })}
+          </View>
+          {detailLoading || !detail ? <View style={styles.detailLoading}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se încarcă fișa produsului...</Text></View> : <ScrollView key={detailTab} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.detailContent, { paddingBottom: Math.max(insets.bottom, 24) + 30 }]} showsVerticalScrollIndicator={false}>
+            {detailTab === 0 && <>
+              {detail.product.images.length ? <ScrollView horizontal snapToInterval={detailImageWidth + 10} decelerationRate="fast" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.detailGallery}>{detail.product.images.map((image, index) => <View key={image.id || index} style={[styles.detailImage, { width: detailImageWidth, height: detailImageHeight }]}><ShopProductPicture image={image} width={detailImageWidth} height={detailImageHeight} borderRadius={16} resizeMode="contain" />{index === 0 ? <View style={styles.mainBadge}><Text style={styles.mainBadgeText}>Principală</Text></View> : null}<View style={styles.imageIndex}><Text style={styles.imageIndexText}>{index + 1}/{detail.product.images.length}</Text></View></View>)}</ScrollView> : <View style={[styles.detailImageEmpty, { height: detailImageHeight }]}><Package size={34} color="#087FF5" /><Text style={styles.detailImageEmptyTitle}>Fără imagini</Text><Text style={styles.detailImageEmptyText}>Adaugă fotografii din modul de editare.</Text></View>}
+              <View style={styles.detailCommerce}><View><Text style={styles.detailCommerceLabel}>Preț pe site</Text><Text style={styles.detailCommercePrice}>{money(detail.product.promotion_price ?? detail.product.sale_price ?? detail.product.price)}</Text>{detail.product.promotion_price || detail.product.sale_price ? <Text style={styles.detailCommerceOldPrice}>{money(detail.product.price)}</Text> : null}</View><View style={styles.detailCommerceRight}><View style={[styles.detailStatePill, detail.product.is_active ? styles.detailStatePillActive : styles.detailStatePillInactive]}><View style={[styles.detailStateDot, { backgroundColor: detail.product.is_active ? '#20BD75' : Theme.colors.text.muted }]} /><Text style={styles.detailStateText}>{detail.product.is_active ? 'Activ' : 'Inactiv'}</Text></View><Text style={[styles.detailStock, detail.product.stock_mode === 'tracked' && detail.product.stock_quantity <= detail.product.low_stock_threshold && styles.stockLow]}>{detail.product.stock_mode === 'unlimited' ? 'Stoc nelimitat' : `${detail.product.stock_quantity} ${detail.product.unit_of_measure || "buc"} în stoc`}</Text></View></View>
+              <View style={[styles.detailSmartBillCard, isSmartBillProductLinked(detail.product) ? styles.detailSmartBillCardLinked : styles.detailSmartBillCardUnlinked]}><View style={styles.detailSmartBillLogoWrap}>{isSmartBillProductLinked(detail.product) ? <Image source={smartBillLogo} resizeMode="contain" style={styles.detailSmartBillLogo} /> : <Package size={20} color={Theme.colors.text.muted} />}</View><View style={styles.detailSmartBillCopy}><Text style={styles.detailSmartBillLabel}>Gestiune SmartBill</Text><Text style={styles.detailSmartBillTitle}>{isSmartBillProductLinked(detail.product) ? (detail.product.smartbill_warehouse_name || 'Gestiune asociată') : 'Produs neasociat'}</Text><Text style={styles.detailSmartBillText}>{isSmartBillProductLinked(detail.product) ? `Asociere confirmată pentru SKU ${detail.product.smartbill_sku || detail.product.sku || '—'}` : 'Asociază produsul din modul de editare.'}</Text></View>{isSmartBillProductLinked(detail.product) ? <View style={styles.detailSmartBillCheck}><Check size={16} color="#FFFFFF" /></View> : null}</View>
+              {detail.product.ean ? <View style={styles.detailIdentity}>
+                <Barcode size={17} color="#526D88" /><Text style={styles.detailIdentityLabel}>EAN</Text>
+                <Text selectable style={styles.detailIdentityCode}>{detail.product.ean}</Text>
+              </View> : null}
+              <View style={styles.metricGrid}>
+                <Metric icon={Banknote} label="Total vânzări" value={money(detail.revenue)} />
+                <Metric icon={Tag} label="Preț mediu" value={money(detail.units_sold ? detail.revenue / detail.units_sold : 0)} />
+                <Metric icon={Package} label="Bucăți vândute" value={String(detail.units_sold)} />
+                <Metric icon={Eye} label="Vizualizări" value={String(detail.product.view_count || 0)} />
+                <Metric icon={MessageSquare} label="Recenzii" value={String(detail.reviews.length)} />
+                <Metric icon={Star} label="Notă medie" value={detail.product.review_average ? `${detail.product.review_average.toFixed(1)} / 5` : '—'} />
+              </View>
+            </>}
+            {detailTab === 1 && <>
+              <EditorHeading icon={List} title="Comenzi și vânzări" hint="Atinge o comandă pentru detalii." />
+              {detail.orders.length ? pagedDetailSales.map((order) => {
+                const salePrice = Number(order.unit_price || 0);
+                return <TouchableOpacity key={order.id} activeOpacity={0.76} style={styles.saleCard} onPress={() => { closeDetail(); onOpenOrder?.(order.id); }}>
+                  <View style={styles.saleHead}><View><Text style={styles.saleLabel}>Număr comandă</Text><Text style={styles.saleNumber}>{order.order_number}</Text></View><View style={styles.saleStatus}><Text style={styles.saleStatusText}>{orderStatus[order.status] || order.status}</Text></View></View>
+                  <Text style={styles.saleMeta}>{order.customer_display_name || order.customer_name} · {order.created_at} · {order.quantity} buc.</Text>
+                  <View style={styles.saleStats}><View style={styles.saleStat}><Text style={styles.saleLabel}>Preț pe bucată</Text><Text style={styles.saleValue}>{money(salePrice)}</Text></View></View>
+                </TouchableOpacity>;
+              }) : <Text style={styles.detailEmpty}>Produsul nu apare în nicio comandă.</Text>}
+              <DetailPagination label="comenzi" page={detailSalesSafePage} pageSize={DETAIL_SALES_PAGE_SIZE} total={detailSalesTotal} onPageChange={setDetailSalesPage} />
+            </>}
+            {detailTab === 2 && <>
+              <EditorHeading icon={MessageSquare} title="Recenzii" hint="Citește mesajele și răspunde clienților." />
+              {detail.reviews.length ? pagedDetailReviews.map((review) => <View key={review.id} style={styles.reviewCard}><View style={styles.reviewHead}><View><Text style={styles.reviewName}>{review.customer_name}</Text>{review.verified_purchase ? <View style={styles.reviewVerified}><Text style={styles.reviewVerifiedText}>✓ ACHIZIȚIE VERIFICATĂ</Text></View> : review.review_source && review.review_source !== 'cubisshop.ro' ? <Text style={styles.reviewSource}>Sursa: {review.review_source}</Text> : null}<Text style={styles.reviewMeta}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)} · {review.created_at}</Text></View><TouchableOpacity style={styles.reviewDelete} accessibilityLabel="Șterge recenzia" onPress={() => removeReview(review)}><Trash2 size={16} color={Colors.error} /></TouchableOpacity></View><Text style={styles.reviewMessage}>{review.message}</Text><TextInput value={reviewReplies[review.id] || ''} onChangeText={(value) => setReviewReplies((current) => ({ ...current, [review.id]: value }))} placeholder="Scrie răspunsul magazinului..." placeholderTextColor={Colors.textMuted} multiline style={styles.reviewReply} /><TouchableOpacity style={styles.reviewSave} onPress={() => void saveReviewReply(review)}><MessageSquare size={15} color={Colors.white} /><Text style={styles.reviewSaveText}>Salvează răspunsul</Text></TouchableOpacity></View>) : <Text style={styles.detailEmpty}>Produsul nu are încă recenzii.</Text>}
+              <DetailPagination label="recenzii" page={detailReviewSafePage} pageSize={DETAIL_REVIEWS_PAGE_SIZE} total={detailReviewTotal} onPageChange={setDetailReviewPage} />
+            </>}
           </ScrollView>}
         </SafeAreaView>
       </Modal> : null}
 
       {editorVisible ? <Modal visible animationType="none" onRequestClose={closeEditor}>
-        <SafeAreaView style={styles.editorSafe} edges={['top', 'bottom']}>
+        <SafeAreaView onTouchStart={formattingTouches.onTouchStart} style={styles.editorSafe} edges={['top', 'bottom']}>
           <View style={[styles.editorHeader, styles.productEditorHeader]}>
             <View pointerEvents="none" style={styles.editorHeaderAura} />
-            <TouchableOpacity style={styles.close} onPress={closeEditor} disabled={saving || editorLoading}><X size={21} color={Colors.textSecondary} /></TouchableOpacity>
-            <View style={styles.editorHeaderCopy}><Text style={styles.editorKicker}>CATALOG PRODUSE</Text><Text style={styles.editorTitle}>{form.id ? 'Editează produsul' : 'Produs nou'}</Text></View>
+            <TouchableOpacity accessibilityLabel="Închide editorul" style={styles.close} onPress={closeEditor} disabled={saving || editorLoading}><X size={21} color={Colors.textSecondary} /></TouchableOpacity>
+            <View style={styles.editorHeaderCopy}>{viewportWidth >= 355 && <Text style={styles.editorKicker}>CATALOG PRODUSE</Text>}<Text style={[styles.editorTitle, viewportWidth < 355 && styles.smallTitle]}>{form.id ? 'Editează produsul' : 'Produs nou'}</Text></View>
             <TouchableOpacity style={[styles.saveTop, (saving || editorLoading) && styles.disabled]} onPress={() => void save()} disabled={saving || editorLoading}>{saving ? <ActivityIndicator color={Colors.white} /> : <><Save size={16} color={Colors.white} /><Text style={styles.saveTopText}>Salvează</Text></>}</TouchableOpacity>
           </View>
-          {editorLoading ? <View style={styles.editorLoadingState}><View style={styles.editorLoadingIcon}><RefreshCw size={27} color={Colors.orange} /></View><ActivityIndicator size="large" color={Colors.orange} /><Text style={styles.editorLoadingTitle}>Se încarcă produsul</Text><Text style={styles.editorLoadingText}>Pregătim descrierea, imaginile, specificațiile și datele comerciale.</Text></View> : <ScrollView contentContainerStyle={[styles.form, { paddingBottom: Math.max(insets.bottom, 24) + 36 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <SectionTitle number="01" title="Sursă și identitate" text="Alege proveniența produsului și adresa lui publică." />
-            <Text style={styles.label}>SURSA PRODUSULUI</Text>
-            <View style={styles.sourceRow}>
-              <Choice label="Fără sursă · produs Cubis Shop" selected={form.source_id === null} onPress={() => { patchForm('source_id', null); patchForm('source_domain', 'cubisshop.ro'); }} />
-              {sources.filter((source) => source.is_active || (Boolean(form.id) && source.id === form.source_id)).map((source) => <Choice key={source.id} label={`${source.name} · ${source.domain}${source.is_default ? ' (implicita)' : ''}${!source.is_active ? ' · ascunsa pe site' : ''}`} selected={form.source_id === source.id} onPress={() => { patchForm('source_id', source.id); patchForm('source_domain', source.domain); }} />)}
-            </View>
-            <Field label="NUME PRODUS *" value={form.name} onChangeText={(value) => setForm((current) => ({ ...current, name: value, slug: slugTouched ? current.slug : slugify(value), meta_title: metaTitleTouched ? current.meta_title : generatedMetaTitle(value), meta_description: metaDescriptionTouched ? current.meta_description : generatedMetaDescription(value, current.short_description) }))} placeholder="Ex: Anvelopa G10 All-Terrain" error={duplicateProductName ? 'Acest nume de produs exista deja.' : undefined} />
-            <Field label="SLUG *" value={form.slug} onChangeText={(value) => { setSlugTouched(true); patchForm('slug', slugify(value)); }} placeholder="anvelopa-g10-all-terrain" autoCapitalize="none" autoCorrect={false} prefix="cubisshop.ro/magazin/produs/" />
-            <View style={[styles.skuFeedback, slugAvailability.status === 'available' && styles.skuFeedbackSuccess, (slugAvailability.status === 'unavailable' || slugAvailability.status === 'error') && styles.skuFeedbackError]}>
-              <View style={[styles.skuFeedbackIcon, slugAvailability.status === 'available' && styles.skuFeedbackIconSuccess, (slugAvailability.status === 'unavailable' || slugAvailability.status === 'error') && styles.skuFeedbackIconError]}>
-                {slugAvailability.status === 'checking' ? <ActivityIndicator size="small" color={Theme.colors.brand.primary} /> : slugAvailability.status === 'available' ? <CircleCheck size={19} color={Theme.colors.state.success} /> : slugAvailability.status === 'unavailable' || slugAvailability.status === 'error' ? <CircleX size={19} color={Theme.colors.state.error} /> : <Info size={19} color={Theme.colors.state.info} />}
+          {editorLoading ? <View style={styles.editorLoadingState}><View style={styles.editorLoadingIcon}><RefreshCw size={27} color={Colors.orange} /></View><ActivityIndicator size="large" color={Colors.orange} /><Text style={styles.editorLoadingTitle}>Se încarcă produsul</Text><Text style={styles.editorLoadingText}>Pregătim descrierea, imaginile, specificațiile și datele comerciale.</Text></View> : <>
+          <View style={styles.productSteps} accessibilityRole="tablist">
+            {PRODUCT_STEPS.map(({ title, icon: Icon }, index) => {
+              const selected = editorStep === index;
+              return <TouchableOpacity key={title} onPress={() => selectStep(index)}
+                accessibilityRole="tab" accessibilityState={{ selected }} style={[styles.productStep, selected && styles.productStepActive]}>
+                <Icon size={19} color={selected ? '#096ADB' : '#607893'} />
+                <Text style={[styles.stepLabel, selected && styles.stepLabelActive]}>{title}</Text>
+              </TouchableOpacity>;
+            })}
+          </View>
+          <ScrollView ref={editorScroll} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <View style={editorStep !== 0 && styles.stepHidden}>
+              <EditorHeading icon={Package} title="Datele produsului" hint="Scrie numele din magazin. Adresa se generează automat." />
+              <Field icon={Type} label="Numele produsului *" value={form.name} multiline numberOfLines={2} maxLength={180}
+                submitBehavior="blurAndSubmit" placeholder="Ex. Încărcător dublu Insta360 X5"
+                error={duplicateProductName ? 'Acest nume de produs există deja.' : undefined}
+                onChangeText={text => {
+                  const name = text.replace(/[\r\n]+/g, ' ');
+                  setForm(current => ({
+                    ...current, name,
+                    slug: slugTouched ? current.slug : slugify(name),
+                    meta_title: metaTitleTouched ? current.meta_title : generatedMetaTitle(name),
+                    meta_description: metaDescriptionTouched ? current.meta_description : generatedMetaDescription(name, current.short_description),
+                  }));
+                }} />
+              <Field icon={Link2} label="Adresa paginii *" value={form.slug} multiline numberOfLines={2} maxLength={200}
+                submitBehavior="blurAndSubmit" placeholder="Se generează din nume" autoCapitalize="none" autoCorrect={false}
+                prefix="cubisshop.ro/magazin/produs/" onChangeText={value => { setSlugTouched(true); patchForm('slug', slugify(value)); }} />
+              {slugAvailability.status !== 'idle' && <View style={[styles.skuFeedback, slugAvailability.status === 'available' && styles.skuFeedbackSuccess, (slugAvailability.status === 'unavailable' || slugAvailability.status === 'error') && styles.skuFeedbackError]}>
+                <View style={[styles.skuFeedbackIcon, slugAvailability.status === 'available' && styles.skuFeedbackIconSuccess, (slugAvailability.status === 'unavailable' || slugAvailability.status === 'error') && styles.skuFeedbackIconError]}>
+                  {slugAvailability.status === 'checking' ? <ActivityIndicator size="small" color={Theme.colors.brand.primary} /> : slugAvailability.status === 'available' ? <CircleCheck size={19} color={Theme.colors.state.success} /> : slugAvailability.status === 'unavailable' || slugAvailability.status === 'error' ? <CircleX size={19} color={Theme.colors.state.error} /> : <Info size={19} color={Theme.colors.state.info} />}
+                </View>
+                <View style={styles.skuFeedbackCopy}><Text style={[styles.skuFeedbackTitle, slugAvailability.status === 'available' && styles.skuFeedbackTitleSuccess, (slugAvailability.status === 'unavailable' || slugAvailability.status === 'error') && styles.skuFeedbackTitleError]}>{slugAvailability.status === 'checking' ? 'Verificăm adresa…' : slugAvailability.status === 'available' ? 'Adresă disponibilă' : slugAvailability.status === 'unavailable' ? 'Adresă indisponibilă' : slugAvailability.status === 'error' ? 'Verificare nereușită' : 'Verificare automată'}</Text>{slugAvailability.status === 'error' && <Text style={styles.skuFeedbackText}>{slugAvailability.message}</Text>}</View>
+              </View>}
+              <View style={styles.label}><ProductLabel icon={Globe}>Sursa produsului</ProductLabel></View>
+              <View style={styles.sourceRow}>
+                <Choice label="Cubis Shop" selected={form.source_id === null} onPress={() => { patchForm('source_id', null); patchForm('source_domain', 'cubisshop.ro'); }} />
+                {sources.filter((source) => source.is_active || (Boolean(form.id) && source.id === form.source_id)).map((source) => <Choice key={source.id} label={`${source.name} · ${source.domain}${source.is_default ? ' (implicită)' : ''}${!source.is_active ? ' · ascunsă pe site' : ''}`} selected={form.source_id === source.id} onPress={() => { patchForm('source_id', source.id); patchForm('source_domain', source.domain); }} />)}
               </View>
-              <View style={styles.skuFeedbackCopy}><Text style={[styles.skuFeedbackTitle, slugAvailability.status === 'available' && styles.skuFeedbackTitleSuccess, (slugAvailability.status === 'unavailable' || slugAvailability.status === 'error') && styles.skuFeedbackTitleError]}>{slugAvailability.status === 'checking' ? 'Se verifică slug-ul…' : slugAvailability.status === 'available' ? 'Slug disponibil' : slugAvailability.status === 'unavailable' ? 'Slug indisponibil' : slugAvailability.status === 'error' ? 'Verificare nereușită' : 'Verificare automată'}</Text><Text style={styles.skuFeedbackText}>{slugAvailability.message}</Text></View>
-            </View>
-            <Field label="SKU / COD PRODUS" value={form.sku} onChangeText={(value) => patchForm('sku', value)} placeholder="Codul exact din SmartBill" autoCapitalize="characters" maxLength={80} />
-            <View style={[styles.skuFeedback, smartBillSkuState === 'verified' && styles.skuFeedbackSuccess, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.skuFeedbackError]}>
-              <View style={[styles.skuFeedbackIcon, smartBillSkuState === 'verified' && styles.skuFeedbackIconSuccess, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.skuFeedbackIconError]}>
-                {smartBillSkuState === 'checking' ? <ActivityIndicator size="small" color={Theme.colors.brand.primary} /> : smartBillSkuState === 'verified' ? <CircleCheck size={19} color={Theme.colors.state.success} /> : smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous' ? <CircleX size={19} color={Theme.colors.state.error} /> : <Info size={19} color={Theme.colors.state.info} />}
+              <Field icon={Hash} label="SKU principal" value={form.sku} onChangeText={(value) => patchForm('sku', value)} placeholder="Codul exact din SmartBill" autoCapitalize="characters" maxLength={80} />
+              {!!form.sku.trim() && <View style={[styles.skuFeedback, smartBillSkuState === 'verified' && styles.skuFeedbackSuccess, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.skuFeedbackError]}>
+                <View style={[styles.skuFeedbackIcon, smartBillSkuState === 'verified' && styles.skuFeedbackIconSuccess, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.skuFeedbackIconError]}>
+                  {smartBillSkuState === 'checking' ? <ActivityIndicator size="small" color={Theme.colors.brand.primary} /> : smartBillSkuState === 'verified' ? <CircleCheck size={19} color={Theme.colors.state.success} /> : smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous' ? <CircleX size={19} color={Theme.colors.state.error} /> : <Info size={19} color={Theme.colors.state.info} />}
+                </View>
+                <View style={styles.skuFeedbackCopy}><Text style={[styles.skuFeedbackTitle, smartBillSkuState === 'verified' && styles.skuFeedbackTitleSuccess, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.skuFeedbackTitleError]}>{smartBillFeedbackTitle}</Text><Text style={styles.skuFeedbackText}>{smartBillFeedbackText}</Text></View>
+              </View>}
+              <View style={styles.smartBillCard}>
+                <View style={styles.smartBillHead}><View style={styles.smartBillHeadCopy}><Image source={smartBillLogo} resizeMode="contain" style={styles.smartBillIcon} /><Text style={styles.smartBillTitle}>Stoc SmartBill</Text></View><View style={[styles.smartBillStatus, form.smartbill_link_status === 'linked' && form.smartbill_sku === form.sku && styles.smartBillStatusOk, smartBillSkuState === 'verified' && !(form.smartbill_link_status === 'linked' && form.smartbill_sku === form.sku) && styles.smartBillStatusPending, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.smartBillStatusError]}><Text style={styles.smartBillStatusText}>{smartBillStatusLabel}</Text></View></View>
+                {smartBillLookup?.match ? <View style={styles.smartBillMatch}><Text style={styles.smartBillMatchName}>{smartBillLookup.match.name}</Text><Text style={styles.smartBillHelp}>Unitate SmartBill · {smartBillLookup.match.measuring_unit || form.unit_of_measure}</Text></View> : null}
+                {smartBillSettings?.warehouses?.length ? <ProductLabel icon={Warehouse}>Gestiune SmartBill</ProductLabel> :
+                  <Text style={styles.smartBillHelp}>{form.sku.trim() ? 'Nicio gestiune disponibilă.' : 'Introdu SKU-ul pentru a verifica produsul în SmartBill.'}</Text>}
+                {smartBillSettings?.warehouses?.map((warehouse) => <TouchableOpacity key={warehouse.id} onPress={() => setForm((current) => ({ ...current, smartbill_warehouse_id: warehouse.id, smartbill_warehouse_name: warehouse.name }))} style={[styles.smartBillWarehouse, form.smartbill_warehouse_id === warehouse.id && styles.smartBillWarehouseActive]}><Text style={styles.smartBillWarehouseName}>{warehouse.name}</Text>{form.smartbill_warehouse_id === warehouse.id && <Check size={16} color={Theme.colors.brand.primary} />}</TouchableOpacity>)}
+                {smartBillLookup?.stock ? <Text style={styles.smartBillStock}>Stoc SmartBill în {smartBillLookup.stock.warehouse_name}: {smartBillLookup.stock.quantity} {smartBillLookup.match?.measuring_unit || form.unit_of_measure || 'buc'}</Text> : form.smartbill_stock_quantity ? <Text style={styles.smartBillStock}>Ultimul stoc SmartBill salvat: {form.smartbill_stock_quantity} {form.unit_of_measure || 'buc'}</Text> : null}
+                {form.smartbill_last_error ? <Text style={styles.smartBillError}>{form.smartbill_last_error}</Text> : null}
               </View>
-              <View style={styles.skuFeedbackCopy}><Text style={[styles.skuFeedbackTitle, smartBillSkuState === 'verified' && styles.skuFeedbackTitleSuccess, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.skuFeedbackTitleError]}>{smartBillFeedbackTitle}</Text><Text style={styles.skuFeedbackText}>{smartBillFeedbackText}</Text></View>
+              <View style={styles.twoColumns}><View style={styles.column}><Field icon={Truck} label="Cod furnizor" value={form.supplier_product_code} onChangeText={(value) => patchForm('supplier_product_code', value)} placeholder="Opțional" maxLength={120} autoCapitalize="characters" /></View><View style={styles.column}><Field icon={Barcode} label="Cod de bare (EAN)" value={form.ean} onChangeText={(value) => patchForm('ean', value)} placeholder="Opțional" maxLength={120} autoCapitalize="characters" /></View></View>
             </View>
-            <View style={styles.smartBillCard}>
-              <View style={styles.smartBillHead}><View style={styles.smartBillHeadCopy}><Text style={styles.smartBillKicker}>SMARTBILL</Text><Text style={styles.smartBillTitle}>Asociere produs și gestiune</Text></View><View style={[styles.smartBillStatus, form.smartbill_link_status === 'linked' && form.smartbill_sku === form.sku && styles.smartBillStatusOk, smartBillSkuState === 'verified' && !(form.smartbill_link_status === 'linked' && form.smartbill_sku === form.sku) && styles.smartBillStatusPending, (smartBillSkuState === 'not_found' || smartBillSkuState === 'ambiguous') && styles.smartBillStatusError]}><Text style={styles.smartBillStatusText}>{smartBillStatusLabel}</Text></View></View>
-              {smartBillLookup?.match ? <View style={styles.smartBillMatch}><Text style={styles.smartBillMatchName}>{smartBillLookup.match.name}</Text><Text style={styles.smartBillHelp}>ID: {smartBillLookup.match.id} · U.M.: {smartBillLookup.match.measuring_unit || form.unit_of_measure}</Text></View> : null}
-              <Text style={styles.label}>GESTIUNE SMARTBILL</Text>
-              <View style={styles.smartBillWarehouses}>{(smartBillSettings?.warehouses || []).map((warehouse) => <TouchableOpacity key={warehouse.id} onPress={() => setForm((current) => ({ ...current, smartbill_warehouse_id: warehouse.id, smartbill_warehouse_name: warehouse.name }))} style={[styles.smartBillWarehouse, form.smartbill_warehouse_id === warehouse.id && styles.smartBillWarehouseActive]}><Text style={styles.smartBillWarehouseName}>{warehouse.name}</Text><Text style={styles.smartBillWarehouseId}>{warehouse.id}</Text></TouchableOpacity>)}</View>
-              {smartBillLookup?.stock ? <Text style={styles.smartBillStock}>Stoc SmartBill în {smartBillLookup.stock.warehouse_name}: {smartBillLookup.stock.quantity} {form.unit_of_measure || 'buc'}</Text> : form.smartbill_stock_quantity ? <Text style={styles.smartBillStock}>Ultimul stoc SmartBill salvat: {form.smartbill_stock_quantity} {form.unit_of_measure || 'buc'}</Text> : null}
-              {form.smartbill_last_error ? <Text style={styles.smartBillError}>{form.smartbill_last_error}</Text> : null}
-            </View>
-            <View style={styles.twoColumns}><View style={styles.column}><Field label="COD PRODUS FURNIZOR" value={form.supplier_product_code} onChangeText={(value) => patchForm('supplier_product_code', value)} placeholder="Opțional · litere și cifre" maxLength={120} autoCapitalize="characters" /></View><View style={styles.column}><Field label="EAN" value={form.ean} onChangeText={(value) => patchForm('ean', value)} placeholder="Opțional · litere și cifre" maxLength={120} autoCapitalize="characters" /></View></View>
-
-            <SectionTitle number="02" title="Galerie foto" text="Încarcă până la 12 poze. Ține de o fotografie și mut-o în poziția dorită." />
-            <ScrollView horizontal scrollEnabled={!galleryDragging} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gallery}>
-              {form.images.map((image, index) => <DraggableGalleryImage key={image.key} image={image} index={index} total={form.images.length} isMain={index === 0} onRemove={() => patchForm('images', form.images.filter((_, imageIndex) => imageIndex !== index))} onMakeMain={() => makePrimary(index)} onDrop={reorderImages} onDragStateChange={setGalleryDragging} />)}
-              {form.images.length < 12 ? <TouchableOpacity style={styles.imageAdd} onPress={() => void chooseImages()}><View style={styles.imageAddIcon}><ImagePlus size={25} color={Colors.orange} /></View><Text style={styles.imageAddText}>Adauga fotografii</Text><Text style={styles.imageCount}>{form.images.length} din 12</Text></TouchableOpacity> : null}
-            </ScrollView>
-
-            <SectionTitle number="03" title="Descriere" text="Formatarea și stilurile lipite din alte pagini sunt păstrate." />
-            <Field label="DESCRIERE SCURTA" value={form.short_description} onChangeText={(value) => setForm((current) => ({ ...current, short_description: value, meta_description: metaDescriptionTouched ? current.meta_description : generatedMetaDescription(current.name, value) }))} placeholder="Rezumatul afisat in liste si in Google" multiline />
-            <Field label="TITLU DESCRIERE LUNGA" value={form.description_title} onChangeText={(value) => patchForm('description_title', value)} placeholder="Ex: Aderenta sigura pentru traseele tale zilnice." maxLength={220} />
-            <Text style={styles.label}>DESCRIERE COMPLETA</Text>
-            <RichTextEditor
-              value={form.description_html}
-              onChange={(value) => patchForm('description_html', value)}
-              onUploadImage={async (base64) => {
-                if (!token) throw new Error('Sesiunea a expirat. Autentifica-te din nou.');
-                const uploaded = await shopApi.uploadRichDescriptionImage(token, base64);
-                return uploaded.url;
-              }}
-            />
-
-            <SectionTitle number="04" title="Specificații" text="Fiecare produs poate avea propriile grupe și caracteristici." />
-            <TouchableOpacity style={styles.inlineAdd} onPress={() => patchForm('specifications', [...form.specifications, { key: `spec-${Date.now()}`, group: 'Caracteristici generale', label: '', value: '' }])}><Plus size={16} color={Colors.orange} /><Text style={styles.inlineAddText}>Adauga specificatie</Text></TouchableOpacity>
-            {form.specifications.map((specification, index) => <View key={specification.key} style={styles.subEditorCard}><View style={styles.subEditorHead}><Text style={styles.subEditorTitle}>SPECIFICATIE {index + 1}</Text><TouchableOpacity onPress={() => patchForm('specifications', form.specifications.filter((item) => item.key !== specification.key))}><Trash2 size={16} color={Colors.error} /></TouchableOpacity></View><Field label="GRUPA" value={specification.group} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, group: value } : item))} placeholder="Caracteristici generale" /><Field label="DENUMIRE" value={specification.label} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, label: value } : item))} placeholder="Ex: Greutate" /><Field label="VALOARE" value={specification.value} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, value } : item))} placeholder="Ex: 1,2 kg" multiline /></View>)}
-
-            <SectionTitle number="05" title="Întrebări și răspunsuri" text="Sunt afișate numai pe pagina acestui produs." />
-            <TouchableOpacity style={styles.inlineAdd} onPress={() => patchForm('questions', [...form.questions, { key: `question-${Date.now()}`, question: '', answer: '' }])}><Plus size={16} color={Colors.orange} /><Text style={styles.inlineAddText}>Adauga intrebare</Text></TouchableOpacity>
-            {form.questions.map((question, index) => <View key={question.key} style={styles.subEditorCard}><View style={styles.subEditorHead}><Text style={styles.subEditorTitle}>INTREBARE {index + 1}</Text><TouchableOpacity onPress={() => patchForm('questions', form.questions.filter((item) => item.key !== question.key))}><Trash2 size={16} color={Colors.error} /></TouchableOpacity></View><Field label="INTREBARE" value={question.question} onChangeText={(value) => patchForm('questions', form.questions.map((item) => item.key === question.key ? { ...item, question: value } : item))} placeholder="Intrebarea clientului" multiline /><Field label="RASPUNS" value={question.answer} onChangeText={(value) => patchForm('questions', form.questions.map((item) => item.key === question.key ? { ...item, answer: value } : item))} placeholder="Raspunsul magazinului" multiline /></View>)}
-
-            <SectionTitle number="06" title="Preț și reducere" text={isBoomagProduct ? 'Prețul Cubis Shop rămâne prețul feedului Boomag plus diferența comercială stabilită de tine.' : 'Configurează prețul Cubis Shop și reducerea afișată pe site.'} />
-            {isBoomagProduct ? <View style={styles.supplierPricingCard}>
-              <View style={styles.supplierPricingHead}><View><Text style={styles.supplierPricingKicker}>SINCRONIZARE BOOMAG</Text><Text style={styles.supplierPricingTitle}>Pretul public se pastreaza automat</Text></View><View style={styles.supplierPricingLive}><View style={styles.supplierPricingLiveDot} /><Text style={styles.supplierPricingLiveText}>FEED ACTIV</Text></View></View>
-              <View style={styles.twoColumns}>
-                <View style={styles.column}><Field label="PRET FEED BOOMAG" value={form.supplier_base_price} editable={false} placeholder="Nesincronizat" keyboardType="decimal-pad" hint="Valoare preluata automat din feed." /></View>
-                <View style={styles.column}><Field label="DIFERENȚĂ COMERCIALĂ" value={commercialDifferenceValue === null ? '' : String(commercialDifferenceValue).replace('.', ',')} editable={false} placeholder="Nedisponibilă" keyboardType="decimal-pad" hint="Calculată automat față de prețul Cubis Shop." /></View>
+            <View style={editorStep !== 1 && styles.stepHidden}>
+              <EditorHeading icon={Tag} title="Preț și reducere" hint="Introdu prețul în lei. Lasă reducerea goală pentru preț întreg." />
+              {isBoomagProduct ? <View style={styles.supplierPricingCard}>
+                <View style={styles.supplierPricingHead}><View><Text style={styles.supplierPricingKicker}>SINCRONIZARE BOOMAG</Text><Text style={styles.supplierPricingTitle}>Prețul public se păstrează automat</Text></View><View style={styles.supplierPricingLive}><View style={styles.supplierPricingLiveDot} /><Text style={styles.supplierPricingLiveText}>FEED ACTIV</Text></View></View>
+                <View style={styles.twoColumns}>
+                  <View style={styles.column}><Field icon={Truck} label="Preț furnizor" value={form.supplier_base_price} editable={false} placeholder="Nesincronizat" keyboardType="decimal-pad" hint="Se actualizează din Boomag." /></View>
+                  <View style={styles.column}><Field icon={Banknote} label="Diferență comercială" value={commercialDifferenceValue === null ? '' : String(commercialDifferenceValue).replace('.', ',')} editable={false} placeholder="Nedisponibilă" keyboardType="decimal-pad" hint="Calculată automat față de prețul Cubis Shop." /></View>
+                </View>
+              </View> : null}
+              <Field icon={Banknote} label="Preț de vânzare (lei) *" value={form.price} onChangeText={(value) => patchForm('price', value)} placeholder="0,00" keyboardType="decimal-pad" hint={isBoomagProduct ? 'Lasă 0 pentru a folosi prețul valabil al furnizorului.' : ''} />
+              <View style={styles.label}><ProductLabel icon={Percent}>Tipul reducerii</ProductLabel></View>
+              <View style={styles.sourceRow}>
+                <Choice label="Procent (%)" selected={discountType === 'percent'} onPress={() => patchForm('discount_type', 'percent')} />
+                <Choice label="Sumă fixă (lei)" selected={discountType === 'fixed'} onPress={() => patchForm('discount_type', 'fixed')} />
               </View>
-            </View> : null}
-            <Text style={styles.label}>TIP REDUCERE</Text>
-            <View style={styles.sourceRow}>
-              <Choice label="Procent (%)" selected={discountType === 'percent'} onPress={() => patchForm('discount_type', 'percent')} />
-              <Choice label="Suma fixa (lei)" selected={discountType === 'fixed'} onPress={() => patchForm('discount_type', 'fixed')} />
+              <Field icon={Tag} label={discountType === 'percent' ? 'Reducere (%)' : 'Reducere (lei)'} value={form.discount_value || ''} onChangeText={(value) => patchForm('discount_value', value)} placeholder="0" keyboardType="decimal-pad" />
+              <ProductUnitField value={form.unit_of_measure} onChange={value => patchForm('unit_of_measure', value)}
+                price={priceValue} reducedPrice={reducedPrice}
+                discountLabel={discountType === 'percent' ? `-${discountValue}%` : `-${money(discountValue)}`}
+                smartBillUnit={smartBillSkuState === 'verified' ? smartBillLookup?.match?.measuring_unit?.trim() : undefined} />
+              <EditorHeading icon={Warehouse} title="Stoc online" hint="Alege cum urmărești cantitatea disponibilă pentru comenzi." />
+              <View style={styles.sourceRow}><Choice label="Stoc limitat" selected={form.stock_mode === 'tracked'} onPress={() => patchForm('stock_mode', 'tracked')} /><Choice label="Stoc nelimitat" selected={form.stock_mode === 'unlimited'} onPress={() => patchForm('stock_mode', 'unlimited')} /></View>
+              {smartBillStockManaged
+                ? <><View style={styles.nirNote}><Text style={styles.nirNoteTitle}>Stoc SmartBill activ</Text><Text style={styles.nirNoteText}>{form.smartbill_warehouse_name || 'Gestiunea asociată'} · SKU {form.smartbill_sku}. Cantitatea este sincronizată automat și afișată identic în aplicații și pe website.</Text></View><View style={styles.twoColumns}><View style={styles.column}><Field icon={Package} label="Cantitate SmartBill" value={form.stock_quantity} editable={false} placeholder="0" keyboardType="number-pad" hint="Se actualizează din SmartBill." /></View><View style={styles.column}><Field icon={Bell} label="Alertă sub" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /></View></View></>
+                : isBoomagProduct
+                ? <View style={styles.nirNote}><Text style={styles.nirNoteTitle}>Online: {form.stock_quantity} · Boomag: {form.supplier_stock_quantity} · Fizic NIR: {form.accounting_stock_quantity} buc.</Text><Text style={styles.nirNoteText}>{form.stock_mode === 'unlimited' ? 'Stocul online ramane nelimitat chiar daca Boomag si stocul fizic ajung la zero.' : 'Produsul ramane disponibil automat din Boomag sau din stocul fizic receptionat prin NIR, indiferent de furnizorul NIR.'}</Text></View>
+                : form.stock_mode === 'tracked' ? <View style={styles.twoColumns}><View style={styles.column}><Field icon={Package} label="Cantitate" value={form.stock_quantity} onChangeText={(value) => patchForm('stock_quantity', value)} placeholder="0" keyboardType="number-pad" /></View><View style={styles.column}><Field icon={Bell} label="Alertă sub" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /></View></View> : null}
+              {isBoomagProduct && form.stock_mode === 'tracked' && !smartBillStockManaged ? <Field icon={Bell} label="Alertă sub" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /> : null}
+              <EditorHeading icon={ShieldCheck} title="Garanție" hint="Introdu durata în luni, dacă se aplică." />
+              <View style={styles.twoColumns}><View style={styles.column}><Field icon={ShieldCheck} label="Garanție legală" value={form.legal_warranty_months} onChangeText={(value) => patchForm('legal_warranty_months', value)} keyboardType="number-pad" placeholder="Nesetat" /></View><View style={styles.column}><Field icon={ShieldCheck} label="Garanție comercială" value={form.commercial_warranty_months} onChangeText={(value) => patchForm('commercial_warranty_months', value)} keyboardType="number-pad" placeholder="Nesetat" /></View></View>
             </View>
-            <Field label="PREȚ CUBIS SHOP *" value={form.price} onChangeText={(value) => patchForm('price', value)} placeholder="0,00" keyboardType="decimal-pad" hint={isBoomagProduct ? 'Editezi prețul public dorit. Dacă lași 0, se folosește prețul valid al furnizorului și marja pornește de la 0.' : 'Acesta este prețul public folosit când produsul nu are un preț de furnizor valid.'} />
-            <Field label="UNITATE DE MĂSURĂ (U.M.)" value={form.unit_of_measure} onChangeText={(value) => patchForm('unit_of_measure', value)} placeholder="buc" maxLength={20} hint="Unitatea folosită pentru produs." />
-            <Field label={discountType === 'percent' ? 'REDUCERE %' : 'REDUCERE LEI'} value={form.discount_value || ''} onChangeText={(value) => patchForm('discount_value', value)} placeholder="0" keyboardType="decimal-pad" />
-            <View style={styles.nirNote}><Text style={styles.nirNoteTitle}>Stoc contabil administrat în SmartBill.</Text><Text style={styles.nirNoteText}>Cubis folosește SKU-ul și gestiunea asociată pentru sincronizare, fără o gestiune contabilă paralelă.</Text></View>
-            {reducedPrice !== null ? <View style={styles.pricePreview}><Text style={styles.oldPrice}>{money(priceValue)}</Text><Text style={styles.newPrice}>{money(reducedPrice)}</Text><Text style={styles.discountBadge}>{discountType === 'percent' ? `-${discountValue}%` : `-${money(discountValue)}`}</Text></View> : null}
-
-            <SectionTitle number="07" title="Catalog și compatibilitate" text="Leagă produsul de structura magazinului." />
-            <Text style={styles.label}>CATEGORIE</Text>
-            <CategoryTreeDropdown items={categories} selectedIds={form.category_ids} onChange={(ids) => setForm((current) => ({ ...current, category_ids: ids, category_id: preferredCategoryId(categories, ids) }))} />
-            <Text style={styles.label}>PRODUCATOR</Text>
-            <SearchableSingleDropdown items={manufacturers} selectedId={form.manufacturer_id} onChange={(id) => patchForm('manufacturer_id', id)} placeholder="Alege producatorul" />
-            <Text style={styles.label}>COMPATIBILITATI</Text>
-            <MultiSelectDropdown items={brands} selectedIds={form.brand_ids} onChange={(ids) => patchForm('brand_ids', ids)} />
-
-            <SectionTitle number="08" title="Garanția produsului" text="Este afișată public pe pagina produsului atunci când are o valoare mai mare de zero." />
-            <View style={styles.twoColumns}><View style={styles.column}><Field label="GARANTIE LEGALA · LUNI" value={form.legal_warranty_months} onChangeText={(value) => patchForm('legal_warranty_months', value)} keyboardType="number-pad" placeholder="Nesetat" /></View><View style={styles.column}><Field label="GARANTIE COMERCIALA · LUNI" value={form.commercial_warranty_months} onChangeText={(value) => patchForm('commercial_warranty_months', value)} keyboardType="number-pad" placeholder="Nesetat" /></View></View>
-
-            <SectionTitle number="09" title="Stoc" text={smartBillStockManaged ? 'Cantitatea este preluată automat din gestiunea SmartBill asociată și nu poate fi modificată local.' : isBoomagProduct ? 'Alege stoc automat din Boomag sau stoc nelimitat pentru aprovizionare din alte surse.' : 'Alege stoc online nelimitat sau cantitate urmărită.'} />
-            <View style={styles.sourceRow}><Choice label="Stoc cu numar" selected={form.stock_mode === 'tracked'} onPress={() => patchForm('stock_mode', 'tracked')} /><Choice label="Stoc nelimitat" selected={form.stock_mode === 'unlimited'} onPress={() => patchForm('stock_mode', 'unlimited')} /></View>
-            {smartBillStockManaged
-              ? <><View style={styles.nirNote}><Text style={styles.nirNoteTitle}>Stoc SmartBill activ</Text><Text style={styles.nirNoteText}>{form.smartbill_warehouse_name || 'Gestiunea asociată'} · SKU {form.smartbill_sku}. Cantitatea este sincronizată automat și afișată identic în aplicații și pe website.</Text></View><View style={styles.twoColumns}><View style={styles.column}><Field label="CANTITATE SMARTBILL" value={form.stock_quantity} editable={false} placeholder="0" keyboardType="number-pad" hint="Câmp protejat: SmartBill este sursa de adevăr." /></View><View style={styles.column}><Field label="ALERTA SUB" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /></View></View></>
-              : isBoomagProduct
-              ? <View style={styles.nirNote}><Text style={styles.nirNoteTitle}>Online: {form.stock_quantity} · Boomag: {form.supplier_stock_quantity} · Fizic NIR: {form.accounting_stock_quantity} buc.</Text><Text style={styles.nirNoteText}>{form.stock_mode === 'unlimited' ? 'Stocul online ramane nelimitat chiar daca Boomag si stocul fizic ajung la zero.' : 'Produsul ramane disponibil automat din Boomag sau din stocul fizic receptionat prin NIR, indiferent de furnizorul NIR.'}</Text></View>
-              : form.stock_mode === 'tracked' ? <View style={styles.twoColumns}><View style={styles.column}><Field label="CANTITATE" value={form.stock_quantity} onChangeText={(value) => patchForm('stock_quantity', value)} placeholder="0" keyboardType="number-pad" /></View><View style={styles.column}><Field label="ALERTA SUB" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /></View></View> : null}
-            {isBoomagProduct && form.stock_mode === 'tracked' && !smartBillStockManaged ? <Field label="ALERTA SUB" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /> : null}
-            <SectionTitle number="10" title="SEO și Google" text="Controlează titlul și descrierea din rezultatele căutării." />
-            <Field label="META TITLU" value={form.meta_title} onChangeText={(value) => { setMetaTitleTouched(true); patchForm('meta_title', value); }} placeholder={form.name || 'Titlul produsului'} hint="Se generează din numele produsului și rămâne complet editabil." />
-            <Field label="META DESCRIERE" value={form.meta_description} onChangeText={(value) => { setMetaDescriptionTouched(true); patchForm('meta_description', value); }} placeholder="Descriere pentru Google" multiline hint="Se generează din descrierea scurtă și rămâne complet editabilă." />
-            <View style={styles.googlePreview}>
-              {form.images[0]?.preview_uri ? <ShopProductPicture image={form.images[0]} width={78} height={78} borderRadius={10} /> : null}
-              <View style={styles.googleCopy}><Text style={styles.googleSite}>Cubis Shop · cubisshop.ro</Text><Text numberOfLines={2} style={styles.googleTitle}>{seoTitle}</Text><Text numberOfLines={3} style={styles.googleDescription}>{seoDescription}</Text><Text style={styles.googleUrl}>https://cubisshop.ro/magazin/produs/{form.slug || 'slug-produs'}</Text></View>
+            <View style={editorStep !== 2 && styles.stepHidden}>
+              <EditorHeading icon={Images} title="Galerie foto" hint="Glisează pentru a vedea fotografiile. Trage de număr ca să le reordonezi." />
+              <ScrollView horizontal scrollEnabled={!galleryDragging} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gallery}>
+                {form.images.map((image, index) => <DraggableGalleryImage key={image.key} image={image} index={index} total={form.images.length} isMain={index === 0} onRemove={() => patchForm('images', form.images.filter((_, imageIndex) => imageIndex !== index))} onMakeMain={() => makePrimary(index)} onDrop={reorderImages} onDragStateChange={setGalleryDragging} />)}
+                {form.images.length < 12 ? <TouchableOpacity style={styles.imageAdd} onPress={() => void chooseImages()}><View style={styles.imageAddIcon}><ImagePlus size={23} color="#0869D5" /></View><Text style={styles.imageAddText}>Adaugă fotografii</Text><Text style={styles.imageCount}>{form.images.length} din 12</Text></TouchableOpacity> : null}
+              </ScrollView>
+              <VariantEditor key={form.id || 'new'} token={token} draft={form.options} images={form.images}
+                warehouse={form.smartbill_warehouse_id} price={form.price} sku={form.sku}
+                onChange={(next) => patchForm('options', next)} />
             </View>
-
-            <View style={styles.toggleCard}><View><Text style={styles.toggleTitle}>Produs activ</Text><Text style={styles.toggleText}>Este vizibil si poate fi comandat pe site.</Text></View><Switch value={form.is_active} onValueChange={(value) => patchForm('is_active', value)} trackColor={{ false: '#DEE8F0', true: Colors.orangeMid }} thumbColor={form.is_active ? Colors.orange : '#8A8A8A'} /></View>
-            <View style={styles.toggleCard}><View><Text style={styles.toggleTitle}>Produs recomandat</Text><Text style={styles.toggleText}>Apare prioritar in magazin.</Text></View><Switch value={form.is_featured} onValueChange={(value) => patchForm('is_featured', value)} trackColor={{ false: '#DEE8F0', true: '#F59E0B55' }} thumbColor={form.is_featured ? '#F59E0B' : '#8A8A8A'} /></View>
-            <TouchableOpacity style={[styles.saveBottom, saving && styles.disabled]} onPress={() => void save()} disabled={saving}>{saving ? <ActivityIndicator color={Colors.white} /> : <><Save size={19} color={Colors.white} /><Text style={styles.saveBottomText}>Salveaza produsul</Text></>}</TouchableOpacity>
-          </ScrollView>}
+            <View style={editorStep !== 3 && styles.stepHidden}>
+              <EditorHeading icon={FileText} title="Descrierea produsului" hint="Rezumatul apare lângă preț. Mai jos poți adăuga detalii și imagini." />
+              <Field icon={AlignLeft} label="Descriere scurtă" value={form.short_description} onChangeText={(value) => setForm((current) => ({ ...current, short_description: value, meta_description: metaDescriptionTouched ? current.meta_description : generatedMetaDescription(current.name, value) }))} placeholder="Ce include produsul și pentru ce este util?" multiline />
+              <Field icon={Type} label="Titlul descrierii" value={form.description_title} onChangeText={(value) => patchForm('description_title', value)} placeholder="Ex. Energie pentru o zi" maxLength={220} />
+              <View style={styles.label}><ProductLabel icon={FileText}>Descriere completă</ProductLabel></View>
+              <RichTextEditor
+                touches={formattingTouches}
+                value={form.description_html}
+                onChange={(value) => patchForm('description_html', value)}
+                onUploadImage={async (base64) => {
+                  if (!token) throw new Error('Sesiunea a expirat. Autentifica-te din nou.');
+                  const uploaded = await shopApi.uploadRichDescriptionImage(token, base64);
+                  return uploaded.url;
+                }}
+              />
+              <EditorHeading icon={List} title="Specificații" />
+              <TouchableOpacity style={styles.inlineAdd} onPress={() => patchForm('specifications', [...form.specifications, { key: `spec-${Date.now()}`, group: 'Caracteristici generale', label: '', value: '' }])}><Plus size={16} color={Colors.orange} /><Text style={styles.inlineAddText}>Adaugă specificație</Text></TouchableOpacity>
+              {form.specifications.map((specification, index) => <View key={specification.key} style={styles.subEditorCard}><View style={styles.subEditorHead}><Text style={styles.subEditorTitle}>Specificație {index + 1}</Text><TouchableOpacity accessibilityLabel="Șterge specificația" style={styles.removeRow} onPress={() => patchForm('specifications', form.specifications.filter((item) => item.key !== specification.key))}><Trash2 size={16} color={Colors.error} /></TouchableOpacity></View><Field icon={Layers} label="Grupă" value={specification.group} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, group: value } : item))} placeholder="Caracteristici generale" /><Field icon={Type} label="Denumire" value={specification.label} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, label: value } : item))} placeholder="Ex. Greutate" /><Field icon={Ruler} label="Valoare" value={specification.value} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, value } : item))} placeholder="Ex. 1,2 kg" multiline /></View>)}
+              <EditorHeading icon={MessageCircle} title="Întrebări și răspunsuri" />
+              <TouchableOpacity style={styles.inlineAdd} onPress={() => patchForm('questions', [...form.questions, { key: `question-${Date.now()}`, question: '', answer: '' }])}><Plus size={16} color={Colors.orange} /><Text style={styles.inlineAddText}>Adaugă întrebare</Text></TouchableOpacity>
+              {form.questions.map((question, index) => <View key={question.key} style={styles.subEditorCard}><View style={styles.subEditorHead}><Text style={styles.subEditorTitle}>Întrebare {index + 1}</Text><TouchableOpacity accessibilityLabel="Șterge întrebarea" style={styles.removeRow} onPress={() => patchForm('questions', form.questions.filter((item) => item.key !== question.key))}><Trash2 size={16} color={Colors.error} /></TouchableOpacity></View><Field icon={MessageCircle} label="Întrebare" value={question.question} onChangeText={(value) => patchForm('questions', form.questions.map((item) => item.key === question.key ? { ...item, question: value } : item))} placeholder="Întrebarea clientului" multiline /><Field icon={MessageSquare} label="Răspuns" value={question.answer} onChangeText={(value) => patchForm('questions', form.questions.map((item) => item.key === question.key ? { ...item, answer: value } : item))} placeholder="Răspunsul magazinului" multiline /></View>)}
+            </View>
+            <View style={editorStep !== 4 && styles.stepHidden}>
+              <EditorHeading icon={Globe} title="În magazin" hint="Alege categoria, producătorul și modelele compatibile." />
+              <View style={styles.label}><ProductLabel icon={Layers}>Categorie</ProductLabel></View>
+              <CategoryTreeDropdown items={categories} selectedIds={form.category_ids} onChange={(ids) => setForm((current) => ({ ...current, category_ids: ids, category_id: preferredCategoryId(categories, ids) }))} />
+              <View style={styles.label}><ProductLabel icon={Factory}>Producător</ProductLabel></View>
+              <SearchableSingleDropdown items={manufacturers} selectedId={form.manufacturer_id} onChange={(id) => patchForm('manufacturer_id', id)} placeholder="Alege producătorul" />
+              <View style={styles.label}><ProductLabel icon={Link2}>Compatibilități</ProductLabel></View>
+              <MultiSelectDropdown items={brands} selectedIds={form.brand_ids} onChange={(ids) => patchForm('brand_ids', ids)} />
+              <View style={styles.toggleCard}><Eye size={19} color="#4376ab"/><View style={styles.toggleCopy}><Text style={styles.toggleTitle}>Produs activ</Text><Text style={styles.toggleText}>Este vizibil și poate fi comandat.</Text></View><Switch accessibilityLabel="Produs activ" value={form.is_active} onValueChange={(value) => patchForm('is_active', value)} trackColor={{ false: '#DEE8F0', true: Colors.orangeMid }} thumbColor={form.is_active ? Colors.orange : '#8A8A8A'} /></View>
+              <View style={styles.toggleCard}><Star size={19} color="#4376ab"/><View style={styles.toggleCopy}><Text style={styles.toggleTitle}>Produs recomandat</Text><Text style={styles.toggleText}>Apare prioritar în magazin.</Text></View><Switch accessibilityLabel="Produs recomandat" value={form.is_featured} onValueChange={(value) => patchForm('is_featured', value)} trackColor={{ false: '#DEE8F0', true: '#F59E0B55' }} thumbColor={form.is_featured ? '#F59E0B' : '#8A8A8A'} /></View>
+              <EditorHeading icon={Search} title="Afișare în Google" hint="Poți edita textele generate automat. Google poate afișa un rezultat diferit." />
+              <Field icon={Type} label="Titlu în Google" multiline numberOfLines={2} submitBehavior="blurAndSubmit" value={form.meta_title} onChangeText={(value) => { setMetaTitleTouched(true); patchForm('meta_title', value.replace(/[\r\n]+/g, ' ')); }} placeholder={form.name || 'Titlul produsului'} />
+              <Field icon={AlignLeft} label="Descriere în Google" value={form.meta_description} onChangeText={(value) => { setMetaDescriptionTouched(true); patchForm('meta_description', value); }} placeholder="Descriere pentru Google" multiline />
+              <View style={styles.googlePreview}>
+                <View style={styles.googleHead}><ProductLabel icon={Search}>Previzualizare Google</ProductLabel></View>
+                <View style={styles.googleResult}>
+                  <View style={styles.googleSource}>
+                    <View style={styles.googleLogo}><BrandImage style={styles.googleIcon} /></View>
+                    <View style={styles.googleCopy}>
+                      <Text style={styles.googleSite}>Cubis Shop</Text>
+                      <Text style={styles.googleUrl} numberOfLines={1}>https://cubisshop.ro › magazin › produs{form.slug ? ' › ' + form.slug : ''}</Text>
+                    </View>
+                    <MoreVertical size={18} color="#4d5156" />
+                  </View>
+                  <View style={styles.googleBody}>
+                    <View style={styles.googleCopy}>
+                      <Text numberOfLines={2} style={styles.googleTitle}>{seoTitle}</Text>
+                      <Text numberOfLines={3} style={styles.googleDescription}>{seoDescription}</Text>
+                    </View>
+                    {form.images[0]?.preview_uri ? <ShopProductPicture image={form.images[0]} width={76} height={76} borderRadius={10} resizeMode="contain" /> : null}
+                  </View>
+                </View>
+              </View>
+            </View>
+          </ScrollView>
+          <View style={styles.stepFooter}>
+            <TouchableOpacity accessibilityLabel="Pasul anterior" style={[styles.stepBack, editorStep === 0 && styles.disabled]}
+              disabled={!editorStep} onPress={() => selectStep(editorStep - 1)}>
+              <ChevronLeft size={20} color="#274866" />
+            </TouchableOpacity>
+            <Text style={styles.stepIndex}>Pasul {editorStep + 1} din {PRODUCT_STEPS.length}</Text>
+            {editorStep < PRODUCT_STEPS.length - 1
+              ? <TouchableOpacity style={styles.stepNext} onPress={() => selectStep(editorStep + 1)}>
+                  <Text style={styles.stepNextText}>{['Preț și stoc', 'Imagini și opțiuni', 'Descriere', 'Publicare'][editorStep]}</Text>
+                  <ChevronRight size={17} color="#0760BF" />
+                </TouchableOpacity>
+              : <TouchableOpacity style={styles.stepSave} disabled={saving} onPress={() => void save()}>
+                  <Save size={16} color="#fff" /><Text style={styles.saveTopText}>Salvează</Text>
+                </TouchableOpacity>}
+          </View>
+          </>}
         </SafeAreaView>
       </Modal> : null}
       {saving ? <ProductSaveProgress mode={savingMode} /> : null}
@@ -1250,24 +1415,98 @@ function ProductSaveProgress({ mode }: { mode: 'create' | 'edit' }) {
   </Modal>;
 }
 
-function SectionTitle({ number, title, text }: { number: string; title: string; text: string }) {
-  return <View style={styles.sectionTitle}><Text style={styles.sectionNumber}>{number}</Text><View style={styles.sectionCopy}><Text style={styles.sectionName}>{title}</Text><Text style={styles.sectionText}>{text}</Text></View></View>;
+function EditorHeading({ icon: Icon, title, hint }: { icon: LucideIcon; title: string; hint?: string }) {
+  return <View style={styles.editorHeading}>
+    <View style={styles.headingIcon}><Icon size={20} color="#0965cf" /></View>
+    <View style={styles.column}>
+      <Text accessibilityRole="header" style={styles.headingTitle}>{title}</Text>
+      {hint ? <Text style={styles.headingHint}>{hint}</Text> : null}
+    </View>
+  </View>;
 }
 
-function DetailGooglePagination({ label, page, pageSize, total, onPageChange }: { label: string; page: number; pageSize: number; total: number; onPageChange: (page: number) => void }) {
+function DetailPagination({ label, page, pageSize, total, onPageChange }: { label: string; page: number; pageSize: number; total: number; onPageChange: (page: number) => void }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
-  const pages = detailPaginationItems(totalPages, safePage);
-  return <View style={styles.detailPagination}>
+  if (totalPages <= 1) return null;
+  const first = Math.max(1, Math.min(safePage - 1, totalPages - 2));
+  const pages = Array.from({ length: Math.min(totalPages, 3) }, (_, index) => first + index);
+  return <View><View style={styles.detailPagination}>
     <TouchableOpacity accessibilityLabel="Pagina anterioară" disabled={safePage === 1} style={[styles.detailPageDirection, safePage === 1 && styles.detailPageDisabled]} onPress={() => onPageChange(safePage - 1)}><ChevronLeft size={18} color="#087FF5" /></TouchableOpacity>
-    {pages.map((item, index) => item === 'ellipsis' ? <Text key={`ellipsis-${label}-${index}`} style={styles.detailPageEllipsis}>…</Text> : <TouchableOpacity key={`${label}-${item}`} style={[styles.detailPageButton, item === safePage && styles.detailPageButtonActive]} onPress={() => onPageChange(item)}><Text style={[styles.detailPageText, item === safePage && styles.detailPageTextActive]}>{item}</Text></TouchableOpacity>)}
+    {pages.map(item => <TouchableOpacity key={item} accessibilityLabel={`Pagina ${item}`} accessibilityState={{ selected: item === safePage }}
+      style={[styles.detailPageButton, item === safePage && styles.detailPageButtonActive]} onPress={() => onPageChange(item)}>
+      <Text style={[styles.detailPageText, item === safePage && styles.detailPageTextActive]}>{item}</Text>
+    </TouchableOpacity>)}
     <TouchableOpacity accessibilityLabel="Pagina următoare" disabled={safePage === totalPages} style={[styles.detailPageDirection, safePage === totalPages && styles.detailPageDisabled]} onPress={() => onPageChange(safePage + 1)}><ChevronRight size={18} color="#087FF5" /></TouchableOpacity>
-    <Text style={styles.detailPageTotal}>{total} {label}</Text>
+    </View><Text style={styles.detailPageTotal}>{total} {label} · Pagina {safePage} din {totalPages}</Text>
+  </View>;
+}
+
+function ProductUnitField({ value, onChange, smartBillUnit, price, reducedPrice, discountLabel }: {
+  value: string; onChange: (value: string) => void; smartBillUnit?: string;
+  price: number; reducedPrice: number | null; discountLabel: string;
+}) {
+  const current = value.trim() || 'buc';
+  return <View style={styles.field}>
+    <View style={styles.unitFields}>
+      <View style={styles.unitMode}>
+        <ProductLabel icon={Tag}>Mod de vânzare</ProductLabel>
+        <View style={styles.unitControls}>
+          {['buc', 'SET'].map(unit => {
+            const selected = current === unit;
+            const Icon = unit === 'SET' ? Layers : Package;
+            return <TouchableOpacity key={unit} accessibilityRole="button" accessibilityState={{ selected }}
+              style={[styles.unitButton, selected && styles.unitButtonActive]} onPress={() => onChange(unit)}>
+              <Icon size={16} color={selected ? '#fff' : '#48637f'} />
+              <Text style={[styles.unitButtonText, selected && styles.unitButtonTextActive]}>{unit === 'SET' ? 'Set' : 'Bucată'}</Text>
+            </TouchableOpacity>;
+          })}
+        </View>
+      </View>
+      <View style={styles.unitCode}>
+        <ProductLabel icon={Ruler}>Cod UM</ProductLabel>
+        <ProductInput accessibilityLabel="Unitate de măsură" value={value}
+          onChangeText={onChange} autoCorrect={false} autoCapitalize="none" maxLength={20} placeholder="buc" />
+      </View>
+    </View>
+    <View style={styles.unitNotice}>
+      <View style={styles.pricePreview}>
+        <ProductLabel icon={Eye}>Preț pe site</ProductLabel>
+        <View style={styles.unitAmounts}>
+          {reducedPrice !== null && <View style={styles.unitDiscount}>
+            <Text style={styles.oldPrice}>{money(price)}</Text>
+            <Text style={styles.discountBadge}>{discountLabel}</Text>
+          </View>}
+          <Text style={styles.newPrice}>{money(reducedPrice ?? price)}<Text style={styles.priceSuffix}> / {current}</Text></Text>
+        </View>
+      </View>
+      <View style={styles.unitGuide}>
+        <View style={styles.unitIcon}><Layers size={19} color="#0965cf" /></View>
+        <View style={styles.unitGuideText}>
+          <Text style={styles.unitNoticeTitle}>{current === 'SET' ? 'Prețul se aplică întregului set' : 'Alege SET dacă vinzi un pachet'}</Text>
+          <Text style={styles.unitNoticeBody}>De exemplu, un încărcător cu doi acumulatori formează 1 SET.</Text>
+        </View>
+      </View>
+      <View style={[styles.unitGuide, styles.unitDivider]}>
+        <Image source={smartBillLogo} style={styles.unitIcon} resizeMode="contain" />
+        <View style={styles.unitGuideText}>
+          <Text style={styles.unitNoticeTitle}>Unitatea de pe factură</Text>
+          <Text style={styles.unitNoticeBody}>SmartBill folosește unitatea SKU-ului comandat.</Text>
+        </View>
+      </View>
+      {smartBillUnit && smartBillUnit !== current ? <View style={styles.unitMismatch}>
+        <Text accessibilityLiveRegion="polite" style={styles.unitWarning}>În SmartBill, UM pentru acest SKU este „{smartBillUnit}”.</Text>
+        {smartBillUnit.length <= 20 && <TouchableOpacity accessibilityRole="button" style={styles.unitImport}
+          onPress={() => onChange(smartBillUnit)}>
+          <Text style={styles.unitWarning}>Preia UM din SmartBill</Text>
+        </TouchableOpacity>}
+      </View> : null}
+    </View>
   </View>;
 }
 
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <TouchableOpacity style={[styles.choice, selected && styles.choiceActive]} onPress={onPress}>{selected ? <Check size={13} color={Colors.orange} /> : null}<Text style={[styles.choiceText, selected && styles.choiceTextActive]}>{label}</Text></TouchableOpacity>;
+  return <TouchableOpacity accessibilityRole="radio" accessibilityState={{checked: selected}} style={[styles.choice, selected && styles.choiceActive]} onPress={onPress}><View style={[styles.choiceMark, selected && styles.choiceMarkOn]}>{selected && <Check size={12} color="#fff" strokeWidth={3} />}</View><Text style={[styles.choiceText, selected && styles.choiceTextActive]}>{label}</Text></TouchableOpacity>;
 }
 
 function categoryDepth(items: ShopCategory[], id: string) {
@@ -1285,6 +1524,47 @@ function categoryDepth(items: ShopCategory[], id: string) {
 
 function preferredCategoryId(items: ShopCategory[], ids: string[]) {
   return [...ids].sort((left, right) => categoryDepth(items, right) - categoryDepth(items, left))[0] || null;
+}
+
+function EditorDropdown({ label, summary, placeholder, query, onSearch, children, empty, disabled, open, onToggle }: {
+  label: string; summary?: string; placeholder: string; query: string; onSearch: (value: string) => void;
+  children: React.ReactNode; empty: boolean; disabled?: boolean; open: boolean; onToggle: () => void;
+}) {
+  return <View style={styles.multiSelect}>
+    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: open, disabled }}
+      style={[styles.multiSelectButton, open && styles.multiSelectButtonOpen]} onPress={onToggle} disabled={disabled}>
+      <Text numberOfLines={2} style={[styles.multiSelectValue, !summary && styles.multiSelectPlaceholder]}>{summary || label}</Text>
+      <View style={[styles.dropdownArrow, open && styles.arrowOpen]}>
+        <ChevronDown size={17} color="#396391" />
+      </View>
+    </TouchableOpacity>
+    {open && <View style={styles.multiSelectOptions}>
+      <View style={styles.dropdownSearch}>
+        <Search size={16} color="#51789c" />
+        <TextInput value={query} onChangeText={onSearch} accessibilityLabel={placeholder} placeholder={placeholder}
+          placeholderTextColor="#607893" style={styles.dropdownSearchInput} />
+        {query ? <TouchableOpacity accessibilityLabel="Șterge căutarea" style={styles.dropdownClear} onPress={() => onSearch('')}>
+          <X size={15} color="#516884" />
+        </TouchableOpacity> : null}
+      </View>
+      <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.dropdownList}>
+        {children}
+        {empty && <Text style={styles.dropdownEmpty}>Nu am găsit rezultate.</Text>}
+      </ScrollView>
+    </View>}
+  </View>;
+}
+
+function DropdownRow({ name, selected, onPress, depth = 0, single = false }: {
+  name: string; selected: boolean; onPress: () => void; depth?: number; single?: boolean;
+}) {
+  return <TouchableOpacity accessibilityRole={single ? 'radio' : 'checkbox'} accessibilityState={{ checked: selected }}
+    style={[styles.multiSelectOption, { paddingLeft: 10 + Math.min(depth, 4) * 15 }, selected && styles.dropdownSelected]} onPress={onPress}>
+    <View style={[styles.multiSelectCheck, single && styles.radio, selected && styles.multiSelectCheckActive]}>
+      {selected && <Check size={14} color="#fff" strokeWidth={2.5} />}
+    </View>
+    <Text style={[styles.multiSelectOptionText, selected && styles.multiSelectOptionTextActive]}>{name}</Text>
+  </TouchableOpacity>;
 }
 
 function CategoryTreeDropdown({ items, selectedIds, onChange }: { items: ShopCategory[]; selectedIds: string[]; onChange: (ids: string[]) => void }) {
@@ -1323,10 +1603,11 @@ function CategoryTreeDropdown({ items, selectedIds, onChange }: { items: ShopCat
     onChange([...next]);
   };
   const selectedNames = ordered.filter((item) => selectedIds.includes(item.id)).map((item) => item.name);
-  return <View style={styles.multiSelect}>
-    <TouchableOpacity style={[styles.multiSelectButton, open && styles.multiSelectButtonOpen]} onPress={() => setOpen((value) => !value)}><Text numberOfLines={1} style={[styles.multiSelectValue, !selectedNames.length && styles.multiSelectPlaceholder]}>{selectedNames.length ? `${selectedNames.length} selectate · ${selectedNames.join(', ')}` : 'Alege categorii si subcategorii'}</Text><ChevronDown size={18} color={Colors.orange} /></TouchableOpacity>
-    {open ? <View style={styles.multiSelectOptions}><View style={styles.dropdownSearch}><Search size={15} color={Colors.orange} /><TextInput value={query} onChangeText={setQuery} placeholder="Cauta in categorii" placeholderTextColor={Colors.textMuted} style={styles.dropdownSearchInput} />{query ? <TouchableOpacity onPress={() => setQuery('')}><X size={15} color={Colors.textSecondary} /></TouchableOpacity> : null}</View>{visible.map((item) => { const selected = selectedIds.includes(item.id); const depth = categoryDepth(items, item.id); return <TouchableOpacity key={item.id} style={[styles.multiSelectOption, { paddingLeft: 10 + depth * 18 }]} onPress={() => toggle(item.id)}><View style={[styles.multiSelectCheck, selected && styles.multiSelectCheckActive]}>{selected ? <Check size={13} color={Colors.white} /> : null}</View><Text style={[styles.multiSelectOptionText, selected && styles.multiSelectOptionTextActive]}>{depth ? '↳ ' : ''}{item.name}</Text></TouchableOpacity>; })}</View> : null}
-  </View>;
+  return <EditorDropdown label="Alege categorii și subcategorii" summary={selectedNames.join(', ')}
+    open={open} onToggle={() => setOpen(!open)} query={query} onSearch={setQuery} placeholder="Caută în categorii" empty={!visible.length}>
+    {visible.map(item => <DropdownRow key={item.id} name={item.name} selected={selectedIds.includes(item.id)}
+      depth={categoryDepth(items, item.id)} onPress={() => toggle(item.id)} />)}
+  </EditorDropdown>;
 }
 
 function SearchableSingleDropdown({ items, selectedId, onChange, placeholder }: { items: ShopManufacturer[]; selectedId: string | null; onChange: (id: string | null) => void; placeholder: string }) {
@@ -1334,7 +1615,16 @@ function SearchableSingleDropdown({ items, selectedId, onChange, placeholder }: 
   const [query, setQuery] = useState('');
   const selected = items.find((item) => item.id === selectedId);
   const visible = items.filter((item) => item.name.toLocaleLowerCase('ro').includes(query.trim().toLocaleLowerCase('ro')));
-  return <View style={styles.multiSelect}><TouchableOpacity style={[styles.multiSelectButton, open && styles.multiSelectButtonOpen]} onPress={() => setOpen((value) => !value)}><Text style={[styles.multiSelectValue, !selected && styles.multiSelectPlaceholder]}>{selected?.name || placeholder}</Text><ChevronDown size={18} color={Colors.orange} /></TouchableOpacity>{open ? <View style={styles.multiSelectOptions}><View style={styles.dropdownSearch}><Search size={15} color={Colors.orange} /><TextInput value={query} onChangeText={setQuery} placeholder="Cauta producatorul" placeholderTextColor={Colors.textMuted} style={styles.dropdownSearchInput} /></View><TouchableOpacity style={styles.multiSelectOption} onPress={() => { onChange(null); setOpen(false); }}><View style={[styles.multiSelectCheck, !selectedId && styles.multiSelectCheckActive]}>{!selectedId ? <Check size={13} color={Colors.white} /> : null}</View><Text style={styles.multiSelectOptionText}>Fara producator</Text></TouchableOpacity>{visible.map((item) => <TouchableOpacity key={item.id} style={styles.multiSelectOption} onPress={() => { onChange(item.id); setOpen(false); }}><View style={[styles.multiSelectCheck, item.id === selectedId && styles.multiSelectCheckActive]}>{item.id === selectedId ? <Check size={13} color={Colors.white} /> : null}</View><Text style={styles.multiSelectOptionText}>{item.name}</Text></TouchableOpacity>)}</View> : null}</View>;
+  function choose(id: string | null) {
+    onChange(id);
+    setOpen(false);
+    setQuery('');
+  }
+  return <EditorDropdown label={placeholder} summary={selected?.name} open={open} onToggle={() => setOpen(!open)}
+    query={query} onSearch={setQuery} placeholder="Caută producătorul" empty={!!query && !visible.length}>
+    {!query && <DropdownRow name="Fără producător" selected={!selectedId} single onPress={() => choose(null)} />}
+    {visible.map(item => <DropdownRow key={item.id} name={item.name} selected={item.id === selectedId} single onPress={() => choose(item.id)} />)}
+  </EditorDropdown>;
 }
 
 function MultiSelectDropdown({ items, selectedIds, onChange }: { items: ShopBrand[]; selectedIds: string[]; onChange: (ids: string[]) => void }) {
@@ -1342,24 +1632,37 @@ function MultiSelectDropdown({ items, selectedIds, onChange }: { items: ShopBran
   const [query, setQuery] = useState('');
   const selectedNames = items.filter((item) => selectedIds.includes(item.id)).map((item) => item.name);
   const toggle = (id: string) => onChange(selectedIds.includes(id) ? selectedIds.filter((selectedId) => selectedId !== id) : [...selectedIds, id]);
-  return <View style={styles.multiSelect}>
-    <TouchableOpacity style={[styles.multiSelectButton, open && styles.multiSelectButtonOpen]} onPress={() => setOpen((current) => !current)} disabled={!items.length}>
-      <Text numberOfLines={1} style={[styles.multiSelectValue, !selectedNames.length && styles.multiSelectPlaceholder]}>{selectedNames.length ? selectedNames.join(', ') : items.length ? 'Alege marcile compatibile' : 'Nu exista marci disponibile'}</Text>
-      <ChevronDown size={18} color={Colors.orange} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
-    </TouchableOpacity>
-    {open ? <View style={styles.multiSelectOptions}><View style={styles.dropdownSearch}><Search size={15} color={Colors.orange} /><TextInput value={query} onChangeText={setQuery} placeholder="Cauta compatibilitatea" placeholderTextColor={Colors.textMuted} style={styles.dropdownSearchInput} />{query ? <TouchableOpacity onPress={() => setQuery('')}><X size={15} color={Colors.textSecondary} /></TouchableOpacity> : null}</View>{items.filter((item) => item.name.toLocaleLowerCase('ro').includes(query.trim().toLocaleLowerCase('ro'))).map((item) => {
-      const selected = selectedIds.includes(item.id);
-      return <TouchableOpacity key={item.id} style={styles.multiSelectOption} onPress={() => toggle(item.id)}><View style={[styles.multiSelectCheck, selected && styles.multiSelectCheckActive]}>{selected ? <Check size={13} color={Colors.white} /> : null}</View><Text style={[styles.multiSelectOptionText, selected && styles.multiSelectOptionTextActive]}>{item.name}</Text></TouchableOpacity>;
-    })}</View> : null}
+  const visible = items.filter(item => item.name.toLocaleLowerCase('ro').includes(query.trim().toLocaleLowerCase('ro')));
+  return <EditorDropdown label={items.length ? 'Alege modelele compatibile' : 'Nu există modele disponibile'}
+    summary={selectedNames.join(', ')} open={open} onToggle={() => setOpen(!open)} disabled={!items.length}
+    query={query} onSearch={setQuery} placeholder="Caută un model" empty={!visible.length}>
+    {visible.map(item => <DropdownRow key={item.id} name={item.name} selected={selectedIds.includes(item.id)} onPress={() => toggle(item.id)} />)}
+  </EditorDropdown>;
+}
+
+function Field({ icon, label, prefix, multiline, error, hint, ...props }: React.ComponentProps<typeof TextInput> & {
+  icon: LucideIcon; label: string; prefix?: string; error?: string; hint?: string;
+}) {
+  const [focused, setFocused] = useState(false);
+  const { width } = useWindowDimensions();
+  return <View style={styles.field}>
+    <ProductLabel icon={icon} focused={focused} required={label.endsWith(' *')}>{label.replace(/ \*$/, '')}</ProductLabel>
+    {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
+    <ProductInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor="#687e95"
+      invalid={!!error} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+      style={multiline ? (props.numberOfLines === 2 ? [styles.wrappedField, width < 360 && styles.narrowInput] : styles.textarea) : undefined} />
+    {error || hint ? <View style={styles.fieldHelp}>
+      {error ? <CircleX size={14} color={Theme.colors.state.error} /> : <Info size={14} color="#617b97" />}
+      <Text style={[styles.fieldHint, !!error && styles.fieldError]}>{error || hint}</Text>
+    </View> : null}
   </View>;
 }
 
-function Field({ label, prefix, multiline, error, hint, editable = true, ...props }: React.ComponentProps<typeof TextInput> & { label: string; prefix?: string; error?: string; hint?: string }) {
-  return <View style={styles.field}><Text style={styles.label}>{label}</Text>{prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}<TextInput {...props} editable={editable} multiline={multiline} placeholderTextColor={Colors.textMuted} style={[styles.input, !editable && styles.inputInactive, multiline && styles.textarea, Boolean(error) && styles.inputError]} />{hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}{error ? <Text style={styles.fieldError}>{error}</Text> : null}</View>;
-}
-
-function Metric({ label, value, accent, icon }: { label: string; value: string; accent?: boolean; icon?: 'eye' }) {
-  return <View style={[styles.metricCard, accent && styles.metricCardAccent]}><View style={styles.metricLabelRow}>{icon === 'eye' ? <Eye size={13} color={Colors.orange} /> : null}<Text style={styles.metricLabel}>{label}</Text></View><Text numberOfLines={1} style={[styles.metricValue, accent && styles.metricValueAccent]}>{value}</Text></View>;
+function Metric({ label, value, icon: Icon }: { label: string; value: string; icon: LucideIcon }) {
+  return <View style={styles.metricCard}>
+    <View style={styles.metricLabelRow}><Icon size={16} color="#0869D9" /><Text style={styles.metricLabel}>{label}</Text></View>
+    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.metricValue}>{value}</Text>
+  </View>;
 }
 
 const styles = StyleSheet.create({
@@ -1371,66 +1674,183 @@ const styles = StyleSheet.create({
   stateText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 11 },
   error: { color: Theme.colors.state.error, fontFamily: 'Inter-Regular', fontSize: 11, textAlign: 'center', paddingHorizontal: 22 },
   retry: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: Colors.orangeDim }, retryText: { color: Colors.orange, fontFamily: 'Inter-SemiBold', fontSize: 10 },
-  stickyToolbar: { position: 'relative', width: 'auto', minHeight: 118, gap: 8, overflow: 'hidden', marginHorizontal: 10, marginTop: 8, padding: 10, borderWidth: 1, borderColor: 'rgba(139, 190, 226, 0.38)', borderRadius: 25, backgroundColor: Theme.colors.surface.base, elevation: 7, shadowColor: '#4D7898', shadowOpacity: 0.13, shadowRadius: 15, shadowOffset: { width: 0, height: 7 } },
-  toolbarAura: { position: 'absolute', top: -64, right: -38, width: 180, height: 130, borderRadius: 90, backgroundColor: 'rgba(9, 201, 229, 0.09)' },
-  toolbarSearchRow: { zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 },
-  toolbarMetaRow: { zIndex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  search: { flex: 1, minWidth: 0, height: 50, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderColor: 'rgba(87, 139, 177, 0.24)', borderRadius: 18, paddingLeft: 7, paddingRight: 10, backgroundColor: '#F5F9FC' },
-  searchIcon: { width: 35, height: 35, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#E5F1FF' },
-  searchInput: { flex: 1, color: Colors.textPrimary, fontFamily: 'Inter-Regular', fontSize: 13.5 },
-  clearSearch: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#E9F0F5' },
-  toolbarActions: { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 3, borderRadius: 16, backgroundColor: '#F2F7FA' },
-  refresh: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(87, 139, 177, 0.2)', borderRadius: 14, backgroundColor: '#FFFFFF' },
-  add: { position: 'relative', width: 50, height: 50, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: '#087FF5', shadowColor: '#087FF5', shadowOpacity: .28, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 5 },
-  addHighlight: { position: 'absolute', top: -22, right: -14, width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(255,255,255,0.16)' },
-  summary: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 4 },
-  summaryIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#E7F2FF' },
-  summaryCopy: { minWidth: 0, flex: 1 },
-  summaryValue: { marginTop: 2, color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 10.5 }, summaryLabel: { color: '#087FF5', fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: .75 },
-  productCard: { gap: 11, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 23, padding: 12, backgroundColor: Theme.colors.surface.base, marginBottom: 9 },
-  productMain: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 11 },
-  productImage: { width: 78, height: 78, borderRadius: 18, backgroundColor: Theme.colors.surface.muted }, productImageFallback: { width: 78, height: 78, flexShrink: 0, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.colors.surface.brandSoft },
-  productCopy: { flex: 1, minWidth: 0 }, productTitleRow: { minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 6 }, productNameMotion: { flex: 1, height: 20 }, productName: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 14, lineHeight: 18 },
-  featuredIcon: { width: 23, height: 23, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#FFF7DF' },
-  productCodeRow: { width: '100%', maxWidth: '100%', alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, backgroundColor: Theme.colors.surface.muted }, productCodeLabel: { flexShrink: 0, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: .55 }, productCodeMotion: { flex: 1, height: 13 }, productCode: { color: Theme.colors.text.secondary, fontFamily: 'Inter-SemiBold', fontSize: 8.5, lineHeight: 12 }, productSource: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8.5, marginTop: 5 },
-  productSmartBillRow: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }, productSmartBillWarehouse: { flexShrink: 1, color: Theme.colors.state.success, fontFamily: 'Inter-SemiBold', fontSize: 8.5 }, productSmartBillSeparator: { color: Theme.colors.text.muted, fontFamily: 'Inter-Bold', fontSize: 9 }, productSmartBillBadge: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: '#B8DDF8', borderRadius: 999, paddingLeft: 4, paddingRight: 7, paddingVertical: 3, backgroundColor: '#FFFFFF' }, productSmartBillLogo: { width: 14, height: 14 }, productSmartBillText: { color: '#075B9E', fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: .45 },
-  productOpen: { width: 34, height: 34, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Theme.colors.surface.brandSoft },
-  productCardFooter: { minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: Theme.colors.border.subtle },
-  productCommercial: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }, productPrice: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 15 },
-  stockPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 10, backgroundColor: Theme.colors.state.successSoft }, stockPillLow: { backgroundColor: Theme.colors.state.errorSoft }, stockDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Theme.colors.state.success }, stockDotLow: { backgroundColor: Theme.colors.state.error }, stock: { color: Theme.colors.state.success, fontFamily: 'Inter-SemiBold', fontSize: 8 }, stockLow: { color: Theme.colors.state.error },
-  productActions: { flexDirection: 'row', alignItems: 'center', gap: 6 }, iconAction: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.colors.surface.brandSoft }, deleteAction: { backgroundColor: Theme.colors.state.errorSoft },
+  stickyToolbar: { marginHorizontal: 12, marginTop: 8, gap: 7, padding: 10, borderWidth: 1, borderColor: '#d7e4f0', borderRadius: 16, backgroundColor: '#fff' },
+  toolbarSearchRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  toolbarMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  search: { flex: 1, minWidth: 0, height: 46, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#cfdeee', borderRadius: 12, paddingHorizontal: 10, backgroundColor: '#f7fafd' },
+  searchIcon: { alignItems: 'center', justifyContent: 'center' },
+  searchInput: { minWidth: 0, minHeight: 40, flex: 1, color: '#14324e', fontFamily: 'Inter-Regular', fontSize: 13 },
+  clearSearch: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  toolbarActions: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  refresh: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#dae5f0', borderRadius: 12, backgroundColor: '#fff' },
+  add: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#0965cf' },
+  summary: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 3 },
+  summaryValue: { color: '#14324e', fontFamily: 'Inter-Bold', fontSize: 17 },
+  summaryLabel: { flexShrink: 1, color: '#526a84', fontFamily: 'Inter-Medium', fontSize: 13 },
+  productCard: { gap: 10, borderWidth: 1, borderColor: '#d7e4f0', borderRadius: 16, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8, backgroundColor: '#fff', marginBottom: 9 },
+  productMain: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
+  productImage: { width: 62, height: 62, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#dee8f2', borderRadius: 12 },
+  productCopy: { flex: 1, minWidth: 0 },
+  productName: { fontSize: 14, fontFamily: 'Inter-SemiBold', lineHeight: 19, color: '#14324e' },
+  productCodeRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 5 },
+  productCode: { flexShrink: 1, fontSize: 12, color: '#365e87', fontFamily: 'Inter-SemiBold' },
+  productSource: { flexShrink: 1, borderLeftWidth: 1, paddingLeft: 7, borderColor: '#cee0ef', fontSize: 12, color: '#58708a', fontFamily: 'Inter-Regular' },
+  productSmartBillRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
+  productSmartBillLogo: { width: 26, height: 26, marginLeft: 5 },
+  productSmartBillWarehouse: { flex: 1, color: '#425c76', fontFamily: 'Inter-Medium', fontSize: 12 },
+  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#8297ad' },
+  onlineDot: { backgroundColor: '#16a372' },
+  productState: { color: '#526a84', fontSize: 12, fontFamily: 'Inter-SemiBold' },
+  activeText: { color: '#087650' },
+  productCardFooter: { flexDirection: 'row', alignItems: 'center', gap: 6, borderTopWidth: 1, borderColor: '#e8eef5', paddingTop: 8 },
+  productCommercial: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', columnGap: 10, rowGap: 2, flexWrap: 'wrap' },
+  productPrice: { color: '#133557', fontFamily: 'Inter-Bold', fontSize: 16 },
+  stock: { color: '#45647e', fontFamily: 'Inter-Medium', fontSize: 12 },
+  stockLow: { color: '#b42c47' },
+  productActions: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  iconAction: { width: 41, height: 41, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#edf5ff' },
+  deleteAction: { backgroundColor: '#fff1f4' },
   empty: { minHeight: 330, position: 'relative', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: 23, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 27, backgroundColor: Theme.colors.surface.base }, emptyAura: { width: 240, height: 240, position: 'absolute', left: -145, bottom: -145, borderRadius: 120, backgroundColor: Theme.colors.surface.brandSoft }, emptyIcon: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: Theme.colors.surface.brandSoft, transform: [{ rotate: '-4deg' }] }, emptyKicker: { marginTop: 12, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 1.1 }, emptyTitle: { maxWidth: 290, color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 18, lineHeight: 23, textAlign: 'center', marginTop: 7 }, emptyText: { maxWidth: 290, color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 10.5, lineHeight: 16, textAlign: 'center', marginTop: 7 }, emptyButton: { minHeight: 46, marginTop: 15, paddingHorizontal: 17, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 15, backgroundColor: Theme.colors.brand.primaryAction }, emptyButtonText: { color: Theme.colors.text.onBrand, fontFamily: 'Inter-Bold', fontSize: 11 },
-  editorSafe: { flex: 1, backgroundColor: Colors.bg }, editorHeader: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: 1, borderBottomColor: '#D8E5EF', paddingHorizontal: 11, backgroundColor: Theme.colors.surface.base }, productEditorHeader: { position: 'relative', overflow: 'hidden', backgroundColor: Theme.colors.surface.base }, editorHeaderAura: { width: 150, height: 150, position: 'absolute', right: -82, top: -94, borderRadius: 75, backgroundColor: Theme.colors.surface.brandSoft },
-  detailHeader: { minHeight: 142, flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', paddingVertical: 10 }, detailHeaderTop: { width: '100%', minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }, detailHeaderName: { marginTop: 3, color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 15, lineHeight: 19 },
-  detailHeaderCode: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 9, padding: 8, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 14, backgroundColor: Theme.colors.surface.brandSoft }, detailHeaderCodeIcon: { width: 33, height: 33, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: Theme.colors.surface.base }, detailHeaderCodeCopy: { minWidth: 0, flex: 1 }, detailHeaderCodeLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: .75 },
-  close: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.muted }, editorHeaderCopy: { flex: 1, minWidth: 0 }, editorKicker: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: .9 }, editorTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 17, lineHeight: 21, marginTop: 2 }, productCodeTop: { flexShrink: 1, color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 12, lineHeight: 16, marginTop: 2 }, editorProductName: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 17, marginTop: 2 }, saveTop: { minWidth: 88, height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: 13, backgroundColor: Theme.colors.brand.primaryAction }, saveTopText: { color: Colors.white, fontFamily: 'Inter-Bold', fontSize: 10 }, disabled: { opacity: 0.55 }, editorLoadingState: { flex: 1, paddingHorizontal: 32, alignItems: 'center', justifyContent: 'center' }, editorLoadingIcon: { width: 62, height: 62, marginBottom: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 21, backgroundColor: Theme.colors.surface.brandSoft }, editorLoadingTitle: { marginTop: 15, color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 18 }, editorLoadingText: { maxWidth: 330, marginTop: 7, color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 11, lineHeight: 17, textAlign: 'center' },
-  form: { width: '100%', maxWidth: 920, alignSelf: 'center', paddingHorizontal: 12, paddingTop: 4 },
-  detailLoading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, detailContent: { width: '100%', maxWidth: 920, alignSelf: 'center', padding: 12 }, detailGallery: { gap: 10, paddingBottom: 11, paddingRight: 10 }, detailImage: { position: 'relative', overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 24, backgroundColor: Theme.colors.surface.subtle },
-  imageIndex: { position: 'absolute', right: 10, bottom: 10, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 9, backgroundColor: '#10243CC8' }, imageIndexText: { color: '#FFFFFF', fontFamily: 'Inter-Bold', fontSize: 8 },
-  detailImageEmpty: { alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: Theme.colors.border.brandSoft, borderRadius: 24, backgroundColor: Theme.colors.surface.brandSoft, marginBottom: 11 }, detailImageEmptyTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13 }, detailImageEmptyText: { color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 9 },
-  detailCommerce: { minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 14, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 20, backgroundColor: Theme.colors.surface.base, marginBottom: 10 }, detailCommerceLabel: { color: Theme.colors.text.muted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: .8 }, detailCommercePrice: { marginTop: 4, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 21 }, detailCommerceOldPrice: { marginTop: 2, color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 9, textDecorationLine: 'line-through' }, detailCommerceRight: { alignItems: 'flex-end', gap: 7 }, detailStatePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 10 }, detailStatePillActive: { backgroundColor: Theme.colors.state.successSoft }, detailStatePillInactive: { backgroundColor: Theme.colors.surface.muted }, detailStateDot: { width: 6, height: 6, borderRadius: 3 }, detailStateText: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Bold', fontSize: 7 }, detailStock: { color: Theme.colors.state.success, fontFamily: 'Inter-SemiBold', fontSize: 8.5 },
-  detailSmartBillCard: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 10, borderWidth: 1, borderRadius: 20, padding: 12 }, detailSmartBillCardLinked: { borderColor: '#9EDCC2', backgroundColor: '#F0FBF6' }, detailSmartBillCardUnlinked: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.muted }, detailSmartBillLogoWrap: { width: 48, height: 48, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: '#FFFFFF' }, detailSmartBillLogo: { width: 38, height: 38 }, detailSmartBillCopy: { minWidth: 0, flex: 1 }, detailSmartBillLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: .75 }, detailSmartBillTitle: { marginTop: 3, color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13, lineHeight: 17 }, detailSmartBillText: { marginTop: 2, color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 8.5, lineHeight: 12 }, detailSmartBillCheck: { width: 30, height: 30, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: Theme.colors.state.success },
-  detailIdentity: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 19, padding: 13, backgroundColor: Theme.colors.surface.muted, marginBottom: 12 }, detailIdentityMain: { flex: 1, minWidth: 0 }, detailIdentitySide: { maxWidth: '46%', alignItems: 'flex-end' }, detailIdentityLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.9 }, detailIdentityCode: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13, lineHeight: 17, marginTop: 5 }, detailIdentityValue: { color: Theme.colors.state.info, fontFamily: 'Inter-SemiBold', fontSize: 10, marginTop: 5, textAlign: 'right' },
-  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }, metricCard: { width: '48%', minHeight: 72, justifyContent: 'space-between', borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 16, padding: 11, backgroundColor: Theme.colors.surface.base }, metricCardAccent: { borderColor: 'rgba(34,197,94,0.35)', backgroundColor: 'rgba(34,197,94,0.07)' }, metricLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 }, metricLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.55 }, metricValue: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 14, marginTop: 6 }, metricValueAccent: { color: Theme.colors.state.success },
-  saleCard: { marginTop: 10, padding: 14, borderRadius: 16, backgroundColor: Theme.colors.surface.muted, borderWidth: 1, borderColor: Theme.colors.border.subtle }, saleHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, saleLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.6 }, saleNumber: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 12, marginTop: 3 }, saleMeta: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, marginTop: 6 }, saleStatus: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5, backgroundColor: Theme.colors.surface.brandSoft }, saleStatusText: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 7, textTransform: 'uppercase' }, saleStats: { flexDirection: 'row', gap: 7, marginTop: 12 }, saleStat: { flex: 1, minWidth: 0, padding: 9, borderRadius: 11, backgroundColor: Theme.colors.surface.base }, saleValue: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 10, marginTop: 5 }, saleProfit: { color: '#28D16F', fontFamily: 'Inter-Bold', fontSize: 10, marginTop: 5 }, detailEmpty: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 10, paddingVertical: 18 },
-  reviewCard: { borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 18, padding: 14, backgroundColor: Theme.colors.surface.base, marginBottom: 10 }, reviewHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, reviewName: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 11 }, reviewVerified: { alignSelf: 'flex-start', marginTop: 5, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(45,212,191,0.32)', backgroundColor: 'rgba(45,212,191,0.1)' }, reviewVerifiedText: { color: Theme.colors.brand.cyanStrong, fontFamily: 'Inter-Bold', fontSize: 7 }, reviewSource: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 7, marginTop: 5 }, reviewMeta: { color: Theme.colors.state.warningBright, fontFamily: 'Inter-Regular', fontSize: 8, marginTop: 5 }, reviewDelete: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: 'rgba(239,68,68,0.1)' }, reviewMessage: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 10, lineHeight: 16, marginVertical: 12 }, reviewReply: { minHeight: 74, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 13, padding: 11, color: Colors.textPrimary, backgroundColor: Theme.colors.surface.subtle, fontFamily: 'Inter-Regular', fontSize: 10, textAlignVertical: 'top' }, reviewSave: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 13, backgroundColor: Colors.orange, marginTop: 8 }, reviewSaveText: { color: Colors.white, fontFamily: 'Inter-Bold', fontSize: 9 },
-  detailPagination: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 10, marginBottom: 4 }, detailPageDirection: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: Theme.colors.surface.cyanSoft }, detailPageDisabled: { opacity: 0.28 }, detailPageButton: { minWidth: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent', borderRadius: 11, backgroundColor: Theme.colors.surface.muted }, detailPageButtonActive: { borderColor: '#09BFD950', backgroundColor: Theme.colors.brand.primaryAction }, detailPageText: { color: Theme.colors.text.muted, fontFamily: 'Inter-Bold', fontSize: 10 }, detailPageTextActive: { color: Theme.colors.text.onBrand }, detailPageEllipsis: { width: 20, color: Theme.colors.text.muted, textAlign: 'center', fontFamily: 'Inter-Bold', fontSize: 14 }, detailPageTotal: { position: 'absolute', right: 2, color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 8 },
-  sectionTitle: { minHeight: 68, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, marginBottom: 14, padding: 11, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 18, backgroundColor: Theme.colors.surface.brandSoft }, sectionNumber: { width: 36, height: 36, flexShrink: 0, textAlign: 'center', textAlignVertical: 'center', borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 12, color: Theme.colors.brand.primaryText, backgroundColor: Theme.colors.surface.base, fontFamily: 'Inter-Bold', fontSize: 10 }, sectionCopy: { flex: 1, minWidth: 0 }, sectionName: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 14, lineHeight: 18 }, sectionText: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 9.5, lineHeight: 14, marginTop: 2 },
-  inlineAdd: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 15, backgroundColor: Theme.colors.surface.brandSoft, marginBottom: 10 }, inlineAddText: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 10.5 }, subEditorCard: { borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 18, padding: 12, backgroundColor: Theme.colors.surface.base, marginBottom: 10 }, subEditorHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }, subEditorTitle: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 9, letterSpacing: 0.7 },
-  label: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 9.5, letterSpacing: 0.55, marginBottom: 7 }, sourceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 13 }, choices: { gap: 7, paddingBottom: 13 }, choiceWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 13 }, choice: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 14, paddingHorizontal: 12, backgroundColor: Theme.colors.surface.base }, choiceActive: { borderColor: Theme.colors.border.focus, backgroundColor: Theme.colors.surface.brandSoft }, choiceText: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 10.5 }, choiceTextActive: { color: Theme.colors.brand.primaryText },
-  field: { marginBottom: 14 }, input: { minHeight: 50, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 16, paddingHorizontal: 13, color: Colors.textPrimary, backgroundColor: Theme.colors.surface.base, fontFamily: 'Inter-Regular', fontSize: 13 }, inputInactive: { borderColor: Theme.colors.border.default, color: Colors.textMuted, backgroundColor: Theme.colors.surface.muted, opacity: 0.78 }, inputError: { borderColor: Theme.colors.state.error, backgroundColor: Theme.colors.state.errorSoft }, fieldHint: { marginTop: 6, color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 9.5, lineHeight: 14 }, fieldError: { marginTop: 6, color: Theme.colors.state.error, fontFamily: 'Inter-SemiBold', fontSize: 9.5, lineHeight: 14 }, textarea: { minHeight: 94, paddingTop: 13, textAlignVertical: 'top' }, prefix: { alignSelf: 'flex-start', marginBottom: 7, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5, color: Theme.colors.state.info, backgroundColor: Theme.colors.surface.brandSoft, fontFamily: 'Inter-SemiBold', fontSize: 9 },
-  gallery: { gap: 12, paddingBottom: 10, paddingRight: 16 }, galleryCard: { width: 180, height: 214, padding: 7, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 20, backgroundColor: Theme.colors.surface.subtle }, galleryMain: { borderColor: Colors.orange }, galleryDragging: { zIndex: 20, elevation: 14, opacity: 0.88, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 8 } }, galleryPhoto: { width: 164, height: 148, overflow: 'hidden', borderRadius: 14, backgroundColor: '#F4F3F1' }, galleryRemove: { position: 'absolute', top: 7, right: 7, width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.colors.surface.muted }, mainBadge: { position: 'absolute', left: 7, bottom: 7, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 5, backgroundColor: Theme.colors.surface.muted }, mainBadgeText: { color: '#111', fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.5 }, galleryFooter: { height: 51, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 5, paddingHorizontal: 2 }, dragHint: { flexDirection: 'row', alignItems: 'center', gap: 2 }, dragHintText: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 7 }, makeMain: { height: 30, flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 9, paddingHorizontal: 7, backgroundColor: Theme.colors.surface.muted }, makeMainActive: { borderColor: 'rgba(255,107,0,0.3)', backgroundColor: Colors.orangeDim }, makeMainText: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 7 }, makeMainTextActive: { color: Colors.orange }, imageAdd: { width: 180, height: 214, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderStyle: 'dashed', borderRadius: 20, backgroundColor: Theme.colors.surface.subtle }, imageAddIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: Colors.orangeDim }, imageAddText: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 10, marginTop: 11 }, imageCount: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, marginTop: 4 },
-  twoColumns: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 }, column: { flexGrow: 1, flexBasis: 150 }, pricePreview: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, padding: 14, backgroundColor: Theme.colors.surface.base, marginBottom: 10 }, oldPrice: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 14, textDecorationLine: 'line-through' }, newPrice: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 20 }, discountBadge: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 12 },
+  editorSafe: { flex: 1, backgroundColor: Colors.bg }, editorHeader: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: 1, borderBottomColor: '#D8E5EF', paddingHorizontal: 11, backgroundColor: Theme.colors.surface.base }, productEditorHeader: { minHeight: 66, borderBottomWidth: 0, position: 'relative', overflow: 'hidden', backgroundColor: Theme.colors.surface.base }, editorHeaderAura: { width: 150, height: 150, position: 'absolute', right: -82, top: -94, borderRadius: 75, backgroundColor: Theme.colors.surface.brandSoft },
+  detailHeader: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', paddingVertical: 11 },
+  detailHeaderTop: { width: '100%', minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  detailHeaderName: { marginTop: 3, color: '#152E47', fontFamily: 'Inter-Bold', fontSize: 14, lineHeight: 19 },
+  detailHeaderCode: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 50 },
+  detailHeaderCodeLabel: { color: '#546F86', fontFamily: 'Inter-SemiBold', fontSize: 10 },
+  detailCompactEdit: { minWidth: 40, width: 40, minHeight: 40, borderRadius: 12, backgroundColor: '#0965CF' },
+  sheetTab: { minHeight: 46, flexDirection: 'row', gap: 5 },
+  close: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.muted }, editorHeaderCopy: { flex: 1, minWidth: 0 }, editorKicker: { fontFamily: 'Inter-Bold', color: '#436a95', fontSize: 9, letterSpacing: .6 }, editorTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 17, lineHeight: 21, marginTop: 2 }, productCodeTop: { flexShrink: 1, color: '#233F56', fontFamily: 'Inter-SemiBold', fontSize: 12 }, editorProductName: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 17, marginTop: 2 }, saveTop: { minWidth: 88, minHeight: 42, paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: 13, backgroundColor: Theme.colors.brand.primaryAction }, saveTopText: { fontFamily: 'Inter-Bold', fontSize: 12, color: '#fff', lineHeight: 17, includeFontPadding: false }, disabled: { opacity: 0.55 }, editorLoadingState: { flex: 1, paddingHorizontal: 32, alignItems: 'center', justifyContent: 'center' }, editorLoadingIcon: { width: 62, height: 62, marginBottom: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 21, backgroundColor: Theme.colors.surface.brandSoft }, editorLoadingTitle: { marginTop: 15, color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 18 }, editorLoadingText: { maxWidth: 330, marginTop: 7, color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 11, lineHeight: 17, textAlign: 'center' },
+  productSteps: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#DBE7F1', paddingHorizontal: 6 },
+  smallTitle: { fontSize: 14, lineHeight: 18, marginTop: 0 },
+  productStep: { flex: 1, minHeight: 60, justifyContent: 'center', alignItems: 'center', gap: 4, paddingVertical: 6, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  productStepActive: { backgroundColor: '#F0F7FF', borderBottomColor: '#0879ED', borderTopLeftRadius: 10, borderTopRightRadius: 10 },
+  stepLabel: { fontFamily: 'Inter-SemiBold', fontSize: 11, color: '#526D88', textAlign: 'center' },
+  stepLabelActive: { color: '#096ADB' },
+  stepHidden: { display: 'none' },
+  narrowInput: { minHeight: 84 },
+  wrappedField: { minHeight: 62, maxHeight: 120, lineHeight: 20, textAlignVertical: 'top' },
+  editorHeading: { marginVertical: 15, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headingIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5f1ff' },
+  headingTitle: { fontFamily: 'Inter-Bold', fontSize: 17, color: Colors.textPrimary, letterSpacing: -0.3 },
+  headingHint: { fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, marginTop: 3, color: '#526a84' },
+  stepFooter: { backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', padding: 10, gap: 10, borderTopWidth: 1, borderColor: '#DBE7F1' },
+  stepBack: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#D5E4F1' },
+  stepIndex: { color: '#526D88', fontSize: 12, fontFamily: 'Inter-Medium', flex: 1 },
+  stepNext: { minHeight: 44, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, backgroundColor: '#EBF4FF', borderRadius: 12, flexShrink: 1 },
+  stepNextText: { color: '#0760BF', fontFamily: 'Inter-SemiBold', fontSize: 13, flexShrink: 1 },
+  stepSave: { minHeight: 44, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: '#0768D6', borderRadius: 12 },
+  form: { width: '100%', maxWidth: 920, alignSelf: 'center', paddingHorizontal: 15, paddingBottom: 28 },
+  detailLoading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, detailContent: { width: '100%', maxWidth: 920, alignSelf: 'center', padding: 12 }, detailGallery: { gap: 10, paddingBottom: 11, paddingRight: 10 }, detailImage: { overflow: 'hidden', borderWidth: 1, borderColor: '#DBE6F1', borderRadius: 16, backgroundColor: '#FFF' },
+  imageIndex: { position: 'absolute', right: 10, bottom: 10, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 9, backgroundColor: '#10243CC8' }, imageIndexText: { color: '#FFFFFF', fontFamily: 'Inter-Bold', fontSize: 11 },
+  detailImageEmpty: { alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: Theme.colors.border.brandSoft, borderRadius: 24, backgroundColor: Theme.colors.surface.brandSoft, marginBottom: 11 }, detailImageEmptyTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13 }, detailImageEmptyText: { color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 12 },
+  detailCommerce: { minHeight: 78, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 11, borderWidth: 1, borderColor: '#DBE6F1', borderRadius: 15, backgroundColor: '#fff', marginBottom: 9 }, detailCommerceLabel: { color: '#546F86', fontFamily: 'Inter-Medium', fontSize: 12 }, detailCommercePrice: { marginTop: 4, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 21 }, detailCommerceOldPrice: { marginTop: 2, color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 12, textDecorationLine: 'line-through' }, detailCommerceRight: { alignItems: 'flex-end', gap: 7 }, detailStatePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 10 }, detailStatePillActive: { backgroundColor: Theme.colors.state.successSoft }, detailStatePillInactive: { backgroundColor: Theme.colors.surface.muted }, detailStateDot: { width: 6, height: 6, borderRadius: 3 }, detailStateText: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Bold', fontSize: 11 }, detailStock: { color: Theme.colors.state.success, fontFamily: 'Inter-SemiBold', fontSize: 12 },
+  detailSmartBillCard: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 9, borderWidth: 1, borderRadius: 15, padding: 11 }, detailSmartBillCardLinked: { backgroundColor: '#FFF', borderColor: '#DBE6F1' }, detailSmartBillCardUnlinked: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.muted }, detailSmartBillLogoWrap: { width: 48, height: 48, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: '#FFFFFF' }, detailSmartBillLogo: { width: 44, height: 44 }, detailSmartBillCopy: { minWidth: 0, flex: 1 }, detailSmartBillLabel: { color: '#546F86', fontFamily: 'Inter-Medium', fontSize: 12 }, detailSmartBillTitle: { marginTop: 3, color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13, lineHeight: 17 }, detailSmartBillText: { marginTop: 3, color: '#556C82', fontFamily: 'Inter-Regular', fontSize: 11, lineHeight: 15 }, detailSmartBillCheck: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#07835B' },
+  detailIdentity: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, paddingHorizontal: 6, marginBottom: 8 }, detailIdentityLabel: { color: '#526D88', fontFamily: 'Inter-SemiBold', fontSize: 12 }, detailIdentityCode: { color: '#203D55', fontFamily: 'Inter-SemiBold', fontSize: 13 }, detailIdentityValue: { color: Theme.colors.state.info, fontFamily: 'Inter-SemiBold', fontSize: 10, marginTop: 5, textAlign: 'right' },
+  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, metricCard: { flexBasis: '47%', flexGrow: 1, minHeight: 67, justifyContent: 'center', borderWidth: 1, borderColor: '#DBE6F1', borderRadius: 14, padding: 11, backgroundColor: '#FFF' }, metricLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 }, metricLabel: { color: '#526D88', flex: 1, fontFamily: 'Inter-Medium', fontSize: 12 }, metricValue: { color: '#18334D', fontFamily: 'Inter-Bold', fontSize: 16, marginTop: 6 }, metricValueAccent: { color: Theme.colors.state.success },
+  saleCard: { marginTop: 10, padding: 14, borderRadius: 16, backgroundColor: Theme.colors.surface.muted, borderWidth: 1, borderColor: Theme.colors.border.subtle }, saleHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, saleLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 11, letterSpacing: 0.6 }, saleNumber: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 15, marginTop: 3 }, saleMeta: { color: '#496683', fontFamily: 'Inter-Regular', fontSize: 13, lineHeight: 19, marginTop: 8 }, saleStatus: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5, backgroundColor: Theme.colors.surface.brandSoft }, saleStatusText: { color: '#0965CF', fontFamily: 'Inter-SemiBold', fontSize: 12 }, saleStats: { flexDirection: 'row', gap: 7, marginTop: 12 }, saleStat: { flex: 1, minWidth: 0, padding: 9, borderRadius: 11, backgroundColor: Theme.colors.surface.base }, saleValue: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 15, marginTop: 5 }, saleProfit: { color: '#28D16F', fontFamily: 'Inter-Bold', fontSize: 10, marginTop: 5 }, detailEmpty: { color: '#526D88', textAlign: 'center', fontFamily: 'Inter-Medium', fontSize: 13, padding: 20, backgroundColor: '#FFF', borderRadius: 14 },
+  reviewCard: { borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 18, padding: 14, backgroundColor: Theme.colors.surface.base, marginBottom: 10 }, reviewHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, reviewName: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 15 }, reviewVerified: { alignSelf: 'flex-start', marginTop: 5, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(45,212,191,0.32)', backgroundColor: 'rgba(45,212,191,0.1)' }, reviewVerifiedText: { color: Theme.colors.brand.cyanStrong, fontFamily: 'Inter-Bold', fontSize: 10 }, reviewSource: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 12, marginTop: 5 }, reviewMeta: { color: '#496683', fontFamily: 'Inter-Regular', fontSize: 12, marginTop: 6 }, reviewDelete: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#FFF1F2' }, reviewMessage: { color: '#425B72', fontFamily: 'Inter-Regular', fontSize: 14, lineHeight: 21, marginVertical: 12 }, reviewReply: { minHeight: 74, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 13, padding: 11, color: Colors.textPrimary, backgroundColor: Theme.colors.surface.subtle, fontFamily: 'Inter-Regular', fontSize: 13, textAlignVertical: 'top' }, reviewSave: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 13, backgroundColor: Colors.orange, marginTop: 8 }, reviewSaveText: { color: Colors.white, fontFamily: 'Inter-Bold', fontSize: 13 },
+  detailPagination: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 10, marginBottom: 4 }, detailPageDirection: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: Theme.colors.surface.cyanSoft }, detailPageDisabled: { opacity: 0.28 }, detailPageButton: { minWidth: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent', borderRadius: 11, backgroundColor: Theme.colors.surface.muted }, detailPageButtonActive: { borderColor: '#09BFD950', backgroundColor: Theme.colors.brand.primaryAction }, detailPageText: { color: Theme.colors.text.muted, fontFamily: 'Inter-Bold', fontSize: 12 }, detailPageTextActive: { color: Theme.colors.text.onBrand }, detailPageTotal: { color: '#526D88', fontFamily: 'Inter-Medium', fontSize: 12, textAlign: 'center' },
+  inlineAdd: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 15, backgroundColor: Theme.colors.surface.brandSoft, marginBottom: 10 }, inlineAddText: { color: '#0965cf', fontFamily: 'Inter-SemiBold', fontSize: 13 }, subEditorCard: { borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 18, padding: 12, backgroundColor: Theme.colors.surface.base, marginBottom: 10 }, subEditorHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }, subEditorTitle: { color: '#193650', fontFamily: 'Inter-Bold', fontSize: 14 },
+  label: { marginBottom: 7 },
+  sourceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  choice: { flexGrow: 1, flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderColor: '#cedeed', borderRadius: 11, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: '#fff' },
+  choiceMark: { width: 17, height: 17, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: '#aec4dc' },
+  choiceMarkOn: { backgroundColor: '#0965cf', borderColor: '#0965cf' },
+  choiceActive: { borderColor: '#599ae8', backgroundColor: '#eef6ff' },
+  choiceText: { flexShrink: 1, color: '#425e7a', fontFamily: 'Inter-SemiBold', textAlign: 'center', fontSize: 12, lineHeight: 17, includeFontPadding: false },
+  choiceTextActive: { color: '#0759b9' },
+  field: { marginBottom: 14, gap: 6 },
+  unitFields: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  unitMode: { flex: 1, gap: 6 },
+  unitCode: { width: '29%', minWidth: 75, gap: 6 },
+  unitControls: { flexDirection: 'row', gap: 3, padding: 3, borderWidth: 1, borderColor: '#d6e3f0', borderRadius: 12, backgroundColor: '#f0f5fa' },
+  unitButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 38, borderRadius: 9 },
+  unitButtonActive: { backgroundColor: '#0965cf' },
+  unitButtonText: { flexShrink: 1, color: '#48637f', fontSize: 13, textAlign: 'center', fontFamily: 'Inter-SemiBold' },
+  unitButtonTextActive: { color: '#fff' },
+  unitNotice: { marginTop: 5, overflow: 'hidden', borderWidth: 1, borderColor: '#d9e5f1', backgroundColor: '#f7fafd', borderRadius: 14 },
+  pricePreview: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, backgroundColor: '#eef6ff', borderBottomWidth: 1, borderColor: '#d9e5f1', paddingVertical: 11, paddingHorizontal: 13 },
+  unitAmounts: { alignItems: 'flex-end', maxWidth: '100%', marginLeft: 'auto', gap: 3 },
+  unitDiscount: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 7 },
+  oldPrice: { color: '#506b86', fontFamily: 'Inter-Regular', fontSize: 13, textDecorationLine: 'line-through' },
+  discountBadge: { color: '#087953', fontFamily: 'Inter-Bold', fontSize: 12 },
+  newPrice: { textAlign: 'right', color: '#075abf', fontFamily: 'Inter-Bold', fontSize: 18 },
+  priceSuffix: { color: '#426487', fontFamily: 'Inter-Medium', fontSize: 13 },
+  unitGuide: { flexDirection: 'row', alignItems: 'center', gap: 11, marginHorizontal: 12, paddingVertical: 12 },
+  unitDivider: { borderTopWidth: 1, borderColor: '#d9e5f1' },
+  unitIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#e4f0ff' },
+  unitGuideText: { flex: 1, gap: 3 },
+  unitNoticeTitle: { color: '#163651', fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 19 },
+  unitNoticeBody: { color: '#4c6681', fontFamily: 'Inter-Regular', fontSize: 13, lineHeight: 18 },
+  unitMismatch: { padding: 10, gap: 8, marginHorizontal: 10, marginBottom: 10, borderWidth: 1, borderRadius: 10, borderColor: '#f4dfbb', backgroundColor: '#fff6e8' },
+  unitWarning: { color: '#82440b', fontFamily: 'Inter-SemiBold', fontSize: 13, lineHeight: 19 },
+  unitImport: { alignItems: 'center', justifyContent: 'center', minHeight: 42, borderRadius: 9, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e8c691' },
+  fieldHelp: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  fieldHint: { flex: 1, color: '#526a84', fontSize: 12, fontFamily: 'Inter-Regular', lineHeight: 17 },
+  fieldError: { color: '#b52741' },
+  textarea: { minHeight: 94, textAlignVertical: 'top', lineHeight: 20 },
+  prefix: { color: '#526a84', fontFamily: 'Inter-Regular', fontSize: 11 },
+  removeRow: { alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#fff2f4', width: 38, height: 38 },
+  mainBadge: { position: 'absolute', left: 10, bottom: 10, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#086EE2' },
+  mainBadgeText: { color: '#fff', fontFamily: 'Inter-SemiBold', fontSize: 11 },
+  gallery: { gap: GALLERY_GAP, paddingBottom: 8, paddingRight: 16 },
+  galleryCard: { width: GALLERY_WIDTH, padding: 6, borderWidth: 1, borderColor: '#D7E4F0', borderRadius: 16, backgroundColor: '#fff' },
+  galleryMain: { borderColor: '#1683F6' },
+  galleryDragging: { zIndex: 20, elevation: 5, opacity: 0.94, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+  galleryPhoto: { overflow: 'hidden', borderRadius: 11, backgroundColor: '#fff' },
+  galleryRemove: { position: 'absolute', top: 3, right: 3, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFFF5', borderWidth: 1, borderColor: '#DCE5EE' },
+  galleryFooter: { flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 4 },
+  dragHint: { height: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, width: 40 },
+  dragHintText: { color: '#526D88', fontFamily: 'Inter-SemiBold', fontSize: 11, fontVariant: ['tabular-nums'] },
+  makeMain: { flex: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: 10, paddingHorizontal: 3, backgroundColor: '#F0F5FA' },
+  makeMainActive: { backgroundColor: '#086EE2' },
+  makeMainText: { flexShrink: 1, color: '#38536E', fontFamily: 'Inter-SemiBold', fontSize: 12 },
+  makeMainTextActive: { color: '#fff' },
+  imageAdd: { width: GALLERY_WIDTH, minHeight: 196, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#AECBEC', borderStyle: 'dashed', borderRadius: 16, backgroundColor: '#F4F9FF' },
+  imageAddIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: '#DFEDFF' },
+  imageAddText: { color: '#0869D5', fontFamily: 'Inter-SemiBold', fontSize: 12, marginTop: 10 },
+  imageCount: { color: '#617C98', fontFamily: 'Inter-Regular', fontSize: 11, marginTop: 4 },
+  twoColumns: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 }, column: { flexGrow: 1, flexBasis: 150 },
   nirNote: { marginBottom: 12, borderWidth: 1, borderColor: 'rgba(56,189,248,0.18)', borderRadius: 15, padding: 14, backgroundColor: 'rgba(56,189,248,0.055)' }, nirNoteTitle: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 14, lineHeight: 19 }, nirNoteText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 13, lineHeight: 19, marginTop: 5 },
   supplierPricingCard: { marginBottom: 16, borderWidth: 1, borderColor: 'rgba(255,138,39,0.28)', borderRadius: 20, padding: 14, backgroundColor: 'rgba(255,138,39,0.055)' }, supplierPricingHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }, supplierPricingKicker: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 10, letterSpacing: 0.8 }, supplierPricingTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 16, lineHeight: 21, marginTop: 3 }, supplierPricingLive: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 7, backgroundColor: 'rgba(34,197,94,0.1)' }, supplierPricingLiveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#2DD881' }, supplierPricingLiveText: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 10, letterSpacing: 0.4 },
   referenceCard: { minHeight: 112, flexDirection: 'row', alignItems: 'center', gap: 13, borderWidth: 1, borderColor: 'rgba(94,234,212,0.22)', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 14, backgroundColor: Theme.colors.state.successSoft, marginBottom: 10 }, referenceInactive: { opacity: 0.5 }, referenceIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: 'rgba(94,234,212,0.11)', borderWidth: 1, borderColor: 'rgba(94,234,212,0.18)' }, referenceCopy: { flex: 1, minWidth: 0 }, referenceHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }, referenceSupplier: { flexGrow: 1, minWidth: 120, color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 14, lineHeight: 19 }, referenceDataRow: { marginTop: 5, flexDirection: 'row', alignItems: 'center', gap: 7 }, referenceCodeChip: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(45,212,191,0.11)' }, referenceCode: { color: Theme.colors.brand.cyanStrong, fontFamily: 'Inter-Bold', fontSize: 10 }, referenceMeta: { color: '#AAA4AC', fontFamily: 'Inter-Regular', fontSize: 10.5, lineHeight: 15, marginTop: 2 }, referenceAliases: { color: Theme.colors.brand.cyanStrong, fontFamily: 'Inter-SemiBold', fontSize: 10, lineHeight: 15, marginTop: 4 }, referenceCost: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 10.5, lineHeight: 15, marginTop: 5 }, referenceAction: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Theme.colors.surface.muted, borderWidth: 1, borderColor: Theme.colors.border.default }, referencePrimary: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5, backgroundColor: 'rgba(34,197,94,0.12)' }, referencePrimaryText: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 0.5 },
   purchaseCard: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 16, padding: 12, backgroundColor: Theme.colors.surface.base, marginBottom: 8 }, purchaseNir: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 10 }, purchaseMeta: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, marginTop: 4 }, purchaseRight: { alignItems: 'flex-end' }, purchaseCost: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 11 },
-  multiSelect: { marginBottom: 16 }, multiSelectButton: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 13, paddingHorizontal: 14, backgroundColor: Theme.colors.surface.subtle }, multiSelectButtonOpen: { borderColor: Colors.orange }, multiSelectValue: { flex: 1, color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 14 }, multiSelectPlaceholder: { color: Colors.textMuted, fontFamily: 'Inter-Regular' }, multiSelectOptions: { marginTop: 6, overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 14, padding: 6, backgroundColor: Theme.colors.surface.subtle }, multiSelectOption: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 10, paddingHorizontal: 10 }, multiSelectCheck: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 7, backgroundColor: Theme.colors.surface.subtle }, multiSelectCheckActive: { borderColor: Colors.orange, backgroundColor: Colors.orange }, multiSelectOptionText: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 14 }, multiSelectOptionTextActive: { color: Colors.orange },
-  dropdownSearch: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, paddingHorizontal: 10, marginBottom: 4, backgroundColor: Theme.colors.surface.subtle }, dropdownSearchInput: { flex: 1, color: Colors.textPrimary, fontFamily: 'Inter-Regular', fontSize: 14 },
-  googlePreview: { flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 19, padding: 14, backgroundColor: '#FFF', marginBottom: 18 }, googleImage: { width: 78, height: 78, borderRadius: 10, backgroundColor: '#EEE' }, googleCopy: { flex: 1, minWidth: 0 }, googleSite: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 9 }, googleTitle: { color: '#1A0DAB', fontFamily: 'Inter-Regular', fontSize: 15, lineHeight: 19, marginTop: 3 }, googleDescription: { color: '#4D5156', fontFamily: 'Inter-Regular', fontSize: 9, lineHeight: 14, marginTop: 3 }, googleUrl: { color: '#188038', fontFamily: 'Inter-Regular', fontSize: 8, marginTop: 4 },
-  toggleCard: { minHeight: 78, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderRadius: 17, padding: 14, backgroundColor: Theme.colors.surface.base, marginBottom: 10 }, toggleCopy: { flex: 1, minWidth: 0 }, toggleTitle: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 15 }, toggleText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 18, marginTop: 4 },
-  skuFeedback: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: -3, marginBottom: 14, padding: 10, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 17, backgroundColor: Theme.colors.surface.brandSoft }, skuFeedbackSuccess: { borderColor: '#9EDCC2', backgroundColor: Theme.colors.state.successSoft }, skuFeedbackError: { borderColor: '#F1B7C1', backgroundColor: Theme.colors.state.errorSoft }, skuFeedbackIcon: { width: 38, height: 38, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.surface.base }, skuFeedbackIconSuccess: { backgroundColor: '#DDF5E9' }, skuFeedbackIconError: { backgroundColor: '#FFE2E7' }, skuFeedbackCopy: { flex: 1, minWidth: 0 }, skuFeedbackTitle: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 10.5, lineHeight: 14 }, skuFeedbackTitleSuccess: { color: Theme.colors.state.success }, skuFeedbackTitleError: { color: Theme.colors.state.error }, skuFeedbackText: { marginTop: 3, color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 9, lineHeight: 13 },
-  smartBillCard: { marginBottom: 18, gap: 10, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 21, padding: 12, backgroundColor: Theme.colors.surface.base }, smartBillHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 }, smartBillHeadCopy: { flex: 1, minWidth: 0 }, smartBillKicker: { color: Theme.colors.brand.cyanStrong, fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: .9 }, smartBillTitle: { marginTop: 3, color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 12.5, lineHeight: 16 }, smartBillStatus: { flexShrink: 0, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: Theme.colors.surface.brandSoft }, smartBillStatusOk: { backgroundColor: Theme.colors.state.successSoft }, smartBillStatusPending: { backgroundColor: Theme.colors.surface.brandSoft }, smartBillStatusError: { backgroundColor: Theme.colors.state.errorSoft }, smartBillStatusIdle: { backgroundColor: Theme.colors.surface.brandSoft }, smartBillStatusText: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: .45 }, smartBillMatch: { borderRadius: 14, padding: 10, backgroundColor: Theme.colors.surface.brandSoft }, smartBillMatchName: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 10.5 }, smartBillHelp: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 9, lineHeight: 13 }, smartBillWarehouses: { gap: 7 }, smartBillWarehouse: { minHeight: 46, justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 14, paddingHorizontal: 11, backgroundColor: Theme.colors.surface.subtle }, smartBillWarehouseActive: { borderColor: Theme.colors.border.focus, backgroundColor: Theme.colors.surface.brandSoft }, smartBillWarehouseName: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 10 }, smartBillWarehouseId: { marginTop: 2, color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 7.5 }, smartBillStock: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 9.5 }, smartBillError: { color: Theme.colors.state.error, fontFamily: 'Inter-SemiBold', fontSize: 9, lineHeight: 13 },
+  multiSelect: { marginBottom: 14 },
+  multiSelectButton: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#cfdeee', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: '#fff' },
+  multiSelectButtonOpen: { borderColor: '#237ede' },
+  multiSelectValue: { flex: 1, color: '#162f4b', fontFamily: 'Inter-Medium', fontSize: 14 },
+  multiSelectPlaceholder: { color: '#566f89', fontFamily: 'Inter-Regular' },
+  dropdownArrow: { alignItems: 'center', justifyContent: 'center', width: 24, height: 24 },
+  arrowOpen: { transform: [{rotate:'180deg'}] },
+  multiSelectOptions: { marginTop: 6, borderWidth: 1, borderColor: '#cfdeee', borderRadius: 14, padding: 6, backgroundColor: '#fff' },
+  dropdownSearch: { flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 9, paddingHorizontal: 11, marginBottom: 5, backgroundColor: '#f1f6fc' },
+  dropdownSearchInput: { flex: 1, minHeight: 42, minWidth: 0, color: '#162f4b', fontFamily: 'Inter-Regular', fontSize: 14 },
+  dropdownClear: { alignItems: 'center', justifyContent: 'center', width: 36, height: 36 },
+  dropdownList: { maxHeight: 208 },
+  dropdownSelected: { backgroundColor: '#edf5ff' },
+  dropdownEmpty: { padding: 12, fontSize: 13, color: '#526a84', fontFamily: 'Inter-Regular' },
+  multiSelectOption: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 10, paddingRight: 10, paddingVertical: 7 },
+  multiSelectCheck: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#c2d4e7', borderRadius: 6, backgroundColor: '#fff' },
+  multiSelectCheckActive: { borderColor: '#0965cf', backgroundColor: '#0965cf' },
+  radio: { borderRadius: 10 },
+  multiSelectOptionText: { flex: 1, color: '#294662', fontFamily: 'Inter-Medium', fontSize: 13 },
+  multiSelectOptionTextActive: { color: '#075ebf' },
+  googlePreview: { borderWidth: 1, borderColor: '#d6e3f0', borderRadius: 15, backgroundColor: '#fff', marginBottom: 14 },
+  googleHead: { borderBottomWidth: 1, borderColor: '#e7edf5', paddingVertical: 12, paddingHorizontal: 14 },
+  googleResult: { padding: 14 },
+  googleSource: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 7 },
+  googleLogo: { width: 29, height: 29, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: '#f1f3f4' },
+  googleIcon: { width: 21, height: 21 },
+  googleBody: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  googleCopy: { flex: 1, minWidth: 0 },
+  googleSite: { fontSize: 14, color: '#202124', lineHeight: 18 },
+  googleUrl: { color: '#4d5156', fontSize: 12, lineHeight: 18 },
+  googleTitle: { color: '#1a0dab', fontSize: 20, lineHeight: 26 },
+  googleDescription: { color: '#4d5156', fontSize: 14, lineHeight: 20, marginTop: 4 },
+  toggleCard: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, padding: 13, borderWidth: 1, borderColor: '#dae5f0', backgroundColor: '#fff', marginBottom: 9 }, toggleCopy: { flex: 1, minWidth: 0 }, toggleTitle: { fontSize: 14, fontFamily: 'Inter-SemiBold', color: '#193650' }, toggleText: { fontSize: 12, fontFamily: 'Inter-Regular', color: '#526a84', lineHeight: 17, marginTop: 2 },
+  skuFeedback: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: -3, marginBottom: 14, padding: 7, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 12, backgroundColor: Theme.colors.surface.brandSoft }, skuFeedbackSuccess: { borderColor: '#9EDCC2', backgroundColor: Theme.colors.state.successSoft }, skuFeedbackError: { borderColor: '#F1B7C1', backgroundColor: Theme.colors.state.errorSoft }, skuFeedbackIcon: { width: 25, height: 25, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.surface.base }, skuFeedbackIconSuccess: { backgroundColor: '#DDF5E9' }, skuFeedbackIconError: { backgroundColor: '#FFE2E7' }, skuFeedbackCopy: { flex: 1, minWidth: 0 }, skuFeedbackTitle: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 12, lineHeight: 17 }, skuFeedbackTitleSuccess: { color: Theme.colors.state.success }, skuFeedbackTitleError: { color: Theme.colors.state.error }, skuFeedbackText: { marginTop: 3, color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17 },
+  smartBillIcon: { width: 26, height: 26 },
+  smartBillCard: { marginBottom: 15, gap: 10, borderWidth: 1, borderColor: '#d3e2f1', borderRadius: 15, padding: 13, backgroundColor: '#fff' }, smartBillHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 }, smartBillHeadCopy: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', minWidth: 0 }, smartBillKicker: { color: Theme.colors.brand.cyanStrong, fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: .9 }, smartBillTitle: { color: '#193650', fontFamily: 'Inter-Bold', fontSize: 14, lineHeight: 19, flexShrink: 1 }, smartBillStatus: { flexShrink: 0, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: Theme.colors.surface.brandSoft }, smartBillStatusOk: { backgroundColor: Theme.colors.state.successSoft }, smartBillStatusPending: { backgroundColor: Theme.colors.surface.brandSoft }, smartBillStatusError: { backgroundColor: Theme.colors.state.errorSoft }, smartBillStatusIdle: { backgroundColor: Theme.colors.surface.brandSoft }, smartBillStatusText: { color: '#193650', fontFamily: 'Inter-SemiBold', fontSize: 11, lineHeight: 15 }, smartBillMatch: { borderRadius: 14, padding: 10, backgroundColor: Theme.colors.surface.brandSoft }, smartBillMatchName: { fontFamily: 'Inter-Bold', color: '#14477c', fontSize: 13, marginBottom: 3 }, smartBillHelp: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17 }, smartBillWarehouses: { gap: 7 }, smartBillWarehouse: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 7, justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 14, paddingHorizontal: 11, backgroundColor: Theme.colors.surface.subtle }, smartBillWarehouseActive: { borderColor: Theme.colors.border.focus, backgroundColor: Theme.colors.surface.brandSoft }, smartBillWarehouseName: { flexShrink: 1, textAlign: 'center', color: '#193650', fontSize: 13, fontFamily: 'Inter-SemiBold' }, smartBillWarehouseId: { marginTop: 2, color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 7.5 }, smartBillStock: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 12 }, smartBillError: { fontFamily: 'Inter-SemiBold', color: '#ae2943', fontSize: 12, lineHeight: 17 },
   saveBottom: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 17, backgroundColor: Theme.colors.brand.primaryAction, marginTop: 16 }, saveBottomText: { color: Colors.white, fontFamily: 'Inter-Bold', fontSize: 12 },
   saveProgressBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: Theme.colors.overlay.scrim },
   saveProgressCard: { width: '100%', maxWidth: 570, minHeight: 510, paddingHorizontal: 24, paddingVertical: 34, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 34, backgroundColor: Theme.colors.surface.base, shadowColor: Theme.colors.shadow.color, shadowOpacity: .55, shadowRadius: 35, shadowOffset: { width: 0, height: 20 }, elevation: 22 },
