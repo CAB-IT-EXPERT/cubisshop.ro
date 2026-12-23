@@ -11,11 +11,17 @@
   },
   "dependencies": {
     "electron-log": "^5.4.4",
-    "electron-updater": "^6.8.9"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
-    "electron": "^28.2.0",
-    "electron-builder": "^24.9.1"
+    "@electron/asar": "^4.3.4",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "semver@7": "^7.8.6",
+    "tar@7": "^8.0.2",
+    "minimatch@>=7 <11": "^11.0.8"
   },
   "build": {
     "appId": "ro.cabit.cubisshop.desktop",
@@ -44,8 +50,14 @@
       "main.js",
       "window-bounds.js",
       "branding.js",
-      { "from": "../shared/hero.js", "to": "shared/hero.js" },
-      { "from": "../shared/hero-icons.json", "to": "shared/hero-icons.json" },
+      {
+        "from": "../shared",
+        "to": "shared",
+        "filter": [
+          "hero.js",
+          "hero-icons.json"
+        ]
+      },
       "preload.js",
       "package.json",
       "renderer/**/*",
