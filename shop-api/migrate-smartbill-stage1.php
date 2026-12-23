@@ -53,6 +53,7 @@ $lock->execute(['cubisshop-smartbill-stage1']);
 if ((int)$lock->fetchColumn() !== 1) throw new RuntimeException('O altă migrare SmartBill este deja în curs.');
 try {
     CubisSmartBillService::ensureSchema($db);
+    ensureProductVariantsSchema($db);
     $save = $db->prepare(
         'INSERT INTO shop_schema_meta (meta_key, meta_value) VALUES (?, ?)
          ON DUPLICATE KEY UPDATE meta_value = VALUES(meta_value)'

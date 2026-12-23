@@ -44,6 +44,7 @@ $schema = [
     'CREATE TABLE shop_customer_return_supplier_storno_allocations (id TEXT PRIMARY KEY, customer_return_origin_id TEXT NOT NULL, supplier_return_nir_id TEXT NOT NULL, supplier_return_nir_line_id TEXT NOT NULL, quantity REAL NOT NULL, created_by TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(customer_return_origin_id, supplier_return_nir_line_id))',
 ];
 foreach ($schema as $sql) $db->exec($sql);
+$db->exec('ALTER TABLE shop_invoices ADD COLUMN smartbill_document_id TEXT');
 
 $db->exec("INSERT INTO shop_invoice_settings (id, default_theme) VALUES (1, 'purple')");
 $db->exec("INSERT INTO shop_nir_settings (id, default_warehouse_id) VALUES (1, 'warehouse-main')");
@@ -161,7 +162,7 @@ $updated = GtrotsInvoiceService::get($db, $first['id']);
 invoiceAssert($updated['status'] === 'paid', 'Starea facturii trebuie sa urmareasca plata curenta a comenzii.');
 invoiceAssert(($updated['payload']['items'][0]['product_id'] ?? '') === 'product-1', 'Fișa facturii trebuie să păstreze legătura către produs.');
 invoiceAssert(($updated['payload']['items'][0]['image_path'] ?? '') === 'uploads/products/produs-test.jpg', 'Fișa facturii trebuie să includă imaginea poziției.');
-invoiceAssert(($updated['payload']['buyer']['name'] ?? '') === 'Client Test', 'Fișa facturii trebuie să includă datele cumpărătorului.');
+invoiceAssert(($updated['payload']['buyer']['name'] ?? '') === 'CLIENT CORECTAT', 'Fișa facturii trebuie să păstreze numele corectat al cumpărătorului.');
 invoiceAssert(abs((float)($updated['payload']['items'][0]['discount_percent'] ?? 0) - 9.09090909) < 0.0001, 'Reducerea istorică trebuie reconstruită explicit pe poziția facturii.');
 invoiceAssert((float)($updated['payload']['discount_total'] ?? 0) === 10.0 && ($updated['payload']['discount_code'] ?? '') === 'SAVE10', 'Fișa trebuie să includă totalul și codul reducerii aplicate.');
 

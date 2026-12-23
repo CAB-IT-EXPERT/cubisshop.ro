@@ -21,7 +21,7 @@ slugContractAssert(str_contains($api, "requireAvailableProductSlug(\$db, \$paylo
 slugContractAssert(str_contains($api, "requireAvailableProductSlug(\$db, \$payload['slug_source'], \$id)"), 'Editarea trebuie să excludă produsul curent din verificare.');
 slugContractAssert(str_contains($mobileApi, 'checkProductSlug:'), 'Clientul mobil trebuie să expună verificarea slug-ului.');
 slugContractAssert(str_contains($desktopApi, 'checkProductSlug:'), 'Clientul desktop trebuie să expună verificarea slug-ului.');
-slugContractAssert(str_contains($mobile, 'slugLookupSequence') && str_contains($mobile, 'Slug disponibil'), 'Editorul mobil trebuie să verifice asincron și să afișeze starea slug-ului.');
+slugContractAssert(str_contains($mobile, 'slugLookupSequence') && str_contains($mobile, 'Adresă disponibilă') && str_contains($mobile, 'Adresă indisponibilă'), 'Editorul mobil trebuie să verifice asincron și să afișeze starea adresei produsului.');
 slugContractAssert(str_contains($desktop, 'scheduleProductSlugCheck') && str_contains($desktop, 'validateProductSlugAvailability'), 'Editorul desktop trebuie să verifice la tastare și înainte de salvare.');
 slugContractAssert(str_contains($mobile, 'generatedMetaTitle') && str_contains($mobile, 'generatedMetaDescription'), 'Editorul mobil trebuie să genereze automat meta-date editabile.');
 slugContractAssert(str_contains($desktop, 'generatedProductMetaTitle') && str_contains($desktop, 'generatedProductMetaDescription'), 'Editorul desktop trebuie să genereze automat meta-date editabile.');

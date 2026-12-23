@@ -77,14 +77,18 @@ $email = static function (PDO $unused, string $invoiceId) use (&$events): array 
     return ['sent' => true];
 };
 
-$pending = GtrotsInvoiceAutomation::processOrder($db, 'card-pending', [], [], $issue, $email);
+$disabled = GtrotsInvoiceAutomation::processOrder($db, 'card-ready', [], [], $issue, $email);
+$expect(!$disabled['processed'] && $disabled['status'] === 'disabled', 'Automatizările oprite în configurație nu trebuie să emită facturi.');
+$config = ['automations_enabled'=>true];
+
+$pending = GtrotsInvoiceAutomation::processOrder($db, 'card-pending', $config, [], $issue, $email);
 $expect(!$pending['processed'] && !$pending['eligible'], 'Cardul neplătit nu trebuie să emită factură.');
 
 $events[] = 'order-email:card-ready';
-$card = GtrotsInvoiceAutomation::processOrder($db, 'card-ready', [], [], $issue, $email);
+$card = GtrotsInvoiceAutomation::processOrder($db, 'card-ready', $config, [], $issue, $email);
 $expect($card['processed'] && $card['status'] === 'completed' && $card['email_sent'], 'Cardul plătit și confirmat trebuie să emită și să trimită factura.');
 $expect($events === ['order-email:card-ready', 'invoice-issue:card-ready', 'invoice-email:invoice-card-ready'], 'Confirmarea comenzii trebuie finalizată înainte de emiterea și e-mailul facturii.');
-$duplicate = GtrotsInvoiceAutomation::processOrder($db, 'card-ready', [], [], $issue, $email);
+$duplicate = GtrotsInvoiceAutomation::processOrder($db, 'card-ready', $config, [], $issue, $email);
 $expect(!empty($duplicate['duplicate']) && count($createdInvoices) === 1 && count($events) === 3, 'Reprocesarea aceleiași plăți nu trebuie să emită sau să trimită din nou.');
 
 GtrotsInvoiceAutomation::update($db, [
@@ -94,7 +98,7 @@ GtrotsInvoiceAutomation::update($db, [
     'cod_email_enabled' => true,
 ], 'Test fără e-mail card');
 $events = [];
-$issueOnly = GtrotsInvoiceAutomation::processOrder($db, 'card-issue-only', [], [], $issue, $email);
+$issueOnly = GtrotsInvoiceAutomation::processOrder($db, 'card-issue-only', $config, [], $issue, $email);
 $expect($issueOnly['status'] === 'completed' && !$issueOnly['email_sent'], 'Regula de emitere trebuie să funcționeze și fără trimiterea facturii.');
 $expect($events === ['invoice-issue:card-issue-only'], 'E-mailul facturii nu trebuie apelat când switch-ul lui este oprit.');
 
@@ -116,19 +120,19 @@ $flakyEmail = static function () use (&$retryEvents, &$emailAttempts): array {
     $emailAttempts++;
     return $emailAttempts === 1 ? ['sent' => false, 'error' => 'SMTP indisponibil'] : ['sent' => true];
 };
-$failed = GtrotsInvoiceAutomation::processOrder($db, 'card-email-retry', [], [], $retryIssue, $flakyEmail);
+$failed = GtrotsInvoiceAutomation::processOrder($db, 'card-email-retry', $config, [], $retryIssue, $flakyEmail);
 $expect($failed['status'] === 'failed', 'O eroare SMTP trebuie înregistrată fără a pierde factura emisă.');
 $storedFailed = $db->query("SELECT * FROM shop_invoice_automation_runs WHERE order_id = 'card-email-retry'")->fetch();
 $expect(($storedFailed['invoice_id'] ?? '') === 'invoice-card-email-retry' && $storedFailed['status'] === 'failed', 'Rularea eșuată trebuie să păstreze ID-ul facturii pentru reluare sigură.');
-$retried = GtrotsInvoiceAutomation::processOrder($db, 'card-email-retry', [], [], $retryIssue, $flakyEmail);
+$retried = GtrotsInvoiceAutomation::processOrder($db, 'card-email-retry', $config, [], $retryIssue, $flakyEmail);
 $expect($retried['status'] === 'completed' && $retried['email_sent'], 'Trimiterea facturii trebuie să poată fi reluată după o eroare de e-mail.');
 $expect(($db->query("SELECT attempts FROM shop_invoice_automation_runs WHERE order_id = 'card-email-retry'")->fetchColumn()) === 2, 'Reluarea trebuie numărată pe aceeași rulare idempotentă.');
 $expect(count(array_filter($createdInvoices, static fn ($id): bool => $id === 'invoice-card-email-retry')) === 1, 'Reluarea e-mailului nu trebuie să creeze o a doua factură.');
 
-$wrongCod = GtrotsInvoiceAutomation::processOrder($db, 'cod-wrong-state', [], [], $issue, $email);
+$wrongCod = GtrotsInvoiceAutomation::processOrder($db, 'cod-wrong-state', $config, [], $issue, $email);
 $expect(!$wrongCod['processed'] && !$wrongCod['eligible'], 'Rambursul nu trebuie facturat automat în afara stării Nouă.');
 $events = ['order-email:cod-ready'];
-$cod = GtrotsInvoiceAutomation::processOrder($db, 'cod-ready', [], [], $issue, $email);
+$cod = GtrotsInvoiceAutomation::processOrder($db, 'cod-ready', $config, [], $issue, $email);
 $expect($cod['status'] === 'completed' && $cod['email_sent'], 'Comanda ramburs Nouă trebuie să emită și să trimită factura.');
 $expect($events === ['order-email:cod-ready', 'invoice-issue:cod-ready', 'invoice-email:invoice-cod-ready'], 'Și la ramburs, confirmarea comenzii trebuie să plece înaintea facturii.');
 

@@ -485,6 +485,18 @@ function stripeCreateCheckoutSession(PDO $db, array $config, array $order, array
 
     $lineItems = [];
     foreach ($items as $item) {
+        if (!empty($item['variant_snapshot'])) {
+            // Use this order's pre-discount unit price. The order coupon is applied once below.
+            $lineItems[] = [
+                'price_data' => [
+                    'currency' => strtolower((string)($order['currency'] ?? 'RON')),
+                    'unit_amount' => stripeMinorAmount((float)$item['unit_price'], (string)($order['currency'] ?? 'RON')),
+                    'product_data' => ['name' => (string)$item['product_name']],
+                ],
+                'quantity' => max(1, (int)$item['quantity']),
+            ];
+            continue;
+        }
         $sync = stripeSyncProduct($db, $config, (string)$item['product_id']);
         $priceId = trim((string)($sync['price_id'] ?? ''));
         if ($priceId === '') throw new RuntimeException('Produsul ' . (string)$item['product_name'] . ' nu are pret Stripe activ.');

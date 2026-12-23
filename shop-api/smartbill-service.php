@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/product-variants.php';
 require_once __DIR__ . '/order-emails.php';
 require_once __DIR__ . '/invoice-service.php';
 
@@ -637,6 +638,18 @@ final class CubisSmartBillService
         self::assertV3Configured($config);
         $sku = mb_substr(trim($sku), 0, 80);
         if ($sku === '') return ['status' => 'empty', 'sku' => '', 'match' => null];
+        $result = self::catalogSku($db, $config, $sku);
+        if ($result['status'] !== 'verified') return $result;
+        $warehouse = self::resolveWarehouse($db, $warehouseId);
+        $result['warehouse'] = $warehouse;
+        // Saving a product or variant writes this quantity back to the catalog.
+        // A cached result could undo the stock change from a recent invoice.
+        $result['stock'] = $warehouse ? self::stock($db, $config, $sku, (string)$warehouse['name'], true) : null;
+        return $result;
+    }
+
+    private static function catalogSku(PDO $db, array $config, string $sku): array
+    {
         $payload = self::v3(
             $db,
             $config,
@@ -653,8 +666,6 @@ final class CubisSmartBillService
         if (!$exact) return ['status' => 'not_found', 'sku' => $sku, 'match' => null];
         if (count($exact) > 1) return ['status' => 'ambiguous', 'sku' => $sku, 'matches' => count($exact), 'match' => null];
         $product = $exact[0];
-        $warehouse = self::resolveWarehouse($db, $warehouseId);
-        $stock = $warehouse ? self::stock($db, $config, $sku, (string)$warehouse['name']) : null;
         return [
             'status' => 'verified',
             'sku' => $sku,
@@ -664,8 +675,6 @@ final class CubisSmartBillService
                 'name' => (string)($product['name'] ?? ''),
                 'measuring_unit' => (string)($product['measuringUnitName'] ?? $product['measuringUnit'] ?? ''),
             ],
-            'warehouse' => $warehouse,
-            'stock' => $stock,
         ];
     }
 
@@ -795,6 +804,12 @@ final class CubisSmartBillService
                AND smartbill_warehouse_name IS NOT NULL
              ORDER BY smartbill_warehouse_name ASC, smartbill_sku ASC"
         )->fetchAll();
+        $variantStocks = $db->query(
+            "SELECT v.id, v.smartbill_sku, v.smartbill_warehouse_name, v.smartbill_last_synced_at, 1 AS is_variant
+             FROM shop_product_variants v JOIN shop_products p ON p.id = v.product_id
+             WHERE p.is_active = 1 AND v.smartbill_sku IS NOT NULL"
+        )->fetchAll();
+        $linked = array_merge($linked, $variantStocks);
         $report['linked_products'] = count($linked);
         if (!$linked) {
             $report['status'] = 'no_linked_products';
@@ -850,13 +865,20 @@ final class CubisSmartBillService
                              smartbill_last_synced_at = NOW(), smartbill_last_error = ?
                          WHERE id = ? AND smartbill_link_status = 'linked'"
                     );
+                    $updateVariant = $db->prepare('UPDATE shop_product_variants SET stock_quantity = ?, smartbill_last_synced_at = NOW()
+                        WHERE id = ? AND BINARY smartbill_sku = BINARY ? AND smartbill_warehouse_name = ?');
                     foreach ($productsBySku as $sku => $products) {
                         $found = array_key_exists($sku, $stockBySku);
                         $quantity = $found ? (float)$stockBySku[$sku] : 0.0;
                         $error = $found ? null : 'SKU-ul asociat nu a fost găsit în răspunsul de stoc al gestiunii SmartBill.';
                         foreach ($products as $product) {
-                            $update->execute([$quantity, max(0, (int)floor($quantity)), $error, (string)$product['id']]);
-                            $report['updated_products'] += $update->rowCount();
+                            if (!empty($product['is_variant'])) {
+                                $updateVariant->execute([max(0, (int)floor($quantity)), $product['id'], $sku, $warehouse]);
+                                $report['updated_products'] += $updateVariant->rowCount();
+                            } else {
+                                $update->execute([$quantity, max(0, (int)floor($quantity)), $error, (string)$product['id']]);
+                                $report['updated_products'] += $update->rowCount();
+                            }
                             if (!$found) $report['missing_products']++;
                         }
                     }
@@ -887,7 +909,7 @@ final class CubisSmartBillService
             'order_id' => $orderId,
             'series' => (string)$built['payload']['seriesName'],
             'line_count' => count((array)$built['payload']['products']),
-            'warehouse_names' => array_values(array_unique(array_map(static fn(array $line): string => (string)($line['warehouseName'] ?? ''), (array)$built['payload']['products']))),
+            'warehouse_names' => array_values(array_unique(array_column($built['payload']['products'], 'warehouseName'))),
             'payment_included' => isset($built['payload']['payment']),
             'request_hash' => hash('sha256', json_encode($built['payload'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
             'payload' => $built['payload'],
@@ -970,11 +992,13 @@ final class CubisSmartBillService
             throw $error;
         }
 
+        $explicitRejection = false;
         try {
             if ($response === null) {
                 $response = self::v1($db, $config, 'POST', '/invoice/v2', [], $payload, false);
                 $externalError = trim((string)($response['errorText'] ?? ''));
                 if ($externalError !== '') {
+                    $explicitRejection = true;
                     $response = null;
                     throw new RuntimeException('SmartBill: ' . self::safeError($externalError));
                 }
@@ -1007,6 +1031,13 @@ final class CubisSmartBillService
         } catch (Throwable $error) {
             $safe = self::safeError($error->getMessage());
             if ($response === null) {
+                if (!$explicitRejection && !in_array($error->getCode(), [400, 401, 403, 404, 422, 429], true)) {
+                    // A missing reply does not mean SmartBill rejected the invoice. Preserve
+                    // the sending lock even when the automation retries this order later.
+                    $message = self::safeError('Rezultat incert la emitere. Verifică factura în SmartBill înainte de orice reîncercare. ' . $safe);
+                    $db->prepare("UPDATE shop_smartbill_invoice_requests SET last_error = ? WHERE id = ?")->execute([$message, $requestId]);
+                    throw new RuntimeException($message, 0, $error);
+                }
                 $db->prepare("UPDATE shop_smartbill_invoice_requests SET status = 'error', last_error = ? WHERE id = ?")->execute([$safe, $requestId]);
             } else {
                 // The external invoice may already exist. Keep the recoverable
@@ -1253,7 +1284,7 @@ final class CubisSmartBillService
     {
         $required = [];
         foreach ((array)($payload['products'] ?? []) as $line) {
-            if (!is_array($line) || !empty($line['isService'])) continue;
+            if (!is_array($line) || !empty($line['isService']) || !empty($line['isDiscount'])) continue;
             $sku = trim((string)($line['code'] ?? ''));
             $warehouse = trim((string)($line['warehouseName'] ?? ''));
             $quantity = max(0.0, (float)($line['quantity'] ?? 0));
@@ -1275,6 +1306,8 @@ final class CubisSmartBillService
             }
             $db->prepare('UPDATE shop_products SET smartbill_stock_quantity = ?, stock_quantity = ?, smartbill_last_synced_at = NOW(), smartbill_last_error = NULL WHERE BINARY smartbill_sku = BINARY ? AND BINARY smartbill_warehouse_name = BINARY ?')
                 ->execute([(float)$stock['quantity'], max(0, (int)floor((float)$stock['quantity'])), (string)$item['sku'], (string)$item['warehouse_name']]);
+            $db->prepare('UPDATE shop_product_variants SET stock_quantity = ?, smartbill_last_synced_at = NOW() WHERE BINARY smartbill_sku = BINARY ? AND BINARY smartbill_warehouse_name = BINARY ?')
+                ->execute([max(0, (int)floor((float)$stock['quantity'])), (string)$item['sku'], (string)$item['warehouse_name']]);
             $result[] = array_merge($item, ['before_quantity' => (float)$stock['quantity']]);
         }
         return $result;
@@ -1287,16 +1320,20 @@ final class CubisSmartBillService
         foreach ($before as $item) {
             try {
                 $stock = self::stock($db, $config, (string)$item['sku'], (string)$item['warehouse_name'], true);
-                $expectedMaximum = (float)$item['before_quantity'] - (float)$item['requested_quantity'];
-                $lineVerified = !empty($stock['found']) && (float)$stock['quantity'] <= $expectedMaximum + 0.0001;
+                $expected = (float)$item['before_quantity'] - (float)$item['requested_quantity'];
+                // A concurrent movement may explain a larger drop, but we cannot certify it.
+                $lineVerified = !empty($stock['found']) && abs((float)$stock['quantity'] - $expected) <= 0.0001;
                 $verified = $verified && $lineVerified;
                 $lines[] = array_merge($item, [
-                    'after_quantity' => (float)$stock['quantity'],
-                    'expected_maximum' => $expectedMaximum,
+                    'after_quantity' => $stock['found'] ? (float)$stock['quantity'] : null,
+                    'expected_maximum' => $expected,
                     'verified' => $lineVerified,
                 ]);
+                if (!$stock['found']) continue;
                 $db->prepare('UPDATE shop_products SET smartbill_stock_quantity = ?, stock_quantity = ?, smartbill_last_synced_at = NOW(), smartbill_last_error = ? WHERE BINARY smartbill_sku = BINARY ? AND BINARY smartbill_warehouse_name = BINARY ?')
                     ->execute([(float)$stock['quantity'], max(0, (int)floor((float)$stock['quantity'])), $lineVerified ? null : 'Descărcarea SmartBill necesită verificare manuală.', (string)$item['sku'], (string)$item['warehouse_name']]);
+                $db->prepare('UPDATE shop_product_variants SET stock_quantity = ?, smartbill_last_synced_at = NOW() WHERE BINARY smartbill_sku = BINARY ? AND BINARY smartbill_warehouse_name = BINARY ?')
+                    ->execute([max(0, (int)floor((float)$stock['quantity'])), (string)$item['sku'], (string)$item['warehouse_name']]);
             } catch (Throwable $error) {
                 $verified = false;
                 $lines[] = array_merge($item, ['verified' => false, 'error' => self::safeError($error->getMessage())]);
@@ -1331,6 +1368,48 @@ final class CubisSmartBillService
         }
     }
 
+    private static function invoiceProductLine(array $item, ?array $match, float $vatRate, string $currency): array
+    {
+        $sku = (string)$item['smartbill_sku'];
+        if (!$match || $match['code'] !== $sku || $match['id'] !== (string)$item['smartbill_product_id'] || trim($match['measuring_unit']) === '') {
+            throw new InvalidArgumentException("Verifică asocierea și unitatea de măsură pentru SKU „{$sku}” în SmartBill.");
+        }
+        return [
+            'name' => (string)$item['product_name'],
+            'code' => $sku,
+            'isDiscount' => false,
+            'measuringUnitName' => $match['measuring_unit'],
+            'currency' => strtoupper(trim($currency)) ?: 'RON',
+            'quantity' => (float)$item['quantity'],
+            'price' => round((float)$item['unit_price'], 2),
+            'isTaxIncluded' => true,
+            'taxName' => $vatRate > 0 ? 'Normala' : 'Scutit',
+            'taxPercentage' => $vatRate,
+            'warehouseName' => (string)$item['smartbill_warehouse_name'],
+            'isService' => false,
+            'saveToDb' => false,
+            'useSBProductName' => true,
+        ];
+    }
+
+    // SmartBill applies a fixed discount to the immediately preceding product lines.
+    // Keep gross amounts in bani so a three-piece discount never needs rounding per unit.
+    private static function invoiceDiscountLine(array $product, int $amount, int $count): array
+    {
+        return [
+            'name' => 'Reducere',
+            'isDiscount' => true,
+            'numberOfItems' => $count,
+            'discountType' => 1,
+            'discountValue' => -$amount / 100,
+            'currency' => $product['currency'],
+            'measuringUnitName' => 'buc',
+            'isTaxIncluded' => true,
+            'taxName' => $product['taxName'],
+            'taxPercentage' => $product['taxPercentage'],
+        ];
+    }
+
     private static function buildInvoicePayload(PDO $db, array $config, string $orderId): array
     {
         $orderStmt = $db->prepare('SELECT * FROM shop_orders WHERE id = ? LIMIT 1');
@@ -1338,11 +1417,12 @@ final class CubisSmartBillService
         $order = $orderStmt->fetch();
         if (!$order) throw new InvalidArgumentException('Comanda nu există.');
         if (in_array((string)$order['status'], ['cancelled', 'refunded'], true)) throw new InvalidArgumentException('Comanda anulată sau rambursată nu poate fi facturată.');
+        GtrotsInvoiceService::externalInvoiceCompany($db);
         $settings = $db->query('SELECT * FROM shop_smartbill_settings WHERE id = 1')->fetch() ?: [];
         $series = trim((string)($settings['invoice_series'] ?? ''));
         if ($series === '') throw new InvalidArgumentException('Selectează seria de factură SmartBill.');
         $itemsStmt = $db->prepare(
-            'SELECT oi.*, p.unit_of_measure, p.smartbill_product_id, p.smartbill_sku, p.smartbill_warehouse_id,
+            'SELECT oi.*, p.smartbill_product_id, p.smartbill_sku, p.smartbill_warehouse_id,
                     p.smartbill_warehouse_name, p.smartbill_link_status
              FROM shop_order_items oi
              LEFT JOIN shop_products p ON p.id = oi.product_id
@@ -1353,7 +1433,12 @@ final class CubisSmartBillService
         if (!$items) throw new InvalidArgumentException('Comanda nu conține produse.');
         $vatRate = max(0.0, (float)($order['vat_rate'] ?? 0));
         $products = [];
+        $catalog = [];
+        $orderDiscount = (int)round((float)$order['discount_total'] * 100);
+        $itemDiscounts = 0;
+        self::assertReadEnabled($config);
         foreach ($items as $item) {
+            $item = withOrderVariantAssociation($item);
             if ((string)($item['smartbill_link_status'] ?? '') !== 'linked'
                 || trim((string)($item['smartbill_product_id'] ?? '')) === ''
                 || trim((string)($item['smartbill_sku'] ?? '')) === ''
@@ -1363,25 +1448,24 @@ final class CubisSmartBillService
             if ((string)($item['smartbill_sku'] ?? '') !== (string)($item['product_sku'] ?? '')) {
                 throw new InvalidArgumentException('SKU-ul unei poziții nu mai corespunde asocierii SmartBill salvate.');
             }
-            $unitPrice = (float)($item['discounted_unit_price'] ?? 0) > 0
-                ? (float)$item['discounted_unit_price']
-                : (float)$item['unit_price'];
-            $products[] = [
-                'name' => (string)$item['product_name'],
-                'code' => (string)$item['smartbill_sku'],
-                'isDiscount' => false,
-                'measuringUnitName' => trim((string)($item['unit_of_measure'] ?? '')) ?: 'buc',
-                'currency' => strtoupper(trim((string)($order['currency'] ?? 'RON'))) ?: 'RON',
-                'quantity' => (float)$item['quantity'],
-                'price' => round($unitPrice, 2),
-                'isTaxIncluded' => true,
-                'taxName' => $vatRate > 0 ? 'Normala' : 'Scutit',
-                'taxPercentage' => $vatRate,
-                'warehouseName' => (string)$item['smartbill_warehouse_name'],
-                'isService' => false,
-                'saveToDb' => false,
-                'useSBProductName' => true,
-            ];
+            // SmartBill matches units case-sensitively. A variant may have a different unit from its parent.
+            $sku = (string)$item['smartbill_sku'];
+            $lookup = $catalog[$sku] ??= self::catalogSku($db, $config, $sku);
+            $line = self::invoiceProductLine($item, $lookup['match'], $vatRate, $order['currency'] ?? 'RON');
+            $products[] = $line;
+            $discount = (int)round((float)$item['discount_total'] * 100);
+            if ($discount < 0 || $discount > (int)round($line['price'] * $line['quantity'] * 100)) {
+                throw new InvalidArgumentException('Reducerea produsului depășește valoarea facturabilă.');
+            }
+            if ($discount > 0) {
+                $products[] = self::invoiceDiscountLine($line, $discount, 1);
+                $itemDiscounts += $discount;
+            }
+        }
+        if ($orderDiscount > 0 && !$itemDiscounts && ($order['promotion_scope'] ?? '') !== 'product') {
+            $products[] = self::invoiceDiscountLine($products[0], $orderDiscount, count($items));
+        } elseif ($orderDiscount !== $itemDiscounts) {
+            throw new InvalidArgumentException('Reducerile produselor nu corespund reducerii din comandă.');
         }
         if ((float)($order['shipping_cost'] ?? 0) > 0) {
             $products[] = [
@@ -1398,6 +1482,13 @@ final class CubisSmartBillService
                 'isService' => true,
                 'saveToDb' => false,
             ];
+        }
+        $invoiceTotal = 0;
+        foreach ($products as $line) {
+            $invoiceTotal += (int)round(100 * ($line['isDiscount'] ? $line['discountValue'] : $line['price'] * $line['quantity']));
+        }
+        if ($invoiceTotal !== (int)round((float)$order['total'] * 100)) {
+            throw new InvalidArgumentException('Totalul facturii SmartBill nu corespunde totalului comenzii. Verifică prețurile, reducerile și livrarea.');
         }
         $issueDate = date('Y-m-d');
         $payload = [
@@ -1460,6 +1551,12 @@ final class CubisSmartBillService
                 $status,
                 (string)($payload['observations'] ?? '')
             );
+            $units = array_column(array_filter($payload['products'], static fn($line) => empty($line['isService']) && empty($line['isDiscount'])), 'measuringUnitName', 'code');
+            foreach ($snapshot['items'] as $index => $item) {
+                if (isset($item['order_item_id'], $units[$item['sku']])) {
+                    $snapshot['items'][$index]['unit'] = $units[$item['sku']];
+                }
+            }
             $snapshot['_provider'] = 'smartbill';
             $snapshot['_smartbill'] = [
                 'request' => $payload,
@@ -1635,7 +1732,7 @@ final class CubisSmartBillService
             } catch (Throwable $ignored) { }
         }
         $stmt = $db->prepare(
-            'SELECT oi.id AS order_item_id, oi.product_id, oi.product_sku, oi.quantity,
+            'SELECT oi.id AS order_item_id, oi.product_id, oi.product_sku, oi.quantity, oi.variant_snapshot,
                     p.smartbill_product_id, p.smartbill_sku, p.smartbill_warehouse_id, p.smartbill_warehouse_name
              FROM shop_order_items oi
              LEFT JOIN shop_products p ON p.id = oi.product_id
@@ -1644,6 +1741,7 @@ final class CubisSmartBillService
         $stmt->execute([$orderId]);
         $lines = [];
         foreach ($stmt->fetchAll() as $row) {
+            $row = withOrderVariantAssociation($row);
             $quantity = $scope === 'partial'
                 ? (float)($acceptedByItem[(string)$row['order_item_id']] ?? 0)
                 : (float)$row['quantity'];
@@ -1773,7 +1871,9 @@ final class CubisSmartBillService
                 if (is_array($decoded)) return $decoded;
             }
         }
-        $delays = [0, 250000, 500000, 1000000];
+        // A replay of this POST could create another fiscal document and debit stock twice.
+        $issuingInvoice = $method === 'POST' && $url === self::V1_BASE_URL . '/invoice/v2';
+        $delays = $issuingInvoice ? [0] : [0, 250000, 500000, 1000000];
         $lastError = null;
         foreach ($delays as $attempt => $delay) {
             if ($delay > 0) usleep($delay);
@@ -1804,7 +1904,7 @@ final class CubisSmartBillService
                 if ($attempt === count($delays) - 1) break;
             }
         }
-        throw new RuntimeException(self::safeError($lastError?->getMessage() ?? 'Conexiunea SmartBill a eșuat.'));
+        throw new RuntimeException(self::safeError($lastError?->getMessage() ?? 'Conexiunea SmartBill a eșuat.'), (int)($lastError?->getCode() ?? 0));
     }
 
     private static function send(string $method, string $url, array $headers, ?array $body): array

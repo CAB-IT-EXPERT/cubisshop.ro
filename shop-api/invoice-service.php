@@ -312,11 +312,17 @@ final class GtrotsInvoiceService
         string $status,
         string $notes = ''
     ): array {
+        $company = self::externalInvoiceCompany($db);
+        return self::payload($db, $order, $company, $invoiceId, $series, $number, $issueDate, $dueDate, $status, $notes);
+    }
+
+    public static function externalInvoiceCompany(PDO $db): array
+    {
         $company = $db->query('SELECT * FROM shop_company_settings ORDER BY is_default DESC, id ASC LIMIT 1')->fetch() ?: [];
         if (trim((string)($company['legal_name'] ?? '')) === '' || trim((string)($company['cui'] ?? '')) === '') {
             throw new InvalidArgumentException('Completează denumirea juridică și CUI-ul în Datele firmei înainte de emitere.');
         }
-        return self::payload($db, $order, $company, $invoiceId, $series, $number, $issueDate, $dueDate, $status, $notes);
+        return $company;
     }
 
     /** Read-only export: reuse the same fiscal snapshot and payment presentation as individual downloads. */

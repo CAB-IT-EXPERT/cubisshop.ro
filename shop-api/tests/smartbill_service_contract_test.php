@@ -158,7 +158,7 @@ smartBillAssert(str_contains($mobileLayout, '<SmartBillAutoSync />'), 'Sincroniz
 $mobileProducts = (string)file_get_contents($projectRoot . '/components/ShopProductsManager.tsx');
 smartBillAssert(str_contains($mobileProducts, 'smartbill_warehouse_id') && str_contains($mobileProducts, 'lookupSmartBillSku'), 'Aplicația mobilă trebuie să păstreze SKU-ul și gestiunea SmartBill exclusiv în fișa produsului.');
 smartBillAssert(str_contains($mobileProducts, "AppState.addEventListener('change'") && str_contains($mobileProducts, 'setInterval(() => void refreshSmartBillSettings()'), 'Fișa produsului mobil trebuie să primească automat gestiunile SmartBill noi.');
-smartBillAssert(str_contains($mobileProducts, 'const smartBillStockManaged') && str_contains($mobileProducts, 'editable={false}') && str_contains($mobileProducts, 'CANTITATE SMARTBILL'), 'Editorul mobil trebuie să blocheze vizual cantitatea preluată din SmartBill.');
+smartBillAssert(str_contains($mobileProducts, 'const smartBillStockManaged') && preg_match('/<Field\b[^>]*label="Cantitate SmartBill"[^>]*value=\{form\.stock_quantity\}[^>]*editable=\{false\}/u', $mobileProducts) === 1, 'Editorul mobil trebuie să blocheze vizual cantitatea preluată din SmartBill.');
 
 $desktopOrders = (string)file_get_contents($projectRoot . '/electron-app/renderer/js/shop-commerce.js');
 $desktopApi = (string)file_get_contents($projectRoot . '/electron-app/renderer/js/shop-api.js');

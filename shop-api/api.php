@@ -36,6 +36,7 @@ require_once __DIR__ . '/invoice-service.php';
 require_once __DIR__ . '/shipping-note-service.php';
 require_once __DIR__ . '/invoice-automation.php';
 require_once __DIR__ . '/spv-service.php';
+require_once __DIR__ . '/product-variants.php';
 require_once __DIR__ . '/smartbill-service.php';
 require_once __DIR__ . '/stripe.php';
 require_once __DIR__ . '/order-cancellation.php';
@@ -51,7 +52,7 @@ if (is_file($nirBundlePath) && filesize($nirBundlePath) > 0) require_once $nirBu
 
 const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026122101;
+const CUBIS_SHOP_SCHEMA_VERSION = 2026122301;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 
 final class CubisShopSchemaUnavailable extends RuntimeException {}
@@ -1768,6 +1769,7 @@ function ensureShopSchema(PDO $db): void {
             INDEX idx_shop_order_admin_status (status, updated_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
+    ensureProductVariantsSchema($db);
     $promotionItemColumns = [
         'discount_total' => 'DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER line_total',
         'discounted_unit_price' => 'DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER discount_total',
@@ -2642,6 +2644,8 @@ function legacyProductImageUrl(array $product, array $config): string {
 
 function productRow(PDO $db, array $row, array $config, bool $withDescription = true, bool $includeInternal = true): array {
     $productId = (string)$row['id'];
+    $variantRows = $row['_variant_rows'] ?? (productVariantRows($db, [$productId])[$productId] ?? []);
+    unset($row['_variant_rows']);
     $preloadedImages = $row['_preloaded_images'] ?? null;
     if (!is_array($preloadedImages)) {
         $images = $db->prepare('SELECT id, image_path, alt_text, sort_order FROM shop_product_images WHERE product_id = ? ORDER BY sort_order ASC, created_at ASC');
@@ -2657,6 +2661,7 @@ function productRow(PDO $db, array $row, array $config, bool $withDescription = 
             'sort_order' => (int)$image['sort_order'],
         ];
     }, $preloadedImages);
+    $row['variants'] = productVariantViews($variantRows, $row['images']);
     if (count($row['images']) === 0) {
         $slug = (string)($row['slug'] ?? '');
         $legacyImageUrl = legacyProductImageUrl($row, $config);
@@ -2790,6 +2795,7 @@ function productRows(PDO $db, array $rows, array $config, bool $withDescription 
     if (!$rows) return [];
     $ids = array_values(array_unique(array_map(static fn(array $row): string => (string)$row['id'], $rows)));
     $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $variantRows = productVariantRows($db, $ids);
     $imagesByProduct = [];
     $imageStmt = $db->prepare(
         "SELECT id, product_id, image_path, alt_text, sort_order
@@ -2825,8 +2831,9 @@ function productRows(PDO $db, array $rows, array $config, bool $withDescription 
     $categoryStmt->execute($ids);
     foreach ($categoryStmt->fetchAll() as $category) $categoriesByProduct[(string)$category['product_id']][] = (string)$category['category_id'];
 
-    return array_map(static function (array $row) use ($db, $config, $withDescription, $includeInternal, $imagesByProduct, $brandsByProduct, $categoriesByProduct): array {
+    return array_map(static function (array $row) use ($db, $config, $withDescription, $includeInternal, $imagesByProduct, $variantRows, $brandsByProduct, $categoriesByProduct): array {
         $productId = (string)$row['id'];
+        $row['_variant_rows'] = $variantRows[$productId] ?? [];
         $row['_preloaded_images'] = $imagesByProduct[$productId] ?? [];
         $row['_preloaded_brands'] = $brandsByProduct[$productId] ?? [];
         $row['_preloaded_category_ids'] = $categoriesByProduct[$productId] ?? [];
@@ -3028,6 +3035,7 @@ function publicCatalogProductRow(array $row): array {
         'manufacturer_slug' => (string)($row['manufacturer_slug'] ?? ''),
         'brands' => $brands,
         'images' => $images,
+        'variants' => $row['variants'] ?? [],
         'price' => function_exists('productPublicBasePrice') ? productPublicBasePrice($row) : (float)($row['price'] ?? 0),
         'sale_price' => $row['sale_price'] === null ? null : (float)$row['sale_price'],
         'discount_type' => (string)($row['discount_type'] ?? 'percent'),
@@ -3111,6 +3119,7 @@ function compactPublicCatalogPayload(array $products): array {
                 $product['review_average'] === null ? null : (float)$product['review_average'],
                 max(0, (int)($product['view_count'] ?? 0)),
                 (string)($product['created_at'] ?? ''),
+                $product['variants'] ?? [],
             ];
         }, $products),
     ];
@@ -3138,6 +3147,7 @@ function publicCatalogRows(PDO $db, array $rows, array $config): array {
     $ids = array_values(array_unique(array_map(static fn(array $row): string => (string)$row['id'], $rows)));
     $placeholders = implode(',', array_fill(0, count($ids), '?'));
 
+    $variantRows = productVariantRows($db, $ids);
     $imagesByProduct = [];
     $imageStmt = $db->prepare(
         "SELECT id, product_id, image_path, alt_text, sort_order
@@ -3150,16 +3160,16 @@ function publicCatalogRows(PDO $db, array $rows, array $config): array {
     $imagesFetchedAt = microtime(true);
     foreach ($imageRows as $image) {
         $productId = (string)$image['product_id'];
-        if (isset($imagesByProduct[$productId])) continue;
+        if (isset($imagesByProduct[$productId]) && empty($variantRows[$productId])) continue;
         $path = (string)$image['image_path'];
-        $imagesByProduct[$productId] = [[
+        $imagesByProduct[$productId][] = [
             'id' => (string)$image['id'],
             'url' => preg_match('#^https?://#i', $path)
                 ? $path
                 : rtrim((string)$config['public_base_url'], '/') . '/' . ltrim($path, '/'),
             'alt_text' => (string)($image['alt_text'] ?? ''),
             'sort_order' => (int)$image['sort_order'],
-        ]];
+        ];
     }
 
     $brandsByProduct = [];
@@ -3203,9 +3213,10 @@ function publicCatalogRows(PDO $db, array $rows, array $config): array {
         $reviewStatsByProduct[(string)$reviewStats['product_id']] = $reviewStats;
     }
 
-    $result = array_map(static function (array $row) use ($db, $config, $imagesByProduct, $brandsByProduct, $categoriesByProduct, $reviewStatsByProduct): array {
+    $result = array_map(static function (array $row) use ($db, $config, $imagesByProduct, $variantRows, $brandsByProduct, $categoriesByProduct, $reviewStatsByProduct): array {
         $productId = (string)$row['id'];
         $row['images'] = $imagesByProduct[$productId] ?? [];
+        $row['variants'] = productVariantViews($variantRows[$productId] ?? [], $row['images']);
         if (!$row['images']) {
             $legacyImageUrl = legacyProductImageUrl($row, $config);
             if ($legacyImageUrl !== '') {
@@ -4428,6 +4439,40 @@ function promotionStatsSummary(PDO $db, string $promotionId): array {
     ];
 }
 
+function applyProductPricePromotion(array &$product, float $basePrice, array $promotions, array $productIdsByPromotion): void {
+    $bestDiscount = 0.0;
+    $bestPromotion = null;
+    foreach ($promotions as $promotion) {
+        if ($promotion['min_order_value'] !== null && $basePrice < (float)$promotion['min_order_value']) continue;
+        // Reducerile aplicate întregii comenzi se calculează doar în coș/checkout.
+        // Catalogul afișează preț redus doar pentru promoțiile dedicate produselor.
+        if ((string)$promotion['scope'] === 'global') continue;
+        if ((string)$promotion['scope'] === 'product') {
+            $eligibleIds = $productIdsByPromotion[(string)$promotion['id']] ?? [];
+            if (!in_array((string)$product['id'], $eligibleIds, true)) continue;
+        }
+        $discount = (string)$promotion['discount_type'] === 'percent'
+            ? round($basePrice * min(100.0, (float)$promotion['discount_value']) / 100, 2)
+            : min($basePrice, round((float)$promotion['discount_value'], 2));
+        if ($discount > $bestDiscount) {
+            $bestDiscount = $discount;
+            $bestPromotion = $promotion;
+        }
+    }
+    $product['promotion_price'] = $bestPromotion ? round(max(0, $basePrice - $bestDiscount), 2) : null;
+    $product['price_before_promotion'] = $bestPromotion ? round($basePrice, 2) : null;
+    $product['promotion_discount_percent'] = $bestPromotion && $basePrice > 0
+        ? round(($bestDiscount / $basePrice) * 100, 2)
+        : 0.0;
+    $product['active_promotion'] = $bestPromotion ? [
+        'id' => (string)$bestPromotion['id'],
+        'code' => (string)$bestPromotion['code'],
+        'title' => (string)$bestPromotion['title'],
+        'discount_type' => (string)$bestPromotion['discount_type'],
+        'discount_value' => (float)$bestPromotion['discount_value'],
+    ] : null;
+}
+
 function applyCatalogPromotionPrices(PDO $db, array $products, ?array $customer, string $deviceHash = ''): array {
     if (!$products) return [];
     $promotions = activePromotionRowsForCustomer($db, $customer, true, null, $deviceHash);
@@ -4446,37 +4491,13 @@ function applyCatalogPromotionPrices(PDO $db, array $products, ?array $customer,
         $basePrice = function_exists('stripeEffectiveProductPrice')
             ? stripeEffectiveProductPrice([...$product, 'promotion_price' => null])
             : max(0.0, (float)($product['sale_price'] ?? 0), (float)($product['price'] ?? 0), (float)($product['supplier_base_price'] ?? 0));
-        $bestDiscount = 0.0;
-        $bestPromotion = null;
-        foreach ($promotions as $promotion) {
-            if ($promotion['min_order_value'] !== null && $basePrice < (float)$promotion['min_order_value']) continue;
-            // Reducerile aplicate întregii comenzi se calculează doar în coș/checkout.
-            // Catalogul afișează preț redus doar pentru promoțiile dedicate produselor.
-            if ((string)$promotion['scope'] === 'global') continue;
-            if ((string)$promotion['scope'] === 'product') {
-                $eligibleIds = $productIdsByPromotion[(string)$promotion['id']] ?? [];
-                if (!in_array((string)$product['id'], $eligibleIds, true)) continue;
-            }
-            $discount = (string)$promotion['discount_type'] === 'percent'
-                ? round($basePrice * min(100.0, (float)$promotion['discount_value']) / 100, 2)
-                : min($basePrice, round((float)$promotion['discount_value'], 2));
-            if ($discount > $bestDiscount) {
-                $bestDiscount = $discount;
-                $bestPromotion = $promotion;
-            }
+        applyProductPricePromotion($product, $basePrice, $promotions, $productIdsByPromotion);
+        foreach ($product['variants'] ?? [] as $index => $variant) {
+            if ($variant['price'] === null) continue;
+            $choice = ['id' => $product['id']];
+            applyProductPricePromotion($choice, (float)$variant['price'], $promotions, $productIdsByPromotion);
+            $product['variants'][$index]['promotion_price'] = $choice['promotion_price'];
         }
-        $product['promotion_price'] = $bestPromotion ? round(max(0, $basePrice - $bestDiscount), 2) : null;
-        $product['price_before_promotion'] = $bestPromotion ? round($basePrice, 2) : null;
-        $product['promotion_discount_percent'] = $bestPromotion && $basePrice > 0
-            ? round(($bestDiscount / $basePrice) * 100, 2)
-            : 0.0;
-        $product['active_promotion'] = $bestPromotion ? [
-            'id' => (string)$bestPromotion['id'],
-            'code' => (string)$bestPromotion['code'],
-            'title' => (string)$bestPromotion['title'],
-            'discount_type' => (string)$bestPromotion['discount_type'],
-            'discount_value' => (float)$bestPromotion['discount_value'],
-        ] : null;
     }
     unset($product);
     return $products;
@@ -4556,6 +4577,7 @@ function promotionQuoteItems(array $resolvedItems, array $promotion): array {
         $discountedLineTotal = round(max(0, $lineTotal - $discountTotal), 2);
         return [
             'product_id' => $productId,
+            'variant_id' => $item['product']['variant_snapshot']['id'] ?? null,
             'quantity' => $quantity,
             'unit_price' => $unitPrice,
             'line_total' => $lineTotal,
@@ -4612,7 +4634,7 @@ function orderRow(PDO $db, array $row, ?array $config = null, bool $withHistory 
         $items = $db->prepare(
             'SELECT oi.*,
                     p.slug AS product_slug, p.unit_of_measure,
-                    (SELECT image_path FROM shop_product_images pi WHERE pi.product_id = oi.product_id ORDER BY pi.sort_order ASC, pi.created_at ASC LIMIT 1) AS image_path
+                    (SELECT image_path FROM shop_product_images pi WHERE pi.product_id = oi.product_id ORDER BY (pi.id = JSON_UNQUOTE(JSON_EXTRACT(oi.variant_snapshot, "$.image_id"))) DESC, pi.sort_order ASC, pi.created_at ASC LIMIT 1) AS image_path
              FROM shop_order_items oi
              LEFT JOIN shop_products p ON p.id = oi.product_id
              WHERE oi.order_id = ?
@@ -4631,6 +4653,10 @@ function orderRow(PDO $db, array $row, ?array $config = null, bool $withHistory 
                 ? (float)($item['discounted_line_total'] ?? $item['line_total'])
                 : $item['line_total'];
             $item['unit_of_measure'] = trim((string)($item['unit_of_measure'] ?? '')) ?: 'buc';
+            $variant = json_decode((string)($item['variant_snapshot'] ?? ''), true);
+            unset($item['variant_snapshot']);
+            $item['variant_id'] = $variant['id'] ?? null;
+            if (isset($variant['name'], $variant['label'])) $item['product_name'] = $variant['name'] . ' · ' . $variant['label'];
             $imagePath = trim((string)($item['image_path'] ?? ''));
             $item['image_url'] = $imagePath !== '' && $config
                 ? (preg_match('#^https?://#i', $imagePath) ? $imagePath : rtrim((string)$config['public_base_url'], '/') . '/' . ltrim($imagePath, '/'))
@@ -5133,7 +5159,7 @@ function shopAdminSyncRenamedProductInEditableOrders(PDO $db, string $productId,
          FROM shop_order_items oi
          INNER JOIN shop_orders o ON o.id = oi.order_id
          WHERE oi.product_id = ?
-           AND oi.product_name <> ?
+           AND oi.variant_snapshot IS NULL AND oi.product_name <> ?
            AND o.status NOT IN ("return_requested", "return_refused", "return_confirmed", "refunded", "cancelled")
          ORDER BY oi.order_id, oi.id' . $lock
     );
@@ -5150,7 +5176,7 @@ function shopAdminSyncRenamedProductInEditableOrders(PDO $db, string $productId,
          WHERE order_id = ?
          ORDER BY issued_at DESC, id DESC' . $lock
     );
-    $updateItems = $db->prepare('UPDATE shop_order_items SET product_name = ? WHERE order_id = ? AND product_id = ? AND product_name <> ?');
+    $updateItems = $db->prepare('UPDATE shop_order_items SET product_name = ? WHERE order_id = ? AND product_id = ? AND product_name <> ? AND variant_snapshot IS NULL');
     foreach ($orderIds as $orderId) {
         $invoiceStmt->execute([$orderId]);
         $invoices = $invoiceStmt->fetchAll();
@@ -5306,6 +5332,7 @@ function createPublicOrder(PDO $db, array $body, array $config): array {
     $db->beginTransaction();
     try {
         $productStmt = $db->prepare('SELECT p.* FROM shop_products p LEFT JOIN shop_product_sources s ON s.id = p.source_id WHERE p.id = ? AND p.is_active = 1 AND (p.source_id IS NULL OR COALESCE(s.is_active, 1) = 1) FOR UPDATE');
+        $allocated = [];
         $resolvedItems = [];
         $subtotal = 0.0;
         foreach ($items as $item) {
@@ -5315,9 +5342,7 @@ function createPublicOrder(PDO $db, array $body, array $config): array {
             $productStmt->execute([$productId]);
             $product = $productStmt->fetch();
             if (!$product) throw new InvalidArgumentException('Un produs din cos nu mai este disponibil.');
-            if ($product['stock_mode'] === 'tracked' && (int)$product['stock_quantity'] < $quantity) {
-                throw new InvalidArgumentException('Stoc insuficient pentru ' . (string)$product['name'] . '.');
-            }
+            $product = resolveProductSelection($product, productVariantRows($db, [$productId], true)[$productId] ?? [], $item, $quantity, $allocated);
             $basePublicPrice = productPublicBasePrice($product);
             $unitPrice = $product['sale_price'] !== null && (float)$product['sale_price'] > 0
                 ? (float)$product['sale_price']
@@ -5377,7 +5402,7 @@ function createPublicOrder(PDO $db, array $body, array $config): array {
             $subtotal, $discountTotal, $promotion['id'], $promotion['code'], $promotion['scope'], $shippingCost, $total, $vatPayer ? 1 : 0, $vatRate, $vatTotal, $netTotal, 'RON', $trackingToken
         ]);
         reservePromotionUsage($db, $promotion, $customer, $deviceHash, $orderId);
-        $insertItem = $db->prepare('INSERT INTO shop_order_items (id, order_id, product_id, product_name, product_sku, quantity, unit_price, line_total, discount_total, discounted_unit_price, discounted_line_total, acquisition_unit_cost_snapshot, acquisition_total_cost_snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $insertItem = $db->prepare('INSERT INTO shop_order_items (id, order_id, product_id, product_name, product_sku, quantity, unit_price, line_total, discount_total, discounted_unit_price, discounted_line_total, acquisition_unit_cost_snapshot, acquisition_total_cost_snapshot, variant_snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         foreach ($resolvedItems as $index => $item) {
             $product = $item['product'];
             $quotedItem = $quotedItems[$index] ?? [];
@@ -5388,6 +5413,7 @@ function createPublicOrder(PDO $db, array $body, array $config): array {
                 (float)($quotedItem['discounted_line_total'] ?? $item['line_total']),
                 $item['acquisition_unit_cost_snapshot'],
                 $item['acquisition_total_cost_snapshot'],
+                isset($product['variant_snapshot']) ? json_encode($product['variant_snapshot'], JSON_THROW_ON_ERROR) : null,
             ]);
         }
         $historyId = recordOrderStatusHistory(
@@ -5570,6 +5596,7 @@ try {
             'items' => [],
         ]);
         $productStmt = $db->prepare('SELECT p.* FROM shop_products p LEFT JOIN shop_product_sources s ON s.id = p.source_id WHERE p.id = ? AND p.is_active = 1 AND (p.source_id IS NULL OR COALESCE(s.is_active, 1) = 1)');
+        $allocated = [];
         $resolvedItems = [];
         $subtotal = 0.0;
         foreach ($items as $item) {
@@ -5579,7 +5606,8 @@ try {
             $productStmt->execute([$productId]);
             $product = $productStmt->fetch();
             if (!$product) continue;
-            $unitPrice = $product['sale_price'] !== null ? (float)$product['sale_price'] : (float)$product['price'];
+            $product = resolveProductSelection($product, productVariantRows($db, [$productId])[$productId] ?? [], $item, $quantity, $allocated);
+            $unitPrice = (float)($product['sale_price'] ?? 0) > 0 ? (float)$product['sale_price'] : productPublicBasePrice($product);
             $lineTotal = round($unitPrice * $quantity, 2);
             $subtotal += $lineTotal;
             $resolvedItems[] = ['product' => $product, 'quantity' => $quantity, 'unit_price' => $unitPrice, 'line_total' => $lineTotal];
@@ -8215,6 +8243,7 @@ try {
 
     if ($action === 'createProduct' && $method === 'POST') {
         $payload = productPayload($db, $body);
+        $variants = prepareProductVariants($db, $config, $body, $payload);
         if (!empty($config['smartbill_inventory_authority'])) {
             // Produsul nou nu este încă asociat SmartBill, deci cantitatea
             // introdusă rămâne doar stocul online provizoriu. După asociere,
@@ -8240,6 +8269,7 @@ try {
             syncProductBrands($db, $id, $payload['brand_ids']);
             syncProductCategories($db, $id, $payload['category_ids'], $payload['category_id']);
             syncProductImages($db, $id, $payload['images'], $payload['name']);
+            saveProductVariants($db, $id, $variants);
             shopNirEnsureBoomagKidotoysReferences($db, $id);
             if (empty($config['smartbill_inventory_authority']) && $payload['is_accounting_stock_tracked'] && $payload['stock_mode'] === 'tracked' && $payload['stock_quantity'] !== 0) {
                 $movement = $db->prepare('INSERT INTO shop_inventory_movements (id, product_id, movement_type, quantity_delta, quantity_after, note, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)');
@@ -8268,6 +8298,7 @@ try {
         if (!$current) jsonResponse(['error' => 'Produsul nu exista.'], 404);
         $oldSlug = (string)($current['slug'] ?? '');
         $payload = productPayload($db, $body, true);
+        $variants = prepareProductVariants($db, $config, $body, $payload, $current);
         if (!empty($config['smartbill_inventory_authority'])) {
             $smartBillLinked = (string)($current['smartbill_link_status'] ?? '') === 'linked'
                 && trim((string)($current['smartbill_product_id'] ?? '')) !== '';
@@ -8350,6 +8381,7 @@ try {
             syncProductBrands($db, $id, $payload['brand_ids']);
             syncProductCategories($db, $id, $payload['category_ids'], $payload['category_id']);
             syncProductImages($db, $id, $payload['images'], $payload['name']);
+            saveProductVariants($db, $id, $variants);
             shopNirEnsureBoomagKidotoysReferences($db, $id);
             $productOrderNameSync = shopAdminSyncRenamedProductInEditableOrders(
                 $db,
@@ -8441,6 +8473,7 @@ try {
         try {
             $db->prepare('DELETE FROM shop_product_brands WHERE product_id = ?')->execute([$id]);
             $db->prepare('DELETE FROM shop_product_categories WHERE product_id = ?')->execute([$id]);
+            $db->prepare('DELETE FROM shop_product_variants WHERE product_id = ?')->execute([$id]);
             $db->prepare('DELETE FROM shop_product_images WHERE product_id = ?')->execute([$id]);
             $db->prepare('DELETE FROM shop_product_reviews WHERE product_id = ?')->execute([$id]);
             $db->prepare('DELETE FROM shop_inventory_movements WHERE product_id = ?')->execute([$id]);
