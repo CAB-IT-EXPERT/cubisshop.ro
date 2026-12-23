@@ -37,7 +37,7 @@ registryZip(base64_decode($simple['content_base64']), static function (ZipArchiv
     registryAssert($cell('H6') === '001', 'Invoice number must preserve zero prefix.');
     registryAssert((float)$cell('W7') === -180.0 && abs((float)$cell('X7')+37.8)<0.0001 && abs((float)$cell('Y7')+217.8)<0.0001, 'Return base, VAT and total must be negative.');
     registryAssert($cell('J7') === 'GT 001' && $cell('I7') === 'GT-TEST', 'Return must retain invoice and order references.');
-    registryAssert(str_contains($zip->getFromName('xl/drawings/drawing1.xml'),'G-Trots'), 'Registry logo must be embedded.');
+    registryAssert(str_contains($zip->getFromName('xl/drawings/drawing1.xml'),'Logo Cubis Shop'), 'Registry logo must be embedded.');
 });
 $archive = GtrotsInvoiceExport::download($db,['from'=>'2026-09-01','to'=>'2026-09-05','include_documents'=>true]);
 registryZip(base64_decode($archive['content_base64']), static function (ZipArchive $zip): void {

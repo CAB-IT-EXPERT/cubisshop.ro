@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 /**
  * Notificări operaționale trimise exclusiv către adresa internă de comenzi.
  * Sunt separate de e-mailurile clientului și folosesc propriul cont SMTP,
@@ -144,7 +146,7 @@ function gtBuildAdminOrderNotificationEmail(array $order, array $config, string 
 
     $openUrl = gtAdminOrderOpenUrl($order, $config);
     $openButton = gtEmailTableButton($openUrl, 'Vezi comanda');
-    $safeLogo = gtEmailEscape((string)($config['order_email_logo_url'] ?? 'https://cubisshop.ro/assets/cubis-shop-logo.png'));
+    $safeLogo = gtEmailEscape(CubisBranding::logoUrl($config));
     $color = gtEmailEscape((string)$meta['color']);
     $subject = (string)$meta['subject'] . ' · ' . (string)($order['order_number'] ?? '') . ' · ' . strip_tags(gtEmailMoney($order['total'] ?? 0, $currency));
     $notes = trim((string)($order['customer_notes'] ?? ''));

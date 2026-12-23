@@ -199,7 +199,7 @@ function shopNirBuildRegistryXlsx(array $documents, string $from, string $to, ar
     $attachmentCount = array_sum(array_map(static fn(array $document): int => (int)($document['attachment_count'] ?? 0), $documents));
     $grandTotalRon = array_sum(array_map(static fn(array $document): float => (float)($document['grand_total_ron'] ?? 0), $documents));
     $rows = '';
-    $rows .= shopNirPremiumXlsxRow(1, [1 => shopNirPremiumXlsxCellSpec('', 'string', 1), 3 => shopNirPremiumXlsxCellSpec('G-TROTS · REGISTRU DETALIAT NIR', 'string', 1)], 38);
+    $rows .= shopNirPremiumXlsxRow(1, [1 => shopNirPremiumXlsxCellSpec('', 'string', 1), 3 => shopNirPremiumXlsxCellSpec('CUBIS SHOP · REGISTRU DETALIAT NIR', 'string', 1)], 38);
     $rows .= shopNirPremiumXlsxRow(2, [3 => shopNirPremiumXlsxCellSpec('Evidență centralizată pentru recepții și stornări', 'string', 2)], 25);
     $rows .= shopNirPremiumXlsxRow(3, [3 => shopNirPremiumXlsxCellSpec('Perioada ' . $from . ' – ' . $to . ' · generat la ' . date('d.m.Y H:i'), 'string', 3)], 23);
     $rows .= shopNirPremiumXlsxRow(4, [
@@ -237,7 +237,7 @@ function shopNirBuildRegistryXlsx(array $documents, string $from, string $to, ar
     if ($logoImage !== null) {
         $logoMedia = shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $logoImage, 'gtrots-logo');
         $logoScale = min(72 / max(1, (int)$logoImage['width']), 72 / max(1, (int)$logoImage['height']));
-        $pictures[] = ['media' => $logoMedia, 'name' => 'Logo G-Trots', 'description' => 'Identitatea vizuală G-Trots', 'col' => 0, 'row' => 0, 'colOff' => 90000, 'rowOff' => 45000, 'cx' => (int)round((int)$logoImage['width'] * $logoScale * 9525), 'cy' => (int)round((int)$logoImage['height'] * $logoScale * 9525)];
+        $pictures[] = ['media' => $logoMedia, 'name' => 'Logo Cubis Shop', 'description' => 'Identitatea vizuală Cubis Shop', 'col' => 0, 'row' => 0, 'colOff' => 90000, 'rowOff' => 45000, 'cx' => (int)round((int)$logoImage['width'] * $logoScale * 9525), 'cy' => (int)round((int)$logoImage['height'] * $logoScale * 9525)];
     }
     $sheet = shopNirPremiumXlsxSheet($rows, $widths, $lastRow, $lastColumn, [
         'merges' => ['A1:B3', 'C1:' . $lastColumnLetter . '1', 'C2:' . $lastColumnLetter . '2', 'C3:' . $lastColumnLetter . '3', 'A4:H4', 'I4:P4', 'Q4:X4', 'Y4:AF4', 'AG4:' . $lastColumnLetter . '4'],
@@ -248,7 +248,7 @@ function shopNirBuildRegistryXlsx(array $documents, string $from, string $to, ar
         'orientation' => 'landscape',
         'paper_size' => 9,
         'fit_to_height' => 0,
-        'header' => '&LG-Trots · Registru NIR&R' . $from . ' – ' . $to,
+        'header' => '&LCubis Shop · Registru NIR&R' . $from . ' – ' . $to,
     ]);
     $created = gmdate('Y-m-d\TH:i:s\Z');
     $creator = (string)(shopNirActor($user)['name'] ?? 'G-Trots Management');
@@ -269,7 +269,7 @@ function shopNirBuildRegistryXlsx(array $documents, string $from, string $to, ar
         'xl/styles.xml' => shopNirRegistryXlsxStyles(),
         'xl/worksheets/sheet1.xml' => $sheet,
         'docProps/core.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Registru detaliat NIR</dc:title><dc:creator>' . shopNirPremiumXlsxXml($creator) . '</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:modified></cp:coreProperties>',
-        'docProps/app.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>G-Trots Management</Application><TitlesOfParts><vt:vector size="1" baseType="lpstr"><vt:lpstr>Registru NIR</vt:lpstr></vt:vector></TitlesOfParts><Company>G-Trots România</Company></Properties>',
+        'docProps/app.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Cubis Shop CRM</Application><TitlesOfParts><vt:vector size="1" baseType="lpstr"><vt:lpstr>Registru NIR</vt:lpstr></vt:vector></TitlesOfParts><Company>Cubis Shop</Company></Properties>',
     ];
     foreach ($drawingFiles as $path => $bytes) $files[$path] = $bytes;
     foreach ($media as $name => $bytes) $files['xl/media/' . $name] = $bytes;

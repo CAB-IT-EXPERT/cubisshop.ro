@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 /**
  * Premium, dependency-free OOXML renderer for a NIR export.
  *
@@ -369,18 +371,18 @@ function shopNirPremiumXlsxPositionColumns(): array
         ['PRODUS CONFORM FURNIZORULUI', 'supplier_variant', 'Variantă / specificație furnizor', 30, $missing, '—'],
         ['PRODUS CONFORM FURNIZORULUI', 'supplier_lot', 'Lot furnizor', 18, $missing, '—'],
         ['PRODUS CONFORM FURNIZORULUI', 'supplier_serial', 'Serie furnizor', 22, $missing, '—'],
-        ['PRODUS ASOCIAT G-TROTS', 'product_id', 'ID produs G-Trots', 25, $available, 'lines[].product_id'],
-        ['PRODUS ASOCIAT G-TROTS', 'product_name', 'Denumire produs G-Trots', 32, $available, 'lines[].product_name / product_snapshot_name'],
-        ['PRODUS ASOCIAT G-TROTS', 'product_sku', 'Cod / SKU G-Trots', 20, $available, 'lines[].product_sku / sku_snapshot'],
-        ['PRODUS ASOCIAT G-TROTS', 'product_ean', 'EAN G-Trots', 18, $available, 'lines[].product_ean / ean_snapshot'],
-        ['PRODUS ASOCIAT G-TROTS', 'product_category', 'Categorie G-Trots', 22, $available, 'lines[].product_category_name'],
-        ['PRODUS ASOCIAT G-TROTS', 'product_subcategory', 'Subcategorie', 20, $available, 'lines[].product_subcategory_name'],
-        ['PRODUS ASOCIAT G-TROTS', 'product_brand', 'Marcă', 20, $available, 'lines[].product_brand_names / product_manufacturer_name'],
-        ['PRODUS ASOCIAT G-TROTS', 'product_model', 'Model', 18, $missing, '—'],
-        ['PRODUS ASOCIAT G-TROTS', 'product_variant', 'Variantă', 18, $missing, '—'],
-        ['PRODUS ASOCIAT G-TROTS', 'stock_unit', 'UM G-Trots', 14, $available, 'lines[].stock_unit'],
-        ['PRODUS ASOCIAT G-TROTS', 'association_status', 'Status asociere produs', 22, $available, 'lines[].resolution_status'],
-        ['PRODUS ASOCIAT G-TROTS', 'association_notes', 'Observații asociere', 28, $available, 'lines[].match_method / match_confidence'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'product_id', 'ID produs Cubis Shop', 25, $available, 'lines[].product_id'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'product_name', 'Denumire produs Cubis Shop', 32, $available, 'lines[].product_name / product_snapshot_name'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'product_sku', 'Cod / SKU Cubis Shop', 20, $available, 'lines[].product_sku / sku_snapshot'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'product_ean', 'EAN Cubis Shop', 18, $available, 'lines[].product_ean / ean_snapshot'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'product_category', 'Categorie Cubis Shop', 22, $available, 'lines[].product_category_name'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'product_subcategory', 'Subcategorie', 20, $available, 'lines[].product_subcategory_name'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'product_brand', 'Marcă', 20, $available, 'lines[].product_brand_names / product_manufacturer_name'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'product_model', 'Model', 18, $missing, '—'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'product_variant', 'Variantă', 18, $missing, '—'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'stock_unit', 'UM Cubis Shop', 14, $available, 'lines[].stock_unit'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'association_status', 'Status asociere produs', 22, $available, 'lines[].resolution_status'],
+        ['PRODUS ASOCIAT CUBIS SHOP', 'association_notes', 'Observații asociere', 28, $available, 'lines[].match_method / match_confidence'],
         ['CANTITĂȚI', 'invoiced_quantity', 'Cantitate facturată', 18, $available, 'lines[].invoiced_quantity'],
         ['CANTITĂȚI', 'received_quantity', 'Cantitate recepționată fizic', 24, $available, 'lines[].received_quantity'],
         ['CANTITĂȚI', 'accepted_quantity', 'Cantitate acceptată în gestiune', 26, $available, 'lines[].accepted_quantity'],
@@ -697,7 +699,7 @@ function shopNirPremiumXlsxLogoImage(int $maxWidth = 180, int $maxHeight = 180):
     static $cache = [];
     $cacheKey = $maxWidth . 'x' . $maxHeight;
     if (array_key_exists($cacheKey, $cache)) return $cache[$cacheKey];
-    foreach ([__DIR__ . '/pdf-assets/logo.jpg', dirname(__DIR__) . '/assets/images/logo.png'] as $logoPath) {
+    foreach ([CubisBranding::logoPath(), __DIR__ . '/pdf-assets/logo.jpg', dirname(__DIR__) . '/assets/images/logo.png'] as $logoPath) {
         if (!is_file($logoPath)) continue;
         $bytes = file_get_contents($logoPath);
         if (!is_string($bytes)) continue;
@@ -906,7 +908,7 @@ function shopNirPremiumXlsxSheet(string $rows, array $widths, int $lastRow, int 
     $orientation = ($options['orientation'] ?? 'landscape') === 'portrait' ? 'portrait' : 'landscape';
     $paperSize = (int)($options['paper_size'] ?? 9);
     $fitToHeight = max(0, (int)($options['fit_to_height'] ?? 0));
-    $header = shopNirPremiumXlsxXml($options['header'] ?? '&LG-Trots Management&R&D');
+    $header = shopNirPremiumXlsxXml($options['header'] ?? '&LCubis Shop CRM&R&D');
     $footer = shopNirPremiumXlsxXml($options['footer'] ?? '&LDocument generat electronic&RPagina &P / &N');
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
@@ -939,7 +941,7 @@ function shopNirPremiumXlsxSummarySheet(array $document, bool $hasLogo): array
     $docNumber = shopNirPremiumXlsxDocumentNumber($document['nir_number'] ?? $document['temporary_number'] ?? 'NIR', $document['nir_date'] ?? null);
     $isStornoDocument = shopNirPremiumXlsxIsStornoDocument($document);
     $statusStyle = $isStornoDocument ? 28 : 27;
-    $rows .= shopNirPremiumXlsxRow($r, [3 => shopNirPremiumXlsxCellSpec('G-TROTS • CONTROL RECEPȚII', 'string', 2), 9 => shopNirPremiumXlsxCellSpec('STATUS DOCUMENT', 'string', 7), 10 => shopNirPremiumXlsxCellSpec(shopNirPremiumXlsxStatus($document), 'string', $statusStyle)], 28); $merge('C1:H1'); $r++;
+    $rows .= shopNirPremiumXlsxRow($r, [3 => shopNirPremiumXlsxCellSpec('CUBIS SHOP • CONTROL RECEPȚII', 'string', 2), 9 => shopNirPremiumXlsxCellSpec('STATUS DOCUMENT', 'string', 7), 10 => shopNirPremiumXlsxCellSpec(shopNirPremiumXlsxStatus($document), 'string', $statusStyle)], 28); $merge('C1:H1'); $r++;
     $summaryTitle = $isStornoDocument ? 'DOCUMENT DE STORNARE A NOTEI DE RECEPȚIE' : 'NOTĂ DE RECEPȚIE ȘI CONSTATARE DE DIFERENȚE';
     $rows .= shopNirPremiumXlsxRow($r, [3 => shopNirPremiumXlsxCellSpec($summaryTitle, 'string', 1)], 36); $merge('C2:J2'); $r++;
     $rows .= shopNirPremiumXlsxRow($r, [3 => shopNirPremiumXlsxCellSpec($docNumber, 'string', 26), 7 => shopNirPremiumXlsxCellSpec(shopNirPremiumXlsxDocumentType($document), 'string', 29)], 25); $merge('C3:F3'); $merge('G3:J3'); $r++;
@@ -1020,7 +1022,7 @@ function shopNirPremiumXlsxSummarySheet(array $document, bool $hasLogo): array
     }
 
     $widths = [12, 12, 15, 15, 15, 14, 14, 14, 14, 16];
-    return ['xml' => shopNirPremiumXlsxSheet($rows, $widths, $r - 1, 10, ['merges' => $merges, 'drawing' => $hasLogo, 'orientation' => 'portrait', 'paper_size' => 9, 'header' => '&LG-Trots Management&R' . $docNumber]), 'last_row' => $r - 1, 'vat_header_row' => $vatHeaderRow];
+    return ['xml' => shopNirPremiumXlsxSheet($rows, $widths, $r - 1, 10, ['merges' => $merges, 'drawing' => $hasLogo, 'orientation' => 'portrait', 'paper_size' => 9, 'header' => '&LCubis Shop CRM&R' . $docNumber]), 'last_row' => $r - 1, 'vat_header_row' => $vatHeaderRow];
 }
 
 function shopNirPremiumXlsxPositionsSheet(array $document, array $columns, array $thumbnailMedia): array
@@ -1052,7 +1054,7 @@ function shopNirPremiumXlsxPositionsSheet(array $document, array $columns, array
     }
     $lastRow = max($firstDataRow, $firstDataRow + count($lines) - 1);
     $widths = array_map(static fn(array $column): float => (float)$column['width'], $columns);
-    return ['xml' => shopNirPremiumXlsxSheet($rows, $widths, $lastRow, $lastColumn, ['merges' => $merges, 'auto_filter' => 'A1:' . $lastLetter . max(1, $lastRow), 'freeze_rows' => 1, 'drawing' => !empty($thumbnailMedia), 'orientation' => 'landscape', 'paper_size' => 9, 'header' => '&LG-Trots • Poziții NIR&R' . $docNumber]), 'first_data_row' => $firstDataRow, 'last_row' => $lastRow, 'last_column' => $lastColumn, 'column_map' => $columnMap];
+    return ['xml' => shopNirPremiumXlsxSheet($rows, $widths, $lastRow, $lastColumn, ['merges' => $merges, 'auto_filter' => 'A1:' . $lastLetter . max(1, $lastRow), 'freeze_rows' => 1, 'drawing' => !empty($thumbnailMedia), 'orientation' => 'landscape', 'paper_size' => 9, 'header' => '&LCubis Shop • Poziții NIR&R' . $docNumber]), 'first_data_row' => $firstDataRow, 'last_row' => $lastRow, 'last_column' => $lastColumn, 'column_map' => $columnMap];
 }
 
 function shopNirPremiumXlsxDifferencesSheet(array $document, array $positionMeta): array
@@ -1193,7 +1195,7 @@ function shopNirPremiumXlsxAuditSheet(array $document): array
     $meta = array_merge($meta, [
         ['Document inițial', shopNirPremiumXlsxJson($relationship['original'] ?? null)], ['Document de stornare', shopNirPremiumXlsxJson($relationship['reversal'] ?? null)],
         ['Motiv', shopNirPremiumXlsxPresentationText($relationship['reason'] ?? '')], ['Generat de', $generation['generated_by'] ?? ''], ['Generat la', $generation['generated_at'] ?? ''],
-        ['Aplicație', $generation['app'] ?? 'G-Trots Management'], ['Amprentă date', $generation['data_fingerprint'] ?? ''],
+        ['Aplicație', $generation['app'] ?? 'Cubis Shop CRM'], ['Amprentă date', $generation['data_fingerprint'] ?? ''],
     ]);
     foreach ($meta as $item) {
         $rows .= shopNirPremiumXlsxRow($r, [1 => shopNirPremiumXlsxCellSpec($item[0], 'string', 5), 3 => shopNirPremiumXlsxCellSpec($item[1], 'string', 6)], 30);
@@ -1297,7 +1299,7 @@ function shopNirRenderStrictXlsx(array $document): string
 
     $rows = '';
     $merges = ['A1:B3', 'C1:F1', 'C2:F2', 'C3:F3', 'G1:L2', 'G3:L3', 'M1:M3', 'A5:F6', 'G5:M6'];
-    $rows .= shopNirPremiumXlsxRow(1, [1 => shopNirPremiumXlsxCellSpec('', 'string', 29), 3 => shopNirPremiumXlsxCellSpec('G-TROTS', 'string', 30), 7 => shopNirPremiumXlsxCellSpec('NOTĂ DE RECEPȚIE ȘI CONSTATARE DE DIFERENȚE', 'string', 1), 13 => shopNirPremiumXlsxCellSpec("Cod formular:\nNIR", 'string', 3)], 32);
+    $rows .= shopNirPremiumXlsxRow(1, [1 => shopNirPremiumXlsxCellSpec('', 'string', 29), 3 => shopNirPremiumXlsxCellSpec('CUBIS SHOP', 'string', 30), 7 => shopNirPremiumXlsxCellSpec('NOTĂ DE RECEPȚIE ȘI CONSTATARE DE DIFERENȚE', 'string', 1), 13 => shopNirPremiumXlsxCellSpec("Cod formular:\nNIR", 'string', 3)], 32);
     $rows .= shopNirPremiumXlsxRow(2, [3 => shopNirPremiumXlsxCellSpec($companyName, 'string', 31)], 24);
     $rows .= shopNirPremiumXlsxRow(3, [3 => shopNirPremiumXlsxCellSpec($companyIdentity, 'string', 32), 7 => shopNirPremiumXlsxCellSpec($isCustomerReturn ? '(Intrare în stoc – retur client)' : '(NIR)', 'string', $isCustomerReturn ? 42 : 33)], 20);
     $rows .= shopNirPremiumXlsxRow(4, [], 8);
@@ -1393,7 +1395,7 @@ function shopNirRenderStrictXlsx(array $document): string
     if ($image !== null) {
         $mediaName = shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $image, 'gtrots-logo');
         $scale = min(72 / max(1, (int)$image['width']), 72 / max(1, (int)$image['height']));
-        $pictures[] = ['media' => $mediaName, 'name' => 'Logo G-Trots', 'description' => 'Logo G-Trots', 'col' => 0, 'row' => 0, 'colOff' => 90000, 'rowOff' => 40000, 'cx' => (int)round((int)$image['width'] * $scale * 9525), 'cy' => (int)round((int)$image['height'] * $scale * 9525)];
+        $pictures[] = ['media' => $mediaName, 'name' => 'Logo Cubis Shop', 'description' => 'Logo Cubis Shop', 'col' => 0, 'row' => 0, 'colOff' => 90000, 'rowOff' => 40000, 'cx' => (int)round((int)$image['width'] * $scale * 9525), 'cy' => (int)round((int)$image['height'] * $scale * 9525)];
     }
     foreach ($lines as $index => $line) {
         if (!is_array($line)) continue;
@@ -1427,10 +1429,10 @@ function shopNirRenderStrictXlsx(array $document): string
     $files['xl/_rels/workbook.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
     $files['xl/styles.xml'] = shopNirReferenceXlsxStyles((string)($document['currency'] ?? 'RON'));
     $files['xl/worksheets/sheet1.xml'] = shopNirPremiumXlsxSheet($rows, [6, 13, 11, 23, 8, 13, 14, 13, 13, 14, 9, 13, 16], $lastRow, 13, ['merges' => $merges, 'drawing' => !empty($pictures), 'orientation' => 'landscape', 'paper_size' => 9, 'fit_to_height' => count($lines) <= 4 ? 1 : 0, 'header' => '', 'footer' => '&RPagina &P / &N']);
-    $creator = trim((string)($context['generation']['generated_by'] ?? 'G-Trots Management')) ?: 'G-Trots Management';
+    $creator = trim((string)($context['generation']['generated_by'] ?? 'Cubis Shop CRM')) ?: 'Cubis Shop CRM';
     $created = gmdate('Y-m-d\TH:i:s\Z');
     $files['docProps/core.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' . shopNirPremiumXlsxXml('NIR ' . $documentNumber) . '</dc:title><dc:creator>' . shopNirPremiumXlsxXml($creator) . '</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:modified></cp:coreProperties>';
-    $files['docProps/app.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>G-Trots Management</Application><HeadingPairs><vt:vector size="2" baseType="variant"><vt:variant><vt:lpstr>Worksheets</vt:lpstr></vt:variant><vt:variant><vt:i4>1</vt:i4></vt:variant></vt:vector></HeadingPairs><TitlesOfParts><vt:vector size="1" baseType="lpstr"><vt:lpstr>NIR</vt:lpstr></vt:vector></TitlesOfParts><Company>' . shopNirPremiumXlsxXml($companyName) . '</Company></Properties>';
+    $files['docProps/app.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Cubis Shop CRM</Application><HeadingPairs><vt:vector size="2" baseType="variant"><vt:variant><vt:lpstr>Worksheets</vt:lpstr></vt:variant><vt:variant><vt:i4>1</vt:i4></vt:variant></vt:vector></HeadingPairs><TitlesOfParts><vt:vector size="1" baseType="lpstr"><vt:lpstr>NIR</vt:lpstr></vt:vector></TitlesOfParts><Company>' . shopNirPremiumXlsxXml($companyName) . '</Company></Properties>';
     return shopNirBuildZip($files);
 }
 
@@ -1445,7 +1447,7 @@ function shopNirRenderPremiumXlsx(array $document): string
     $mediaIndex = [];
     $logoMedia = null;
     $logoImage = null;
-    foreach ([__DIR__ . '/pdf-assets/logo.jpg', dirname(__DIR__) . '/assets/images/logo.png'] as $logoPath) {
+    foreach ([CubisBranding::logoPath(), __DIR__ . '/pdf-assets/logo.jpg', dirname(__DIR__) . '/assets/images/logo.png'] as $logoPath) {
         if (!is_file($logoPath)) continue;
         $bytes = file_get_contents($logoPath);
         if (!is_string($bytes)) continue;
@@ -1479,7 +1481,7 @@ function shopNirRenderPremiumXlsx(array $document): string
     if ($logoMedia !== null && $logoImage !== null) {
         $logoScale = min(96 / max(1, (int)$logoImage['width']), 96 / max(1, (int)$logoImage['height']));
         $drawing = shopNirPremiumXlsxDrawing([[
-            'media' => $logoMedia, 'name' => 'Logo G-Trots', 'description' => 'Identitatea vizuală G-Trots', 'col' => 0, 'row' => 0,
+            'media' => $logoMedia, 'name' => 'Logo Cubis Shop', 'description' => 'Identitatea vizuală Cubis Shop', 'col' => 0, 'row' => 0,
             'colOff' => 115000, 'rowOff' => 70000, 'cx' => (int)round((int)$logoImage['width'] * $logoScale * 9525), 'cy' => (int)round((int)$logoImage['height'] * $logoScale * 9525),
         ]]);
         $files['xl/drawings/drawing1.xml'] = $drawing['xml'];
@@ -1526,10 +1528,10 @@ function shopNirRenderPremiumXlsx(array $document): string
 
     $context = is_array($document['pdf_context'] ?? null) ? $document['pdf_context'] : [];
     $generation = is_array($context['generation'] ?? null) ? $context['generation'] : [];
-    $creator = trim((string)($generation['generated_by'] ?? 'G-Trots Management')) ?: 'G-Trots Management';
+    $creator = trim((string)($generation['generated_by'] ?? 'Cubis Shop CRM')) ?: 'Cubis Shop CRM';
     $created = gmdate('Y-m-d\TH:i:s\Z');
     $documentNumber = shopNirPremiumXlsxDocumentNumber($document['nir_number'] ?? $document['temporary_number'] ?? '', $document['nir_date'] ?? null);
-    $files['docProps/core.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' . shopNirPremiumXlsxXml('NIR ' . $documentNumber) . '</dc:title><dc:subject>Recepție marfă G-Trots</dc:subject><dc:creator>' . shopNirPremiumXlsxXml($creator) . '</dc:creator><cp:lastModifiedBy>' . shopNirPremiumXlsxXml($creator) . '</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:modified></cp:coreProperties>';
+    $files['docProps/core.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' . shopNirPremiumXlsxXml('NIR ' . $documentNumber) . '</dc:title><dc:subject>Recepție marfă Cubis Shop</dc:subject><dc:creator>' . shopNirPremiumXlsxXml($creator) . '</dc:creator><cp:lastModifiedBy>' . shopNirPremiumXlsxXml($creator) . '</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:modified></cp:coreProperties>';
     $sheetNames = ['Rezumat NIR', 'Poziții NIR', 'Diferențe', 'Documente & Audit', 'Dicționar câmpuri'];
     $titles = ''; foreach ($sheetNames as $name) $titles .= '<vt:lpstr>' . shopNirPremiumXlsxXml($name) . '</vt:lpstr>';
     $files['docProps/app.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>G-Trots Management</Application><DocSecurity>0</DocSecurity><ScaleCrop>false</ScaleCrop><HeadingPairs><vt:vector size="2" baseType="variant"><vt:variant><vt:lpstr>Worksheets</vt:lpstr></vt:variant><vt:variant><vt:i4>5</vt:i4></vt:variant></vt:vector></HeadingPairs><TitlesOfParts><vt:vector size="5" baseType="lpstr">' . $titles . '</vt:vector></TitlesOfParts><Company>' . shopNirPremiumXlsxXml($context['company']['legal_name'] ?? 'G-Trots România') . '</Company><LinksUpToDate>false</LinksUpToDate><SharedDoc>false</SharedDoc><HyperlinksChanged>false</HyperlinksChanged><AppVersion>1.0</AppVersion></Properties>';

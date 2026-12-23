@@ -38,7 +38,7 @@ $documents = [[
 ]];
 $xlsx = shopNirBuildRegistryXlsx($documents, '2026-09-01', '2026-09-02', ['name' => 'Alexie']);
 $expect(str_starts_with($xlsx, "PK\x03\x04"), 'Registrul XLSX nu are antet ZIP valid.');
-foreach (['G-TROTS · REGISTRU DETALIAT NIR', 'DOCUMENTE  ·  1', 'TOTAL CU TVA', 'Număr NIR', 'TVA RON', 'Documente atașate'] as $needle) {
+foreach (['CUBIS SHOP · REGISTRU DETALIAT NIR', 'DOCUMENTE  ·  1', 'TOTAL CU TVA', 'Număr NIR', 'TVA RON', 'Documente atașate'] as $needle) {
     $expect(str_contains($xlsx, $needle), "Registrului XLSX îi lipsește elementul {$needle}.");
 }
 $expect(str_contains($xlsx, 'drawing1.xml') && str_contains($xlsx, 'gtrots-logo'), 'Registrul XLSX nu include logo-ul G-Trots ca imagine OOXML.');

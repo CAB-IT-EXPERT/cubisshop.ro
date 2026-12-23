@@ -37,7 +37,7 @@ $sheet = new DOMDocument(); exportAssert($sheet->loadXML($zip->getFromName('xl/w
 $xp = new DOMXPath($sheet); $xp->registerNamespace('s', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
 $cell = static fn(string $ref): string => $xp->evaluate('string(//s:c[@r="' . $ref . '"])');
 // Source name sorting puts Boomag first, followed by G-Trots and unassigned cubisshop.ro.
-exportAssert(trim($cell('C5')) === 'Preț furnizor (lei)' && trim($cell('D5')) === 'Preț G-Trots (lei)' && trim($cell('E5')) === 'Marjă fixă G-Trots (lei)', 'Supplier price, G-Trots price and fixed margin must be the first columns after product name.');
+exportAssert(trim($cell('C5')) === 'Preț furnizor (lei)' && trim($cell('D5')) === 'Preț Cubis Shop (lei)' && trim($cell('E5')) === 'Marjă fixă Cubis Shop (lei)', 'Supplier price, G-Trots price and fixed margin must be the first columns after product name.');
 exportAssert(abs((float)$cell('C6') - 100) < 0.0001 && abs((float)$cell('D6') - 149) < 0.0001 && abs((float)$cell('E6') - 49) < 0.0001, 'Boomag pricing must include supplier price, G-Trots price and the stable fixed margin.');
 exportAssert(trim($cell('C7')) === 'Nu se aplică' && abs((float)$cell('D7') - 199) < 0.0001 && trim($cell('E7')) === 'Nu se aplică', 'Manual products must keep the G-Trots price without requiring supplier pricing.');
 exportAssert(trim($cell('F7')) === '00123', 'SKU must preserve leading zeros.');

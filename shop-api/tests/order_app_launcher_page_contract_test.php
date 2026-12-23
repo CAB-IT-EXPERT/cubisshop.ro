@@ -8,7 +8,7 @@ function appLauncherAssert(bool $condition, string $message): void
 
 $page = (string)file_get_contents(__DIR__ . '/../deschide-comanda.php');
 
-appLauncherAssert(str_contains($page, 'https://cubisshop.ro/assets/cubis-shop-logo.png'), 'Pagina trebuie să folosească sigla publică validă Cubis Shop.');
+appLauncherAssert(str_contains($page, 'CubisBranding::logoUrl()'), 'Pagina trebuie să folosească sigla publică validă Cubis Shop.');
 appLauncherAssert(str_contains($page, "'cubisshop://order/'"), 'Deep link-ul către fișa comenzii trebuie păstrat.');
 appLauncherAssert(str_contains($page, 'id="open-app"') && str_contains($page, 'id="status"'), 'Acțiunea și feedback-ul deschiderii aplicației lipsesc.');
 appLauncherAssert(str_contains($page, 'Comanda ta este') && str_contains($page, 'Continuă în aplicație'), 'Noua prezentare Cubis Shop nu este completă.');

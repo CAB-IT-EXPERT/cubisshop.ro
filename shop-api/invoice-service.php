@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 require_once __DIR__ . '/invoice-theme.php';
 
 /**
@@ -387,7 +389,7 @@ final class GtrotsInvoiceService
         $safeNumber = htmlspecialchars($number, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeCurrency = htmlspecialchars((string)$invoice['currency'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeOrderNumber = htmlspecialchars((string)($invoice['order_number'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $safeLogoUrl = htmlspecialchars((string)($config['order_email_logo_url'] ?? 'https://cubisshop.ro/assets/logo.png'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $safeLogoUrl = htmlspecialchars(CubisBranding::logoUrl($config), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $issueDate = htmlspecialchars(date('d.m.Y', strtotime((string)($invoice['issue_date'] ?? 'now'))), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $total = number_format((float)$invoice['total'], 2, ',', '.') . ' ' . $safeCurrency;
         $statusText = $isReturn

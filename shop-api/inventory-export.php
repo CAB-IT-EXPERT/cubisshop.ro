@@ -57,7 +57,7 @@ final class GtrotsInventoryExport
         $bytes = self::render($snapshot);
         $suffix = $from === '' ? 'toata-perioada' : $from . '--' . $to;
         return [
-            'file_name' => 'G-Trots-Centralizator-Stocuri-' . $suffix . '-' . date('Ymd-His') . '.xlsx',
+            'file_name' => 'Cubis-Shop-Centralizator-Stocuri-' . $suffix . '-' . date('Ymd-His') . '.xlsx',
             'mime_type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'content_base64' => base64_encode($bytes),
             'product_count' => count($snapshot['products']),
@@ -322,7 +322,7 @@ final class GtrotsInventoryExport
         if ($logo=shopNirPremiumXlsxLogoImage(96,96)) {
             $name=shopNirPremiumXlsxRegisterMedia($media,$mediaIndex,$logo,'logo');
             $scale=min(66/max(1,$logo['width']),66/max(1,$logo['height']));
-            $anchors[]=['media'=>$name,'name'=>'G-Trots','col'=>0,'row'=>0,'colOff'=>65000,'rowOff'=>65000,'cx'=>(int)round($logo['width']*$scale*9525),'cy'=>(int)round($logo['height']*$scale*9525)];
+            $anchors[]=['media'=>$name,'name'=>'Logo Cubis Shop','col'=>0,'row'=>0,'colOff'=>65000,'rowOff'=>65000,'cx'=>(int)round($logo['width']*$scale*9525),'cy'=>(int)round($logo['height']*$scale*9525)];
         }
         return ['name'=>'Rezumat','rows'=>$rows,'widths'=>[16,22,32,14,14,18,22,19,19,31],'last_row'=>$r,'last_column'=>10,'merges'=>$merges,'freeze_rows'=>16,'drawing'=>(bool)$anchors,'anchors'=>$anchors,'media'=>$media,'orientation'=>'landscape','auto_filter'=>'A16:J'.max(16,$r-2)];
     }
@@ -384,7 +384,7 @@ final class GtrotsInventoryExport
         [$rows,$merges,$r]=self::sheetMasthead('Metodologie, trasabilitate și semnături',self::periodLabel($data),8);
         $sections=[
             ['Scopul registrului','Centralizator electronic pentru controlul stocurilor, trasabilitatea intrărilor și ieșirilor și transmiterea către contabilitate. Nu înlocuiește documentele-sursă și procedurile interne de aprobare.'],
-            ['Baza datelor','Stocurile contabile, mișcările confirmate, NIR-urile, facturile de vânzare, comenzile și loturile de achiziție existente în aplicația G-Trots la momentul exportului.'],
+            ['Baza datelor','Stocurile contabile, mișcările confirmate, NIR-urile, facturile de vânzare, comenzile și loturile de achiziție existente în aplicația Cubis Shop la momentul exportului.'],
             ['Stoc inițial','Stocul contabil reconstruit imediat înaintea primei zile din perioadă. Pentru „Toată perioada”, reprezintă soldul anterior primei mișcări înregistrate.'],
             ['Intrări / ieșiri','Cantitățile pozitive sunt intrări, iar cantitățile negative sunt prezentate ca ieșiri în valoare absolută. Culorile au rol vizual: verde discret pentru intrări și roșu discret pentru ieșiri.'],
             ['Valoarea stocului','Valoarea stocului este calculată din loturile și costurile de achiziție documentate în RON. Pozițiile fără cost asociat trebuie reconciliate înaintea închiderii contabile.'],
@@ -418,7 +418,7 @@ final class GtrotsInventoryExport
         foreach($sheets as $index=>$sheet){$id=$index+1;$overrides.='<Override PartName="/xl/worksheets/sheet'.$id.'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';$sheetNodes.='<sheet name="'.shopNirPremiumXlsxXml($sheet['name']).'" sheetId="'.$id.'" r:id="rId'.$id.'"/>';$relations.='<Relationship Id="rId'.$id.'" Type="'.$ns.'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'.$id.'.xml"/>';
             $last=shopNirPremiumXlsxColumn((int)$sheet['last_column']);$defined.='<definedName name="_xlnm.Print_Area" localSheetId="'.$index.'">\''.shopNirPremiumXlsxXml($sheet['name']).'\'!$A$1:$'.$last.'$'.max(1,(int)$sheet['last_row']).'</definedName>';
             if((int)($sheet['freeze_rows']??0)>0)$defined.='<definedName name="_xlnm.Print_Titles" localSheetId="'.$index.'">\''.shopNirPremiumXlsxXml($sheet['name']).'\'!$1:$'.(int)$sheet['freeze_rows'].'</definedName>';
-            $files['xl/worksheets/sheet'.$id.'.xml']=shopNirPremiumXlsxSheet($sheet['rows'],$sheet['widths'],$sheet['last_row'],$sheet['last_column'],['merges'=>$sheet['merges']??[],'freeze_rows'=>$sheet['freeze_rows']??0,'freeze_columns'=>$sheet['freeze_columns']??0,'drawing'=>$sheet['drawing']??false,'orientation'=>$sheet['orientation']??'landscape','paper_size'=>9,'fit_to_height'=>0,'auto_filter'=>$sheet['auto_filter']??'','header'=>'&LG-Trots · '.(string)$sheet['name'].'&R&D','footer'=>'&LRegistru electronic de stoc&RPagina &P / &N']);
+            $files['xl/worksheets/sheet'.$id.'.xml']=shopNirPremiumXlsxSheet($sheet['rows'],$sheet['widths'],$sheet['last_row'],$sheet['last_column'],['merges'=>$sheet['merges']??[],'freeze_rows'=>$sheet['freeze_rows']??0,'freeze_columns'=>$sheet['freeze_columns']??0,'drawing'=>$sheet['drawing']??false,'orientation'=>$sheet['orientation']??'landscape','paper_size'=>9,'fit_to_height'=>0,'auto_filter'=>$sheet['auto_filter']??'','header'=>'&LCubis Shop · '.(string)$sheet['name'].'&R&D','footer'=>'&LRegistru electronic de stoc&RPagina &P / &N']);
         }
         $drawingCount=0;$media=[];
         foreach($sheets as $index=>$sheet){if(empty($sheet['drawing'])||empty($sheet['anchors']))continue;$drawingCount++;$sheetId=$index+1;$drawing=shopNirPremiumXlsxDrawing($sheet['anchors']);$files['xl/drawings/drawing'.$drawingCount.'.xml']=$drawing['xml'];$files['xl/drawings/_rels/drawing'.$drawingCount.'.xml.rels']=$drawing['rels'];$files['xl/worksheets/_rels/sheet'.$sheetId.'.xml.rels']=$prefix.'<Relationships xmlns="'.$ns.'package/2006/relationships"><Relationship Id="rId1" Type="'.$ns.'officeDocument/2006/relationships/drawing" Target="../drawings/drawing'.$drawingCount.'.xml"/></Relationships>';foreach(($sheet['media']??[]) as $name=>$bytes)$media[$name]=$bytes;}

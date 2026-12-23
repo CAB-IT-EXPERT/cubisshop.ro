@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 date_default_timezone_set('Europe/Bucharest');
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
@@ -36,7 +38,7 @@ $accent = $success ? '#35d07f' : '#fb7185';
 ?><!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></title></head>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#121115;color:#fff8f2;font-family:Inter,Segoe UI,Arial,sans-serif">
 <main style="width:min(560px,calc(100% - 32px));box-sizing:border-box;border:1px solid #39363d;border-radius:30px;padding:34px;background:#1c1a1f;box-shadow:0 24px 80px rgba(0,0,0,.35)">
-<img src="https://cubisshop.ro/assets/logo.png" width="58" height="58" alt="Cubis Shop" style="display:block;border-radius:18px">
+<img src="<?= htmlspecialchars(CubisBranding::iconUrl(), ENT_QUOTES, 'UTF-8') ?>" width="58" height="58" alt="Cubis Shop" style="display:block;border-radius:18px">
 <div style="width:52px;height:52px;display:grid;place-items:center;margin-top:28px;border-radius:18px;background:<?= $accent ?>18;color:<?= $accent ?>;font-size:28px;font-weight:900"><?= $success ? '✓' : '!' ?></div>
 <p style="margin:20px 0 7px;color:<?= $accent ?>;font-size:11px;font-weight:900;letter-spacing:.12em">RO e-FACTURA · ANAF</p>
 <h1 style="margin:0;font-size:34px;line-height:1.1"><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></h1>

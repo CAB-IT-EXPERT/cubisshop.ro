@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 final class GtrotsShippingNoteService
 {
     private const DEFAULT_SERIES = 'AVZ';
@@ -133,7 +135,7 @@ final class GtrotsShippingNoteService
             $display = htmlspecialchars(trim((string)$note['series'] . ' ' . (string)$note['shipping_note_number']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $buyer = htmlspecialchars((string)($note['customer_name'] ?? $note['buyer_name'] ?? 'client'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $order = htmlspecialchars((string)($note['order_number'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $logo = htmlspecialchars((string)($config['order_email_logo_url'] ?? 'https://cubisshop.ro/assets/cubis-shop-logo.png'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $logo = htmlspecialchars(CubisBranding::logoUrl($config), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $html = '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><style>body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}table{border-spacing:0;mso-table-lspace:0pt;mso-table-rspace:0pt}@media(max-width:600px){.cs-wrap{padding:10px 7px!important}.cs-shell{border-radius:24px!important}.cs-body{padding:23px 17px 27px!important}.cs-logo{width:145px!important}.cs-title{font-size:32px!important}}</style></head>'
                 . '<body data-gt-email="light-v1" bgcolor="#eaf5ff" style="margin:0;background:#eaf5ff;color:#062b5b;font-family:Arial,\'Segoe UI\',sans-serif"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eaf5ff" style="width:100%;background:#eaf5ff"><tr><td class="cs-wrap" align="center" style="padding:34px 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="cs-shell" bgcolor="#ffffff" style="width:100%;max-width:620px;border:1px solid #b9dcf7;border-radius:34px;background:#ffffff;overflow:hidden;box-shadow:0 24px 70px rgba(4,59,115,.14)"><tr><td style="height:7px;background:#0788f7;background-image:linear-gradient(90deg,#087ff5,#12c3df)"></td></tr><tr><td class="cs-body" style="padding:30px 32px 34px">'
                 . '<img class="cs-logo" src="' . $logo . '" width="165" alt="Cubis Shop" style="display:block;width:165px;max-width:100%;height:auto"><div style="padding:34px 0 22px"><span style="display:block;color:#087ff5;font-size:10px;font-weight:900;letter-spacing:.15em">DOCUMENT DE LIVRARE</span><h1 class="cs-title" style="margin:9px 0 12px;color:#062b5b;font-size:40px;line-height:1.05;letter-spacing:-1.7px">Aviz ' . $display . '</h1><p style="margin:0;color:#52769a;font-size:15px;line-height:1.7">Bună, ' . $buyer . '. Găsești atașat avizul de însoțire a mărfii pentru comanda <strong style="color:#087ff5">' . $order . '</strong>.</p></div>'

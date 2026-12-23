@@ -1,10 +1,13 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 /** Render the same content the administrator approved, without copying private data into the inbox preview. */
 function privacyEmailHtml(string $kind, string $reply, ?string $code = null, ?string $fileName = null, bool $executed = false): string
 {
     $escape = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $mark = $escape(CubisBranding::iconUrl());
     $type = $escape(PRIVACY_TYPES[$kind]);
     $confirm = $code !== null;
     $status = $confirm ? 'De confirmat' : 'Finalizată';
@@ -115,7 +118,7 @@ function privacyEmailHtml(string $kind, string $reply, ?string $code = null, ?st
         <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
           <td style="vertical-align:middle;white-space:nowrap">
             <a class="cs-brand" href="https://cubisshop.ro/" style="text-decoration:none;color:#082951;font-size:24px;font-weight:750;letter-spacing:-1px">
-              <img class="cs-mark" width="48" height="48" src="https://cubisshop.ro/assets/cubis-shop-icon.png" alt="" style="border:0;vertical-align:middle;margin-right:5px"><span style="vertical-align:middle">Cubis <span style="color:#087ff5">Shop</span></span>
+              <img class="cs-mark" width="48" height="48" src="{$mark}" alt="" style="border:0;vertical-align:middle;margin-right:5px"><span style="vertical-align:middle">Cubis <span style="color:#087ff5">Shop</span></span>
             </a>
           </td>
           <td align="right" style="vertical-align:middle">

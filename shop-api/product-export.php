@@ -23,7 +23,7 @@ final class GtrotsProductExport
             $data = array_map(static fn(array $item): array => [$item['name'],$item['slug'],$item['website_url'] ?? '',$item['is_active'] ? 'Activ' : 'Inactiv',(int)$item['product_count']], $items);
             $widths = [38,38,55,18,18];
         }
-        return ['file_name' => 'G-Trots-' . $kind . '-' . date('Y-m-d-His') . '.xlsx', 'mime_type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        return ['file_name' => 'Cubis-Shop-' . $kind . '-' . date('Y-m-d-His') . '.xlsx', 'mime_type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'content_base64' => base64_encode(self::table($titles[$kind], $headers, $data, $widths)), 'item_count' => count($items)];
     }
 
@@ -32,9 +32,9 @@ final class GtrotsProductExport
     {
         // Keep the masthead visible on opening even in the wide accounting registry.
         $lastCol = shopNirPremiumXlsxColumn(min(8, count($headers)));
-        $rows = shopNirPremiumXlsxRow(1, [2 => shopNirPremiumXlsxCellSpec('G-Trots România · ' . $title, 'string', 15)], 34);
+        $rows = shopNirPremiumXlsxRow(1, [2 => shopNirPremiumXlsxCellSpec('Cubis Shop · ' . $title, 'string', 15)], 34);
         $rows .= shopNirPremiumXlsxRow(2, [2 => shopNirPremiumXlsxCellSpec(count($data) . ' înregistrări · ' . date('d.m.Y H:i'), 'string', 16)], 25);
-        $rows .= shopNirPremiumXlsxRow(3, [2 => shopNirPremiumXlsxCellSpec($subtitle ?: 'Date exportate pe baza selecției electronice din cadrul aplicației G-Trots CRM.', 'string', 16)], 30);
+        $rows .= shopNirPremiumXlsxRow(3, [2 => shopNirPremiumXlsxCellSpec($subtitle ?: 'Date exportate pe baza selecției electronice din cadrul aplicației Cubis Shop CRM.', 'string', 16)], 30);
         $rows .= shopNirPremiumXlsxRow(4, [], 15);
         $cells = [];
         foreach ($headers as $i => $header) $cells[$i + 1] = shopNirPremiumXlsxCellSpec($header, 'string', 3);
@@ -50,12 +50,12 @@ final class GtrotsProductExport
             $rows .= shopNirPremiumXlsxRow($row++, $cells, max(48, min(400, $lineCount * 24)));
         }
         $merges = ['B1:' . $lastCol . '1','B2:' . $lastCol . '2','B3:' . $lastCol . '3','A' . $row . ':' . $lastCol . $row];
-        $rows .= shopNirPremiumXlsxRow($row, [1 => shopNirPremiumXlsxCellSpec('Export realizat din cadrul aplicației G-Trots CRM.', 'string', 2)], 30);
+        $rows .= shopNirPremiumXlsxRow($row, [1 => shopNirPremiumXlsxCellSpec('Export realizat din cadrul aplicației Cubis Shop CRM.', 'string', 2)], 30);
         $media = []; $mediaIndex = []; $anchors = [];
         if ($logo = shopNirPremiumXlsxLogoImage(96, 96)) {
             $name = shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $logo, 'logo');
             $scale = min(68 / $logo['width'], 68 / $logo['height']);
-            $anchors[] = ['media' => $name,'name' => 'G-Trots','col' => 0,'row' => 0,'colOff' => 76000,'rowOff' => 76000,'cx' => (int)($logo['width']*$scale*9525),'cy' => (int)($logo['height']*$scale*9525)];
+            $anchors[] = ['media' => $name,'name' => 'Logo Cubis Shop','col' => 0,'row' => 0,'colOff' => 76000,'rowOff' => 76000,'cx' => (int)($logo['width']*$scale*9525),'cy' => (int)($logo['height']*$scale*9525)];
         }
         return self::workbook($title, $rows, $widths, $row, $merges, $anchors, $media);
     }
@@ -120,7 +120,7 @@ final class GtrotsProductExport
         unset($product);
         $started = microtime(true);
         $bytes = self::render($products);
-        return ['file_name' => 'G-Trots-Produse-' . date('Y-m-d-His') . '.xlsx',
+        return ['file_name' => 'Cubis-Shop-Produse-' . date('Y-m-d-His') . '.xlsx',
             'mime_type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'content_base64' => base64_encode($bytes), 'product_count' => count($products),
             'generation_seconds' => round(microtime(true) - $started, 2)];
@@ -128,13 +128,13 @@ final class GtrotsProductExport
 
     public static function render(array $products): string
     {
-        $headers = ['Imagine', 'Nume produs', 'Preț furnizor (lei)', 'Preț G-Trots (lei)', 'Marjă fixă G-Trots (lei)',
+        $headers = ['Imagine', 'Nume produs', 'Preț furnizor (lei)', 'Preț Cubis Shop (lei)', 'Marjă fixă Cubis Shop (lei)',
             'Cod mamă / cod site (SKU)', 'Cod extern sursă', 'Sursă produs',
             'Stoc online (buc.)', 'Stoc fizic (buc.)', 'Stoc furnizor (buc.)', 'Bucăți vândute', 'Vizualizări website', 'Cod furnizor', 'Nume furnizor', 'Rating mediu (din 5)', 'Număr de recenzii'];
-        $rows = shopNirPremiumXlsxRow(1, [2 => shopNirPremiumXlsxCellSpec('G-Trots România · Catalog produse', 'string', 15)], 32);
+        $rows = shopNirPremiumXlsxRow(1, [2 => shopNirPremiumXlsxCellSpec('Cubis Shop · Catalog produse', 'string', 15)], 32);
         $rows .= shopNirPremiumXlsxRow(2, [2 => shopNirPremiumXlsxCellSpec(count($products) . ' produse · Exportat la ' . date('d.m.Y H:i'), 'string', 16)], 25);
-        $rows .= shopNirPremiumXlsxRow(3, [2 => shopNirPremiumXlsxCellSpec('Marja fixă = Preț G-Trots − Preț furnizor. Pentru produsele fără preț furnizor se aplică numai Prețul G-Trots.', 'string', 16)], 28);
-        $rows .= shopNirPremiumXlsxRow(4, [2 => shopNirPremiumXlsxCellSpec('Toate produsele sunt exportate pe baza selecției electronice din cadrul aplicației G-Trots CRM.', 'string', 16)], 28);
+        $rows .= shopNirPremiumXlsxRow(3, [2 => shopNirPremiumXlsxCellSpec('Marja fixă = Preț Cubis Shop − Preț furnizor. Pentru produsele fără preț furnizor se aplică numai Prețul Cubis Shop.', 'string', 16)], 28);
+        $rows .= shopNirPremiumXlsxRow(4, [2 => shopNirPremiumXlsxCellSpec('Toate produsele sunt exportate pe baza selecției electronice din cadrul aplicației Cubis Shop CRM.', 'string', 16)], 28);
         $cells = [];
         foreach ($headers as $i => $header) $cells[$i + 1] = shopNirPremiumXlsxCellSpec($header, 'string', in_array($i, [1, 2], true) ? 10 : 3);
         $rows .= shopNirPremiumXlsxRow(5, $cells, 36);
@@ -148,7 +148,7 @@ final class GtrotsProductExport
                 'colOff' => 76000, 'rowOff' => 76000, 'cx' => (int)round($image['width'] * $scale * 9525), 'cy' => (int)round($image['height'] * $scale * 9525)];
             return true;
         };
-        $addImage(shopNirPremiumXlsxLogoImage(96, 96), 1, 68, 'G-Trots');
+        $addImage(shopNirPremiumXlsxLogoImage(96, 96), 1, 68, 'Logo Cubis Shop');
         $row = 6;
         foreach ($products as $index => $product) {
             $refs = $product['references'] ?: [['code' => '', 'supplier_name' => 'Nespecificat']];
@@ -190,7 +190,7 @@ final class GtrotsProductExport
             }
         }
         $merges[] = 'A' . $row . ':Q' . $row;
-        $rows .= shopNirPremiumXlsxRow($row++, [1 => shopNirPremiumXlsxCellSpec('Export realizat din cadrul aplicației G-Trots CRM.', 'string', 2)], 30);
+        $rows .= shopNirPremiumXlsxRow($row++, [1 => shopNirPremiumXlsxCellSpec('Export realizat din cadrul aplicației Cubis Shop CRM.', 'string', 2)], 30);
         return self::workbook('Produse', $rows, [13,32,18,18,24,22,20,23,14,14,14,14,17,24,32,19,18], $row - 1, $merges, $anchors, $media);
     }
 
@@ -206,7 +206,7 @@ final class GtrotsProductExport
             'xl/styles.xml' => self::styles(),
             'xl/worksheets/sheet1.xml' => shopNirPremiumXlsxSheet($rows, $widths, $lastRow, count($widths),
                 ['merges' => $merges, 'freeze_rows' => 5, 'freeze_columns' => 2, 'drawing' => (bool)$anchors,
-                 'header' => '&LG-Trots România · Catalog produse', 'footer' => '&LExport realizat din cadrul aplicației G-Trots CRM&RPagina &P / &N']),
+                 'header' => '&LCubis Shop · Catalog produse', 'footer' => '&LExport realizat din cadrul aplicației Cubis Shop CRM&RPagina &P / &N']),
         ];
         if ($anchors) {
             $drawing = shopNirPremiumXlsxDrawing($anchors);

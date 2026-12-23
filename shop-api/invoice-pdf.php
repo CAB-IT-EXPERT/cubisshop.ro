@@ -1,8 +1,10 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 /**
- * G-Trots invoice PDF generator.
+ * Cubis Shop invoice PDF generator.
  *
  * Public API:
  *   GtrotsInvoicePdf::html($invoice)   -> printable HTML
@@ -331,11 +333,11 @@ final class GtrotsInvoicePdf
         $statusInk = $s['ink'];
         $logo = self::logoDataUri();
         $logoHtml = $logo !== null
-            ? '<img class="logo" src="' . $logo . '" alt="G-Trots">'
-            : '<div class="logo-fallback"><b>G</b><strong>T</strong></div>';
+            ? '<img class="logo" src="' . $logo . '" alt="Cubis Shop">'
+            : '<div class="logo-fallback"><b>C</b><strong>S</strong></div>';
         $closingLogoHtml = $logo !== null
-            ? '<img class="closing-logo" src="' . $logo . '" alt="G-Trots">'
-            : '<div class="closing-logo-fallback">GT</div>';
+            ? '<img class="closing-logo" src="' . $logo . '" alt="Cubis Shop">'
+            : '<div class="closing-logo-fallback">CS</div>';
         $webIconHtml = '<img class="contact-icon-image" src="' . self::contactIconDataUri('web', $accentDark) . '" alt="">';
         $emailIconHtml = '<img class="contact-icon-image" src="' . self::contactIconDataUri('email', $accentDark) . '" alt="">';
         $mark = $s['mark'] !== '' ? '<div class="watermark">' . self::e($s['mark']) . '</div>' : '';
@@ -385,7 +387,7 @@ final class GtrotsInvoicePdf
         return '<!doctype html><html lang="ro"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'
             . self::e($s['title'] . ' ' . $d['series'] . ' ' . $d['number']) . '</title><style>' . $css . '@page{margin:0}.document-shell{width:190mm;margin:10mm}.demo-ribbon{top:10mm;right:10mm}.document-shell .parties{width:100%;margin:3mm 0 2.5mm;border-spacing:0}.document-shell .parties td:first-child{padding-right:1.5mm}.document-shell .parties td:last-child{padding-left:1.5mm}' . '</style></head><body>'
             . $mark . '<div class="document-shell">'
-            . '<header><table class="brand-table"><tr><td class="brand-cell">' . $logoHtml . '<div class="brand-copy"><strong>G-TROTS</strong><span>SERVICE &amp; MAGAZIN</span></div></td>'
+            . '<header><table class="brand-table"><tr><td class="brand-cell">' . $logoHtml . '<div class="brand-copy"><strong>CUBIS SHOP</strong><span>MAGAZIN ONLINE</span></div></td>'
             . '<td class="doc-cell"><div class="eyebrow">DOCUMENT FISCAL</div><h1>' . self::e($s['title']) . '</h1><div class="doc-number">' . self::e($d['series'] . ' ' . $d['number']) . '</div></td></tr></table>'
             . '<table class="status-strip"><tr><td class="status-message"><span class="status-pill">●&nbsp;&nbsp;' . self::e($s['label']) . '</span><strong>' . self::e($s['message']) . '</strong></td>'
             . '<td class="status-date"><small>Data emiterii</small><b>' . self::dateLabel($d['issue_date']) . '</b></td><td class="status-date"><small>' . self::e($deadlineLabel) . '</small><b>' . self::e($deadline) . '</b></td></tr></table>'
@@ -401,7 +403,7 @@ final class GtrotsInvoicePdf
             . '<div class="due-card"><small>' . self::e($dueLabel) . '</small><strong>' . self::money($dueValue, $d['currency']) . '</strong></div>'
             . '</td></tr></table>'
             . '<div class="closing"><table class="closing-grid"><tr><td class="closing-icon-cell"><table class="closing-logo-frame"><tr><td class="closing-logo-center">' . $closingLogoHtml . '</td></tr></table></td>'
-            . '<td class="closing-message"><strong>Mulțumim că ai ales G-Trots.</strong><span>Mobilitate în mișcare. Service făcut cu grijă.</span></td>'
+            . '<td class="closing-message"><strong>Mulțumim că ai ales Cubis Shop.</strong><span>www.cubisshop.ro</span></td>'
             . '<td class="closing-contacts"><div class="contact-line"><span class="contact-icon">' . $webIconHtml . '</span><span class="contact-copy"><span class="contact-label">ONLINE</span><span class="contact-value">cubisshop.ro</span></span></div>'
             . '<div class="contact-line"><span class="contact-icon">' . $emailIconHtml . '</span><span class="contact-copy"><span class="contact-label">CONTACT</span><span class="contact-value">contact@cubisshop.ro</span></span></div></td></tr></table></div>'
             . '<div class="legal-footer"><div class="legal-copy">Factura aferentă acestui document se transmite prin sistemul național RO e-Factura, în format XML. Exemplarul original al facturii electronice se consideră fișierul XML însoțit de sigiliul electronic al Ministerului Finanțelor, conform art. 4 alin. (6) din OUG nr. 120/2021.' . $warrantyFooter . '</div></div>'
@@ -514,7 +516,7 @@ final class GtrotsInvoicePdf
         // Dompdf needs GD for transparent PNG files. The bundled JPG is a
         // pre-rendered copy of assets/images/logo.png for minimal PHP hosts.
         $candidates = extension_loaded('gd')
-            ? [[dirname(__DIR__) . '/assets/images/logo.png', 'image/png'], [__DIR__ . '/pdf-assets/logo.jpg', 'image/jpeg']]
+            ? [[CubisBranding::logoPath(), 'image/png'], [dirname(__DIR__) . '/assets/images/logo.png', 'image/png'], [__DIR__ . '/pdf-assets/logo.jpg', 'image/jpeg']]
             : [[__DIR__ . '/pdf-assets/logo.jpg', 'image/jpeg']];
         foreach ($candidates as [$path, $mime]) {
             if (!is_file($path) || !is_readable($path)) continue;

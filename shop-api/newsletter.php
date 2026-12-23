@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 /**
  * Registrul newsletter este separat de conturile de client și de comenzi:
  * un cumpărător guest se poate abona, iar o comandă fără bifă nu retrage un
@@ -250,7 +252,7 @@ function shopNewsletterProductEmail(array $config, array $subscriber, array $pro
     $safeDescription = gtEmailEscape($description);
     $safeProductUrl = gtEmailEscape($productUrl);
     $safeUnsubscribeUrl = gtEmailEscape($unsubscribeUrl);
-    $safeLogo = gtEmailEscape((string)($config['order_email_logo_url'] ?? 'https://cubisshop.ro/assets/cubis-shop-logo.png'));
+    $safeLogo = gtEmailEscape(CubisBranding::logoUrl($config));
     $imageBlock = $imageUrl !== ''
         ? '<img src="' . gtEmailEscape($imageUrl) . '" width="520" alt="' . $safeTitle . '" style="display:block;width:100%;height:auto;max-height:410px;object-fit:contain;background:#f4faff;border-radius:23px">'
         : '<div style="padding:72px 20px;text-align:center;border-radius:23px;background:#eff8ff;color:#087ff5;font-size:52px;font-weight:900">CS</div>';
@@ -323,6 +325,7 @@ function shopNewsletterNotifyNewProduct(PDO $db, array $config, array $product):
 }
 
 function shopNewsletterUnsubscribePage(array $result): string {
+    $brandLogo = gtEmailEscape(CubisBranding::logoUrl());
     $state = (string)($result['state'] ?? 'invalid');
     $success = in_array($state, ['unsubscribed', 'already_unsubscribed'], true);
     $title = $state === 'unsubscribed' ? 'Te-ai dezabonat cu succes.' : ($state === 'already_unsubscribed' ? 'Ești deja dezabonat.' : 'Linkul nu este valid.');
@@ -335,6 +338,6 @@ function shopNewsletterUnsubscribePage(array $result): string {
     return <<<HTML
 <!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>{$safeTitle} | Cubis Shop</title><style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#080808;color:#fff8f2;font-family:Inter,Roboto,"Segoe UI",Arial,sans-serif;overflow:hidden}.glow{position:fixed;width:55vw;height:55vw;border-radius:50%;filter:blur(90px);opacity:.16;background:#ff7900;animation:float 7s ease-in-out infinite}.g1{left:-24vw;top:-24vw}.g2{right:-30vw;bottom:-30vw;animation-delay:-3.5s}.card{position:relative;width:min(590px,100%);padding:clamp(26px,6vw,52px);border:1px solid #493324;border-radius:36px;background:linear-gradient(145deg,rgba(33,27,23,.96),rgba(15,14,14,.98));box-shadow:0 38px 120px #000;text-align:center}.logo{width:58px;height:58px;border-radius:19px;box-shadow:0 12px 34px rgba(255,121,0,.25)}.eyebrow{margin-top:24px;color:#ff982f;font-size:11px;font-weight:900;letter-spacing:.16em}.mark{width:74px;height:74px;margin:22px auto 0;display:grid;place-items:center;border:1px solid rgba(255,147,48,.35);border-radius:25px;background:rgba(255,126,0,.12);color:#ff982f;font-size:35px;font-weight:900;animation:pop .55s cubic-bezier(.2,.9,.2,1.2)}h1{margin:22px 0 0;font-size:clamp(29px,7vw,48px);line-height:1.03;letter-spacing:-.05em}p{max-width:455px;margin:17px auto 0;color:#ada39d;font-size:15px;line-height:1.7}.home{display:inline-block;margin-top:29px;padding:16px 24px;border-radius:17px;background:#ff8500;color:#fff;text-decoration:none;font-size:14px;font-weight:900;box-shadow:0 13px 34px rgba(255,133,0,.24)}.note{margin-top:23px;color:#6f6864;font-size:10px}@keyframes pop{from{opacity:0;transform:scale(.55) rotate(-9deg)}to{opacity:1;transform:none}}@keyframes float{50%{transform:translate(8vw,5vw) scale(1.12)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
-</style></head><body><div class="glow g1"></div><div class="glow g2"></div><main class="card"><img class="logo" src="https://cubisshop.ro/assets/cubis-shop-logo.png" alt="Cubis Shop"><div class="eyebrow">PREFERINȚE NEWSLETTER</div><div class="mark">{$mark}</div><h1>{$safeTitle}</h1><p>{$safeMessage}</p><a class="home" href="https://cubisshop.ro/magazin">Vezi Cubis Shop&nbsp; →</a><div class="note">Nu este necesară nicio altă confirmare.</div></main></body></html>
+</style></head><body><div class="glow g1"></div><div class="glow g2"></div><main class="card"><img class="logo" src="{$brandLogo}" alt="Cubis Shop"><div class="eyebrow">PREFERINȚE NEWSLETTER</div><div class="mark">{$mark}</div><h1>{$safeTitle}</h1><p>{$safeMessage}</p><a class="home" href="https://cubisshop.ro/magazin">Vezi Cubis Shop&nbsp; →</a><div class="note">Nu este necesară nicio altă confirmare.</div></main></body></html>
 HTML;
 }

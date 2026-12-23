@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 /**
  * Premium NIR PDF renderer shared by the desktop and mobile applications.
  *
@@ -128,6 +130,7 @@ function shopNirPdfLogoDataUri(): ?string {
     static $cachedValue = null;
     if ($cached) return $cachedValue;
     $candidates = [
+        [CubisBranding::logoPath(), 'image/png', true],
         [__DIR__ . '/pdf-assets/logo.jpg', 'image/jpeg', false],
         [dirname(__DIR__) . '/assets/images/logo.png', 'image/png', true],
         [dirname(__DIR__) . '/assets/logo.png', 'image/png', true],
@@ -517,7 +520,7 @@ function shopNirPdfRelationshipBanner(array $relationship, string $mode): string
 function shopNirPdfHeaderHtml(array $document, array $company, array $status, string $mode, ?string $logo): string {
     $number = shopNirPdfDocumentNumber(shopNirPdfFirst($document, ['nir_number', 'temporary_number'], 'NIR'), $document['nir_date'] ?? null);
     $legalName = shopNirPdfFirst($company, ['legal_name', 'company_name'], '');
-    $tradeName = shopNirPdfFirst($company, ['trade_name'], 'G-Trots');
+    $tradeName = shopNirPdfFirst($company, ['trade_name'], 'Cubis Shop');
     $identity = shopNirPdfJoin([
         $legalName,
         trim((string)($company['cui'] ?? '')) !== '' ? 'CUI ' . $company['cui'] : '',
@@ -532,8 +535,8 @@ function shopNirPdfHeaderHtml(array $document, array $company, array $status, st
     $title = $mode === 'reversal' ? 'DOCUMENT DE STORNARE A NOTEI DE RECEPȚIE' : 'NOTĂ DE RECEPȚIE ȘI CONSTATARE DE DIFERENȚE';
     $subtitle = $mode === 'reversal' ? 'Document corectiv legat de NIR-ul original' : 'NIR · Cod 14-3-1A';
     $logoHtml = $logo !== null
-        ? '<img class="brand-logo" src="' . shopNirPdfEscape($logo) . '" alt="G-Trots">'
-        : '<span class="brand-fallback">GT</span>';
+        ? '<img class="brand-logo" src="' . shopNirPdfEscape($logo) . '" alt="Cubis Shop">'
+        : '<span class="brand-fallback">CS</span>';
     return '<header class="document-header">'
         . '<div class="brand">' . $logoHtml . '<div><b>' . shopNirPdfEscape($tradeName) . '</b>'
         . ($identity !== '' ? '<span>' . shopNirPdfEscape($identity) . '</span>' : '')
@@ -712,7 +715,7 @@ function shopNirPdfAnnexHtml(array $document, array $context, array $relationshi
                 . '<p><b>COST UNITAR DE INTRARE</b><span>Costul contabil în RON rezultat din valoarea netă și costurile direct atribuibile înregistrate.</span></p>'
                 . '<p><b>VALOARE DE INTRARE</b><span>Valoarea cantității acceptate, calculată în RON pentru încărcarea gestiunii.</span></p>')
         . '</div></div>'
-        . '<p class="legal-note">Document financiar-contabil generat electronic din datele validate în aplicația G-Trots. Documentul se arhivează împreună cu factura și documentele justificative asociate.</p>'
+        . '<p class="legal-note">Document financiar-contabil generat electronic din datele validate în aplicația Cubis Shop. Documentul se arhivează împreună cu factura și documentele justificative asociate.</p>'
         . '</section>';
 }
 
@@ -899,7 +902,7 @@ function shopNirStrictPdfHtml(array $document): string {
         trim((string)($company['registration_number'] ?? '')) !== '' ? 'Reg. Com. ' . $company['registration_number'] : '',
     ], ' | ');
     $logo = shopNirPdfLogoDataUri();
-    $logoHtml = $logo !== null ? '<img class="strict-logo" src="' . shopNirPdfEscape($logo) . '" alt="G-Trots">' : '';
+    $logoHtml = $logo !== null ? '<img class="strict-logo" src="' . shopNirPdfEscape($logo) . '" alt="Cubis Shop">' : '';
     $number = shopNirPdfDocumentNumber(shopNirPdfFirst($document, ['nir_number', 'temporary_number'], 'NIR'), $document['nir_date'] ?? null);
     $date = shopNirPdfDate($document['nir_date'] ?? $document['created_at'] ?? '');
     $supplierName = $isCustomerReturn
@@ -959,7 +962,7 @@ function shopNirStrictPdfHtml(array $document): string {
     $originalInvoiceLabel = $isCustomerReturn ? 'Factura fiscală inițială nr. / data:' : 'Factura inițială stornată nr. / data:';
     $operationLabel = $isCustomerReturn ? 'Retur client' : ($isStorno ? 'Retur către furnizor (Stornare)' : 'Recepție furnizor');
     $reasonLabel = $isCustomerReturn ? 'Motiv retur:' : 'Motiv storno / retur / diferență:';
-    $content = '<section class="page ' . ($isStorno ? 'storno' : 'entry') . '"><div class="document-header"><table class="header"><tr><td class="brand"><div class="brand-wrap">' . $logoHtml . '<div><div class="brand-name">G-TROTS</div><div class="company-name">' . shopNirPdfEscape($companyName) . '</div><div class="company-id">' . shopNirPdfEscape(shopNirPdfJoin([trim((string)($company['cui'] ?? '')) !== '' ? 'CUI ' . $company['cui'] : '', trim((string)($company['registration_number'] ?? '')) !== '' ? 'Reg. Com. ' . $company['registration_number'] : ''], ' | ')) . '</div></div></div></td><td class="doc-title">' . $documentTitle . $documentSubtitle . '</td><td class="form-code"><img class="form-icon" src="' . $icons['document'] . '" alt="">Cod formular:<b>NIR</b></td></tr></table>'
+    $content = '<section class="page ' . ($isStorno ? 'storno' : 'entry') . '"><div class="document-header"><table class="header"><tr><td class="brand"><div class="brand-wrap">' . $logoHtml . '<div><div class="brand-name">CUBIS SHOP</div><div class="company-name">' . shopNirPdfEscape($companyName) . '</div><div class="company-id">' . shopNirPdfEscape(shopNirPdfJoin([trim((string)($company['cui'] ?? '')) !== '' ? 'CUI ' . $company['cui'] : '', trim((string)($company['registration_number'] ?? '')) !== '' ? 'Reg. Com. ' . $company['registration_number'] : ''], ' | ')) . '</div></div></div></td><td class="doc-title">' . $documentTitle . $documentSubtitle . '</td><td class="form-code"><img class="form-icon" src="' . $icons['document'] . '" alt="">Cod formular:<b>NIR</b></td></tr></table>'
             . '<div class="meta"><div class="meta-dark"><div class="meta-item"><img class="meta-icon" src="' . $icons['document'] . '" alt=""><span>Nr. NIR</span><b>' . shopNirPdfEscape($number) . '</b></div><div class="meta-item"><img class="meta-icon" src="' . $icons['calendar'] . '" alt=""><span>din data de</span><b>' . shopNirPdfEscape($date) . '</b></div></div></div>'
             . '<table class="info"><tr><td class="info-card"><table class="info-row"><tr><td class="info-label"><img class="inline-icon" src="' . $icons['user'] . '" alt="">' . $partyLabel . '</td><td>' . shopNirPdfEscape($supplierName) . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['id'] . '" alt="">' . $partyIdLabel . '</td><td>' . shopNirPdfEscape($supplierCui) . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['warehouse'] . '" alt="">Gestiune:</td><td>' . shopNirPdfEscape($warehouseName) . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['pin'] . '" alt="">Loc recepție:</td><td>' . shopNirPdfEscape($receiptLocation) . '</td></tr></table></td><td class="info-card"><table class="info-row"><tr><td class="info-label"><img class="inline-icon" src="' . $icons['invoice'] . '" alt="">' . $currentInvoiceLabel . '</td><td>' . shopNirPdfEscape(shopNirPdfStrictInvoice($document)) . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['invoice'] . '" alt="">' . $originalInvoiceLabel . '</td><td>' . shopNirPdfEscape(shopNirPdfStrictInvoice($document, true)) . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['operation'] . '" alt="">Tip operațiune:</td><td class="' . ($isStorno ? 'storno-mark' : '') . '">' . $operationLabel . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['info'] . '" alt="">' . $reasonLabel . '</td><td>' . shopNirPdfEscape($reason) . '</td></tr></table></td></tr></table>'
             . '</div><table class="items"><colgroup><col style="width:4%"><col style="width:9%"><col style="width:8%"><col style="width:15%"><col style="width:5%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:7%"><col style="width:6%"><col style="width:7%"><col style="width:8%"></colgroup><thead><tr>' . $headerHtml . '</tr></thead><tbody>' . $rows . '</tbody><tfoot><tr class="totals"><td colspan="9" class="n">TOTAL</td><td class="n' . $responsiveMoneyClass($netTotalLabel) . '">' . shopNirPdfEscape($netTotalLabel) . '</td><td class="c">' . shopNirPdfEscape($vatRateLabel) . '</td><td class="n' . $responsiveMoneyClass($vatTotalLabel) . '">' . shopNirPdfEscape($vatTotalLabel) . '</td><td class="n grand' . $responsiveMoneyClass($grandTotalLabel) . '">' . shopNirPdfEscape($grandTotalLabel) . '</td></tr></tfoot></table>'
@@ -1035,7 +1038,7 @@ function shopNirRenderPremiumPdf(array $document): string {
     $generatedAt = shopNirPdfDate(shopNirPdfFirst($generation, ['generated_at'], 'now'), true);
     $version = shopNirPdfFirst($generation, ['document_version', 'version'], $document['row_version'] ?? '');
     $appVersion = shopNirPdfFirst($generation, ['app_version'], '');
-    $appLabel = shopNirPdfFirst($generation, ['app'], $appVersion !== '' ? 'G-Trots ' . $appVersion : 'G-Trots Management');
+    $appLabel = shopNirPdfFirst($generation, ['app'], $appVersion !== '' ? 'Cubis Shop ' . $appVersion : 'Cubis Shop CRM');
     $dataHash = shopNirPdfFirst($generation, ['data_fingerprint', 'data_hash', 'hash'], '');
     $leftFooter = shopNirPdfJoin([
         $documentNumber,

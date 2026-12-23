@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 /**
  * Generates crawlable product pages in the public website tree. The browser
  * still refreshes price and stock from the API, while search engines receive
@@ -574,7 +576,7 @@ function shopProductSeoRender(array $product, array $config): string {
         '@id' => $websiteBaseUrl . '/#organization',
         'name' => 'Cubis Shop',
         'url' => $websiteBaseUrl . '/',
-        'logo' => $websiteBaseUrl . '/assets/logo.png',
+        'logo' => CubisBranding::logoUrl(),
         'email' => 'contact@cubisshop.ro',
     ];
     $schemas = [$organizationSchema, $productSchema, $breadcrumbSchema];
@@ -825,7 +827,7 @@ function shopProductSeoStoreCard(array $product, int $index, string $websiteBase
     if (!empty($product['images'][0]) && is_array($product['images'][0])) {
         $imageUrl = shopProductSeoAbsoluteUrl((string)($product['images'][0]['url'] ?? $product['images'][0]['image_path'] ?? ''), $websiteBaseUrl);
     }
-    if ($imageUrl === '') $imageUrl = $websiteBaseUrl . '/assets/logo.png';
+    if ($imageUrl === '') $imageUrl = CubisBranding::logoUrl();
     if (function_exists('stripeEffectiveProductPrice')) {
         $price = stripeEffectiveProductPrice($product);
     } else {

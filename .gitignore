@@ -79,6 +79,9 @@ web_modules/
 .bolt/
 .codex/
 .codex-tmp/
+/shop-api/uploads/branding/
+/shop-api/uploads/hero/
+.build-branding/
 *.codex-tmpdeploy-backups_*
 .codex-sdk57-web-check/
 .expo/

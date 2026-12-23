@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/branding.php';
+
 $orderId = strtolower(trim((string)($_GET['order'] ?? '')));
 if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $orderId)) {
     http_response_code(404);
@@ -69,7 +71,7 @@ $safeAppUrl = htmlspecialchars($appUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="https://cubisshop.ro" aria-label="Cubis Shop">
-        <span class="brand-logo"><img src="https://cubisshop.ro/assets/cubis-shop-logo.png" alt=""></span>
+        <span class="brand-logo"><img src="<?= htmlspecialchars(CubisBranding::logoUrl(), ENT_QUOTES, 'UTF-8') ?>" alt=""></span>
         <span class="brand-copy"><strong>Cubis Shop</strong><small>Aplicația de administrare</small></span>
       </a>
       <span class="secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Legătură securizată</span></span>

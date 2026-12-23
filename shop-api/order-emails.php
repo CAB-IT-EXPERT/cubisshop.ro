@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/branding.php';
 require_once __DIR__ . '/email-presentation.php';
 
 function gtOrderStatuses(): array {
@@ -274,7 +276,7 @@ function gtBuildOrderEmail(array $order, array $config, string $status): array {
     }
     $currency = (string)($order['currency'] ?? 'RON');
     $trackingUrl = gtEmailTrackingUrl($order, $config);
-    $logoUrl = (string)($config['order_email_logo_url'] ?? 'https://cubisshop.ro/assets/cubis-shop-logo.png');
+    $logoUrl = CubisBranding::logoUrl($config);
     $contactName = gtOrderCustomerContactName($order);
     $firstName = trim(explode(' ', $contactName, 2)[0] ?? '');
     $greeting = $firstName !== '' ? 'Salut, ' . gtEmailEscape($firstName) . '!' : 'Salut!';
@@ -517,7 +519,7 @@ function gtBuildPasswordResetEmail(array $customer, array $config, string $token
     $base = rtrim((string)($config['website_base_url'] ?? 'https://cubisshop.ro'), '/');
     $resetUrl = $base . '/resetare-parola?token=' . rawurlencode($token) . '&email=' . rawurlencode($recipient);
     $safeResetUrl = gtEmailEscape($resetUrl);
-    $safeLogo = gtEmailEscape((string)($config['order_email_logo_url'] ?? 'https://cubisshop.ro/assets/cubis-shop-logo.png'));
+    $safeLogo = gtEmailEscape(CubisBranding::logoUrl($config));
     $firstName = trim(explode(' ', trim((string)($customer['full_name'] ?? '')), 2)[0] ?? '');
     $greeting = $firstName === '' ? 'Salut!' : 'Salut, ' . gtEmailEscape($firstName) . '!';
     $html = <<<HTML
@@ -600,7 +602,7 @@ function gtBuildOrderCancellationEmail(array $order, array $config, array $detai
     $reason = gtEmailEscape((string)($order['customer_cancellation_reason'] ?? 'Nespecificat'));
     $trackingUrl = gtEmailTrackingUrl($order, $config);
     $trackingButton = gtEmailTableButton($trackingUrl, 'Vezi comanda anulată');
-    $logoUrl = gtEmailEscape((string)($config['order_email_logo_url'] ?? 'https://cubisshop.ro/assets/cubis-shop-logo.png'));
+    $logoUrl = gtEmailEscape(CubisBranding::logoUrl($config));
     $isPaidCard = (string)($order['payment_method'] ?? '') === 'card' && (string)($order['refund_status'] ?? '') === 'pending';
     $refundMessage = $isPaidCard
         ? 'Rambursarea va fi efectuată în cel mult <strong style="color:#062b5b">15 zile calendaristice</strong>, în aceeași metodă de plată confirmată în momentul achiziției.'
@@ -657,7 +659,7 @@ function gtBuildOrderReturnRequestEmail(array $order, array $config): array {
     $requestEvidenceTitle = $isWithdrawal ? 'CONFIRMAREA RETRAGERII' : 'CONFIRMAREA SOLICITĂRII';
     $trackingUrl = gtEmailTrackingUrl($order, $config);
     $trackingButton = gtEmailTableButton($trackingUrl, 'Vezi solicitarea');
-    $logoUrl = gtEmailEscape((string)($config['order_email_logo_url'] ?? 'https://cubisshop.ro/assets/cubis-shop-logo.png'));
+    $logoUrl = gtEmailEscape(CubisBranding::logoUrl($config));
     $message = $greeting . ' Cererea pentru comanda <strong style="color:#087ff5">' . $orderNumber . '</strong> a fost înregistrată și urmează să fie verificată de echipa noastră.';
     $content = '<div style="padding:18px;border:1px solid #cfe4f5;border-radius:21px;background:#f4faff"><span style="display:block;color:#0874d9;font-size:9px;font-weight:900;letter-spacing:.11em">MOTIVUL RETURULUI</span><p style="margin:7px 0 0;color:#365f88;font-size:13px;line-height:1.6">' . $reason . '</p></div>'
         . '<div style="margin-top:13px;padding:18px;border:1px solid #cfe4f5;border-radius:21px;background:#ffffff"><span style="display:block;color:#0874d9;font-size:9px;font-weight:900;letter-spacing:.11em">' . $requestEvidenceTitle . '</span><p style="margin:7px 0 0;color:#365f88;font-size:13px;line-height:1.6">' . $statement . '</p><p style="margin:8px 0 0;color:#7892ad;font-size:11px">Înregistrată la: <strong style="color:#062b5b">' . $submittedAt . '</strong></p></div>'
@@ -692,7 +694,7 @@ function gtBuildOrderReturnConfirmedEmail(array $order, array $config): array {
     $refundAmount = gtEmailMoney($order['return_refund_amount'] ?? 0, (string)($order['currency'] ?? 'RON'));
     $trackingUrl = gtEmailTrackingUrl($order, $config);
     $trackingButton = gtEmailTableButton($trackingUrl, 'Vezi comanda');
-    $logoUrl = gtEmailEscape((string)($config['order_email_logo_url'] ?? 'https://cubisshop.ro/assets/cubis-shop-logo.png'));
+    $logoUrl = gtEmailEscape(CubisBranding::logoUrl($config));
     $fiscalMessage = !empty($order['return_invoice_id'])
         ? 'Factura de retur este emisă automat și îți este trimisă separat pe e-mail, în format PDF.'
         : 'Comanda nu avea o factură pozitivă emisă, așadar confirmarea returului nu generează acum niciun document fiscal.';
