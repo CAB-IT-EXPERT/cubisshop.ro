@@ -16,6 +16,7 @@ export function withSlides(state:Hero,slides:HeroSlide[]):Hero;
 export const colors:string[];
 export function styleAt(copy:HeroCopy,field:TextField,offset:number):TextFormat;
 export function formatText(copy:HeroCopy,field:TextField,start:number,end:number,patch:TextFormat):TextStyles;
+export function observeTextSelection(input:HTMLInputElement|HTMLTextAreaElement,sync:()=>void):()=>void;
 export interface HeroCopy { styles?:TextStyles; title: string; description: string; buttons: HeroButton[] }
 export interface HeroSlide { mobileLayout?:'above'|'overlay'; image: string; copy: HeroCopy | null; draft?: HeroCopy }
 export interface HeroEffects { scroll: 'none' | 'parallax' | 'fixed'; intensity: number; enter: 'none' | 'zoom-in' | 'zoom-out'; duration: number }

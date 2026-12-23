@@ -8,7 +8,7 @@ import { BrandConflict, BrandImage, type BrandChanges, type BrandSlot, useBrandi
 
 const slots = [
   { key: 'icon', label: 'Siglă', hint: 'Favicon, meniu și aplicații', width: 1024, height: 1024 },
-  { key: 'logo', label: 'Logo complet', hint: 'E-mailuri, documente și aplicații', width: 1200, height: 800 },
+  { key: 'logo', label: 'Logo complet', hint: 'Meniu, subsol, e-mailuri și aplicații', width: 1200, height: 800 },
 ] as const;
 const { brand, border, surface, text, state } = Theme.colors;
 
@@ -27,8 +27,10 @@ async function selectPng(slot: typeof slots[number]) {
     const [width, height] = await new Promise<[number, number]>((resolve, reject) => {
       Image.getSize(data, (w, h) => resolve([w, h]), () => reject(new Error('Fișierul PNG nu poate fi citit.')));
     });
-    if (width !== slot.width || height !== slot.height) {
-      throw new Error(slot.label + ' — ai ales ' + width + ' × ' + height + ' px. Ai nevoie de ' + slot.width + ' × ' + slot.height + ' px.');
+    const horizontal = slot.key === 'logo' && width >= 200 && width <= 2400 && width >= 4 * height && width <= 5 * height;
+    if (!horizontal && (width !== slot.width || height !== slot.height)) {
+      const sizes = slot.key === 'logo' ? '301 × 62, 1204 × 248 sau 1200 × 800' : slot.width + ' × ' + slot.height;
+      throw new Error(slot.label + ' — ai ales ' + width + ' × ' + height + ' px. Alege ' + sizes + ' px.');
     }
     return data;
   } finally {
@@ -129,7 +131,8 @@ export default function ShopBrandingManager({ token }: { token: string }) {
                 <View style={s.copy}>
                   <Text style={s.title}>{slot.label}</Text>
                   <Text style={s.caption}>{slot.hint}</Text>
-                  <Text style={s.dimensions}>{slot.width} × {slot.height} px</Text>
+                  <Text style={s.dimensions}>{slot.key === 'logo' ? '301 × 62 sau 1204 × 248 px' : slot.width + ' × ' + slot.height + ' px'}</Text>
+                  {slot.key === 'logo' && <Text style={s.caption}>Se acceptă și 1200 × 800 px.</Text>}
                   {(editing || current[slot.key]) && (
                     <TouchableOpacity accessibilityRole="button" disabled={locked} onPress={() => edit(slot.key, editing ? undefined : null)}>
                       <Text style={s.link}>{clearLabel}</Text>

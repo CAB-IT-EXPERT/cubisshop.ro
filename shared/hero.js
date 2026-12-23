@@ -305,6 +305,51 @@ function formatText(copy,field,start,end,patch) {
 }
 Object.assign(module.exports,{transitions,seconds,withSlides,colors,styleAt,formatText});
 
+// Electron and Expo Web both use native input/textarea selection. A tap past
+// the last glyph can retain a selection, and a rapid click can select it again.
+module.exports.observeTextSelection = (input, sync) => {
+  let down;
+  const start = e => {
+    down = e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+      ? { x:e.clientX, y:e.clientY, time:e.timeStamp, start:input.selectionStart, end:input.selectionEnd }
+      : null;
+  };
+  const cancel = () => { down = null; };
+  // Touch browsers can shift the synthetic click towards the text. Detect
+  // dragging from the pointer events themselves, before that adjustment.
+  const move = e => {
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) cancel();
+  };
+  const finish = e => {
+    const press = down;
+    cancel();
+    const {selectionStart:a, selectionEnd:b} = input;
+    if (!press || !e.detail || e.shiftKey || a === b || e.timeStamp - press.time > 400) return;
+
+    const hit = input.ownerDocument.caretPositionFromPoint?.(e.clientX, e.clientY);
+    const caret = hit?.offsetNode === input ? hit : null;
+    const rect = caret?.getClientRect?.();
+    // Electron 28 lacks caretPositionFromPoint. In a multi-click sequence
+    // the previous click already placed the caret at the end of the field.
+    const pastEnd = rect
+      ? caret.offset === input.value.length && (e.clientX > rect.right + 1 || e.clientY > rect.bottom)
+      : e.detail > 1 && press.start === press.end && press.end === input.value.length;
+    const retained = e.detail === 1 && a === press.start && b === press.end;
+    if (pastEnd || retained) {
+      const offset = pastEnd ? input.value.length : caret?.offset ?? b;
+      input.setSelectionRange(offset, offset);
+    }
+  };
+  const listeners = {pointerdown:start, pointermove:move, pointerup:move, pointercancel:cancel, click:finish};
+  const updates = ['focus','select','selectionchange','keyup','pointerup','click'];
+  for (const [name,fn] of Object.entries(listeners)) input.addEventListener(name,fn);
+  for (const name of updates) input.addEventListener(name,sync);
+  return () => {
+    for (const [name,fn] of Object.entries(listeners)) input.removeEventListener(name,fn);
+    for (const name of updates) input.removeEventListener(name,sync);
+  };
+};
+
 module.exports.transitionArt = type => {
   const signs = {
     none: 'M65 20v18m6-18 10 9-10 9Z',

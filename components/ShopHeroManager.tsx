@@ -10,6 +10,7 @@ import { File } from 'expo-file-system';
 import Svg, { Path, SvgXml } from 'react-native-svg';
 import { WebView } from 'react-native-webview';
 import { ChevronUp, Sunrise, MoveVertical, Eye, Search, ChevronDown, ArrowLeft, Check, ChevronLeft, ChevronRight, Link2, Monitor, Pencil, Plus, RotateCcw, Smartphone, Trash2, X } from 'lucide-react-native';
+import { useFormattingGroup, useFormattingTouches, type FormattingTouches } from './useFormattingGroup';
 import { Theme } from '@/constants/colors';
 import * as model from '@/shared/hero';
 import type { Hero, HeroCopy } from '@/shared/hero';
@@ -436,23 +437,40 @@ function TransitionSettings({value,change,test,from,to}:{
   </View>;
 }
 
-function RichField({field,copy,edit}:{field:model.TextField;copy:HeroCopy;edit:(patch:Partial<HeroCopy>)=>void}) {
+function RichField({field,copy,edit,touches}:{touches:FormattingTouches;field:model.TextField;copy:HeroCopy;edit:(patch:Partial<HeroCopy>)=>void}) {
   const title=field==='title';
   const label=title?'Titlu':'Descriere';
   const inputRef=useRef<React.ComponentRef<typeof TextInput>>(null);
   const [range,select]=useState({start:0,end:0});
+  const live=useRef(range);
+  type Tap={range:typeof range;x:number;y:number;time:number};
+  const press=useRef<Tap|null>(null);
+  const lastEndTap=useRef<Tap|null>(null);
+  const remember=useCallback((next:typeof range)=>{
+    if (live.current.start===next.start && live.current.end===next.end) return;
+    live.current=next;
+    select(next);
+  },[]);
+  const clear=()=>{
+    press.current=null;
+    lastEndTap.current=null;
+    let {start,end}=live.current;
+    if (Platform.OS==='web') {
+      const input=inputRef.current as unknown as HTMLInputElement | HTMLTextAreaElement;
+      if (!input) return;
+      end=input.selectionEnd??end;
+      if (input.selectionStart!==end) input.setSelectionRange(end,end);
+    } else if (start!==end) {
+      inputRef.current?.setSelection(end,end);
+    }
+    remember({start:end,end});
+  };
+  const {ref:groupRef,onTouchStart}=useFormattingGroup(touches,clear,'input,textarea,[role="button"]');
   useEffect(()=>{
-    // RN Web may omit selection events when focus moves to a toolbar button.
     if (Platform.OS!=='web') return;
     const input=inputRef.current as unknown as HTMLInputElement | HTMLTextAreaElement;
-    const update=()=>select({start:input.selectionStart??0,end:input.selectionEnd??0});
-    input.addEventListener('select',update);
-    input.addEventListener('selectionchange',update);
-    return ()=>{
-      input.removeEventListener('select',update);
-      input.removeEventListener('selectionchange',update);
-    };
-  },[]);
+    return model.observeTextSelection(input,()=>remember({start:input.selectionStart??0,end:input.selectionEnd??0}));
+  },[remember]);
   const [hex,setHex]=useState('');
   const [custom,show]=useState(false);
   const a=Math.min(range.start,copy[field].length), b=Math.min(range.end,copy[field].length);
@@ -461,14 +479,36 @@ function RichField({field,copy,edit}:{field:model.TextField;copy:HeroCopy;edit:(
   const apply=(patch:model.TextFormat)=>{
     if (copy[field]) edit({styles:model.formatText(copy,field,a,b,patch)});
   };
-  return <View style={s.rich}>
+  return <View ref={groupRef} style={s.rich}>
     <Text style={s.label}>{label}</Text>
-    <TextInput ref={inputRef} style={[s.input,!title&&s.multiline]} accessibilityLabel={label} maxLength={title?90:220}
-      selectionColor={brand.primary} multiline={!title} value={copy[field]} onSelectionChange={e=>{
-        if(e.nativeEvent.selection) select(e.nativeEvent.selection);
+    <TextInput ref={inputRef} onTouchStart={onTouchStart} style={[s.input,!title&&s.multiline]} accessibilityLabel={label} maxLength={title?90:220}
+      selectionColor={brand.primary} multiline={!title} value={copy[field]}
+      onSelectionChange={Platform.OS==='web'?undefined:e=>remember(e.nativeEvent.selection)}
+      onPressIn={Platform.OS==='web'?undefined:e=>{
+        const {pageX:x,pageY:y}=e.nativeEvent;
+        press.current={range:live.current,x,y,time:e.timeStamp};
       }}
+      onPress={Platform.OS==='web'?undefined:e=>{
+        const before=press.current;
+        const last=lastEndTap.current;
+        press.current=null;
+        lastEndTap.current=null;
+        if (!before || e.timeStamp-before.time>400 ||
+            Math.hypot(e.nativeEvent.pageX-before.x,e.nativeEvent.pageY-before.y)>5) return;
+        const repeated=last && before.time-last.time<400 && Math.hypot(before.x-last.x,before.y-last.y)<8;
+        // Native may move the caret after onPress. Keep that move or any new
+        // word selection, unless a repeated tap at the end selected it again.
+        requestAnimationFrame(()=>{
+          if (!inputRef.current || press.current) return;
+          const current=live.current;
+          if (current.start!==current.end &&
+              (current===before.range || (repeated && current.end===copy[field].length))) clear();
+          if (live.current.start===copy[field].length) lastEndTap.current=before;
+        });
+      }}
+      onBlur={Platform.OS==='web'||custom?undefined:clear}
       onChangeText={value=>edit({[field]:value})}/>
-    <View style={[s.row,{flexWrap:'wrap'}]}>
+    <View onTouchStart={onTouchStart} style={[s.row,{flexWrap:'wrap'}]}>
       {model.colors.map(c=><Pressable key={c} accessibilityLabel={label+' '+c} accessibilityRole="button"
         accessibilityState={{selected:color===c}} hitSlop={3} onPress={()=>apply({color:c})}
         style={[s.swatch,color===c&&s.active]}><View style={[s.pigment,{backgroundColor:c}]}/></Pressable>)}
@@ -477,7 +517,7 @@ function RichField({field,copy,edit}:{field:model.TextField;copy:HeroCopy;edit:(
         <Plus size={16} color={brand.primaryText}/>
       </Pressable>
     </View>
-    {custom && <View style={s.row}>
+    {custom && <View onTouchStart={onTouchStart} style={s.row}>
       <TextInput style={[s.input,s.grow]} value={hex} accessibilityLabel={'Cod culoare '+label} placeholder="#087FF5"
         autoCapitalize="characters" maxLength={7} onChangeText={v=>setHex('#'+v.replace(/[^a-f0-9]/gi,'').slice(0,6).toUpperCase())}/>
       <Tool label="Aplică" disabled={!/^#[0-9A-F]{6}$/i.test(hex)} action={()=>{apply({color:hex});show(false);}}>
@@ -486,12 +526,14 @@ function RichField({field,copy,edit}:{field:model.TextField;copy:HeroCopy;edit:(
     </View>}
     <View style={s.row}>
       <Text style={[s.note,s.grow]} numberOfLines={1}>{selected}</Text>
-      <Tool small disabled={size<=60} label={'Micșorează '+label} action={()=>apply({size:Math.max(60,size-5)})}><Text style={s.action}>A−</Text></Tool>
-      <Text style={s.label}>{size}%</Text>
-      <Tool small disabled={size>=200} label={'Mărește '+label} action={()=>apply({size:Math.min(200,size+5)})}><Text style={s.action}>A+</Text></Tool>
-      <Tool small label={'Elimină formatarea '+label} action={()=>apply({color:undefined,size:undefined})}>
-        <RotateCcw size={15} color={text.secondary}/>
-      </Tool>
+      <View onTouchStart={onTouchStart} style={s.row}>
+        <Tool small disabled={size<=60} label={'Micșorează '+label} action={()=>apply({size:Math.max(60,size-5)})}><Text style={s.action}>A−</Text></Tool>
+        <Text style={s.label}>{size}%</Text>
+        <Tool small disabled={size>=200} label={'Mărește '+label} action={()=>apply({size:Math.min(200,size+5)})}><Text style={s.action}>A+</Text></Tool>
+        <Tool small label={'Elimină formatarea '+label} action={()=>apply({color:undefined,size:undefined})}>
+          <RotateCcw size={15} color={text.secondary}/>
+        </Tool>
+      </View>
     </View>
   </View>;
 }
@@ -625,6 +667,7 @@ function Strip({slides, current, select, move, add, remove, onDrag}: {
   </View>;
 }
 export default function ShopHeroManager({token,onBack}:{token:string;onBack:()=>void}) {
+  const touches=useFormattingTouches();
   const [state, set] = useState<Hero>();
   const [saved, remember] = useState<Hero>();
   const [current, select] = useState(0);
@@ -721,7 +764,7 @@ export default function ShopHeroManager({token,onBack}:{token:string;onBack:()=>
       {busy ? <ActivityIndicator size="small" color={surface.base}/> : <Check size={16} color={surface.base}/>}
       <Text style={s.white}>Salvează</Text></Tool>
   </View>;
-  return <SafeAreaView style={s.root}>
+  return <SafeAreaView onTouchStart={touches.onTouchStart} style={s.root}>
     {controls}
     {!!status && <Text accessibilityLiveRegion="polite" style={[s.message,{color: !dirty && state ? tone.success : tone.error}]}>{status}</Text>}
     {(!state || conflict) && !busy && <Tool action={()=>dirty ? ask('reload') : load()} label="Reîncarcă"><Text style={s.action}>Reîncarcă</Text></Tool>}
@@ -788,8 +831,8 @@ export default function ShopHeroManager({token,onBack}:{token:string;onBack:()=>
           </View>}
           {!!count && <Text style={s.note}>{slide?.copy ? 'Doar pentru imaginea selectată.' : 'Se aplică tuturor bannerelor cu texte comune.'}</Text>}
           <Text style={s.note}>Selectează textul pentru a-i schimba culoarea sau mărimea. Fără selecție, se modifică tot câmpul.</Text>
-          <RichField key={'title'+current+!!slide?.copy} field="title" copy={copy} edit={edit}/>
-          <RichField key={'description'+current+!!slide?.copy} field="description" copy={copy} edit={edit}/>
+          <RichField touches={touches} key={'title'+current+!!slide?.copy} field="title" copy={copy} edit={edit}/>
+          <RichField touches={touches} key={'description'+current+!!slide?.copy} field="description" copy={copy} edit={edit}/>
           <Text style={s.label}>Butoane</Text>
           {copy.buttons.map((button,i)=><View style={s.actionCard} key={i}>
             <View style={s.row}>

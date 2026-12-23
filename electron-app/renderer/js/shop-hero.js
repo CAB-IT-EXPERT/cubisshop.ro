@@ -256,7 +256,28 @@
     bar.lastElementChild.onclick=()=>apply({size:undefined,color:undefined});
     colorPicker.onchange=()=>apply({color:colorPicker.value.toUpperCase()});
     bar.onmousedown=e=>{ if(e.target.closest('button')) e.preventDefault(); };
-    for (const event of ['focus','input','select','keyup','pointerup']) input.addEventListener(event,paint);
+    // A collapsed range does not fire "select". Keep the toolbar synced on
+    // caret moves and discard the old range when leaving this field.
+    function clearSelection() {
+      if (input.selectionStart === input.selectionEnd) return;
+      input.setSelectionRange(input.selectionEnd, input.selectionEnd);
+      paint();
+    }
+    const outside = event => {
+      const target = event.target;
+      if (target === input || target === colorPicker || (bar.contains(target) && target.closest('button'))) return;
+      clearSelection();
+    };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside, true);
+    box.addEventListener('focusout', event => {
+      if (!box.contains(event.relatedTarget) && event.target !== colorPicker) clearSelection();
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') clearSelection();
+    });
+    model.observeTextSelection(input,paint);
+    input.addEventListener('input',paint);
     input.title='Selectează o literă sau un fragment pentru a-i schimba culoarea și mărimea.';
     formats.push(()=>{ input.setSelectionRange(0,0); paint(); });
   }

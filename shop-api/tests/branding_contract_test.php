@@ -36,6 +36,8 @@ try {
     $dir = "$root/uploads/branding";
     foreach ([
         [], ['unknown' => null], ['icon' => $logo], ['icon' => $icon, 'logo' => $icon],
+        ['icon' => brandPng(301, 62)], ['logo' => brandPng(2401, 500)],
+        ['logo' => brandPng(150, 30)], ['logo' => brandPng(300, 90)], ['logo' => brandPng(301, 60)],
         ['logo' => 'data:image/png;base64,' . base64_encode('not a PNG')],
         ['icon' => 'data:image/jpeg;base64,xxxx'], ['logo' => $logo . str_repeat('x', 2800000)],
     ] as $invalid) {
@@ -64,6 +66,13 @@ try {
     brandCheck($single['logo'] === $saved['logo'] && !$single['icon'] && !$single['favicon'], 'Single slot reset');
     $reset = CubisBranding::save(['version'=>$single['version'], 'images'=>['logo'=>null]]);
     brandCheck($reset === $base && is_file($dir . '/' . basename($saved['logo'])), 'Reset broke sent email');
+    foreach ([[301, 62], [1204, 248], [200, 50], [2400, 480]] as [$w, $h]) {
+        $wide = CubisBranding::save(['version'=>$reset['version'], 'images'=>['logo'=>brandPng($w, $h)]]);
+        brandCheck(array_slice(getimagesize(CubisBranding::logoPath()), 0, 2) === [$w, $h], 'Horizontal logo dimensions changed');
+        brandCheck(!$wide['icon'] && !$wide['favicon'], 'Horizontal logo must not replace the icon');
+        $reset = CubisBranding::save(['version'=>$wide['version'], 'images'=>['logo'=>null]]);
+        brandCheck($reset === $base, 'Horizontal logo reset failed');
+    }
     echo "Branding validation, transparency, email, documents, conflict & reset OK\n";
 } finally {
     $items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

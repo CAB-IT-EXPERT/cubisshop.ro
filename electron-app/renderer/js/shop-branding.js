@@ -11,7 +11,7 @@
   const find = name => panel.querySelector('.branding-' + name);
   const fields = {
     icon: ['Siglă', 'Favicon, meniu și aplicații', 1024, 1024],
-    logo: ['Logo complet', 'E-mailuri, documente și aplicații', 1200, 800],
+    logo: ['Logo complet', 'Meniu, subsol, e-mailuri și aplicații', 1200, 800],
   };
   const defaults = key => '../assets/cubis-shop-' + key + '.png';
   const cacheKey = 'cubisshop.branding.v1';
@@ -113,8 +113,11 @@
         const image = new Image();
         image.onerror = fail;
         image.onload = () => {
-          if (image.naturalWidth !== width || image.naturalHeight !== height) {
-            reject(new Error(label + ' — ai ales ' + image.naturalWidth + ' × ' + image.naturalHeight + ' px. Ai nevoie de ' + width + ' × ' + height + ' px.'));
+          const { naturalWidth: w, naturalHeight: h } = image;
+          const horizontal = key === 'logo' && w >= 200 && w <= 2400 && w >= 4 * h && w <= 5 * h;
+          if (!horizontal && (w !== width || h !== height)) {
+            const sizes = key === 'logo' ? '301 × 62, 1204 × 248 sau 1200 × 800' : width + ' × ' + height;
+            reject(new Error(label + ' — ai ales ' + w + ' × ' + h + ' px. Alege ' + sizes + ' px.'));
           } else resolve(reader.result);
         };
         image.src = reader.result;
@@ -128,7 +131,10 @@
     row.className = 'branding-item branding-' + key;
     row.innerHTML = `
       <div class="branding-preview"><img alt="Previzualizare ${title.toLowerCase()}"></div>
-      <div class="branding-desc"><strong>${title}</strong><span>${description}</span><b>${width} × ${height} px</b></div>
+      <div class="branding-desc"><strong>${title}</strong><span>${description}</span>
+        <b>${key === 'logo' ? '301 × 62 sau 1204 × 248 px' : width + ' × ' + height + ' px'}</b>
+        ${key === 'logo' ? '<span>Se acceptă și 1200 × 800 px.</span>' : ''}
+      </div>
       <div class="branding-actions">
         <input type="file" accept="image/png" hidden>
         <button class="branding-upload" type="button" aria-label="Schimbă ${title.toLowerCase()}">

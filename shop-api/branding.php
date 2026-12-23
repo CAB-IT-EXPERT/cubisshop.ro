@@ -75,7 +75,12 @@ final class CubisBranding
         if (!$info || $info[2] !== IMAGETYPE_PNG || strlen($bytes) > self::MAX_BYTES) {
             throw new InvalidArgumentException("$label — folosește un fișier PNG valid de cel mult 2 MB.");
         }
-        if ($info[0] !== $width || $info[1] !== $height) {
+        $horizontal = $key === 'logo' && $info[0] >= 200 && $info[0] <= 2400
+            && $info[0] >= 4 * $info[1] && $info[0] <= 5 * $info[1];
+        if (!$horizontal && ($info[0] !== $width || $info[1] !== $height)) {
+            if ($key === 'logo') {
+                throw new InvalidArgumentException('Logo complet — alege un PNG orizontal de 301 × 62 px sau 1204 × 248 px. Se acceptă și 1200 × 800 px.');
+            }
             throw new InvalidArgumentException("$label — dimensiunea necesară este $width × $height px.");
         }
         if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) {
