@@ -9,7 +9,7 @@
   const state = {
     products: [], orders: [], invoices: [], inventory: [], inventoryMovements: [], sources: [], suppliers: [], categories: [], brands: [], manufacturers: [], shipping: [], customers: [], newsletterSubscribers: [], promotions: [], companies: [], nirs: [], nirPermissions: [], nirWarehouses: [], smartBillSettings: null, smartBillDraft: null, smartBillBusy: '', smartBillSkuLookup: null, smartBillSkuTimer: null, smartBillSkuRequestId: 0, invoiceThemeSettings: null, invoiceAutomationSettings: null, invoiceAutomationSaving: false, selectedInvoiceTheme: 'orange', invoiceSettingsDraft: { invoice_series: '', default_warehouse_id: '', default_warehouse_name: '', due_days: 7, default_notes: '' }, invoiceThemeSaving: false, invoiceQuery: '', invoiceStatusFilter: 'all', invoiceBusy: '',
     editingProduct: null, editingOrder: null, orderItemDrafts: [], orderProductPickerTimer: null, orderReplacementTransportConfirmed: false, orderReplacementShippingCost: 0, orderReplacementReturnPayer: '', orderReplacementReturnCost: 0, invoiceIssueOrder: null, invoiceDetail: null, editingStock: null, editingSource: null, editingSupplier: null, editingShipping: null, editingPromotion: null, editingCompany: null, customerDetail: null, companyStampBase64: null, companyStampRemove: false, promotionSelectedProductIds: new Set(), promotionAllProductIds: null, promotionSelectingAll: false, promotionProductQuery: '', promotionProductsLoading: false, promotionProductSearchTimer: null, promotionSelectedCustomerIds: new Set(), promotionCustomerQuery: '', promotionCustomersLoading: false,
-    productImages: [], productSpecifications: [], productQuestions: [], productDetail: null, productTotal: 0, productSearchTimer: null, productLoadRequestId: 0, slugTouched: false, metaTitleTouched: false, metaDescriptionTouched: false, slugAvailability: { status: 'idle', slug: '', message: 'Slug-ul va fi verificat automat.' }, slugCheckTimer: null, slugCheckRequestId: 0, productQuery: '', orderQuery: '', orderSearchTimer: null, orderStatusFilter: 'all', orderPaymentMethodFilter: 'all', orderPaymentStatusFilter: 'all', richRange: null, richImage: null, richDragging: null, richResize: null,
+    productImages: [], productSpecifications: [], productQuestions: [], productDetail: null, productTotal: 0, productSearchTimer: null, productLoadRequestId: 0, slugTouched: false, metaTitleTouched: false, metaDescriptionTouched: false, slugAvailability: { status: 'idle', slug: '', message: 'Adresa se verifică automat.' }, slugCheckTimer: null, slugCheckRequestId: 0, productQuery: '', orderQuery: '', orderSearchTimer: null, orderStatusFilter: 'all', orderPaymentMethodFilter: 'all', orderPaymentStatusFilter: 'all', richRange: null, richImage: null, richDragging: null, richResize: null,
     customerQuery: '', customerStatus: 'all', newsletterQuery: '', newsletterStatus: 'all', productSaveProgressTimer: null, inventoryQuery: '', inventoryMovementsLoading: false, supplierProductsBySupplier: {}, supplierProductPages: {}, nirEditor: null, nirCorrectionOriginal: null, nirStornoDocument: null, nirSupplierReturnContext: null, nirSearch: '', nirStatus: '', nirSupplierQuery: '', nirProductQuery: '', nirProductLineIndex: -1, nirSavePromise: null, nirEditRevision: 0, nirRegistryRequestId: 0, nirBootstrapped: false, nirCreateInFlight: false, nirResolveTimers: new Map(), nirResolveRequestIds: new Map(), nirPendingFiles: [], nirStornoPendingFiles: [], nirRateLoading: '', nirReversing: false, nirBundleDownloading: '', nirRegistryDownloadPeriod: 'current_month', nirRegistryDownloadContent: 'complete', nirRegistryDownloading: false, nirExportProgressTimer: null,
     pages: { products: 1, orders: 1, invoices: 1, inventory: 1, stockFlow: 1, stockMovements: 1, productSales: 1, productReviews: 1, productPurchases: 1, customers: 1, newsletter: 1, customerOrders: 1, nirs: 1 },
     pageSizes: { products: 10, orders: 10, invoices: 10, inventory: 10, stockFlow: 5, stockMovements: 5, productSales: 5, productReviews: 5, productPurchases: 5, customers: 10, newsletter: 12, customerOrders: 5, nirs: 15 },
@@ -267,36 +267,231 @@
     return `<button type="button" class="shop-area-card ${tone}" data-shop-open="${target}"><span class="shop-area-icon">${target === 'shop-sources' ? '◎' : target === 'shop-suppliers' ? '⌁' : target === 'shop-payments' ? '▣' : '⇢'}</span><span class="shop-area-copy"><small>${kicker}</small><strong>${title}</strong><em>${description}</em></span><span class="shop-area-arrow">&rarr;</span></button>`;
   }
 
+  const productSteps = [
+    ['Produs', 'M4 7l8-4 8 4v10l-8 4-8-4z M4 7l8 4 8-4M12 11v10M8 5l8 4'],
+    ['Preț și stoc', 'M3 4h9l9 9-8 8-10-10z M8 8h.1'],
+    ['Imagini și opțiuni', 'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1zM3 17l5-5 4 4 4-5 5 5M8 8h.1'],
+    ['Descriere', 'M5 3h10l4 4v14H5z M14 3v5h5M9 12h6M9 16h4'],
+    ['Publicare', 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18'],
+  ];
+
+  function showProductStep(index) {
+    const form = $('shop-product-form');
+    if (!productSteps[index]) return;
+    form.dataset.step = index;
+    form.querySelectorAll('[data-product-panel]').forEach((panel, i) => { panel.hidden = i !== index; });
+    form.querySelectorAll('[data-product-step]').forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i === index));
+      if (i === index) button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    form.querySelector('.shop-commerce-modal-scroll').scrollTop = 0;
+    $('shop-step-count').textContent = `Pasul ${index + 1} din ${productSteps.length}`;
+    $('shop-step-back').disabled = index === 0;
+    $('shop-step-next').hidden = index === productSteps.length - 1;
+    $('shop-step-label').textContent = productSteps[index + 1]?.[0] || '';
+  }
+
+  function bindProductSteps() {
+    const form = $('shop-product-form');
+    form.querySelectorAll('[data-product-step]').forEach(button => {
+      button.addEventListener('click', () => showProductStep(Number(button.dataset.productStep)));
+    });
+    const preview = form.querySelector('.pe-result');
+    const choices = preview.querySelectorAll('[data-layout-choice]');
+    choices.forEach(button => button.addEventListener('click', () => {
+      preview.dataset.layout = button.dataset.layoutChoice;
+      choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    }));
+    $('shop-step-back').addEventListener('click', () => showProductStep(Number(form.dataset.step) - 1));
+    $('shop-step-next').addEventListener('click', () => showProductStep(Number(form.dataset.step) + 1));
+    // Validate one section at a time so Chromium never focuses a hidden control.
+    form.noValidate = true;
+  }
+
+  const editorSymbols = {
+    box: productSteps[0][1], tag: productSteps[1][1], photo: productSteps[2][1],
+    file: productSteps[3][1], globe: productSteps[4][1],
+    text: 'M4 7V4h16v3M12 4v16m-4 0h8',
+    link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19',
+    hash: 'M5 8h16M3 16h16M10 3 6 21M18 3l-4 18',
+    barcode: 'M3 5v14M7 5v14M10 5v14M15 5v14M18 5v14M21 5v14',
+    truck: 'M3 17V5h12v12H9m6-9h3l3 5v4h-1M9 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0m11 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
+    warehouse: 'M3 21V8l9-5 9 5v13H3Zm4 0V11h10v10M7 14h10M7 17h10',
+    money: 'M2 5h20v14H2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M5 12h.2M19 12h.2',
+    percent: 'M5 19 19 5M10 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0m10 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+    ruler: 'm3 15 12-12 6 6-12 12zM6 12l2 2m1-5 2 2m1-5 2 2',
+    bell: 'M6 9a6 6 0 0 1 12 0c0 5 3 8 3 8H3s3-3 3-8M10 20q2 2 4 0',
+    shield: 'M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 11.5l2.5 2.6L16 9',
+    layers: 'm3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5',
+    lines: 'M4 5h16M4 10h11M4 15h16M4 20h8',
+    list: 'M4 6h.1M4 12h.1M4 18h.1M9 6h11M9 12h11M9 18h11',
+    ordered: 'M3 4h1v5M3 15q3-3 3 0l-3 4h3M10 7h11M10 17h11',
+    reply: 'M4 4h16v13H9l-5 4zM8 9h8M8 13h5',
+    factory: 'M3 21V4h4l1 9 6-5v5l7-5v13zM7 17h1m3 0h1m3 0h1',
+    search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5 5',
+    desktop: 'M3 4h18v13H3zM12 17v4M8 21h8',
+    phone: 'M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2M11 18h2',
+    edit: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z',
+    trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6',
+    left: 'm15 6-6 6 6 6', right: 'm9 6 6 6-6 6',
+    bold: 'M6 4h7a4 4 0 0 1 0 8H6zM6 12h8a4 4 0 0 1 0 8H6z',
+    italic: 'M10 4h10M4 20h10M15 4 9 20',
+    underline: 'M6 3v8a6 6 0 0 0 12 0V3M4 21h16',
+    info: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5M12 8h.1',
+    down: 'm6 9 6 6 6-6', plus: 'M5 12h14M12 5v14', close: 'M6 6l12 12M18 6 6 18',
+    upArrow: 'M12 20V4m-7 7 7-7 7 7', downArrow: 'M12 4v16m-7-7 7 7 7-7',
+    star: 'm12 3 3 6 6 1-4.5 4.5 1 6.5-5.5-3-5.5 3 1-6.5L3 10l6-1z',
+    eye: 'M2 12q10-16 20 0-10 16-20 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  };
+  function editorIcon(name) {
+    return `<svg class="pe-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${editorSymbols[name]}"/></svg>`;
+  }
+  function editorHeading(icon, title, hint) {
+    return `<div class="shop-editor-section"><i>${editorIcon(icon)}</i><div><strong>${title}</strong><small>${hint}</small></div></div>`;
+  }
+  function editorLabel(icon, text, required = false) {
+    return `<span class="pe-label">${editorIcon(icon)}${text}${required ? '<em aria-hidden="true">*</em>' : ''}</span>`;
+  }
+
+  function searchPreview() {
+    return `<section class="pe-result" data-layout="desktop" aria-label="Previzualizarea rezultatului din Google">
+      <header><strong>${editorIcon('search')}Previzualizare Google</strong>
+        <div role="group" aria-label="Dispozitiv">
+          <button type="button" data-layout-choice="desktop" aria-pressed="true">${editorIcon('desktop')}Desktop</button>
+          <button type="button" data-layout-choice="phone" aria-pressed="false">${editorIcon('phone')}Telefon</button>
+        </div>
+      </header>
+      <div class="pe-result-page">
+        <div class="pe-result-site">
+          <img data-cubis-brand="icon" alt="" src="../assets/cubis-shop-icon.png">
+          <div><span>Cubis Shop</span><small id="shop-google-url"></small></div>
+          <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="5" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="10" cy="15" r="1.5"/></svg>
+        </div>
+        <div class="pe-result-body">
+          <div><strong id="shop-google-title"></strong><p id="shop-google-description"></p></div>
+          <span id="shop-google-image" role="img" aria-label="Fotografia principală" hidden></span>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function descriptionToolbar() {
+    const command = (name, symbol, label, title = label) =>
+      `<button type="button" data-rich-command="${name}" title="${title}" aria-label="${label}" aria-pressed="false">${editorIcon(symbol)}</button>`;
+    return `<div class="shop-rich-toolbar" role="group" aria-label="Formatare descriere">
+      <div class="pe-tools">
+        <div class="pe-tool-set" role="group" aria-label="Stil text">
+          ${command('bold', 'bold', 'Aldin', 'Aldin (Ctrl+B)')}
+          ${command('italic', 'italic', 'Cursiv', 'Cursiv (Ctrl+I)')}
+          ${command('underline', 'underline', 'Subliniat', 'Subliniat (Ctrl+U)')}
+        </div>
+        <div class="pe-font">
+          ${editorIcon('text')}
+          <select id="shop-rich-font-size" aria-label="Mărime text" title="Selectează textul și alege mărimea">
+            <option value="">Mărime</option>
+            ${[12, 14, 16, 18, 20, 24, 28, 32, 36].map(size => `<option value="${size}">${size} px</option>`).join('')}
+          </select>
+        </div>
+        <div class="pe-tool-set" role="group" aria-label="Liste">
+          ${command('insertUnorderedList', 'list', 'Listă cu marcatori')}
+          ${command('insertOrderedList', 'ordered', 'Listă numerotată')}
+        </div>
+        <button type="button" class="shop-rich-image-add" id="shop-rich-image-add" title="Inserează imagini în descriere">${editorIcon('photo')}Adaugă imagine</button>
+        <div id="pe-image-tools" role="group" aria-label="Imagine selectată" hidden>
+          <div class="pe-tool-set">
+            <button type="button" data-rich-image-action="move-up" title="Mută imaginea mai sus" aria-label="Mută imaginea mai sus">${editorIcon('upArrow')}</button>
+            <button type="button" data-rich-image-action="move-down" title="Mută imaginea mai jos" aria-label="Mută imaginea mai jos">${editorIcon('downArrow')}</button>
+          </div>
+          <label class="shop-rich-width">Lățime <input type="number" id="shop-rich-width" min="24" max="100" step="1" title="Lățimea imaginii în descriere, între 24 și 100%">%</label>
+        </div>
+      </div>
+      <div class="pe-tip">${editorIcon('info')}<span class="shop-rich-hint" id="shop-rich-hint" role="status"></span></div>
+    </div>`;
+  }
+
   function productModal() {
-    return `<div class="shop-commerce-overlay" id="shop-product-modal" hidden><form class="shop-commerce-modal product-editor" id="shop-product-form" role="dialog" aria-modal="true" aria-labelledby="shop-product-modal-title"><header class="shop-product-editor-header"><span class="shop-product-editor-header-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/></svg></span><div><small>CATALOG / PRODUSE</small><h2 id="shop-product-modal-title">Produs nou</h2><p>Configurează informațiile, prețul, stocul și vizibilitatea produsului.</p></div><button type="button" data-commerce-close="shop-product-modal" aria-label="Închide editorul de produs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="shop-commerce-modal-scroll">
-      ${section('01', 'Sursă și identitate', 'Alege proveniența produsului și completează identificatorii comerciali.')}
-      <div class="shop-commerce-columns"><label>Sursa produsului<select id="shop-product-source"></select></label><label>SKU / cod<input id="shop-product-sku" maxlength="80" placeholder="Codul exact din SmartBill" autocomplete="off" /><small id="shop-product-sku-feedback" class="shop-sku-feedback idle" role="status" aria-live="polite"><span class="shop-sku-feedback-icon" aria-hidden="true"><svg data-sku-icon="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><svg data-sku-icon="success" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16.5 9"/></svg><svg data-sku-icon="error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg><svg data-sku-icon="pending" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="shop-product-sku-feedback-text">Introdu un SKU pentru verificare în SmartBill.</span></small></label></div>
-      <section class="shop-smartbill-product-link"><header><div><small>SMARTBILL V3 + V1</small><strong>Asociere produs și gestiune</strong></div><b id="shop-smartbill-product-status" class="idle">În așteptare</b></header><div id="shop-smartbill-product-match" class="shop-smartbill-product-match">Introdu un SKU pentru verificare.</div><div class="shop-smartbill-warehouse-field"><span>Gestiune SmartBill</span><div class="shop-smartbill-warehouse-picker"><input id="shop-smartbill-product-warehouse" type="hidden" /><button type="button" id="shop-smartbill-product-warehouse-toggle" aria-haspopup="listbox" aria-expanded="false"><span id="shop-smartbill-product-warehouse-summary">Alege gestiunea SmartBill</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><div id="shop-smartbill-product-warehouse-options" role="listbox" hidden></div></div></div><p id="shop-smartbill-product-stock"></p></section>
-      <div class="shop-commerce-columns"><label>Cod produs furnizor<input id="shop-product-supplier-code" maxlength="120" placeholder="Opțional · litere și cifre" /></label><label>EAN<input id="shop-product-ean" maxlength="120" placeholder="Opțional · litere și cifre" /></label></div>
-      <div class="shop-commerce-columns"><label>Nume produs *<input id="shop-product-name" maxlength="180" required /><small id="shop-product-name-error" class="shop-field-error" hidden>Acest nume de produs există deja.</small></label><label>Slug *<span class="shop-input-prefix">cubisshop.ro/magazin/produs/</span><input id="shop-product-slug" maxlength="200" required autocomplete="off" /><small id="shop-product-slug-feedback" class="shop-sku-feedback idle" role="status" aria-live="polite"><span class="shop-sku-feedback-icon" aria-hidden="true"><svg data-sku-icon="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><svg data-sku-icon="success" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16.5 9"/></svg><svg data-sku-icon="error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg><svg data-sku-icon="pending" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="shop-product-slug-feedback-text">Slug-ul va fi verificat automat.</span></small></label></div>
-      ${section('02', 'Galerie foto', 'Încarcă până la 12 imagini și trage-le pentru a schimba ordinea.')}
-      <div class="shop-product-gallery" id="shop-product-gallery"></div><input id="shop-product-images-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
-      ${section('03', 'Descriere', 'Poți adăuga conținut formatat, liste și imagini direct în editor.')}
-      <label>Descriere scurtă<textarea id="shop-product-short" rows="3" maxlength="2000"></textarea></label>
-      <label>Titlu descriere lungă<input id="shop-product-description-title" maxlength="220" placeholder="Ex: Aderență sigură pentru traseele tale zilnice." /></label>
-      <div class="shop-rich-field"><span class="shop-rich-label">Descriere completă</span><div class="shop-rich-toolbar"><button type="button" data-rich-command="bold" title="Bold"><b>B</b></button><button type="button" data-rich-command="italic" title="Italic"><i>I</i></button><button type="button" data-rich-command="underline" title="Subliniat"><u>U</u></button><select id="shop-rich-font-size" aria-label="Mărime text" title="Selectează textul și alege mărimea"><option value="">Mărime text</option>${[12, 14, 16, 18, 20, 24, 28, 32, 36].map(size => `<option value="${size}">${size} px</option>`).join('')}</select><button type="button" data-rich-command="insertUnorderedList">• Listă</button><button type="button" data-rich-command="insertOrderedList">1. Listă</button><i class="shop-rich-separator"></i><button type="button" class="shop-rich-image-add" id="shop-rich-image-add">+ Imagine</button><button type="button" data-rich-image-action="move-up" title="Mută imaginea mai sus" disabled>↑</button><button type="button" data-rich-image-action="move-down" title="Mută imaginea mai jos" disabled>↓</button><label class="shop-rich-width">Lățime foto <input type="number" id="shop-rich-width" min="24" max="100" step="1" placeholder="–" title="Lățimea imaginii în descriere, între 24 și 100%">%</label><span class="shop-rich-hint" id="shop-rich-hint">Poți lipi text și imagini direct în editor</span></div><input id="shop-rich-image-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><div id="shop-product-description" class="shop-rich-editor" contenteditable="true" spellcheck="true"></div><div id="shop-rich-image-menu" class="shop-rich-image-menu" role="menu" aria-label="Opțiuni imagine" hidden><button type="button" data-rich-context-action="copy" role="menuitem"><span class="shop-rich-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></span><span><b>Copiază imaginea</b><small>O pune în clipboard</small></span></button><button type="button" class="danger" data-rich-context-action="delete" role="menuitem"><span class="shop-rich-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M9 7V4h6v3"></path><path d="M7 7l1 13h8l1-13"></path><path d="M10 11v5M14 11v5"></path></svg></span><span><b>Șterge imaginea</b><small>O elimină din descriere</small></span></button></div></div>
-      ${section('04', 'Specificații', 'Adaugă grupele și caracteristicile proprii acestui produs.')}<div class="shop-subeditor-head"><strong>Specificații produs</strong><button type="button" id="shop-product-add-specification">+ Adaugă specificație</button></div><div id="shop-product-specifications" class="shop-product-subeditor"></div>
-      ${section('05', 'Întrebări și răspunsuri', 'Conținutul este afișat numai pe pagina acestui produs.')}<div class="shop-subeditor-head"><strong>Întrebări produs</strong><button type="button" id="shop-product-add-question">+ Adaugă întrebare</button></div><div id="shop-product-questions" class="shop-product-subeditor"></div>
-      ${section('06', 'Preț și reducere', 'Controlează prețul public și configurează reducerea aplicată produsului.')}
-      <div class="shop-supplier-pricing" id="shop-product-boomag-pricing" hidden><div class="shop-supplier-pricing-head"><span><small>SINCRONIZARE BOOMAG</small><strong>Pretul public se pastreaza automat</strong></span><em><i></i>FEED ACTIV</em></div><div class="shop-commerce-columns"><label>Pret feed Boomag<input id="shop-product-supplier-base-price" type="number" step="0.01" disabled placeholder="Nesincronizat" /><small>Valoare preluata automat din feed.</small></label><label>Diferenta comerciala<input id="shop-product-price-difference" type="number" step="0.01" disabled placeholder="Nedisponibila" /><small>Calculata automat fata de pretul Cubis Shop.</small></label></div></div>
-      <div class="shop-commerce-columns three"><label>Preț Cubis Shop *<input id="shop-product-price" type="number" min="0" step="0.01" required /><small id="shop-product-price-hint" hidden>Editezi prețul public dorit; diferența se recalculează automat.</small></label><label>Tip reducere<select id="shop-product-discount-type"><option value="percent">Procent (%)</option><option value="fixed">Sumă fixă (lei)</option></select></label><label id="shop-product-discount-label">Reducere %<input id="shop-product-discount-value" type="number" min="0" step="0.01" /></label></div><div class="shop-commerce-columns"><label>Unitate de măsură (U.M.)<input id="shop-product-unit" type="text" maxlength="20" value="buc" placeholder="buc" /><small>Unitatea folosită pentru produs.</small></label></div><div class="shop-nir-note"><b>Gestiunea contabilă nu se editează în Cubis.</b><span>Stocul, NIR-ul, FIFO și costurile contabile sunt administrate exclusiv în SmartBill.</span></div><div class="shop-price-preview"><small>Preț pe site</small><strong id="shop-product-final-price">0,00 lei</strong></div>
-      ${section('07', 'Catalog și compatibilitate', 'Leagă produsul de categorie, producător și mărcile compatibile.')}
-      <div class="shop-commerce-columns"><div class="shop-field-group"><span>Categorii și subcategorii</span><div class="shop-multi-select" id="shop-product-category-select"><button type="button" id="shop-product-categories-toggle" aria-expanded="false"><span id="shop-product-categories-summary">Alege categoriile</span><b>⌄</b></button><div class="shop-brand-options shop-tree-options" id="shop-product-categories" hidden></div></div></div><div class="shop-field-group"><span>Producător</span><div class="shop-multi-select" id="shop-product-manufacturer-select"><button type="button" id="shop-product-manufacturer-toggle" aria-expanded="false"><span id="shop-product-manufacturer-summary">Alege producătorul</span><b>⌄</b></button><div class="shop-brand-options" id="shop-product-manufacturers" hidden></div></div></div></div><div class="shop-field-group"><span>Compatibilități</span><div class="shop-multi-select" id="shop-product-brand-select"><button type="button" id="shop-product-brands-toggle" aria-expanded="false"><span id="shop-product-brands-summary">Alege mărcile compatibile</span><b>⌄</b></button><div class="shop-brand-options" id="shop-product-brands" hidden></div></div></div>
-      ${section('08', 'Garanția produsului', 'Se afișează public atunci când valoarea este mai mare de zero.')}
-      <div class="shop-commerce-columns"><label>Garanție legală (luni)<input id="shop-product-legal-warranty" type="number" min="0" max="240" placeholder="Nesetat" /></label><label>Garanție comercială (luni)<input id="shop-product-commercial-warranty" type="number" min="0" max="240" placeholder="Nesetat" /></label></div>
+    return `<div class="shop-commerce-overlay" id="shop-product-modal" hidden><form class="shop-commerce-modal product-editor" id="shop-product-form" role="dialog" aria-modal="true" aria-labelledby="shop-product-modal-title"><header class="shop-product-editor-header"><span class="shop-product-editor-header-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/></svg></span><div><small>CATALOG / PRODUSE</small><h2 id="shop-product-modal-title">Produs nou</h2></div><button type="button" data-commerce-close="shop-product-modal" aria-label="Închide editorul de produs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <nav class="product-step-nav" aria-label="Secțiunile produsului">
+      ${productSteps.map(([label, path], i) => `<button type="button" data-product-step="${i}" aria-controls="shop-editor-panel-${i}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${label}</button>`).join('')}
+    </nav>
+    <div class="shop-commerce-modal-scroll">
+    <div id="shop-editor-panel-0" data-product-panel="0" hidden>
+      ${editorHeading('box', 'Datele produsului', 'Scrie numele din magazin. Poți ajusta adresa generată automat.')}
+      <div class="shop-commerce-columns"><label>${editorLabel('text', 'Numele produsului', true)}<input id="shop-product-name" maxlength="180" placeholder="Ex. Încărcător dublu Insta360 X5" required /><small id="shop-product-name-error" class="shop-field-error" hidden>Acest nume de produs există deja.</small></label><label><span class="pe-address">${editorLabel('link', 'Adresa paginii', true)}<span class="shop-input-prefix">cubisshop.ro/magazin/produs/</span></span><input id="shop-product-slug" placeholder="Se generează din nume" maxlength="200" required autocomplete="off" /><small id="shop-product-slug-feedback" class="shop-sku-feedback idle" role="status" aria-live="polite"><span class="shop-sku-feedback-icon" aria-hidden="true"><svg data-sku-icon="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><svg data-sku-icon="success" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16.5 9"/></svg><svg data-sku-icon="error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg><svg data-sku-icon="pending" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="shop-product-slug-feedback-text">Adresa se verifică automat.</span></small></label></div>
+      <div class="shop-commerce-columns"><label>${editorLabel('globe', 'Sursa produsului')}<select id="shop-product-source"></select></label><label>${editorLabel('hash', 'SKU principal')}<input id="shop-product-sku" maxlength="80" placeholder="Codul exact din SmartBill" autocomplete="off" /><small id="shop-product-sku-feedback" class="shop-sku-feedback idle" role="status" aria-live="polite"><span class="shop-sku-feedback-icon" aria-hidden="true"><svg data-sku-icon="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><svg data-sku-icon="success" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16.5 9"/></svg><svg data-sku-icon="error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg><svg data-sku-icon="pending" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="shop-product-sku-feedback-text">Introdu un SKU pentru verificare în SmartBill.</span></small></label></div>
+      <section class="shop-smartbill-product-link"><header><div><strong><img src="assets/smartbill-logo.png" alt="">Stoc SmartBill</strong></div><b id="shop-smartbill-product-status" class="idle">În așteptare</b></header><div id="shop-smartbill-product-match" class="shop-smartbill-product-match">Introdu un SKU pentru verificare.</div><div class="shop-smartbill-warehouse-field">${editorLabel('warehouse', 'Gestiune SmartBill')}<div class="shop-smartbill-warehouse-picker"><input id="shop-smartbill-product-warehouse" type="hidden" /><button type="button" id="shop-smartbill-product-warehouse-toggle" aria-haspopup="listbox" aria-expanded="false"><span id="shop-smartbill-product-warehouse-summary">Alege gestiunea SmartBill</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><div id="shop-smartbill-product-warehouse-options" role="listbox" hidden></div></div></div><p id="shop-smartbill-product-stock"></p></section>
+      <div class="shop-commerce-columns"><label>${editorLabel('truck', 'Cod furnizor')}<input id="shop-product-supplier-code" maxlength="120" placeholder="Opțional" /></label><label>${editorLabel('barcode', 'Cod de bare (EAN)')}<input id="shop-product-ean" maxlength="120" placeholder="Opțional" /></label></div>
+    </div>
+    <div id="shop-editor-panel-1" data-product-panel="1" hidden>
+      ${editorHeading('tag', 'Preț și reducere', 'Introdu prețul de bază. Pentru preț întreg, lasă reducerea goală.')}
+      <div class="shop-supplier-pricing" id="shop-product-boomag-pricing" hidden><div class="shop-supplier-pricing-head"><span><small>SINCRONIZARE BOOMAG</small><strong>Prețul public se păstrează automat</strong></span><em><i></i>FEED ACTIV</em></div><div class="shop-commerce-columns"><label>${editorLabel('truck', 'Preț furnizor')}<input id="shop-product-supplier-base-price" type="number" step="0.01" disabled placeholder="Nesincronizat" /><small>Se actualizează din Boomag.</small></label><label>${editorLabel('money', 'Diferență comercială')}<input id="shop-product-price-difference" type="number" step="0.01" disabled placeholder="Nedisponibila" /><small>Se calculează față de prețul de vânzare.</small></label></div></div>
+      <div class="shop-commerce-columns three"><label>${editorLabel('money', 'Preț de vânzare (lei)', true)}<input id="shop-product-price" placeholder="0,00" type="number" min="0" step="0.01" required /><small id="shop-product-price-hint" hidden>Diferența se recalculează automat.</small></label><label>${editorLabel('percent', 'Tipul reducerii')}<select id="shop-product-discount-type"><option value="percent">Procent (%)</option><option value="fixed">Sumă fixă (lei)</option></select></label><label><span class="pe-label">${editorIcon('tag')}<span id="shop-product-discount-label">Reducere (%)</span></span><input id="shop-product-discount-value" placeholder="0" type="number" min="0" step="0.01" /></label></div>
+      <div class="shop-commerce-columns three pe-unit-row">
+        <div class="pe-unit-field">
+          ${editorLabel('tag', 'Mod de vânzare')}
+          <div class="pe-unit-options" role="group" aria-label="Mod de vânzare">
+            <button type="button" data-product-unit="buc">${editorIcon('box')}Bucată</button>
+            <button type="button" data-product-unit="SET">${editorIcon('layers')}Set</button>
+          </div>
+        </div>
+        <label>${editorLabel('ruler', 'Unitate de măsură (UM)')}
+          <input id="shop-product-unit" type="text" maxlength="20" value="buc" placeholder="buc" aria-describedby="pe-unit-info" />
+        </label>
+        <div class="pe-unit-field">
+          ${editorLabel('eye', 'Preț pe site')}
+          <div class="shop-price-preview"><strong id="shop-product-final-price">0,00 lei</strong><span id="pe-price-unit">/ buc</span></div>
+        </div>
+      </div>
+      <aside class="pe-unit-info" id="pe-unit-info">
+        <div class="pe-unit-guide">
+          <i>${editorIcon('layers')}</i>
+          <div><strong id="pe-unit-tip">Alege SET dacă vinzi un pachet</strong>
+            <p>De exemplu, un încărcător cu doi acumulatori formează 1 SET.</p>
+          </div>
+        </div>
+        <div class="pe-unit-guide">
+          <img src="assets/smartbill-logo.png" alt="">
+          <div><strong>Unitatea de pe factură</strong>
+            <p>SmartBill folosește unitatea SKU-ului comandat.</p>
+          </div>
+        </div>
+        <div id="pe-unit-difference" hidden><span role="status"></span><button type="button" id="pe-unit-use-smartbill">Preia UM din SmartBill</button></div>
+      </aside>
+      ${editorHeading('warehouse', 'Stoc online', 'Alege cum urmărești cantitatea disponibilă pentru comenzi.')}
+      <div class="shop-commerce-columns three"><label>${editorLabel('layers', 'Tipul stocului')}<select id="shop-product-stock-mode"><option value="tracked">Stoc limitat</option><option value="unlimited">Stoc nelimitat</option></select><small id="shop-product-boomag-stock-hint" hidden></small></label><label>${editorLabel('box', 'Cantitate')}<input id="shop-product-stock" type="number" min="0" step="1" /></label><label>${editorLabel('bell', 'Alertă de stoc sub')}<input id="shop-product-low-stock" type="number" min="0" step="1" value="3" /></label></div>
+      ${editorHeading('shield', 'Garanție', 'Completează doar perioadele aplicabile, în luni.')}
+      <div class="shop-commerce-columns"><label>${editorLabel('shield', 'Garanție legală (luni)')}<input id="shop-product-legal-warranty" type="number" min="0" max="240" placeholder="Nesetat" /></label><label>${editorLabel('shield', 'Garanție comercială (luni)')}<input id="shop-product-commercial-warranty" type="number" min="0" max="240" placeholder="Nesetat" /></label></div>
       <div hidden><textarea id="shop-product-manufacturer-address"></textarea><input id="shop-product-manufacturer-email" /><input id="shop-product-eu-name" /><textarea id="shop-product-eu-address"></textarea><input id="shop-product-eu-email" /><select id="shop-product-ce"><option value=""></option><option value="yes"></option><option value="no"></option></select><input id="shop-product-model" /><input id="shop-product-identifier" /><textarea id="shop-product-safety-warnings"></textarea><textarea id="shop-product-safety-documents"></textarea><textarea id="shop-product-compliance-documents"></textarea><input id="shop-product-software-updates" /><textarea id="shop-product-repairability"></textarea><textarea id="shop-product-spare-parts"></textarea></div>
-      ${section('09', 'Stoc online', 'Alege între cantitate urmărită și stoc nelimitat.')}
-      <div class="shop-commerce-columns three"><label>Tip stoc<select id="shop-product-stock-mode"><option value="tracked">Stoc cu număr</option><option value="unlimited">Stoc nelimitat</option></select><small id="shop-product-boomag-stock-hint" hidden></small></label><label>Cantitate<input id="shop-product-stock" type="number" min="0" step="1" /></label><label>Alertă stoc mic sub<input id="shop-product-low-stock" type="number" min="0" step="1" value="3" /></label></div>
-      ${section('10', 'SEO și Google', 'Controlează titlul, descrierea și previzualizarea rezultatului.')}
-      <div class="shop-commerce-columns"><label>Meta titlu<input id="shop-product-meta-title" maxlength="180" /></label><label>Meta descriere<textarea id="shop-product-meta-description" rows="3" maxlength="320"></textarea></label></div>
-      <div class="shop-google-preview"><span id="shop-google-image" role="img" hidden></span><div><small>Cubis Shop · cubisshop.ro</small><strong id="shop-google-title">Titlul produsului</strong><p id="shop-google-description">Descrierea produsului va aparea aici.</p><em id="shop-google-url">https://cubisshop.ro/magazin/produs/slug-produs</em></div></div>
-      <div class="shop-editor-toggles"><label><span><b>Produs activ</b><small>Este vizibil si poate fi comandat.</small></span><input id="shop-product-active" type="checkbox" checked /></label><label><span><b>Produs recomandat</b><small>Apare prioritar in magazin.</small></span><input id="shop-product-featured" type="checkbox" /></label></div>
-    </div><footer class="shop-product-editor-footer"><span class="shop-product-editor-save-note"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m7 12 3 3 7-7"/><circle cx="12" cy="12" r="9"/></svg></span><span><small>MODIFICĂRI ÎN CATALOG</small><b>Datele sunt validate înainte de salvare.</b></span></span><div><button type="button" class="btn-ghost" data-commerce-close="shop-product-modal">Renunță</button><button type="submit" class="btn-primary" id="shop-product-save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5V4Z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg><span>Salvează produsul</span></button></div></footer></form></div>`;
+    </div>
+    <div id="shop-editor-panel-2" data-product-panel="2" hidden>
+      ${editorHeading('photo', 'Galerie foto', 'Trage fotografiile pentru a le ordona. Steaua marchează imaginea principală.')}
+      <div class="shop-product-gallery" id="shop-product-gallery"></div><input id="shop-product-images-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+      <section id="shop-variants"></section>
+    </div>
+    <div id="shop-editor-panel-3" data-product-panel="3" hidden>
+      ${editorHeading('file', 'Descrierea produsului', 'Rezumatul apare lângă preț. Adaugă detaliile și imaginile în descrierea completă.')}
+      <label>${editorLabel('lines', 'Descriere scurtă')}<textarea id="shop-product-short" rows="3" placeholder="Pe scurt, ce include produsul și pentru ce este util?" maxlength="2000"></textarea></label>
+      <label>${editorLabel('text', 'Titlul descrierii')}<input id="shop-product-description-title" maxlength="220" placeholder="Ex. Energie pentru o zi întreagă de filmare" /></label>
+      <div class="shop-rich-field">${editorLabel('file', 'Descriere completă')}${descriptionToolbar()}<input id="shop-rich-image-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><div id="shop-product-description" class="shop-rich-editor" role="textbox" aria-multiline="true" aria-label="Descriere completă" contenteditable="true" spellcheck="true"></div><div id="shop-rich-image-menu" class="shop-rich-image-menu" role="menu" aria-label="Opțiuni imagine" hidden><button type="button" data-rich-context-action="copy" role="menuitem"><span class="shop-rich-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></span><span><b>Copiază imaginea</b><small>O pune în clipboard</small></span></button><button type="button" class="danger" data-rich-context-action="delete" role="menuitem"><span class="shop-rich-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M9 7V4h6v3"></path><path d="M7 7l1 13h8l1-13"></path><path d="M10 11v5M14 11v5"></path></svg></span><span><b>Șterge imaginea</b><small>O elimină din descriere</small></span></button></div></div>
+      <div class="shop-subeditor-head"><strong>${editorIcon('list')}Specificații</strong><button type="button" id="shop-product-add-specification">${editorIcon('plus')}Adaugă specificație</button></div><div id="shop-product-specifications" class="shop-product-subeditor"></div>
+      <div class="shop-subeditor-head"><strong>${editorIcon('reply')}Întrebări și răspunsuri</strong><button type="button" id="shop-product-add-question">${editorIcon('plus')}Adaugă întrebare</button></div><div id="shop-product-questions" class="shop-product-subeditor"></div>
+    </div>
+    <div id="shop-editor-panel-4" data-product-panel="4" hidden>
+      ${editorHeading('globe', 'În magazin', 'Alege unde apare produsul și cu ce modele este compatibil.')}
+      <div class="shop-commerce-columns"><div class="shop-field-group">${editorLabel('layers', 'Categorii și subcategorii')}<div class="shop-multi-select" id="shop-product-category-select"><button type="button" id="shop-product-categories-toggle" aria-expanded="false"><span id="shop-product-categories-summary">Alege categoriile</span><b>${editorIcon('down')}</b></button><div class="shop-brand-options shop-tree-options" id="shop-product-categories" hidden></div></div></div><div class="shop-field-group">${editorLabel('factory', 'Producător')}<div class="shop-multi-select" id="shop-product-manufacturer-select"><button type="button" id="shop-product-manufacturer-toggle" aria-expanded="false"><span id="shop-product-manufacturer-summary">Alege producătorul</span><b>${editorIcon('down')}</b></button><div class="shop-brand-options" id="shop-product-manufacturers" hidden></div></div></div></div><div class="shop-field-group">${editorLabel('link', 'Compatibilități')}<div class="shop-multi-select" id="shop-product-brand-select"><button type="button" id="shop-product-brands-toggle" aria-expanded="false"><span id="shop-product-brands-summary">Alege modelele compatibile</span><b>${editorIcon('down')}</b></button><div class="shop-brand-options" id="shop-product-brands" hidden></div></div></div>
+      <div class="shop-editor-toggles"><label><span><b>${editorIcon('eye')}Produs activ</b><small>Este vizibil și poate fi comandat.</small></span><input id="shop-product-active" type="checkbox" checked /></label><label><span><b>${editorIcon('star')}Produs recomandat</b><small>Apare prioritar în magazin.</small></span><input id="shop-product-featured" type="checkbox" /></label></div>
+      ${editorHeading('search', 'Afișare în Google', 'Poți edita textele generate automat. Google poate afișa un rezultat diferit.')}
+      <div class="shop-commerce-columns"><label>${editorLabel('text', 'Titlu în Google')}<input id="shop-product-meta-title" maxlength="180" /></label><label>${editorLabel('lines', 'Descriere în Google')}<textarea id="shop-product-meta-description" rows="3" maxlength="320"></textarea></label></div>
+      ${searchPreview()}
+    </div>
+    </div><footer class="shop-product-editor-footer">
+      <div class="product-step-actions">
+        <button type="button" id="shop-step-back" aria-label="Pasul anterior"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+        <span id="shop-step-count" aria-live="polite"></span>
+        <button type="button" id="shop-step-next"><span id="shop-step-label"></span><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <div><button type="button" class="btn-ghost" data-commerce-close="shop-product-modal">${editorIcon('close')}Renunță</button><button type="submit" class="btn-primary" id="shop-product-save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5V4Z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg><span>Salvează produsul</span></button></div></footer></form></div>`;
   }
 
   function productSaveProgressOverlay() {
@@ -317,7 +512,19 @@
   }
 
   function productDetailModal() {
-    return `<div class="shop-commerce-overlay" id="shop-product-detail-modal" hidden><div class="shop-commerce-modal product-detail-modal" role="dialog" aria-modal="true" aria-labelledby="shop-product-detail-title"><header class="shop-product-detail-header"><span class="shop-product-detail-header-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/></svg></span><div><small>FIȘA PRODUSULUI</small><h2 id="shop-product-detail-title">Produs</h2><span class="shop-product-detail-header-code"><small>Cod produs</small><b id="shop-product-detail-code">—</b></span></div><button type="button" data-commerce-close="shop-product-detail-modal" aria-label="Închide fișa produsului">×</button></header><div class="shop-commerce-modal-scroll" id="shop-product-detail-content"></div><footer><span>Informații sincronizate cu magazinul și SmartBill.</span><button type="button" class="btn-ghost" data-commerce-close="shop-product-detail-modal">Închide</button><button type="button" class="btn-primary" id="shop-product-detail-edit">Editează produsul</button></footer></div></div>`;
+    return `<div class="shop-commerce-overlay" id="shop-product-detail-modal" hidden>
+      <div class="shop-commerce-modal product-detail-modal" role="dialog" aria-modal="true" aria-labelledby="shop-product-detail-title">
+        <header class="sheet-heading">
+          <i>${editorIcon('box')}</i>
+          <div><small>Fișa produsului</small><h2 id="shop-product-detail-title">Produs</h2>
+            <span class="sheet-code">Cod produs <b id="shop-product-detail-code">—</b></span>
+          </div>
+          <button type="button" class="sheet-edit" id="shop-product-detail-edit">${editorIcon('edit')}Editează produsul</button>
+          <button type="button" data-commerce-close="shop-product-detail-modal" aria-label="Închide fișa produsului">${editorIcon('close')}</button>
+        </header>
+        <div class="shop-commerce-modal-scroll" id="shop-product-detail-content"></div>
+      </div>
+    </div>`;
   }
 
   function orderModal() {
@@ -363,7 +570,7 @@
     </div><footer><button type="button" class="btn-ghost" data-commerce-close="shop-supplier-modal">Renunta</button><button type="submit" class="btn-primary" id="shop-supplier-save">Salveaza furnizorul</button></footer></form></div>`;
   }
   function nirModal() {
-    return `<div class="shop-commerce-overlay shop-nir-overlay" id="shop-nir-modal" hidden><section class="shop-commerce-modal shop-nir-modal"><header><div><small>ACHIZITII / NOTA DE INTRARE RECEPTIE</small><h2 id="shop-nir-title">NIR nou</h2></div><span id="shop-nir-status" class="shop-nir-status draft">CIORNA</span><button type="button" data-commerce-close="shop-nir-modal">×</button></header><div class="shop-commerce-modal-scroll" id="shop-nir-editor"><div class="shop-commerce-loading">Se pregateste editorul...</div></div><footer id="shop-nir-footer"><button type="button" class="shop-nir-delete-trigger" id="shop-nir-delete" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Șterge NIR-ul</span></button><button type="button" class="btn-ghost shop-nir-reverse-trigger" id="shop-nir-reverse-trigger" hidden>${nirUiIcon('reverse')} <span>Stornare factură</span></button><button type="button" class="btn-ghost shop-nir-correct" id="shop-nir-correct" hidden>${nirUiIcon('edit')} <span>Editeaza NIR</span></button><button type="button" class="btn-ghost" id="shop-nir-export-pdf" hidden>Export PDF</button><button type="button" class="btn-ghost" id="shop-nir-export-xlsx" hidden>Export Excel</button><button type="button" class="btn-ghost" id="shop-nir-save">Salveaza ciorna</button><button type="button" class="btn-primary" id="shop-nir-confirm">Verifica si confirma</button></footer></section><input type="file" id="shop-nir-files" accept="application/pdf,image/jpeg,image/png,image/webp,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/xml,text/xml" multiple hidden /></div>
+    return `<div class="shop-commerce-overlay shop-nir-overlay" id="shop-nir-modal" hidden><section class="shop-commerce-modal shop-nir-modal"><header><div><small>ACHIZITII / NOTA DE INTRARE RECEPTIE</small><h2 id="shop-nir-title">NIR nou</h2></div><span id="shop-nir-status" class="shop-nir-status draft">CIORNA</span><button type="button" data-commerce-close="shop-nir-modal">×</button></header><div class="shop-commerce-modal-scroll" id="shop-nir-editor"><div class="shop-commerce-loading">Se pregateste editorul...</div></div><footer id="shop-nir-footer"><button type="button" class="shop-nir-delete-trigger" id="shop-nir-delete" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Șterge NIR-ul</span></button><button type="button" class="btn-ghost shop-nir-reverse-trigger" id="shop-nir-reverse-trigger" hidden>${nirUiIcon('reverse')} <span>Stornare factură</span></button><button type="button" class="btn-ghost shop-nir-correct" id="shop-nir-correct" hidden>${nirUiIcon('edit')} <span>Editeaza NIR</span></button><button type="button" class="btn-ghost" id="shop-nir-export-pdf" hidden>Export PDF</button><button type="button" class="btn-ghost" id="shop-nir-export-xlsx" hidden>${productExportIcon()}Export Excel</button><button type="button" class="btn-ghost" id="shop-nir-save">Salveaza ciorna</button><button type="button" class="btn-primary" id="shop-nir-confirm">Verifica si confirma</button></footer></section><input type="file" id="shop-nir-files" accept="application/pdf,image/jpeg,image/png,image/webp,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/xml,text/xml" multiple hidden /></div>
     <div class="shop-commerce-overlay shop-nir-delete-overlay" id="shop-nir-delete-dialog" hidden><section class="shop-nir-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="shop-nir-delete-title" aria-describedby="shop-nir-delete-message"><div class="shop-nir-delete-orb" aria-hidden="true"><i></i><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg></div><small>ȘTERGERE DEFINITIVĂ</small><h2 id="shop-nir-delete-title">Ștergi această notă de intrare-recepție?</h2><p id="shop-nir-delete-message">Ești sigur că vrei să ștergi această notă de intrare-recepție marfă?</p><div class="shop-nir-delete-document"><span><small>DOCUMENT</small><strong id="shop-nir-delete-number">NIR</strong></span><span><small>FURNIZOR</small><strong id="shop-nir-delete-supplier">Necompletat</strong></span></div><aside><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.7 20h18.6L12 3Zm0 6v5m0 3h.01"/></svg><span><b>Acțiunea nu poate fi anulată.</b>Pozițiile, documentele atașate și toate datele acestei ciorne vor fi eliminate definitiv.</span></aside><footer><button type="button" class="shop-nir-delete-cancel" id="shop-nir-delete-cancel">Nu, păstrează NIR-ul</button><button type="button" class="shop-nir-delete-confirm" id="shop-nir-delete-confirm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Da, șterge definitiv</span></button></footer></section></div>
     <div class="shop-commerce-overlay shop-nir-delete-overlay shop-nir-reverse-overlay" id="shop-nir-reverse-dialog" hidden><section class="shop-nir-delete-dialog shop-nir-reverse-dialog" role="dialog" aria-modal="true" aria-labelledby="shop-nir-reverse-title" aria-describedby="shop-nir-reverse-message"><div class="shop-nir-delete-orb shop-nir-reverse-orb" aria-hidden="true"><i></i>${nirUiIcon('reverse')}</div><small>STORNARE CONTABILĂ</small><h2 id="shop-nir-reverse-title">Ce poziții stornezi din această factură?</h2><p id="shop-nir-reverse-message">Alege produsele și completează separat cantitatea stornată pentru fiecare poziție.</p><div class="shop-nir-delete-document"><span><small>DOCUMENT</small><strong id="shop-nir-reverse-number">NIR</strong></span><span><small>FURNIZOR</small><strong id="shop-nir-reverse-supplier">Necompletat</strong></span></div><section class="shop-nir-storno-selection" aria-labelledby="shop-nir-storno-selection-title"><header><span><small>POZIȚII DIN NIR</small><strong id="shop-nir-storno-selection-title">Alege produsele stornate</strong></span><button type="button" id="shop-nir-storno-all">Deselectează toate</button></header><div id="shop-nir-storno-lines"></div><small id="shop-nir-storno-selection-error" hidden>Alege cel puțin un produs și introdu o cantitate validă.</small></section><label class="shop-nir-reverse-reason"><span>Motivul stornării *</span><textarea id="shop-nir-reverse-reason" rows="3" maxlength="500" placeholder="Ex: factură corectată de furnizor sau recepție anulată"></textarea><small id="shop-nir-reverse-error" hidden>Scrie motivul stornării.</small></label><aside><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.7 20h18.6L12 3Zm0 6v5m0 3h.01"/></svg><span><b>Stocul selectat trebuie să fie încă disponibil.</b>Dacă marfa a fost deja consumată într-un document de ieșire, stornarea poziției este blocată pentru protejarea stocului contabil.</span></aside><footer><button type="button" class="shop-nir-delete-cancel" id="shop-nir-reverse-cancel">Renunță</button><button type="button" class="shop-nir-delete-confirm shop-nir-reverse-confirm" id="shop-nir-reverse-confirm">${nirUiIcon('reverse')}<span>Stornare factură</span></button></footer></section><input type="file" id="shop-nir-storno-files" accept="application/pdf,image/jpeg,image/png,image/webp,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/xml,text/xml" multiple hidden /></div>
     <div class="shop-commerce-overlay shop-nir-picker-overlay" id="shop-nir-product-picker" hidden><section class="shop-commerce-modal mini"><header><div><small>ASOCIERE FURNIZOR–PRODUS</small><h2>Selecteaza produsul intern</h2></div><button type="button" data-commerce-close="shop-nir-product-picker">×</button></header><div class="shop-commerce-modal-scroll"><label class="shop-nir-picker-search">Cauta dupa denumire, SKU sau cod<input id="shop-nir-product-search" type="search" autocomplete="off" placeholder="Scrie cel putin 2 caractere" /></label><div id="shop-nir-product-results" class="shop-nir-product-results"><p>Scrie pentru a cauta in catalog.</p></div></div></section></div>`;
@@ -387,7 +594,7 @@
       ['current_month', 'Luna curentă', 'De la începutul lunii până astăzi'],
       ['custom', 'Custom', 'Alegi exact datele'],
     ].map(([value, label, hint]) => `<button type="button" data-nir-registry-period="${value}" class="${value === 'current_month' ? 'active' : ''}"><span class="shop-nir-period-icon">${periodIcons[value]}</span><strong>${label}</strong><small>${hint}</small><i></i></button>`).join('');
-    return `<div class="shop-commerce-overlay shop-nir-registry-download-overlay" id="shop-nir-registry-download-dialog" hidden><section class="shop-nir-registry-download-dialog" role="dialog" aria-modal="true" aria-labelledby="shop-nir-registry-download-title"><header><span class="shop-nir-registry-download-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v5h5M12 10v7m0 0 3-3m-3 3-3-3"/></svg></span><div><small>EXPORT CONTABIL</small><h2 id="shop-nir-registry-download-title">Descarcă registrul NIR</h2><p>Alege perioada și conținutul arhivei. Fișierele sunt generate acum și nu ocupă spațiul hostingului.</p></div><button type="button" data-commerce-close="shop-nir-registry-download-dialog" aria-label="Închide">×</button></header><div class="shop-nir-registry-download-body"><section><div class="shop-nir-registry-section-title"><span>01</span><div><strong>Ce vrei să descarci?</strong><small>Registrul este un Excel detaliat, pregătit pentru verificare.</small></div></div><div class="shop-nir-registry-content-options"><button type="button" data-nir-registry-content="registry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 10h16M10 4v16"/></svg><span><strong>Doar registrul</strong><small>Un singur fișier XLSX detaliat</small></span><i></i></button><button type="button" data-nir-registry-content="complete" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v11H3zM8 3h8v4H8z"/></svg><span><strong>Registru + toate NIR-urile</strong><small>ZIP cu registru și câte un folder pentru fiecare NIR</small></span><i></i></button></div></section><section><div class="shop-nir-registry-section-title"><span>02</span><div><strong>Pentru ce perioadă?</strong><small>Poți folosi o perioadă rapidă sau un interval ales de tine.</small></div></div><div class="shop-nir-registry-periods">${periods}</div><div class="shop-nir-registry-custom" id="shop-nir-registry-custom" hidden><label>De la<input type="date" id="shop-nir-registry-from" /></label><span>—</span><label>Până la<input type="date" id="shop-nir-registry-to" /></label></div></section><aside class="shop-nir-registry-download-summary"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span><div><small>SE VA GENERA</small><strong id="shop-nir-registry-download-summary">Arhivă completă pentru luna curentă</strong><p id="shop-nir-registry-download-range">Perioada este calculată automat.</p></div></aside></div><footer><button type="button" class="btn-ghost" data-commerce-close="shop-nir-registry-download-dialog">Renunță</button><button type="button" class="shop-nir-registry-download-confirm" id="shop-nir-registry-download-confirm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg><span>Descarcă acum</span></button></footer></section></div>
+    return `<div class="shop-commerce-overlay shop-nir-registry-download-overlay" id="shop-nir-registry-download-dialog" hidden><section class="shop-nir-registry-download-dialog" role="dialog" aria-modal="true" aria-labelledby="shop-nir-registry-download-title"><header><span class="shop-nir-registry-download-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v5h5M12 10v7m0 0 3-3m-3 3-3-3"/></svg></span><div><small>EXPORT CONTABIL</small><h2 id="shop-nir-registry-download-title">Descarcă registrul NIR</h2><p>Alege perioada și conținutul arhivei. Fișierele sunt generate acum și nu ocupă spațiul hostingului.</p></div><button type="button" data-commerce-close="shop-nir-registry-download-dialog" aria-label="Închide">×</button></header><div class="shop-nir-registry-download-body"><section><div class="shop-nir-registry-section-title"><span>01</span><div><strong>Ce vrei să descarci?</strong><small>Registrul este un Excel detaliat, pregătit pentru verificare.</small></div></div><div class="shop-nir-registry-content-options"><button type="button" data-nir-registry-content="registry">${productExportIcon()}<span><strong>Doar registrul</strong><small>Un singur fișier XLSX detaliat</small></span><i></i></button><button type="button" data-nir-registry-content="complete" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v11H3zM8 3h8v4H8z"/></svg><span><strong>Registru + toate NIR-urile</strong><small>ZIP cu registru și câte un folder pentru fiecare NIR</small></span><i></i></button></div></section><section><div class="shop-nir-registry-section-title"><span>02</span><div><strong>Pentru ce perioadă?</strong><small>Poți folosi o perioadă rapidă sau un interval ales de tine.</small></div></div><div class="shop-nir-registry-periods">${periods}</div><div class="shop-nir-registry-custom" id="shop-nir-registry-custom" hidden><label>De la<input type="date" id="shop-nir-registry-from" /></label><span>—</span><label>Până la<input type="date" id="shop-nir-registry-to" /></label></div></section><aside class="shop-nir-registry-download-summary"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span><div><small>SE VA GENERA</small><strong id="shop-nir-registry-download-summary">Arhivă completă pentru luna curentă</strong><p id="shop-nir-registry-download-range">Perioada este calculată automat.</p></div></aside></div><footer><button type="button" class="btn-ghost" data-commerce-close="shop-nir-registry-download-dialog">Renunță</button><button type="button" class="shop-nir-registry-download-confirm" id="shop-nir-registry-download-confirm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg><span>Descarcă acum</span></button></footer></section></div>
     <div class="shop-commerce-overlay shop-nir-export-progress-overlay" id="shop-nir-export-progress-dialog" hidden><section class="shop-nir-export-progress" role="dialog" aria-modal="true" aria-labelledby="shop-nir-export-progress-title"><div class="shop-nir-export-progress-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v5h5M12 10v7m0 0 3-3m-3 3-3-3"/></svg><i></i></div><small>EXPORT ÎN CURS</small><h2 id="shop-nir-export-progress-title">Pregătim exportul</h2><p id="shop-nir-export-progress-detail">Calculăm volumul de date…</p><div class="shop-nir-export-progress-stats"><span><b id="shop-nir-export-progress-docs">—</b><small>NIR-URI</small></span><span><b id="shop-nir-export-progress-lines">—</b><small>POZIȚII</small></span><span><b id="shop-nir-export-progress-files">—</b><small>FIȘIERE</small></span></div><div class="shop-nir-export-progress-meta"><strong id="shop-nir-export-progress-percent">2%</strong><span id="shop-nir-export-progress-eta">Calculăm timpul rămas…</span></div><div class="shop-nir-export-progress-track"><i id="shop-nir-export-progress-fill"></i></div><footer>Poți lăsa această fereastră deschisă. Descărcarea pornește automat când arhiva este gata.</footer></section></div>`;
   }
   function shippingModal() {
@@ -657,8 +864,14 @@
       // Re-render it immediately so navigation filters never expose stale UI.
       if (shopViewFreshAt.has('shop-orders')) renderOrders();
     });
+    bindProductSteps();
     $('shop-product-form').addEventListener('submit', saveProduct);
     $('shop-product-sku')?.addEventListener('input', scheduleSmartBillProductLookup);
+    $('shop-product-unit').addEventListener('input', renderProductUnit);
+    document.querySelectorAll('[data-product-unit]').forEach(button => {
+      button.addEventListener('click', () => selectProductUnit(button.dataset.productUnit));
+    });
+    $('pe-unit-use-smartbill').addEventListener('click', () => selectProductUnit(verifiedProductUnit()));
     $('shop-smartbill-product-warehouse-toggle')?.addEventListener('click', toggleSmartBillWarehousePicker);
     $('shop-order-form').addEventListener('submit', saveOrder);
     $('shop-invoice-issue-form').addEventListener('submit', submitInvoiceIssue);
@@ -780,7 +993,7 @@
 
   function toggleProductDropdown(kind) {
     const options = $(`shop-product-${kind}`);
-    const toggle = $(`shop-product-${kind}-toggle`);
+    const toggle = options.closest('.shop-multi-select').querySelector('button');
     const opening = options.hidden;
     options.hidden = !opening;
     toggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
@@ -789,6 +1002,16 @@
 
   function wireRichDescriptionEditor() {
     const editor = $('shop-product-description');
+    const field = editor.closest('.shop-rich-field');
+    function clearOutside(event) {
+      if (field.contains(event.target) || event.target.closest?.('#shop-rich-image-menu')) return;
+      clearRichSelection();
+    }
+    document.addEventListener('pointerdown', clearOutside, true);
+    document.addEventListener('focusin', clearOutside, true);
+    editor.addEventListener('keydown', event => {
+      if (event.key === 'Escape') clearRichSelection();
+    });
     document.addEventListener('selectionchange', saveRichSelection);
     const fontSize = $('shop-rich-font-size');
     fontSize.addEventListener('pointerdown', saveRichSelection);
@@ -808,7 +1031,7 @@
     width.addEventListener('keydown', event => {
       if (event.key === 'Enter') { event.preventDefault(); width.blur(); }
     });
-    editor.addEventListener('dblclick', event => { event.preventDefault(); event.stopPropagation(); });
+    editor.addEventListener('dblclick', event => { if (event.target.closest('figure')) event.preventDefault(); });
     editor.addEventListener('click', event => selectRichImage(event.target.closest?.('figure[data-rich-image]') || null));
     editor.addEventListener('contextmenu', event => {
       const figure = event.target.closest?.('figure[data-rich-image]');
@@ -844,12 +1067,39 @@
     window.addEventListener('resize', closeRichImageMenu);
   }
 
+  function clearRichSelection() {
+    if (!state.richRange && !state.richImage) return;
+    const selection = window.getSelection();
+    const editor = $('shop-product-description');
+    if (!selection?.isCollapsed && editor.contains(selection?.anchorNode)) selection.collapseToEnd();
+    state.richRange = null;
+    selectRichImage(null);
+    syncRichFormatting();
+  }
+
   function saveRichSelection() {
     const editor = $('shop-product-description');
     const selection = window.getSelection();
-    if (!selection?.rangeCount) return;
+    if (!selection?.rangeCount || !editor.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+      if (document.activeElement === editor && state.richRange) {
+        state.richRange = null;
+        if (!state.richImage) selectRichImage(null);
+        syncRichFormatting();
+      }
+      return;
+    }
+    if (document.activeElement !== editor) return;
     const range = selection.getRangeAt(0);
-    if (editor.contains(range.commonAncestorContainer)) state.richRange = range.cloneRange();
+    if (range.collapsed && !state.richImage && !state.richRange?.collapsed) selectRichImage(null);
+    state.richRange = range.cloneRange();
+    syncRichFormatting();
+  }
+
+  function syncRichFormatting() {
+    $('shop-product-form').querySelectorAll('[data-rich-command]').forEach(button => {
+      const active = state.richRange && !state.richRange.collapsed && document.queryCommandState(button.dataset.richCommand);
+      button.setAttribute('aria-pressed', String(Boolean(active)));
+    });
   }
 
   function restoreRichSelection() {
@@ -922,7 +1172,8 @@
     }
     document.querySelectorAll('[data-rich-image-action]').forEach(button => { button.disabled = !state.richImage; });
     syncRichWidth();
-    $('shop-rich-hint').textContent = state.richImage ? 'Poți trage și de colțul imaginii pentru a-i ajusta lățimea.' : 'Selectează textul sau fotografia pentru a-i schimba mărimea.';
+    $('pe-image-tools').hidden = !state.richImage;
+    $('shop-rich-hint').textContent = state.richImage ? 'Ajustează lățimea în procente sau trage de colțul fotografiei.' : 'Selectează textul pentru formatare sau o fotografie pentru redimensionare.';
   }
 
   function ensureRichImageUi(figure) {
@@ -1058,7 +1309,7 @@
     event.stopPropagation(); event.dataTransfer?.clearData(); event.dataTransfer?.setData('application/x-cubisshop-rich-image', 'move');
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
     requestAnimationFrame(() => figure.classList.add('dragging'));
-    $('shop-rich-hint').textContent = 'Muta imaginea in locul dorit si elibereaza.';
+    $('shop-rich-hint').textContent = 'Trage imaginea în locul dorit.';
   }
 
   function directRichEditorBlock(target) {
@@ -1098,7 +1349,7 @@
 
   function finishRichImageDrag() {
     state.richDragging?.classList.remove('dragging'); state.richDragging = null; clearRichDropMarkers();
-    if (state.richImage) $('shop-rich-hint').textContent = 'Imagine mutata. Trage din nou pentru a-i schimba pozitia.';
+    if (state.richImage) $('shop-rich-hint').textContent = 'Imagine mutată. O poți trage din nou pentru a-i schimba poziția.';
   }
 
   function openRichImageMenu(clientX, clientY) {
@@ -1279,6 +1530,30 @@
     const selectId = `shop-${key}-page-size`;
     const options = pageSizeOptions.map(value => `<option value="${value}" ${value === pageSize ? 'selected' : ''}>${value}</option>`).join('');
     const chevron = direction => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${direction === 'left' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'}"/></svg>`;
+    if (key === 'products' || key === 'orders') {
+      const current = Math.min(pageCount, Math.max(1, page));
+      const start = Math.max(1, Math.min(current - 2, pageCount - 4));
+      const end = Math.min(pageCount, start + 4);
+      const pageLink = n => `<button type="button" aria-label="Pagina ${n}" ${n === current ? 'aria-current="page" disabled' : `data-page-key="${key}" data-page="${n}"`}>${n}</button>`;
+      const gap = '<span class="catalog-page-gap" aria-hidden="true">…</span>';
+      const pages = [];
+      if (start > 1) pages.push(pageLink(1));
+      if (start > 2) pages.push(gap);
+      for (let n = start; n <= end; n++) pages.push(pageLink(n));
+      if (end < pageCount - 1) pages.push(gap);
+      if (end < pageCount) pages.push(pageLink(pageCount));
+      return `<nav class="catalog-pager" aria-label="Paginare ${key === 'orders' ? 'comenzi' : 'produse'}">
+        <label for="${selectId}">${editorIcon('list')}Rânduri pe pagină
+          <span><select id="${selectId}" data-page-size-key="${key}">${options}</select>${editorIcon('down')}</span>
+        </label>
+        <span class="catalog-range" aria-live="polite"><b>${first}–${last}</b> din ${total}</span>
+        <div>
+          <button type="button" aria-label="Pagina anterioară" data-page-key="${key}" data-page="${current - 1}" ${current <= 1 ? 'disabled' : ''}>${chevron('left')}</button>
+          ${pages.join('')}
+          <button type="button" aria-label="Pagina următoare" data-page-key="${key}" data-page="${current + 1}" ${current >= pageCount ? 'disabled' : ''}>${chevron('right')}</button>
+        </div>
+      </nav>`;
+    }
     return `<nav class="shop-commerce-pagination" aria-label="Paginare"><div class="shop-commerce-page-size"><label for="${selectId}">Randuri pe pagina:</label><span><select id="${selectId}" data-page-size-key="${key}" aria-label="Randuri pe pagina">${options}</select><i aria-hidden="true">⌄</i></span></div><span class="shop-commerce-pagination-range" aria-live="polite">${first}–${last} din ${total}</span><div class="shop-commerce-pagination-arrows"><button type="button" data-page-key="${key}" data-page="${page - 1}" aria-label="Pagina anterioara" title="Pagina anterioara" ${page === 1 ? 'disabled' : ''}>${chevron('left')}</button><button type="button" data-page-key="${key}" data-page="${page + 1}" aria-label="Pagina urmatoare" title="Pagina urmatoare" ${page === pageCount ? 'disabled' : ''}>${chevron('right')}</button></div></nav>`;
   }
   function bindPagination(containerId, key, render, pageSizeOptions = PAGE_SIZE_OPTIONS) {
@@ -1291,15 +1566,15 @@
       render();
     });
   }
-  function imageBackground(image) {
+  function imageBackground(image, size = 'cover') {
     const url = image?.preview || image?.url || '';
     if (!url) return '';
     const sprite = Number(image.sprite_index || 0);
     const position = sprite ? `${((sprite - 1) % 3) * 50}% ${Math.floor((sprite - 1) / 3) * 100}%` : 'center';
-    return `background-image:url('${esc(url)}');background-size:${sprite ? '300% 200%' : 'cover'};background-position:${position}`;
+    return `background-image:url('${esc(url)}');background-size:${sprite ? '300% 200%' : size};background-position:${position}`;
   }
   function productPicture(image, className = 'shop-commerce-thumb') {
-    return image?.url || image?.preview ? `<span class="${className}" style="${imageBackground(image)}" role="img"></span>` : `<span class="${className} empty">□</span>`;
+    return image?.url || image?.preview ? `<span class="${className}" style="${imageBackground(image, className === 'shop-product-gallery-image' ? 'contain' : 'cover')}" role="img"></span>` : `<span class="${className} empty">□</span>`;
   }
 
   function dashboardSeries(dashboard) {
@@ -1586,21 +1861,65 @@
     } catch (error) { if (requestId === state.productLoadRequestId) failure('shop-products-content', error); }
   }
   function productExportIcon() {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 11h6v6H9zM12 11v6M9 14h6"/></svg>';
+    return '<img class="excel-icon" src="assets/excel.png" alt="" width="24" height="24" />';
+  }
+  function showExcelAction(dialog, excel) {
+    const button = dialog.querySelector('.shop-nir-registry-download-confirm');
+    if (!button) return;
+    if (!button.querySelector('.excel-icon')) button.insertAdjacentHTML('afterbegin', productExportIcon());
+    button.classList.toggle('is-excel', excel);
   }
   function openProductExport() {
     if ($('shop-product-export-panel')) return;
     const overlay = document.createElement('div');
     overlay.id = 'shop-product-export-panel';
     overlay.className = 'shop-product-export-overlay';
-    const sources = [...state.sources, { id: '__unassigned', name: 'Fără sursă asociată', domain: 'Produse fără o sursă selectată' }];
-    overlay.innerHTML = `<section class="shop-product-export-panel" role="dialog" aria-modal="true" aria-labelledby="shop-product-export-title"><header><i>${productExportIcon()}</i><div><small>CATALOG CUBIS SHOP</small><h2 id="shop-product-export-title">Exportă produse</h2></div><button type="button" data-export-close aria-label="Închide">×</button></header><p>Alege sursele incluse în fișier. Exportul include toate produsele din sursele selectate.</p><label class="shop-export-source all"><span><strong>Toate sursele</strong></span><input type="checkbox" data-export-all checked /><i></i></label><div class="shop-export-sources">${sources.map(source => `<label class="shop-export-source"><span><strong>${esc(source.name)}</strong><small>${source.product_count != null ? `${esc(source.product_count)} produse · ` : ''}${esc(source.domain || '')}</small></span><input type="checkbox" data-export-source="${esc(source.id)}" checked aria-label="Exportă ${esc(source.name)}" /><i></i></label>`).join('')}</div><p class="shop-export-note">Imagini, stocuri, vânzări, vizualizări, cod mamă și coduri de furnizor grupate pe produs.</p><footer><button type="button" class="shop-export-start">${productExportIcon()} Exportă XLSX</button></footer></section>`;
+    const sources = [...state.sources, { id: '__unassigned', name: 'Fără sursă asociată', domain: 'Produse fără sursă selectată' }];
+    const fields = [
+      ['photo', 'Produse și fotografii'],
+      ['box', 'Stocuri, vânzări și vizualizări'],
+      ['barcode', 'Coduri și furnizori'],
+    ];
+    overlay.innerHTML = `
+      <section class="shop-product-export-panel" role="dialog" aria-modal="true" aria-labelledby="shop-product-export-title">
+        <header>
+          <i>${productExportIcon()}</i>
+          <div><h2 id="shop-product-export-title">Exportă produse</h2><small>Fișier Excel · XLSX</small></div>
+          <button type="button" data-export-close aria-label="Închide">${editorIcon('close')}</button>
+        </header>
+        <p>${state.sources.length ? 'Alege sursele pe care vrei să le incluzi în fișier.' : 'Fișierul va include toate produsele din catalog.'}</p>
+        <div class="export-fields">${fields.map(([icon, text]) => `<span>${editorIcon(icon)}${text}</span>`).join('')}</div>
+        <div class="export-options" ${state.sources.length ? '' : 'hidden'}>
+          <label class="shop-export-source all"><span><strong>Toate sursele</strong></span>
+            <input type="checkbox" data-export-all checked /><i></i>
+          </label>
+          <div class="shop-export-sources">${sources.map(source => `
+            <label class="shop-export-source">
+              <span><strong>${esc(source.name)}</strong><small>${source.product_count != null ? `${esc(source.product_count)} produse · ` : ''}${esc(source.domain || '')}</small></span>
+              <input type="checkbox" data-export-source="${esc(source.id)}" checked aria-label="Exportă ${esc(source.name)}" /><i></i>
+            </label>`).join('')}
+          </div>
+        </div>
+        <footer>
+          <button type="button" data-export-cancel>Renunță</button>
+          <button type="button" class="shop-export-start">${productExportIcon()}Exportă XLSX</button>
+        </footer>
+      </section>`;
     document.body.appendChild(overlay);
     let busy = false;
     const close = () => { if (!busy) { document.removeEventListener('keydown', keydown); overlay.remove(); $('shop-product-export-trigger')?.focus(); } };
-    const keydown = event => { if (event.key === 'Escape') close(); };
+    const keydown = event => {
+      if (event.key === 'Escape') close();
+      if (event.key !== 'Tab') return;
+      const controls = [...overlay.querySelectorAll('button:enabled,input:enabled')].filter(el => el.offsetWidth);
+      if (!controls.length) return event.preventDefault();
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
     document.addEventListener('keydown', keydown);
     overlay.querySelector('[data-export-close]').onclick = close;
+    overlay.querySelector('[data-export-cancel]').onclick = close;
     overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
     const choices = [...overlay.querySelectorAll('[data-export-source]')];
     const all = overlay.querySelector('[data-export-all]');
@@ -1613,7 +1932,7 @@
       if (!ids.length) return;
       busy = true;
       const estimate = Math.max(3, sources.reduce((sum, source) => sum + (ids.includes(source.id) ? Number(source.product_count || 0) : 0), 0) * 0.014);
-      overlay.querySelector('section').innerHTML = '<div class="shop-product-export-progress"><div class="shop-export-orbit"><img data-cubis-mark src="../assets/cubis-shop-icon.png" alt="Cubis Shop" /><i></i></div><small>EXPORT XLSX</small><h2>Pregătim catalogul</h2><p data-export-stage>Centralizăm produsele și furnizorii…</p><div class="shop-export-progress-labels"><b data-export-percent>0%</b><span data-export-eta>Estimăm timpul rămas…</span></div><div class="shop-export-track"><i data-export-fill></i></div><p class="shop-export-note">Progres estimat până la primirea fișierului.</p></div>';
+      overlay.querySelector('section').innerHTML = '<div class="shop-product-export-progress" role="status"><div class="shop-export-orbit"><img data-cubis-mark src="../assets/cubis-shop-icon.png" alt="Cubis Shop" /><i></i></div><small>EXPORT XLSX</small><h2 id="shop-product-export-title">Pregătim catalogul</h2><p data-export-stage>Centralizăm produsele și furnizorii…</p><div class="shop-export-progress-labels"><b data-export-percent>0%</b><span data-export-eta>Estimăm timpul rămas…</span></div><div class="shop-export-track"><i data-export-fill></i></div><p class="shop-export-note">Progres estimat până la primirea fișierului.</p></div>';
       const started = Date.now();
       const showProgress = value => { overlay.querySelector('[data-export-percent]').textContent = `${value}%`; overlay.querySelector('[data-export-fill]').style.width = `${value}%`; };
       const timer = setInterval(() => {
@@ -1657,7 +1976,7 @@
       overlay.querySelector('[data-nir-registry-period="all"] small').textContent = 'Toate facturile, inclusiv retururile';
     } else {
       overlay = document.createElement('div'); overlay.className = 'shop-product-export-overlay';
-      overlay.innerHTML = `<section class="shop-product-export-panel" role="dialog" aria-modal="true" aria-labelledby="shop-registry-export-title"><header><i>${productExportIcon()}</i><div><small>CATALOG CUBIS SHOP</small><h2 id="shop-registry-export-title">Exportă ${titles[kind].toLowerCase()}</h2></div><button type="button" data-commerce-close aria-label="Închide">×</button></header><p>Se exportă toate înregistrările, inclusiv cele inactive, starea și numărul produselor asociate. Fișierul include logo-ul Cubis Shop și antetul portocaliu.</p><footer><button type="button" class="shop-export-start">${productExportIcon()} Descarcă XLSX</button></footer></section>`;
+      overlay.innerHTML = `<section class="shop-product-export-panel" role="dialog" aria-modal="true" aria-labelledby="shop-registry-export-title"><header><i>${productExportIcon()}</i><div><small>CATALOG CUBIS SHOP</small><h2 id="shop-registry-export-title">Exportă ${titles[kind].toLowerCase()}</h2></div><button type="button" data-commerce-close aria-label="Închide">${editorIcon('close')}</button></header><p>Se exportă toate înregistrările, inclusiv cele inactive, starea și numărul produselor asociate. Fișierul include logo-ul Cubis Shop și antetul portocaliu.</p><footer><button type="button" class="shop-export-start">${productExportIcon()} Descarcă XLSX</button></footer></section>`;
     }
     overlay.id = 'shop-registry-export-panel'; overlay.hidden = false; document.body.appendChild(overlay);
     requestAnimationFrame(() => overlay.classList.add('visible'));
@@ -1671,6 +1990,7 @@
       : nirRegistryPeriodRange(period);
     const update = () => {
       if (kind !== 'invoices') return;
+      showExcelAction(overlay, !complete);
       overlay.querySelectorAll('[data-nir-registry-content]').forEach(button => { button.classList.toggle('active', (button.dataset.nirRegistryContent === 'complete') === complete); });
       overlay.querySelectorAll('[data-nir-registry-period]').forEach(button => { button.classList.toggle('active', button.dataset.nirRegistryPeriod === period); });
       overlay.querySelector('.shop-nir-registry-custom').hidden = period !== 'custom';
@@ -1708,21 +2028,54 @@
     overlay.querySelector('[data-commerce-close]')?.focus();
   }
 
+  function catalogRow(product) {
+    const id = esc(product.id);
+    const price = product.promotion_price ?? product.sale_price ?? product.price;
+    const original = product.price_before_promotion ?? product.price;
+    const unlimited = product.stock_mode === 'unlimited';
+    const count = Number(product.stock_quantity);
+    const stockState = unlimited ? 'unlimited' : count <= 0 ? 'empty-stock' : count <= product.low_stock_threshold ? 'low' : 'available';
+    const unit = String(product.unit_of_measure || 'buc').trim();
+    const stock = unlimited ? 'Nelimitat' : count <= 0 ? 'Epuizat' : `${quantity(count)} ${esc(unit)}`;
+    const photo = product.images?.[0];
+    const url = '/magazin/produs/' + (product.slug || '');
+    return `<tr data-product-open="${id}">
+      <td><button class="catalog-product" type="button" data-open-details="${id}" title="${esc(product.name)}&#10;${esc(url)}">
+        <span class="catalog-photo">${photo?.url ? productPicture(photo, 'shop-product-gallery-image') : editorIcon('box')}</span>
+        <span class="catalog-copy"><strong>${esc(product.name)}</strong>
+          <span class="catalog-meta"><b>${esc(product.sku || 'Fără SKU')}</b><span>${esc(product.source_domain || 'cubisshop.ro')}</span>${product.is_featured ? editorIcon('star') : ''}</span>
+        </span>
+      </button></td>
+      <td><div class="catalog-price">${money(price)}${Number(original) > Number(price) ? `<del>${money(original)}</del>` : ''}</div></td>
+      <td><div class="catalog-stock ${stockState}">${stock}${stockState === 'low' ? '<span>Stoc mic</span>' : ''}</div></td>
+      <td>${smartBillWarehouseBadge(product)}</td>
+      <td><span class="catalog-status ${product.is_active ? 'online' : ''}">${product.is_active ? 'Activ' : 'Inactiv'}</span></td>
+      <td><span class="shop-product-row-actions">
+        <button type="button" class="commerce-icon edit" data-product-edit="${id}" title="Editează" aria-label="Editează produsul"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button>
+        <button type="button" class="commerce-icon delete" data-product-delete="${id}" title="Șterge" aria-label="Șterge produsul"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg></button>
+      </span></td>
+    </tr>`;
+  }
+
   function renderProducts(options = {}) {
     const pageCount = Math.max(1, Math.ceil(state.productTotal / state.pageSizes.products));
-    const rows = state.products.map(product => `<tr data-product-open="${product.id}"><td>${productPicture(product.images?.[0])}</td><td><strong>${esc(product.name)}</strong><small>/${esc(product.slug)}</small><em>${esc(product.sku || 'Fără SKU')} · ${esc(product.source_domain)}</em></td><td><b>${money(product.promotion_price ?? product.sale_price ?? product.price)}</b>${product.promotion_price != null || product.sale_price != null ? `<small class="old">${money(product.price_before_promotion ?? product.price)}</small>` : ''}</td><td>${stockBadge(product)}</td><td>${smartBillWarehouseBadge(product)}</td><td>${product.is_active ? '<span class="commerce-pill active">Activ</span>' : '<span class="commerce-pill inactive">Inactiv</span>'}</td><td><span class="shop-product-row-actions"><button class="commerce-icon edit" data-product-edit="${product.id}" title="Editează" aria-label="Editează produsul"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button><button class="commerce-icon delete" data-product-delete="${product.id}" title="Șterge" aria-label="Șterge produsul"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg></button></span></td></tr>`).join('');
+    const rows = state.products.map(catalogRow).join('');
+    const countLabel = state.productQuery
+      ? (state.productTotal === 1 ? 'rezultat' : 'rezultate')
+      : (state.productTotal === 1 ? 'produs' : 'produse');
     const host = $('shop-products-content');
-    const results = rows ? `<div class="shop-commerce-table-wrap"><table class="shop-commerce-table products"><thead><tr><th>Imagine</th><th>Produs</th><th>Preț</th><th>Disponibil Cubis</th><th>Gestiune SmartBill</th><th>Status</th><th>Acțiuni</th></tr></thead><tbody>${rows}</tbody></table></div>${pagination('products', state.productTotal, state.pages.products, pageCount, state.pageSizes.products)}` : empty('Niciun produs relevant', 'Încearcă un termen apropiat, un cod, o marcă sau o compatibilitate.');
+    const results = rows ? `<div class="shop-commerce-table-wrap"><table class="shop-commerce-table products" aria-label="Catalog produse"><thead><tr><th>Produs</th><th>Preț</th><th>Stoc online</th><th>Gestiune SmartBill</th><th>Status</th><th>Acțiuni</th></tr></thead><tbody>${rows}</tbody></table></div>${pagination('products', state.productTotal, state.pages.products, pageCount, state.pageSizes.products)}` : empty('Niciun produs relevant', 'Încearcă un termen apropiat, un cod, o marcă sau o compatibilitate.');
     if (!host.querySelector('#shop-products-search') || !host.querySelector('#shop-products-results')) {
-      host.innerHTML = `<div class="shop-commerce-tools shop-products-tools"><div><b>${state.productTotal}</b><span>${state.productQuery ? 'rezultate relevante' : 'produse găsite'}</span></div><section class="shop-product-export-search"><input id="shop-products-search" type="search" autocomplete="off" spellcheck="false" value="${esc(state.productQuery)}" placeholder="Caută după nume, cod, model sau compatibilitate..." /><button type="button" id="shop-product-export-trigger" class="shop-product-export-trigger">${productExportIcon()}<span>Exportă XLSX</span></button></section></div><div id="shop-products-results">${results}</div>`;
+      host.innerHTML = `<div class="shop-commerce-tools shop-products-tools"><div aria-live="polite">${editorIcon('box')}<b>${state.productTotal}</b><span>${countLabel}</span></div><section class="shop-product-export-search"><input id="shop-products-search" type="search" autocomplete="off" spellcheck="false" value="${esc(state.productQuery)}" aria-label="Caută produse" placeholder="Caută după nume, SKU, model sau compatibilitate" /><button type="button" id="shop-product-export-trigger" class="shop-product-export-trigger">${productExportIcon()}<span>Exportă XLSX</span></button></section></div><div id="shop-products-results">${results}</div>`;
     } else {
       const tools = host.querySelector('.shop-products-tools');
       tools.querySelector('b').textContent = String(state.productTotal);
-      tools.querySelector('span').textContent = state.productQuery ? 'rezultate relevante' : 'produse găsite';
+      tools.querySelector('span').textContent = countLabel;
       const currentSearch = $('shop-products-search');
       if (document.activeElement !== currentSearch) currentSearch.value = state.productQuery;
       host.querySelector('#shop-products-results').innerHTML = results;
     }
+    host.querySelectorAll('[data-open-details]').forEach(button => button.addEventListener('click', () => openProductDetail(button.dataset.openDetails)));
     $('shop-products-content').querySelectorAll('[data-product-edit]').forEach(button => button.addEventListener('click', () => openProduct(button.dataset.productEdit)));
     $('shop-products-content').querySelectorAll('[data-product-delete]').forEach(button => button.addEventListener('click', () => deleteProduct(button.dataset.productDelete)));
     $('shop-products-content').querySelectorAll('[data-product-open]').forEach(row => row.addEventListener('click', event => { if (!event.target.closest('button')) openProductDetail(row.dataset.productOpen); }));
@@ -1764,8 +2117,8 @@
   function smartBillWarehouseBadge(product) {
     const linked = isSmartBillProductLinked(product);
     const warehouse = String(product.smartbill_warehouse_name || '').trim();
-    if (!linked) return '<span class="commerce-stock muted">Neasociat</span>';
-    return `<span class="commerce-stock physical linked" title="Produs asociat cu gestiunea SmartBill"><span>${esc(warehouse || 'Gestiune asociată')}</span>${smartBillAssociationMark('SmartBill')}</span>`;
+    if (!linked) return '<span class="catalog-warehouse unlinked">Neasociat</span>';
+    return `<span class="catalog-warehouse" title="Gestiune SmartBill · ${esc(warehouse || 'Asociată')}"><img src="assets/smartbill-logo.png" alt=""><span>${esc(warehouse || 'Asociată')}</span></span>`;
   }
   async function openProductDetail(id, options = {}) {
     const detailModal = $('shop-product-detail-modal');
@@ -1774,34 +2127,45 @@
     state.pages.productSales = 1;
     state.pages.productReviews = 1;
     state.pages.productPurchases = 1;
-    $('shop-product-detail-title').textContent = 'Se incarca...';
+    $('shop-product-detail-edit').disabled = true;
+    $('shop-product-detail-title').textContent = 'Se încarcă…';
     $('shop-product-detail-code').textContent = '—';
-    $('shop-product-detail-content').innerHTML = '<div class="shop-commerce-loading">Se incarca fisa produsului...</div>';
+    $('shop-product-detail-content').innerHTML = '<div class="shop-commerce-loading">Se încarcă fișa produsului…</div>';
     openModal('shop-product-detail-modal');
     try {
       const detail = await window.SHOP_API.getProductStats(id);
       state.productDetail = detail;
+      $('shop-product-detail-edit').disabled = false;
       $('shop-product-detail-title').textContent = detail.product.name;
       $('shop-product-detail-code').textContent = detail.product.sku || detail.product.supplier_product_code || 'FĂRĂ COD';
-      renderProductDetail();
+      renderProductDetail(options.tab);
     } catch (error) { $('shop-product-detail-content').innerHTML = `<div class="shop-commerce-error">${esc(error.message)}</div>`; }
   }
-  function renderProductDetail() {
+  function renderProductDetail(selected = 'summary') {
     const detail = state.productDetail;
     if (!detail) return;
     const product = detail.product;
     const productCode = String(product.sku || product.supplier_product_code || '').trim() || 'FĂRĂ COD';
-    const productIdentity = `<section class="shop-product-detail-identity"><span><small>Cod produs</small><strong>${esc(productCode)}</strong></span>${product.ean ? `<span><small>EAN</small><b>${esc(product.ean)}</b></span>` : ''}</section>`;
-    const gallery = product.images.map((image, index) => `<div class="shop-detail-image ${index === 0 ? 'main' : ''}">${productPicture(image, 'shop-detail-image-photo')}${index === 0 ? '<small>Principală</small>' : ''}</div>`).join('') || '<p class="shop-detail-empty">Produsul nu are imagini.</p>';
+    const price = product.promotion_price ?? product.sale_price ?? product.price;
+    const original = product.price_before_promotion ?? product.price;
+    const productIdentity = `<div class="shop-product-detail-identity">
+      <span>${editorIcon('hash')} ${esc(productCode)}</span>
+      ${product.ean ? `<span>${editorIcon('barcode')} EAN ${esc(product.ean)}</span>` : ''}
+    </div>`;
+    const gallery = product.images.length ? `
+      <div class="sheet-photo" role="img" aria-label="Fotografia principală" style="${imageBackground(product.images[0], 'contain')}"></div>
+      ${product.images.length > 1 ? `<div class="sheet-thumbs">${product.images.map((image, index) =>
+        `<button type="button" data-sheet-image="${index}" aria-pressed="${index === 0}" aria-label="${index === 0 ? 'Fotografia principală' : 'Fotografia ' + (index + 1)}" style="${imageBackground(image, 'contain')}"></button>`
+      ).join('')}</div>` : ''}` : `<div class="sheet-photo empty">${editorIcon('photo')}Fără fotografii</div>`;
     const salesPage = pageData(Array.isArray(detail.orders) ? detail.orders : [], 'productSales', PRODUCT_SALES_PAGE_SIZE_OPTIONS);
     const reviewsPage = pageData(Array.isArray(detail.reviews) ? detail.reviews : [], 'productReviews', [5]);
     const purchaseRows = Array.isArray(detail.purchase_history?.items) ? detail.purchase_history.items : [];
     const purchasesPage = pageData(purchaseRows, 'productPurchases', [5]);
     const orders = salesPage.items.map((order, index) => {
       const salePrice = Number(order.unit_price || 0);
-      return `<tr data-product-sale-order="${esc(order.id)}" style="--product-sale-index:${index}"><td><strong>${esc(order.order_number)}</strong><small>${esc(order.created_at)}</small><em>${esc(order.customer_display_name || orderCustomerDisplayName(order))}</em></td><td>${order.quantity} buc.</td><td><b>${money(salePrice)}</b><small>pe bucata</small></td><td><span class="commerce-pill" style="--pill:${statusColors[order.status] || '#aaa'}">${esc(statusLabels[order.status] || order.status)}</span></td></tr>`;
+      return `<tr data-product-sale-order="${esc(order.id)}" style="--product-sale-index:${index}"><td><strong>${esc(order.order_number)}</strong><small>${esc(order.created_at)}</small><em>${esc(order.customer_display_name || orderCustomerDisplayName(order))}</em></td><td>${order.quantity} buc.</td><td><b>${money(salePrice)}</b><small>pe bucată</small></td><td><span class="commerce-pill" style="--pill:${statusColors[order.status] || '#aaa'}">${esc(statusLabels[order.status] || order.status)}</span></td></tr>`;
     }).join('');
-    const reviews = reviewsPage.items.map((review, index) => `<article class="shop-detail-review" style="--product-review-index:${index}"><header><div><strong>${esc(review.customer_name)}</strong>${review.verified_purchase ? '<em class="shop-review-verified">✓ ACHIZIȚIE VERIFICATĂ</em>' : review.review_source && review.review_source !== 'cubisshop.ro' ? `<em class="shop-review-source">Sursa: ${esc(review.review_source)}</em>` : ''}<small>${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)} · ${esc(review.created_at)}</small></div><button type="button" class="danger" data-detail-review-delete="${review.id}">×</button></header><p>${esc(review.message)}</p><label>Raspunsul magazinului<textarea rows="3" data-detail-review-reply="${review.id}">${esc(review.admin_reply || '')}</textarea></label><button type="button" class="btn-primary" data-detail-review-save="${review.id}">Salveaza raspunsul</button></article>`).join('') || '<p class="shop-detail-empty">Produsul nu are inca recenzii.</p>';
+    const reviews = reviewsPage.items.map((review, index) => `<article class="shop-detail-review" style="--product-review-index:${index}"><header><div><strong>${esc(review.customer_name)}</strong>${review.verified_purchase ? '<em class="shop-review-verified">✓ ACHIZIȚIE VERIFICATĂ</em>' : review.review_source && review.review_source !== 'cubisshop.ro' ? `<em class="shop-review-source">Sursa: ${esc(review.review_source)}</em>` : ''}<small>${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)} · ${esc(review.created_at)}</small></div><button type="button" class="danger" data-detail-review-delete="${review.id}" aria-label="Șterge recenzia">${editorIcon('trash')}</button></header><p>${esc(review.message)}</p><label>Răspunsul magazinului<textarea rows="3" data-detail-review-reply="${review.id}">${esc(review.admin_reply || '')}</textarea></label><button type="button" class="btn-primary" data-detail-review-save="${review.id}">${editorIcon('reply')}Salvează răspunsul</button></article>`).join('') || '<p class="shop-detail-empty">Produsul nu are încă recenzii.</p>';
     const soldUnits = Number(detail.units_sold || 0);
     const averageSalePrice = soldUnits ? Number(detail.revenue || 0) / soldUnits : 0;
     const averageAcquisitionPrice = Number(detail.purchase_history?.statistics?.weighted_average_gross_unit_cost_ron || 0);
@@ -1811,8 +2175,17 @@
     const accountingTracked = product.is_accounting_stock_tracked !== false && Number(product.is_accounting_stock_tracked ?? 1) !== 0;
     const smartBillLinked = isSmartBillProductLinked(product);
     const smartBillWarehouse = String(product.smartbill_warehouse_name || '').trim();
-    const stockOverview = `<section class="shop-detail-stock-overview"><header><small>Stoc SmartBill</small><strong>Disponibilitatea produsului</strong><p>Tipul stocului Cubis și asocierea SmartBill sunt afișate separat.</p></header><div><article class="online"><small>Disponibil Cubis</small><strong>${product.stock_mode === 'unlimited' ? 'Nelimitat' : `${quantity(product.stock_quantity)} buc.`}</strong><em>${smartBillLinked ? 'Produs asociat cu SmartBill' : 'Așteaptă asocierea SmartBill'}</em></article><article class="physical ${smartBillLinked ? 'linked' : ''}"><small>Gestiune SmartBill</small><strong>${esc(smartBillLinked ? (smartBillWarehouse || 'Gestiune asociată') : 'Neasociată')}</strong>${smartBillLinked ? smartBillAssociationMark('Asociat') : '<em>Fără asociere salvată</em>'}</article>${supplierManaged ? `<article class="supplier"><small>Stoc Boomag</small><strong>${quantity(product.supplier_stock_quantity)} buc.</strong><em>Informativ, din feedul furnizorului</em></article>` : ''}</div></section>`;
-    const numberedPagination = (key, total, page, pageCount, sectionId) => { const labels = { productReviews: 'recenzii', productSales: 'comenzi', productPurchases: 'achizitii' }; return `<nav class="shop-customer-pagination compact shop-product-detail-pagination" aria-label="Paginare"><button type="button" class="direction" data-product-detail-page="${page - 1}" data-product-detail-key="${key}" data-product-detail-section="${sectionId}" ${page === 1 ? 'disabled' : ''}>‹</button>${customerPaginationItems(pageCount, page).map(item => item === '…' ? '<span>…</span>' : `<button type="button" data-product-detail-page="${item}" data-product-detail-key="${key}" data-product-detail-section="${sectionId}" class="${item === page ? 'active' : ''}">${item}</button>`).join('')}<button type="button" class="direction" data-product-detail-page="${page + 1}" data-product-detail-key="${key}" data-product-detail-section="${sectionId}" ${page === pageCount ? 'disabled' : ''}>›</button><small>${total} ${labels[key] || 'inregistrari'}</small></nav>`; };
+    const stockOverview = `<section class="shop-detail-stock-overview">
+      <div class="sheet-headline">
+        <div><small>Preț pe site</small><strong>${money(price)}</strong>${Number(original) > Number(price) ? `<del>${money(original)}</del>` : ''}</div>
+        <span class="sheet-status ${product.is_active ? 'online' : ''}">${product.is_active ? 'Activ' : 'Inactiv'}</span>
+      </div>
+      <div class="sheet-inventory">${editorIcon('box')}<span>Stoc online</span><b>${product.stock_mode === 'unlimited' ? 'Nelimitat' : quantity(product.stock_quantity) + ' ' + esc(product.unit_of_measure || 'buc')}</b></div>
+      <div class="sheet-inventory"><img src="assets/smartbill-logo.png" alt=""><span>Gestiune SmartBill</span><b>${esc(smartBillLinked ? (smartBillWarehouse || 'Asociată') : 'Neasociată')}</b></div>
+      ${supplierManaged ? `<div class="sheet-inventory">${editorIcon('truck')}<span>Stoc Boomag</span><b>${quantity(product.supplier_stock_quantity)} buc.</b></div>` : ''}
+      ${productIdentity}
+    </section>`;
+    const numberedPagination = (key, total, page, pageCount, sectionId) => { const labels = { productReviews: 'recenzii', productSales: 'comenzi', productPurchases: 'achizitii' }; return `<nav class="shop-customer-pagination compact shop-product-detail-pagination" aria-label="Paginare"><button type="button" class="direction" data-product-detail-page="${page - 1}" data-product-detail-key="${key}" data-product-detail-section="${sectionId}" ${page === 1 ? 'disabled' : ''} aria-label="Pagina anterioară">${editorIcon('left')}</button>${customerPaginationItems(pageCount, page).map(item => item === '…' ? '<span>…</span>' : `<button type="button" data-product-detail-page="${item}" data-product-detail-key="${key}" data-product-detail-section="${sectionId}" class="${item === page ? 'active' : ''}">${item}</button>`).join('')}<button type="button" class="direction" data-product-detail-page="${page + 1}" data-product-detail-key="${key}" data-product-detail-section="${sectionId}" ${page === pageCount ? 'disabled' : ''} aria-label="Pagina următoare">${editorIcon('right')}</button><small>${total} ${labels[key] || 'inregistrari'}</small></nav>`; };
     const salesPagination = numberedPagination('productSales', detail.orders.length, salesPage.page, salesPage.pageCount, 'shop-product-sales-section');
     const reviewsPagination = numberedPagination('productReviews', detail.reviews.length, reviewsPage.page, reviewsPage.pageCount, 'shop-product-reviews-section');
     const purchasesPagination = numberedPagination('productPurchases', purchaseRows.length, purchasesPage.page, purchasesPage.pageCount, 'shop-product-purchases-section');
@@ -1854,7 +2227,57 @@
       return `<article class="shop-detail-supplier-ref supplier-only ${reference.is_active === false ? 'inactive' : ''}"><span class="shop-detail-ref-icon">${supplierIconSvg('building')}</span><div><span class="shop-detail-ref-head"><strong>${esc(supplierDisplayName(reference, 'Furnizor'))}</strong><b>CUMPARAT PRIN NIR</b></span><span class="shop-detail-ref-data"><small>${reference.purchase_count ? `${reference.purchase_count} ${reference.purchase_count === 1 ? 'receptie confirmata' : 'receptii confirmate'}` : 'Furnizor asociat produsului'}</small></span>${aliasSummary ? `<small class="shop-detail-ref-aliases">${esc(aliasSummary)}</small>` : ''}<em>${reference.last_confirmed_price_ron ? `Ultimul cost cu TVA ${money(reference.last_confirmed_price_ron)}${reference.last_confirmed_at ? ` · ${esc(reference.last_confirmed_at)}` : ''}` : 'Fara cost confirmat'}</em></div></article>`;
     }).join('') || '<p class="shop-detail-empty">Produsul nu are furnizori in istoricul NIR.</p>';
     const history = purchasesPage.items.map(item => `<tr><td><strong>${esc(item.nir_number)}</strong><small>${esc(item.reception_date)}</small></td><td>${esc(supplierDisplayName(item, '—'))}</td><td>${esc(item.supplier_code || '—')}</td><td>${esc(item.stock_quantity)}</td><td><strong>${money(item.gross_unit_cost_ron || 0)}</strong><small>TVA inclus / unitate</small></td></tr>`).join('') || '<tr><td colspan="5">Nu exista achizitii confirmate.</td></tr>';
-    $('shop-product-detail-content').innerHTML = `<section class="shop-product-detail-overview"><div class="shop-product-detail-media"><span class="shop-product-detail-eyebrow">Galerie produs</span><div class="shop-detail-gallery">${gallery}</div></div><div class="shop-product-detail-summary">${productIdentity}${stockOverview}</div></section><div class="shop-detail-metrics compact">${detailMetric('Total vânzări', money(detail.revenue))}${detailMetric('Preț mediu de vânzare', money(averageSalePrice))}${detailMetric('Bucăți vândute', soldUnits)}${detailMetric('Vizualizări pe site', product.view_count)}${detailMetric('Număr recenzii', detail.reviews.length)}${detailMetric('Media recenziilor', reviewAverage ? `${reviewAverage.toFixed(1)} ★` : '—')}</div><div id="shop-product-sales-section">${section('01', 'Comenzi și vânzări', 'Istoricul comenzilor care conțin acest produs.')}<div class="shop-commerce-table-wrap"><table class="shop-commerce-table shop-product-sales-table"><thead><tr><th>Număr comandă</th><th>Cantitate</th><th>Preț de vânzare</th><th>Status</th></tr></thead><tbody>${orders || '<tr><td colspan="4">Produsul nu apare în nicio comandă.</td></tr>'}</tbody></table></div>${salesPagination}</div><div id="shop-product-reviews-section">${section('02', 'Recenzii', 'Răspunde clienților sau șterge recenziile direct de aici.')}<div class="shop-detail-reviews">${reviews}</div>${reviewsPagination}</div>`;
+    const tabs = [['summary', 'box', 'Sumar'], ['orders', 'list', 'Comenzi'], ['reviews', 'reply', 'Recenzii']];
+    const metrics = [
+      ['money', 'Total vânzări', money(detail.revenue)], ['tag', 'Preț mediu', money(averageSalePrice)],
+      ['box', 'Bucăți vândute', soldUnits], ['eye', 'Vizualizări', product.view_count || 0],
+      ['reply', 'Recenzii', detail.reviews.length], ['star', 'Notă medie', reviewAverage ? reviewAverage.toFixed(1) + ' / 5' : '—'],
+    ];
+    const content = $('shop-product-detail-content');
+    content.innerHTML = `
+      <nav class="sheet-tabs" aria-label="Fișa produsului">${tabs.map(([key, symbol, label]) =>
+        `<button type="button" data-sheet-tab="${key}" aria-controls="sheet-${key}">${editorIcon(symbol)}${label}</button>`
+      ).join('')}</nav>
+      <section id="sheet-summary" class="sheet-panel">
+        <div class="sheet-overview">
+          <div class="sheet-gallery">${gallery}</div>
+          <div class="sheet-summary">
+            ${stockOverview}
+            <div class="sheet-metrics">${metrics.map(([icon, name, value]) =>
+              `<article><small>${editorIcon(icon)}${name}</small><strong>${esc(value)}</strong></article>`
+            ).join('')}</div>
+          </div>
+        </div>
+      </section>
+      <section id="sheet-orders" class="sheet-panel" hidden>
+        <div id="shop-product-sales-section">
+          <div class="shop-commerce-table-wrap">
+            <table class="shop-commerce-table shop-product-sales-table">
+              <thead><tr><th>Număr comandă</th><th>Cantitate</th><th>Preț de vânzare</th><th>Status</th></tr></thead>
+              <tbody>${orders || '<tr><td colspan="4">Produsul nu apare în nicio comandă.</td></tr>'}</tbody>
+            </table>
+          </div>
+          ${salesPage.pageCount > 1 ? salesPagination : ''}</div>
+      </section>
+      <section id="sheet-reviews" class="sheet-panel" hidden>
+        <div id="shop-product-reviews-section"><div class="shop-detail-reviews">${reviews}</div>${reviewsPage.pageCount > 1 ? reviewsPagination : ''}</div>
+      </section>`;
+    function showTab(tab) {
+      content.querySelectorAll('[data-sheet-tab]').forEach(button => {
+        const active = button.dataset.sheetTab === tab;
+        button.setAttribute('aria-pressed', String(active));
+        $(button.getAttribute('aria-controls')).hidden = !active;
+      });
+      content.scrollTop = 0;
+    }
+    content.querySelectorAll('[data-sheet-tab]').forEach(button => button.onclick = () => showTab(button.dataset.sheetTab));
+    showTab(selected);
+    content.querySelectorAll('[data-sheet-image]').forEach(button => button.onclick = () => {
+      const photo = content.querySelector('.sheet-photo');
+      photo.style.cssText = button.style.cssText;
+      photo.setAttribute('aria-label', button.getAttribute('aria-label'));
+      content.querySelectorAll('[data-sheet-image]').forEach(item => item.setAttribute('aria-pressed', String(button === item)));
+    });
     $('shop-product-detail-content').querySelectorAll('[data-ref-primary],[data-ref-active]').forEach(button => button.addEventListener('click', async () => {
       const id = button.dataset.refPrimary || button.dataset.refActive;
       const reference = (detail.supplier_references || []).find(item => item.id === id);
@@ -1868,15 +2291,40 @@
       if (button.disabled) return;
       const key = button.dataset.productDetailKey;
       state.pages[key] = Number(button.dataset.productDetailPage || 1);
-      const sectionId = button.dataset.productDetailSection;
-      renderProductDetail();
-      setTimeout(() => $(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+      renderProductDetail(key === 'productSales' ? 'orders' : 'reviews');
     }));
     $('shop-product-detail-content').querySelectorAll('[data-product-sale-order]').forEach(row => row.addEventListener('click', () => { closeModal('shop-product-detail-modal'); setTimeout(() => openOrder(row.dataset.productSaleOrder), 190); }));
-    $('shop-product-detail-content').querySelectorAll('[data-detail-review-save]').forEach(button => button.addEventListener('click', async () => { try { const id = button.dataset.detailReviewSave; const reply = $(`shop-product-detail-content`).querySelector(`[data-detail-review-reply="${id}"]`).value; await window.SHOP_API.replyProductReview(id, reply); toast('Raspunsul a fost salvat.'); await openProductDetail(product.id); } catch (error) { toast(error.message, 'error'); } }));
-    $('shop-product-detail-content').querySelectorAll('[data-detail-review-delete]').forEach(button => button.addEventListener('click', async () => { if (!confirm('Stergi aceasta recenzie de pe site?')) return; try { await window.SHOP_API.deleteProductReview(button.dataset.detailReviewDelete); toast('Recenzia a fost stearsa.'); await openProductDetail(product.id); } catch (error) { toast(error.message, 'error'); } }));
+    $('shop-product-detail-content').querySelectorAll('[data-detail-review-save]').forEach(button => button.addEventListener('click', async () => { try { const id = button.dataset.detailReviewSave; const reply = $(`shop-product-detail-content`).querySelector(`[data-detail-review-reply="${id}"]`).value; await window.SHOP_API.replyProductReview(id, reply); toast('Răspunsul a fost salvat.'); await openProductDetail(product.id, { tab: 'reviews' }); } catch (error) { toast(error.message, 'error'); } }));
+    $('shop-product-detail-content').querySelectorAll('[data-detail-review-delete]').forEach(button => button.addEventListener('click', async () => { if (!confirm('Stergi aceasta recenzie de pe site?')) return; try { await window.SHOP_API.deleteProductReview(button.dataset.detailReviewDelete); toast('Recenzia a fost ștearsă.'); await openProductDetail(product.id, { tab: 'reviews' }); } catch (error) { toast(error.message, 'error'); } }));
   }
   function detailMetric(label, value, accent = false) { return `<article class="${accent ? 'accent' : ''}"><small>${esc(label)}</small><strong>${esc(value)}</strong></article>`; }
+
+  function verifiedProductUnit() {
+    const lookup = state.smartBillSkuLookup;
+    if (!['verified', 'linked'].includes(lookup?.status) || lookup.sku !== $('shop-product-sku').value.trim()) return '';
+    return String(lookup.match?.measuring_unit || '').trim();
+  }
+
+  function selectProductUnit(unit) {
+    if (!unit || unit.length > 20) return;
+    const input = $('shop-product-unit');
+    input.value = unit;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function renderProductUnit() {
+    const current = $('shop-product-unit').value.trim() || 'buc';
+    $('pe-price-unit').textContent = '/ ' + current;
+    $('pe-unit-tip').textContent = current === 'SET' ? 'Prețul se aplică întregului set' : 'Alege SET dacă vinzi un pachet';
+    document.querySelectorAll('[data-product-unit]').forEach(button => {
+      button.setAttribute('aria-pressed', String(current === button.dataset.productUnit));
+    });
+    const unit = verifiedProductUnit();
+    const difference = $('pe-unit-difference');
+    difference.hidden = !unit || unit === current;
+    difference.querySelector('span').textContent = difference.hidden ? '' : `În SmartBill, UM pentru acest SKU este „${unit}”.`;
+    $('pe-unit-use-smartbill').hidden = unit.length > 20;
+  }
 
   function renderSmartBillProductLink() {
     const status = $('shop-smartbill-product-status');
@@ -1885,6 +2333,7 @@
     const feedback = $('shop-product-sku-feedback');
     const feedbackText = $('shop-product-sku-feedback-text');
     if (!status || !match || !stock) return;
+    renderProductUnit();
     const sku = String($('shop-product-sku')?.value || '').trim();
     const saved = state.editingProduct && state.editingProduct.smartbill_link_status === 'linked' && state.editingProduct.smartbill_sku === sku;
     const lookup = state.smartBillSkuLookup;
@@ -1896,16 +2345,17 @@
     status.className = kind;
     status.textContent = pending ? 'Se verifică' : saved ? 'Asociat' : readyToAssociate ? 'Găsit · salvează' : found ? 'Alege gestiunea' : lookup?.status === 'ambiguous' ? 'SKU ambiguu' : lookup?.status === 'not_found' ? 'Negăsit' : 'În așteptare';
     match.innerHTML = lookup?.match
-      ? `<strong>${esc(lookup.match.name)}</strong><small>ID ${esc(lookup.match.id)} · U.M. ${esc(lookup.match.measuring_unit || $('shop-product-unit')?.value || 'buc')}</small>`
+      ? `<strong>${esc(lookup.match.name)}</strong><small>Unitate SmartBill · ${esc(lookup.match.measuring_unit || $('shop-product-unit')?.value || 'buc')}</small>`
       : saved
-        ? `<strong>${esc(state.editingProduct.name)}</strong><small>Asociere SmartBill salvată · ${esc(state.editingProduct.smartbill_product_id || '')}</small>`
+        ? `<strong>${esc(state.editingProduct.name)}</strong><small>Asociere SmartBill salvată</small>`
         : lookup?.status === 'not_found'
           ? `<span>Niciun produs SmartBill nu corespunde SKU-ului „${esc(sku)}”.</span>`
           : lookup?.status === 'ambiguous'
             ? '<span>Există mai multe rezultate pentru acest SKU. Folosește un cod unic.</span>'
             : '<span>Introdu un SKU pentru verificare exactă în SmartBill.</span>';
+    match.hidden = !lookup?.match && !saved;
     stock.textContent = lookup?.stock
-      ? `Stoc SmartBill în ${lookup.stock.warehouse_name}: ${quantity(lookup.stock.quantity)} ${$('shop-product-unit')?.value || 'buc'}`
+      ? `Stoc în ${lookup.stock.warehouse_name || lookup.warehouse?.name}: ${quantity(lookup.stock.quantity)} ${lookup.match?.measuring_unit || $('shop-product-unit')?.value || 'buc'}`
       : saved && state.editingProduct?.smartbill_stock_quantity != null
         ? `Ultimul stoc SmartBill salvat: ${quantity(state.editingProduct.smartbill_stock_quantity)}`
         : '';
@@ -1958,7 +2408,7 @@
       state.slugTouched = Boolean(product?.slug);
       state.metaTitleTouched = Boolean(product?.meta_title?.trim());
       state.metaDescriptionTouched = Boolean(product?.meta_description?.trim());
-      state.slugAvailability = { status: 'idle', slug: '', message: 'Slug-ul va fi verificat automat.' };
+      state.slugAvailability = { status: 'idle', slug: '', message: 'Adresa se verifică automat.' };
       state.productImages = (product?.images || []).map((image, index) => ({ ...image, key: image.id || `existing-${index}`, preview: image.url }));
       state.productSpecifications = (product?.specifications || []).map(item => ({ ...item }));
       state.productQuestions = (product?.questions || []).map(item => ({ ...item }));
@@ -1975,6 +2425,7 @@
       $('shop-product-discount-type').value = product?.discount_type || 'percent';
       $('shop-product-ce').value = product?.ce_marking_applicable == null ? '' : product.ce_marking_applicable ? 'yes' : 'no';
       state.richRange = null;
+      syncRichFormatting();
       selectRichImage(null);
       $('shop-product-description').innerHTML = product?.description_html || '';
       normalizeRichImages();
@@ -1983,6 +2434,8 @@
       $('shop-product-featured').checked = product?.is_featured ?? false;
       const productModal = $('shop-product-modal');
       productModal.classList.toggle('over-order', !$('shop-order-modal').hidden && $('shop-order-modal').classList.contains('visible'));
+      showProductStep(0);
+      state.variantEditor = window.createVariantEditor($('shop-variants'), product, () => state.productImages, esc);
       renderProductGallery(); renderProductSpecifications(); renderProductQuestions(); validateProductName(); updateProductPreview(); updateStockInputs(); renderSmartBillProductLink(); renderProductSlugAvailability(); openModal('shop-product-modal'); scheduleSmartBillProductLookup(); scheduleProductSlugCheck();
     } catch (error) { toast(error.message || 'Produsul nu a putut fi deschis.', 'error'); }
   }
@@ -2029,6 +2482,7 @@
       options.querySelectorAll('[role="option"]').forEach(candidate => candidate.setAttribute('aria-selected', String(candidate === option)));
       closeSmartBillWarehousePicker();
       scheduleSmartBillProductLookup();
+      state.variantEditor?.lookup();
       toggle.focus();
     }));
   }
@@ -2036,7 +2490,7 @@
   function orderedCategories() { const children = new Map(); state.categories.forEach(item => { const key = item.parent_id || ''; children.set(key, [...(children.get(key) || []), item]); }); children.forEach(list => list.sort((a,b) => a.name.localeCompare(b.name, 'ro'))); const result=[]; const visit=parent => (children.get(parent)||[]).forEach(item => { result.push(item); visit(item.id); }); visit(''); state.categories.filter(item => !result.includes(item)).forEach(item => result.push(item)); return result; }
   function renderCategoryDropdown(selectedIds = []) {
     const options = $('shop-product-categories'); options.hidden = true; $('shop-product-categories-toggle').setAttribute('aria-expanded','false');
-    options.innerHTML = `<div class="shop-dropdown-search"><input type="search" placeholder="Cauta categoria sau subcategoria" /></div>` + orderedCategories().map(category => `<label style="--tree-depth:${categoryDepth(category.id)}"><input type="checkbox" value="${category.id}" data-category-name="${esc(category.name)}" ${selectedIds.includes(category.id) ? 'checked' : ''}/><span><i>✓</i>${categoryDepth(category.id) ? '↳ ' : ''}${esc(category.name)}</span></label>`).join('');
+    options.innerHTML = `<div class="shop-dropdown-search">${editorIcon('search')}<input type="search" placeholder="Caută categoria sau subcategoria" /></div>` + orderedCategories().map(category => `<label style="--tree-depth:${categoryDepth(category.id)}"><input type="checkbox" value="${category.id}" data-category-name="${esc(category.name)}" ${selectedIds.includes(category.id) ? 'checked' : ''}/><span><i>✓</i>${categoryDepth(category.id) ? '↳ ' : ''}${esc(category.name)}</span></label>`).join('');
     options.querySelector('input[type="search"]').addEventListener('input', event => { const term=event.target.value.trim().toLocaleLowerCase('ro-RO'); options.querySelectorAll('label').forEach(label => label.hidden = Boolean(term) && !label.textContent.toLocaleLowerCase('ro-RO').includes(term)); });
     options.querySelectorAll('input[type="checkbox"]').forEach(input => input.addEventListener('change', () => updateCategoryTree(input)));
     updateCategorySummary();
@@ -2049,22 +2503,45 @@
   }
   function selectedCategoryIds() { return Array.from($('shop-product-categories').querySelectorAll('input[type="checkbox"]:checked')).map(input => input.value); }
   function updateCategorySummary() { const names=Array.from($('shop-product-categories').querySelectorAll('input[type="checkbox"]:checked')).map(input=>input.dataset.categoryName); $('shop-product-categories-summary').textContent=names.length?`${names.length} selectate · ${names.join(', ')}`:'Alege categoriile'; }
-  function renderManufacturerDropdown(selectedId='') { const options=$('shop-product-manufacturers'); options.hidden=true; $('shop-product-manufacturer-toggle').setAttribute('aria-expanded','false'); options.innerHTML=`<div class="shop-dropdown-search"><input type="search" placeholder="Cauta producatorul" /></div><label><input type="radio" name="shop-manufacturer" value="" ${!selectedId?'checked':''}/><span><i>✓</i>Fara producator</span></label>`+state.manufacturers.map(item=>`<label><input type="radio" name="shop-manufacturer" value="${item.id}" data-manufacturer-name="${esc(item.name)}" ${item.id===selectedId?'checked':''}/><span><i>✓</i>${esc(item.name)}</span></label>`).join(''); options.querySelector('input[type="search"]').addEventListener('input',event=>{const term=event.target.value.trim().toLocaleLowerCase('ro-RO');options.querySelectorAll('label').forEach(label=>label.hidden=Boolean(term)&&!label.textContent.toLocaleLowerCase('ro-RO').includes(term));}); options.querySelectorAll('input[type="radio"]').forEach(input=>input.addEventListener('change',()=>{ $('shop-product-manufacturer-summary').textContent=input.dataset.manufacturerName||'Fara producator'; options.hidden=true; })); $('shop-product-manufacturer-summary').textContent=state.manufacturers.find(item=>item.id===selectedId)?.name||'Fara producator'; }
+  function renderManufacturerDropdown(selectedId='') { const options=$('shop-product-manufacturers'); options.hidden=true; $('shop-product-manufacturer-toggle').setAttribute('aria-expanded','false'); options.innerHTML=`<div class="shop-dropdown-search">${editorIcon('search')}<input type="search" placeholder="Caută producătorul" /></div><label><input type="radio" name="shop-manufacturer" value="" ${!selectedId?'checked':''}/><span><i>✓</i>Fără producător</span></label>`+state.manufacturers.map(item=>`<label><input type="radio" name="shop-manufacturer" value="${item.id}" data-manufacturer-name="${esc(item.name)}" ${item.id===selectedId?'checked':''}/><span><i>✓</i>${esc(item.name)}</span></label>`).join(''); options.querySelector('input[type="search"]').addEventListener('input',event=>{const term=event.target.value.trim().toLocaleLowerCase('ro-RO');options.querySelectorAll('label').forEach(label=>label.hidden=Boolean(term)&&!label.textContent.toLocaleLowerCase('ro-RO').includes(term));}); options.querySelectorAll('input[type="radio"]').forEach(input=>input.addEventListener('change',()=>{ $('shop-product-manufacturer-summary').textContent=input.dataset.manufacturerName||'Fără producător'; options.hidden=true; $('shop-product-manufacturer-toggle').setAttribute('aria-expanded', 'false'); })); $('shop-product-manufacturer-summary').textContent=state.manufacturers.find(item=>item.id===selectedId)?.name||'Fără producător'; }
   function renderBrandDropdown(selectedIds = []) {
     const options = $('shop-product-brands');
     options.hidden = true;
     $('shop-product-brands-toggle').setAttribute('aria-expanded', 'false');
-    options.innerHTML = state.brands.length ? `<div class="shop-dropdown-search"><input type="search" placeholder="Cauta compatibilitatea" /></div>` + state.brands.map(brand => `<label><input type="checkbox" value="${brand.id}" data-brand-name="${esc(brand.name)}" ${selectedIds.includes(brand.id) ? 'checked' : ''} /><span><i>✓</i>${esc(brand.name)}</span></label>`).join('') : '<p>Nu exista marci disponibile.</p>';
+    options.innerHTML = state.brands.length ? `<div class="shop-dropdown-search">${editorIcon('search')}<input type="search" placeholder="Caută compatibilitatea" /></div>` + state.brands.map(brand => `<label><input type="checkbox" value="${brand.id}" data-brand-name="${esc(brand.name)}" ${selectedIds.includes(brand.id) ? 'checked' : ''} /><span><i>✓</i>${esc(brand.name)}</span></label>`).join('') : '<p>Nu există modele compatibile disponibile.</p>';
     options.querySelector('input[type="search"]')?.addEventListener('input', event => { const term=event.target.value.trim().toLocaleLowerCase('ro-RO'); options.querySelectorAll('label').forEach(label => label.hidden = Boolean(term) && !label.textContent.toLocaleLowerCase('ro-RO').includes(term)); });
     options.querySelectorAll('input').forEach(input => input.addEventListener('change', updateBrandDropdownSummary));
     updateBrandDropdownSummary();
   }
   function updateBrandDropdownSummary() {
     const selected = Array.from($('shop-product-brands').querySelectorAll('input:checked')).map(input => input.dataset.brandName);
-    $('shop-product-brands-summary').textContent = selected.length ? selected.join(', ') : 'Alege marcile compatibile';
+    $('shop-product-brands-summary').textContent = selected.length ? selected.join(', ') : 'Alege modelele compatibile';
   }
   function renderProductGallery() {
-    $('shop-product-gallery').innerHTML = state.productImages.map((image, index) => `<article draggable="true" data-gallery-index="${index}" class="shop-gallery-card ${index === 0 ? 'main' : ''}"><div class="shop-gallery-photo">${productPicture(image, 'shop-product-gallery-image')}<button type="button" class="remove" data-image-remove="${index}" aria-label="Sterge fotografia">×</button>${index === 0 ? '<span class="primary-badge">PRINCIPALA</span>' : ''}</div><footer><span class="drag-handle" title="Trage pentru reordonare">⠿ <b>Trage</b></span><button type="button" class="make-main ${index === 0 ? 'selected' : ''}" data-image-main="${index}" ${index === 0 ? 'disabled' : ''} aria-label="Alege fotografia principala">★ <span>${index === 0 ? 'Principala' : 'Alege principala'}</span></button></footer></article>`).join('') + (state.productImages.length < 12 ? `<button type="button" class="add-images" id="shop-product-add-images"><span>＋</span><b>Adauga poze</b><small>${state.productImages.length} din 12 fotografii</small></button>` : '');
+    state.variantEditor?.render();
+    const glyph = shape => `<svg viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;
+    const grip = glyph('<path stroke-width="3.5" d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/>');
+    const star = glyph('<path d="m12 2.5 3 6.1 6.7 1-4.9 4.7 1.2 6.6-6-3.1-6 3.1 1.2-6.6-4.9-4.7 6.7-1Z"/>');
+    const cards = state.productImages.map((image, index) => {
+      const first = index === 0;
+      const label = first ? 'Fotografia principală' : `Alege fotografia ${index + 1} ca principală`;
+      return `<article draggable="true" data-gallery-index="${index}" class="shop-gallery-card ${first ? 'main' : ''}">
+        <div class="shop-gallery-photo">
+          ${productPicture(image, 'shop-product-gallery-image')}
+          <button type="button" class="remove" data-image-remove="${index}" aria-label="Șterge fotografia ${index + 1}" title="Șterge fotografia">${glyph('<path d="M6 6l12 12M6 18 18 6"/>')}</button>
+        </div>
+        <footer>
+          <span class="drag-handle" title="Trage pentru reordonare">${grip}${String(index + 1).padStart(2, '0')}</span>
+          <button type="button" class="make-main ${first ? 'selected' : ''}" data-image-main="${index}" ${first ? 'disabled' : ''} aria-label="${label}" title="${label}">
+            ${star}${first ? 'Principală' : 'Alege'}
+          </button>
+        </footer>
+      </article>`;
+    });
+    if (cards.length < 12) cards.push(`<button type="button" class="add-images" id="shop-product-add-images">
+      <span>${glyph('<path d="M12 5v14M5 12h14"/>')}</span><b>Adaugă fotografii</b><small>${cards.length} din 12</small>
+    </button>`);
+    $('shop-product-gallery').innerHTML = cards.join('');
     $('shop-product-add-images')?.addEventListener('click', () => $('shop-product-images-input').click());
     $('shop-product-gallery').querySelectorAll('[data-image-remove]').forEach(button => button.addEventListener('click', () => { state.productImages.splice(Number(button.dataset.imageRemove), 1); renderProductGallery(); updateProductPreview(); }));
     $('shop-product-gallery').querySelectorAll('[data-image-main]').forEach(button => button.addEventListener('click', () => { const [image] = state.productImages.splice(Number(button.dataset.imageMain), 1); state.productImages.unshift(image); renderProductGallery(); updateProductPreview(); }));
@@ -2081,12 +2558,12 @@
     $('shop-product-add-images')?.addEventListener('drop', event => { event.preventDefault(); if (dragged < 0 || dragged === state.productImages.length - 1) return; const [image] = state.productImages.splice(dragged, 1); state.productImages.push(image); renderProductGallery(); updateProductPreview(); });
   }
   function renderProductSpecifications() {
-    $('shop-product-specifications').innerHTML = state.productSpecifications.map((item, index) => `<article><header><strong>Specificație ${index + 1}</strong><button type="button" data-specification-remove="${index}" aria-label="Șterge specificația">×</button></header><div class="shop-commerce-columns three"><label>Grupă<input data-specification-field="group" data-specification-index="${index}" value="${esc(item.group || '')}" placeholder="Caracteristici generale"></label><label>Denumire<input data-specification-field="label" data-specification-index="${index}" value="${esc(item.label || '')}" placeholder="Ex: Greutate"></label><label>Valoare<input data-specification-field="value" data-specification-index="${index}" value="${esc(item.value || '')}" placeholder="Ex: 1,2 kg"></label></div></article>`).join('') || '<p class="shop-subeditor-empty">Nu ai adăugat specificații.</p>';
+    $('shop-product-specifications').innerHTML = state.productSpecifications.map((item, index) => `<article><header><strong>Specificație ${index + 1}</strong><button type="button" data-specification-remove="${index}" aria-label="Șterge specificația">${editorIcon('close')}</button></header><div class="shop-commerce-columns three"><label>${editorLabel('layers', 'Grupă')}<input data-specification-field="group" data-specification-index="${index}" value="${esc(item.group || '')}" placeholder="Caracteristici generale"></label><label>${editorLabel('text', 'Denumire')}<input data-specification-field="label" data-specification-index="${index}" value="${esc(item.label || '')}" placeholder="Ex: Greutate"></label><label>${editorLabel('ruler', 'Valoare')}<input data-specification-field="value" data-specification-index="${index}" value="${esc(item.value || '')}" placeholder="Ex: 1,2 kg"></label></div></article>`).join('') || '<p class="shop-subeditor-empty">Nu ai adăugat specificații.</p>';
     $('shop-product-specifications').querySelectorAll('[data-specification-field]').forEach(input => input.addEventListener('input', () => { state.productSpecifications[Number(input.dataset.specificationIndex)][input.dataset.specificationField] = input.value; }));
     $('shop-product-specifications').querySelectorAll('[data-specification-remove]').forEach(button => button.addEventListener('click', () => { state.productSpecifications.splice(Number(button.dataset.specificationRemove), 1); renderProductSpecifications(); }));
   }
   function renderProductQuestions() {
-    $('shop-product-questions').innerHTML = state.productQuestions.map((item, index) => `<article><header><strong>Întrebare ${index + 1}</strong><button type="button" data-question-remove="${index}" aria-label="Șterge întrebarea">×</button></header><label>Întrebare<textarea rows="2" data-question-field="question" data-question-index="${index}" placeholder="Întrebarea clientului">${esc(item.question || '')}</textarea></label><label>Răspuns<textarea rows="3" data-question-field="answer" data-question-index="${index}" placeholder="Răspunsul magazinului">${esc(item.answer || '')}</textarea></label></article>`).join('') || '<p class="shop-subeditor-empty">Nu ai adăugat întrebări și răspunsuri.</p>';
+    $('shop-product-questions').innerHTML = state.productQuestions.map((item, index) => `<article><header><strong>Întrebare ${index + 1}</strong><button type="button" data-question-remove="${index}" aria-label="Șterge întrebarea">${editorIcon('close')}</button></header><label>${editorLabel('reply', 'Întrebare')}<textarea rows="2" data-question-field="question" data-question-index="${index}" placeholder="Întrebarea clientului">${esc(item.question || '')}</textarea></label><label>${editorLabel('lines', 'Răspuns')}<textarea rows="3" data-question-field="answer" data-question-index="${index}" placeholder="Răspunsul magazinului">${esc(item.answer || '')}</textarea></label></article>`).join('') || '<p class="shop-subeditor-empty">Nu ai adăugat întrebări și răspunsuri.</p>';
     $('shop-product-questions').querySelectorAll('[data-question-field]').forEach(input => input.addEventListener('input', () => { state.productQuestions[Number(input.dataset.questionIndex)][input.dataset.questionField] = input.value; }));
     $('shop-product-questions').querySelectorAll('[data-question-remove]').forEach(button => button.addEventListener('click', () => { state.productQuestions.splice(Number(button.dataset.questionRemove), 1); renderProductQuestions(); }));
   }
@@ -2147,7 +2624,7 @@
     const status = state.slugAvailability?.status || 'idle';
     const kind = status === 'available' ? 'found' : status === 'unavailable' || status === 'error' ? 'missing' : status === 'checking' ? 'pending' : 'idle';
     feedback.className = `shop-sku-feedback ${kind}`;
-    feedbackText.textContent = state.slugAvailability?.message || 'Slug-ul va fi verificat automat.';
+    feedbackText.textContent = state.slugAvailability?.message || 'Adresa se verifică automat.';
     input.classList.toggle('is-invalid', status === 'unavailable');
     input.setAttribute('aria-invalid', status === 'unavailable' ? 'true' : 'false');
   }
@@ -2156,21 +2633,21 @@
     const slug = slugify($('shop-product-slug')?.value || '');
     const requestId = ++state.slugCheckRequestId;
     if (!slug) {
-      state.slugAvailability = { status: 'idle', slug: '', message: 'Introdu un nume sau un slug pentru verificare.' };
+      state.slugAvailability = { status: 'idle', slug: '', message: 'Scrie numele pentru a genera adresa.' };
       renderProductSlugAvailability();
       return;
     }
-    state.slugAvailability = { status: 'checking', slug, message: `Verificăm „${slug}”…` };
+    state.slugAvailability = { status: 'checking', slug, message: `Verificăm adresa…` };
     renderProductSlugAvailability();
     state.slugCheckTimer = setTimeout(async () => {
       try {
         const result = await window.SHOP_API.checkProductSlug(slug, state.editingProduct?.id || '');
         if (requestId !== state.slugCheckRequestId || slugify($('shop-product-slug')?.value || '') !== slug) return;
         state.slugAvailability = result.available
-          ? { status: 'available', slug: result.slug, message: `Slug-ul „${result.slug}” este disponibil.` }
-          : { status: 'unavailable', slug: result.slug, message: `Slug-ul „${result.slug}” este deja folosit de alt produs.` };
+          ? { status: 'available', slug: result.slug, message: `Adresa este disponibilă.` }
+          : { status: 'unavailable', slug: result.slug, message: `Adresa este deja folosită de alt produs.` };
       } catch (_) {
-        if (requestId === state.slugCheckRequestId) state.slugAvailability = { status: 'error', slug, message: 'Nu am putut verifica slug-ul. Încearcă din nou.' };
+        if (requestId === state.slugCheckRequestId) state.slugAvailability = { status: 'error', slug, message: 'Nu am putut verifica adresa. Încearcă din nou.' };
       } finally {
         if (requestId === state.slugCheckRequestId) renderProductSlugAvailability();
       }
@@ -2179,26 +2656,28 @@
   async function validateProductSlugAvailability() {
     clearTimeout(state.slugCheckTimer);
     const slug = slugify($('shop-product-slug')?.value || '');
-    if (!slug) throw new Error('Slug-ul produsului este obligatoriu.');
-    state.slugAvailability = { status: 'checking', slug, message: `Verificăm „${slug}”…` };
+    if (!slug) throw new Error('Adresa produsului este obligatorie.');
+    state.slugAvailability = { status: 'checking', slug, message: `Verificăm adresa…` };
     renderProductSlugAvailability();
     try {
       const result = await window.SHOP_API.checkProductSlug(slug, state.editingProduct?.id || '');
       state.slugAvailability = result.available
-        ? { status: 'available', slug: result.slug, message: `Slug-ul „${result.slug}” este disponibil.` }
-        : { status: 'unavailable', slug: result.slug, message: `Slug-ul „${result.slug}” este deja folosit de alt produs.` };
+        ? { status: 'available', slug: result.slug, message: `Adresa este disponibilă.` }
+        : { status: 'unavailable', slug: result.slug, message: `Adresa este deja folosită de alt produs.` };
       renderProductSlugAvailability();
-      if (!result.available) throw new Error('Slug-ul este deja folosit de alt produs. Alege unul diferit.');
+      if (!result.available) throw new Error('Adresa este deja folosită de alt produs. Alege o altă adresă.');
       return true;
     } catch (error) {
       if (state.slugAvailability.status === 'checking') {
-        state.slugAvailability = { status: 'error', slug, message: 'Nu am putut verifica slug-ul. Încearcă din nou.' };
+        state.slugAvailability = { status: 'error', slug, message: 'Nu am putut verifica adresa. Încearcă din nou.' };
         renderProductSlugAvailability();
       }
       throw error;
     }
   }
-  function updateProductPreview() { const price = Number($('shop-product-price').value || 0); const source = state.sources.find(item => item.id === $('shop-product-source').value); const isBoomag = String(source?.domain || '').trim().toLowerCase() === 'boomag.ro'; const supplierBaseInput = $('shop-product-supplier-base-price'); const differenceInput = $('shop-product-price-difference'); const supplierBase = supplierBaseInput.value === '' ? null : Number(supplierBaseInput.value); $('shop-product-boomag-pricing').hidden = !isBoomag; $('shop-product-price-hint').hidden = !isBoomag; differenceInput.value = isBoomag && supplierBase !== null && Number.isFinite(supplierBase) ? (price - supplierBase).toFixed(2) : ''; const discount = Math.max(0, Number($('shop-product-discount-value').value || 0)); const discountType = $('shop-product-discount-type').value; const finalPrice = discount ? Math.max(0, discountType === 'fixed' ? price - discount : price * (1 - discount / 100)) : price; $('shop-product-discount-label').firstChild.textContent = discountType === 'fixed' ? 'Reducere lei' : 'Reducere %'; $('shop-product-final-price').textContent = money(finalPrice); $('shop-google-title').textContent = $('shop-product-meta-title').value.trim() || $('shop-product-name').value.trim() || 'Titlul produsului'; $('shop-google-description').textContent = $('shop-product-meta-description').value.trim() || $('shop-product-short').value.trim() || 'Descrierea produsului va aparea aici.'; $('shop-google-url').textContent = `https://cubisshop.ro/magazin/produs/${$('shop-product-slug').value || 'slug-produs'}`; const image = $('shop-google-image'); if (state.productImages[0]) { image.setAttribute('style', imageBackground(state.productImages[0])); image.hidden = false; } else { image.removeAttribute('style'); image.hidden = true; } }
+  function updateProductPreview() { const price = Number($('shop-product-price').value || 0); const source = state.sources.find(item => item.id === $('shop-product-source').value); const isBoomag = String(source?.domain || '').trim().toLowerCase() === 'boomag.ro'; const supplierBaseInput = $('shop-product-supplier-base-price'); const differenceInput = $('shop-product-price-difference'); const supplierBase = supplierBaseInput.value === '' ? null : Number(supplierBaseInput.value); $('shop-product-boomag-pricing').hidden = !isBoomag; $('shop-product-price-hint').hidden = !isBoomag; differenceInput.value = isBoomag && supplierBase !== null && Number.isFinite(supplierBase) ? (price - supplierBase).toFixed(2) : ''; const discount = Math.max(0, Number($('shop-product-discount-value').value || 0)); const discountType = $('shop-product-discount-type').value; const finalPrice = discount ? Math.max(0, discountType === 'fixed' ? price - discount : price * (1 - discount / 100)) : price; $('shop-product-discount-label').textContent = discountType === 'fixed' ? 'Reducere (lei)' : 'Reducere (%)'; $('shop-product-final-price').textContent = money(finalPrice); $('shop-google-title').textContent = $('shop-product-meta-title').value.trim() || $('shop-product-name').value.trim() || 'Titlul produsului'; $('shop-google-description').textContent = $('shop-product-meta-description').value.trim() || $('shop-product-short').value.trim() || 'Descrierea produsului va apărea aici.'; const slug = $('shop-product-slug').value;
+    $('shop-google-url').textContent = 'https://cubisshop.ro › magazin › produs' + (slug ? ' › ' + slug : '');
+    $('shop-google-url').title = 'https://cubisshop.ro/magazin/produs/' + slug; const image = $('shop-google-image'); if (state.productImages[0]) { image.setAttribute('style', imageBackground(state.productImages[0], 'contain')); image.hidden = false; } else { image.removeAttribute('style'); image.hidden = true; } }
   function updateProductSaveProgress(mode, elapsedMs) {
     const estimatedSeconds = mode === 'create' ? 24 : 17;
     const seconds = elapsedMs / 1000;
@@ -2257,13 +2736,27 @@
   }
 
   async function saveProduct(event) {
-    event.preventDefault(); const button = $('shop-product-save'); button.disabled = true;
+    event.preventDefault();
+    const invalid = $('shop-product-form').querySelector('input:invalid, select:invalid, textarea:invalid');
+    if (invalid) {
+      const panel = invalid.closest('[data-product-panel]');
+      if (panel?.hidden) showProductStep(Number(panel.dataset.productPanel));
+      invalid.reportValidity();
+      return;
+    }
+    const button = $('shop-product-save');
+    button.disabled = true;
     let saveSucceeded = false;
     try {
-      if (!validateProductName()) { $('shop-product-name').focus(); throw new Error('Acest nume de produs exista deja.'); }
-      await validateProductSlugAvailability();
+      if (!validateProductName()) { showProductStep(0); $('shop-product-name').focus(); throw new Error('Acest nume de produs exista deja.'); }
+      try { await validateProductSlugAvailability(); }
+      catch (error) { showProductStep(0); $('shop-product-slug').focus(); throw error; }
       const price = Number($('shop-product-price').value); const costPrice = Number(state.editingProduct?.cost_price || 0); const discount = Number($('shop-product-discount-value').value || 0); const discountType = $('shop-product-discount-type').value; const source = state.sources.find(item => item.id === $('shop-product-source').value);
-      if (discount < 0 || (discount > 0 && (discountType === 'percent' ? discount >= 100 : discount >= price))) throw new Error(discountType === 'percent' ? 'Reducerea procentuala trebuie sa fie sub 100%.' : 'Reducerea fixa trebuie sa fie mai mica decat pretul.');
+      if (discount < 0 || (discount > 0 && (discountType === 'percent' ? discount >= 100 : discount >= price))) {
+        showProductStep(1);
+        $('shop-product-discount-value').focus();
+        throw new Error(discountType === 'percent' ? 'Reducerea procentuală trebuie să fie sub 100%.' : 'Reducerea fixă trebuie să fie mai mică decât prețul.');
+      }
       const salePrice = discount ? Math.round((discountType === 'fixed' ? price - discount : price * (1 - discount / 100)) * 100) / 100 : null;
       const categoryIds = selectedCategoryIds();
       const primaryCategoryId = [...categoryIds].sort((a, b) => categoryDepth(b) - categoryDepth(a))[0] || null;
@@ -2272,6 +2765,9 @@
       if (!payload.name || !payload.slug || !Number.isFinite(price) || !Number.isFinite(costPrice) || costPrice < 0) throw new Error('Completeaza numele, slug-ul si preturile valide.');
       const saveMode = state.editingProduct ? 'edit' : 'create';
       const smartBillWarehouseId = String($('shop-smartbill-product-warehouse')?.value || '').trim();
+      try { payload.variants = state.variantEditor.payload(); }
+      catch (error) { showProductStep(2); throw error; }
+      payload.variant_warehouse_id = smartBillWarehouseId;
       const smartBillLookup = state.smartBillSkuLookup;
       const smartBillAssociationRequested = Boolean(smartBillWarehouseId);
       if (smartBillAssociationRequested && (
@@ -2279,6 +2775,7 @@
         || !smartBillLookup?.match?.id
         || payload.sku.toLocaleUpperCase('ro-RO') !== String(smartBillLookup?.sku || '').trim().toLocaleUpperCase('ro-RO')
       )) {
+        showProductStep(0);
         throw new Error('Așteaptă verificarea SKU-ului în SmartBill înainte de salvare. Asocierea nu poate rămâne neconfirmată.');
       }
       startProductSaveProgress(saveMode);
@@ -2588,7 +3085,31 @@
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/></svg>'
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="12" cy="12" r="2.5"/><path d="M7 9.5a2.5 2.5 0 0 1-1.5 2.3M17 14.5a2.5 2.5 0 0 1 1.5-2.3"/></svg>';
     const paymentState = ['pending', 'paid', 'failed', 'refunded'].includes(order.payment_status) ? order.payment_status : 'pending';
-    return `<div class="shop-order-payment-cell"><span class="shop-order-payment-method ${method}">${methodIcon}<b>${methodLabel}</b></span><span class="shop-order-payment-state ${paymentState}"><i></i>${esc(labels[paymentState] || paymentState)}</span></div>`;
+    return `<div class="order-payment"><span>${methodIcon}${methodLabel}</span>
+      <small class="${paymentState}">${esc(labels[paymentState] || paymentState)}</small></div>`;
+  }
+  function orderListRow(order, paymentLabels) {
+    const number = esc(order.order_number);
+    const date = new Date(String(order.created_at || '').replace(' ', 'T'));
+    const invoice = order.invoice;
+    const invoiceTitle = invoice ? `Deschide ${esc(invoice.display_number)} în Facturi emise` : 'Emite factura';
+    const invoiceAction = !invoice && terminalStatuses.includes(order.status)
+      ? '<span class="order-no-invoice" title="Nu se poate emite o factură pentru o comandă anulată sau rambursată">Fără factură</span>'
+      : `<button type="button" class="order-invoice${invoice ? ' issued' : ''}" data-order-invoice="${esc(order.id)}"
+           title="${invoiceTitle}" aria-label="${invoiceTitle} · ${number}">
+           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+           <span>${invoice ? esc(invoice.display_number) : 'Emite'}</span>
+         </button>`;
+    return `<tr data-order-open="${esc(order.id)}">
+      <td><strong>${number}</strong><small>${Number.isNaN(date.getTime()) ? '—' : esc(date.toLocaleString('ro-RO'))}</small></td>
+      <td><div class="order-client"><strong>${esc(orderCustomerDisplayName(order))}</strong>${orderCustomerBadge(order)}</div>
+          <small>${esc(order.customer_phone)}</small></td>
+      <td><span class="order-badge" data-status="${esc(order.status)}">${esc(statusShortLabels[order.status] || order.status)}</span></td>
+      <td>${orderPaymentChips(order, paymentLabels)}</td>
+      <td><span class="catalog-price">${money(order.total)}</span></td>
+      <td>${invoiceAction}</td>
+      <td><button type="button" class="order-open" aria-label="Deschide comanda ${number}">${editorIcon('right')}</button></td>
+    </tr>`;
   }
   function renderOrders() {
     const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -2610,7 +3131,7 @@
       return true;
     });
     const page = pageData(filtered, 'orders');
-    const rows = page.items.map(order => `<tr data-order-open="${order.id}"><td><strong>${esc(order.order_number)}</strong><small>${esc(new Date(order.created_at.replace(' ', 'T')).toLocaleString('ro-RO'))}</small></td><td><div class="shop-order-client-heading"><strong>${esc(orderCustomerDisplayName(order))}</strong>${orderCustomerBadge(order)}</div><small>${esc(order.customer_phone)}</small></td><td><span class="commerce-pill" style="--pill:${statusColors[order.status]}">${esc(statusShortLabels[order.status] || order.status)}</span></td><td>${orderPaymentChips(order, paymentStatusLabels)}</td><td><b>${money(order.total)}</b></td><td><button type="button" class="shop-order-invoice-button ${order.invoice ? 'issued' : ''}" data-order-invoice="${esc(order.id)}" title="${order.invoice ? `Deschide ${esc(order.invoice.display_number)} în Facturi emise` : 'Emite factura'}"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg><span>${order.invoice ? esc(order.invoice.display_number) : 'Emite'}</span></button></td><td><span class="shop-order-open-indicator" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span></td></tr>`).join('');
+    const rows = page.items.map(order => orderListRow(order, paymentStatusLabels)).join('');
     const activeOrders = state.orders.filter(item => !terminalStatuses.includes(item.status));
     const grossCollected = activeOrders.filter(item => item.payment_status === 'paid').reduce((sum, item) => sum + Number(item.total || 0), 0);
     const returnsTotal = state.orders.reduce((sum, item) => sum + Math.abs(Number(item.return_invoice?.total || 0)), 0);
@@ -2618,20 +3139,51 @@
     const collected = grossCollected - collectedReturnDeduction;
     const pendingCash = activeOrders.filter(item => item.payment_method !== 'card' && item.payment_status === 'pending').reduce((sum, item) => sum + Number(item.total || 0), 0);
     const orderMetrics = [
-      { tone: 'blue', icon: statusIcon('new'), label: 'În procesare', value: String(state.orders.filter(item => item.status === 'new').length), help: 'Comenzi noi' },
+      { tone: 'blue', icon: statusIcon('new'), label: 'Comenzi noi', value: String(state.orders.filter(item => item.status === 'new').length), help: 'Comenzi în procesare' },
       { tone: 'orange', icon: statusIcon('processing'), label: 'În pregătire', value: String(state.orders.filter(item => item.status === 'processing').length), help: 'Se pregătesc pentru livrare' },
       { tone: 'pink', icon: statusIcon('return_confirmed'), label: `Retururi · ${state.orders.filter(item => item.return_invoice).length}`, value: money(returnsTotal), help: 'Facturi de retur emise' },
       { tone: 'purple', icon: '<svg viewBox="0 0 24 24"><path d="M4 7h16v11H4z"/><path d="M7 7V5h10v2M8 13h4"/></svg>', label: 'Total', value: money(collected + pendingCash), help: 'Încasări + ramburs în așteptare' },
       { tone: 'green', icon: statusIcon('completed'), label: 'Încasat', value: money(collected), help: 'Toate plățile încasate' },
-      { tone: 'amber', icon: statusIcon('new'), label: 'De încasat', value: money(pendingCash), help: 'Ramburs în așteptare' },
+      { tone: 'amber', icon: editorIcon('money'), label: 'De încasat', value: money(pendingCash), help: 'Ramburs în așteptare' },
     ];
-    const metricsHtml = `<div class="shop-order-kpi-strip">${orderMetrics.map(item => `<article class="shop-order-kpi ${item.tone}"><span class="shop-order-kpi-icon">${item.icon}</span><div><small>${esc(item.label)}</small><strong>${esc(item.value)}</strong><em>${esc(item.help)}</em></div></article>`).join('')}</div>`;
-    const option = (value, label, selected) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`;
-    const filtersHtml = `<section class="shop-order-filters"><header><div class="shop-order-filter-heading"><span class="shop-order-filter-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4 5 6.5 7.3V19l3 1.5v-8.2L20 5Z"/></svg></span><span><strong>Căutare și filtre</strong><small>${filtered.length} ${filtered.length === 1 ? 'rezultat' : 'rezultate'} afișate</small></span></div><button type="button" id="shop-orders-filter-reset" ${(term || state.orderStatusFilter !== 'all' || state.orderPaymentMethodFilter !== 'all' || state.orderPaymentStatusFilter !== 'all') ? '' : 'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6"/><path d="M5.6 16a8 8 0 1 0 .2-8.2L4 10"/></svg>Resetează</button></header><div class="shop-order-filter-grid"><label class="search"><small>Caută în toate datele comenzii</small><input id="shop-orders-search" type="search" autocomplete="off" spellcheck="false" value="${esc(state.orderQuery)}" placeholder="Client, număr comandă, telefon sau produs..." /></label><label><small>Status comandă</small><select id="shop-orders-status-filter">${option('all', 'Toate statusurile', state.orderStatusFilter)}${option('returned', 'Returnate', state.orderStatusFilter)}${Object.entries(statusLabels).map(([value, label]) => option(value, label, state.orderStatusFilter)).join('')}</select></label><label><small>Metodă de plată</small><select id="shop-orders-payment-method-filter">${option('all', 'Toate metodele', state.orderPaymentMethodFilter)}${option('card', 'Card online', state.orderPaymentMethodFilter)}${option('cash', 'Ramburs la curier', state.orderPaymentMethodFilter)}</select></label><label><small>Status plată</small><select id="shop-orders-payment-status-filter">${option('all', 'Toate plățile', state.orderPaymentStatusFilter)}${option('pending', 'În așteptare', state.orderPaymentStatusFilter)}${option('paid', 'Plătită', state.orderPaymentStatusFilter)}${option('failed', 'Eșuată', state.orderPaymentStatusFilter)}${option('refunded', 'Rambursată', state.orderPaymentStatusFilter)}</select></label></div></section>`;
-    const tableHtml = rows ? `<div class="shop-commerce-table-wrap"><table class="shop-commerce-table orders"><thead><tr><th>Comandă</th><th>Client</th><th>Status</th><th>Plată</th><th>Total</th><th>Factură</th><th><span class="sr-only">Deschide</span></th></tr></thead><tbody>${rows}</tbody></table></div>${pagination('orders', filtered.length, page.page, page.pageCount, page.pageSize)}` : empty('Nicio comandă găsită', 'Schimbă sau resetează filtrele pentru a vedea alte comenzi.');
-    $('shop-orders-content').innerHTML = state.orders.length ? `${metricsHtml}${filtersHtml}${tableHtml}` : empty('Nicio comandă', 'Comenzile trimise de pe site vor apărea automat aici.');
-    $('shop-orders-content').querySelectorAll('[data-order-open]').forEach(row => row.addEventListener('click', () => openOrder(row.dataset.orderOpen)));
-    $('shop-orders-content').querySelectorAll('[data-order-invoice]').forEach(button => button.addEventListener('click', event => { event.stopPropagation(); openInvoiceIssue(button.dataset.orderInvoice); }));
+    const metricsHtml = `<section class="orders-summary" aria-label="Rezumatul tuturor comenzilor">${orderMetrics.map(item => `
+      <article class="${item.tone}" title="${esc(item.help)}">
+        <span aria-hidden="true">${item.icon}</span>
+        <div><small>${esc(item.label)}</small><strong>${esc(item.value)}</strong></div>
+      </article>`).join('')}</section>`;
+    const option = (key, text, selected) => `<option value="${key}" ${key === selected ? 'selected' : ''}>${esc(text)}</option>`;
+    const options = (labels, selected) => Object.entries(labels).map(([key,text]) => option(key, text, selected)).join('');
+    const filter = (id, label, icon, selected, choices) => `<label class="order-select${selected !== 'all' ? ' active' : ''}">
+      ${icon}<select id="shop-orders-${id}-filter" aria-label="${label}" title="${label}">
+        ${choices}
+      </select>${editorIcon('down')}</label>`;
+    const hasFilters = state.orderQuery || state.orderStatusFilter !== 'all' || state.orderPaymentMethodFilter !== 'all' || state.orderPaymentStatusFilter !== 'all';
+    const countLabel = hasFilters ? (filtered.length === 1 ? 'rezultat' : 'rezultate') : (filtered.length === 1 ? 'comandă' : 'comenzi');
+    const filtersHtml = `<section class="orders-tools" aria-label="Căutare și filtre">
+      <div class="orders-count" aria-live="polite">${editorIcon('list')}<b>${filtered.length}</b> ${countLabel}</div>
+      <label class="order-search">${editorIcon('search')}<input id="shop-orders-search" type="search" autocomplete="off" spellcheck="false"
+        aria-label="Caută comenzi" placeholder="Client, comandă, telefon sau produs" value="${esc(state.orderQuery)}"></label>
+      ${filter('status', 'Status comandă', editorIcon('box'), state.orderStatusFilter,
+        option('all', 'Toate statusurile', state.orderStatusFilter) + option('returned', 'Returnate', state.orderStatusFilter) + options(statusLabels, state.orderStatusFilter))}
+      ${filter('payment-method', 'Metodă de plată', editorIcon('money'), state.orderPaymentMethodFilter,
+        options({all:'Toate metodele', card:'Card online', cash:'Ramburs la curier'}, state.orderPaymentMethodFilter))}
+      ${filter('payment-status', 'Status plată', statusIcon('completed'), state.orderPaymentStatusFilter,
+        options({all:'Toate plățile', ...paymentStatusLabels}, state.orderPaymentStatusFilter))}
+      <button type="button" id="shop-orders-filter-reset" title="Resetează filtrele" aria-label="Resetează filtrele" ${hasFilters ? '' : 'disabled'}>
+        ${statusIcon('return_requested')}</button>
+    </section>`;
+    const tableHtml = rows ? `<div class="shop-commerce-table-wrap"><table class="shop-commerce-table orders" aria-label="Comenzi">
+      <thead><tr><th>Comandă</th><th>Client</th><th>Status</th><th>Plată</th><th>Total</th><th>Factură</th><th aria-label="Deschide"></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>${pagination('orders', filtered.length, page.page, page.pageCount, page.pageSize)}`
+      : empty('Nicio comandă găsită', 'Schimbă căutarea sau resetează filtrele.');
+    const host = $('shop-orders-content');
+    if (!state.orders.length) {
+      host.innerHTML = empty('Nicio comandă', 'Comenzile trimise de pe site vor apărea automat aici.');
+      return;
+    }
+    host.innerHTML = metricsHtml + filtersHtml + tableHtml;
+    host.querySelectorAll('[data-order-open]').forEach(row => row.addEventListener('click', () => openOrder(row.dataset.orderOpen)));
+    host.querySelectorAll('[data-order-invoice]').forEach(button => button.addEventListener('click', event => { event.stopPropagation(); openInvoiceIssue(button.dataset.orderInvoice); }));
     $('shop-orders-search')?.addEventListener('input', event => {
       const input = event.currentTarget;
       state.orderQuery = input.value;
@@ -3227,6 +3779,8 @@
     if (sectionTitle) { sectionTitle.querySelector('span').textContent = '01'; sectionTitle.querySelector('strong').textContent = 'Pentru ce perioadă?'; sectionTitle.querySelector('small').textContent = 'Poți folosi o perioadă rapidă sau un interval ales de tine.'; }
     const summary = overlay.querySelector('.shop-nir-registry-download-summary');
     summary?.querySelector('small') && (summary.querySelector('small').textContent = 'SE VA GENERA');
+    showExcelAction(overlay, true);
+    overlay.querySelector('.shop-nir-registry-download-orb').innerHTML = productExportIcon();
     overlay.querySelector('.shop-nir-registry-download-confirm span').textContent = 'Generează Excel';
     document.body.appendChild(overlay); requestAnimationFrame(() => overlay.classList.add('visible'));
     const trigger = $('shop-inventory-export-trigger');
@@ -3273,7 +3827,7 @@
   function renderInventory() {
     const root = $('shop-inventory-content');
     if (!$('shop-inventory-search')) {
-      root.innerHTML = `<section class="shop-inventory-searchbar"><span class="shop-inventory-search-icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></span><label for="shop-inventory-search"><small>CAUTARE INTELIGENTA IN STOCURI</small><input id="shop-inventory-search" type="search" value="${esc(state.inventoryQuery)}" placeholder="Nume, cod, furnizor, marca, categorie sau chiar cu o greseala" autocomplete="off" /></label><button type="button" id="shop-inventory-search-clear" aria-label="Sterge cautarea" title="Sterge cautarea" ${state.inventoryQuery ? '' : 'hidden'}><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button><button type="button" id="shop-inventory-export-trigger" class="shop-inventory-export-trigger" aria-label="Exportă registrul de stoc în Excel" title="Exportă registrul de stoc"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v5h5M12 10v7m0 0 3-3m-3 3-3-3"/></svg><span>Exportă</span></button><em id="shop-inventory-search-count"></em></section><div id="shop-inventory-results"></div>`;
+      root.innerHTML = `<section class="shop-inventory-searchbar"><span class="shop-inventory-search-icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></span><label for="shop-inventory-search"><small>CAUTARE INTELIGENTA IN STOCURI</small><input id="shop-inventory-search" type="search" value="${esc(state.inventoryQuery)}" placeholder="Nume, cod, furnizor, marca, categorie sau chiar cu o greseala" autocomplete="off" /></label><button type="button" id="shop-inventory-search-clear" aria-label="Sterge cautarea" title="Sterge cautarea" ${state.inventoryQuery ? '' : 'hidden'}><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button><button type="button" id="shop-inventory-export-trigger" class="shop-inventory-export-trigger" aria-label="Exportă registrul de stoc în Excel" title="Exportă registrul de stoc">${productExportIcon()}<span>Exportă</span></button><em id="shop-inventory-search-count"></em></section><div id="shop-inventory-results"></div>`;
       const search = $('shop-inventory-search');
       const clear = $('shop-inventory-search-clear');
       search.addEventListener('input', () => {
@@ -5958,6 +6512,7 @@
     if ($('shop-nir-registry-custom')) $('shop-nir-registry-custom').hidden = !custom;
     const range = nirRegistryPeriodRange();
     const full = state.nirRegistryDownloadContent === 'complete';
+    showExcelAction($('shop-nir-registry-download-dialog'), !full);
     if ($('shop-nir-registry-download-summary')) $('shop-nir-registry-download-summary').textContent = `${full ? 'Arhivă completă' : 'Registru Excel'} pentru ${range.label}`;
     if ($('shop-nir-registry-download-range')) $('shop-nir-registry-download-range').textContent = range.from && range.to ? `${range.from.split('-').reverse().join('.')} — ${range.to.split('-').reverse().join('.')}` : custom ? 'Completează ambele date.' : 'Toate NIR-urile din registru.';
   }
