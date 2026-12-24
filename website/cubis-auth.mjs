@@ -1,5 +1,5 @@
 import { customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
-import { icon, initShell } from "./cubis-storefront.mjs?v=20261223-3";
+import { icon, initShell } from "./cubis-storefront.mjs?v=20261224-5";
 
 const page = document.body.dataset.authPage === "register" ? "register" : "login";
 const form = document.querySelector("[data-auth-form]");

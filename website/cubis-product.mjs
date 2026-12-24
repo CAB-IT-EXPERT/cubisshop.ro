@@ -13,7 +13,7 @@ import {
   PREVIEW_DEMO,
   productRoute,
   previewUrl,
-} from "./cubis-storefront.mjs?v=20261223-3";
+} from "./cubis-storefront.mjs?v=20261224-5";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 
 let currentProduct = null;
@@ -324,7 +324,7 @@ function purchaseBar() {
   if (existing) return existing;
   document.querySelector("[data-delivery-card]")?.remove();
   const oldStyle = document.querySelector('link[href="/cubis-storefront.css?v=20261012-product-modern-6"]');
-  if (oldStyle) oldStyle.href = "/cubis-storefront.css?v=20261223-3";
+  if (oldStyle) oldStyle.href = "/cubis-storefront.css?v=20261224-5";
   const bar = document.createElement("aside");
   bar.hidden = true;
   bar.className = "cs-sticky-purchase";
