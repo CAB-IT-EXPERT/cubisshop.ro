@@ -13,7 +13,7 @@ for (const marker of ["data-site-header", "data-site-footer", "data-contact-form
 }
 assert.match(html, /tel:\+40726285155/);
 assert.match(html, /https:\/\/wa\.me\/40726285155/);
-assert.match(html, /mailto:office@cubisshop\.ro/);
+assert.match(html, /mailto:contact@cubisshop\.ro/);
 assert.equal((html.match(/\+40 726 285 155/g) || []).length, 2, "phone and WhatsApp must display the requested number");
 assert.doesNotMatch(html, />\s*Adresă\s*</i, "the contact page must not render an address section");
 assert.match(moduleSource, /WHATSAPP_NUMBER = "40726285155"/);
@@ -24,8 +24,10 @@ assert.match(moduleSource, /Subiect:/);
 assert.match(moduleSource, /Mesaj:/);
 assert.match(moduleSource, /initShell\(\{ active: "contact" \}\)/);
 assert.match(storefront, /whatsapp: '<path fill="currentColor" stroke="none"/, "contact actions must use the solid WhatsApp brand glyph");
-assert.doesNotMatch(moduleSource, /fetch\(|commerce\.|createPublic/i, "contact form must only prepare the WhatsApp message");
+assert.match(html, /name="channel" value="whatsapp" checked/);
+assert.match(html, /name="channel" value="email"/);
+assert.match(moduleSource, /commerceApiRequest\("sendContactMessage", \{ method: "POST", auth: false/);
 for (const breakpoint of ["1180px", "900px", "680px", "390px"]) assert.ok(css.includes(breakpoint));
 assert.match(css, /height: 56px/, "mobile form controls must be touch friendly");
 
-console.log("cubis-contact: OK · shared shell, exact channels, WhatsApp prefill, responsive layout");
+console.log("cubis-contact: OK · WhatsApp, e-mail, responsive layout");

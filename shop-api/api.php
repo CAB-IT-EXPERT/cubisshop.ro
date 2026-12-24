@@ -5699,6 +5699,26 @@ try {
         jsonResponse($action === 'startPrivacyRequest' ? privacyStart($db, $config, $body) : privacyConfirm($db, $body));
     }
 
+    if ($action === 'sendContactMessage') {
+        if ($method !== 'POST') {
+            header('Allow: POST');
+            jsonResponse(['error' => 'Folosește POST pentru a trimite mesajul.'], 405);
+        }
+        require_once __DIR__ . '/contact.php';
+        try {
+            shopSendContactMessage($config, $body, (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+            jsonResponse(['success' => true]);
+        } catch (InvalidArgumentException $error) {
+            jsonResponse(['error' => $error->getMessage()], 422);
+        } catch (ShopNewsletterRateLimitException $error) {
+            header('Retry-After: ' . $error->retryAfterSeconds);
+            jsonResponse(['error' => 'Ai trimis prea multe mesaje. Încearcă mai târziu sau folosește WhatsApp.'], 429);
+        } catch (Throwable $error) {
+            error_log('[Cubis contact] SMTP unavailable (' . get_class($error) . ').');
+            jsonResponse(['error' => 'Nu am putut trimite e-mailul. Încearcă din nou sau alege WhatsApp.'], 503);
+        }
+    }
+
     if ($action === 'subscribePublicNewsletter') {
         if ($method !== 'POST') {
             header('Allow: POST');

@@ -94,7 +94,56 @@
 .cs-contact-form-card > header .cs-icon { width: 24px; height: 24px; }
 .cs-contact-form-card header p { margin: 0 0 2px; color: #1681e9; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .cs-contact-form-card h2 { margin: 0; color: #061f53; font-size: clamp(22px, 2vw, 29px); letter-spacing: -.035em; line-height: 1.15; }
-.cs-contact-form-card form { display: grid; gap: 18px; }
+.cs-contact-form-card form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.cs-contact-channels {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid #dfeaf6;
+  border-radius: 16px;
+  background: #eff5fb;
+}
+.cs-contact-channels::before {
+  content: "";
+  position: absolute;
+  inset: 5px auto 5px 5px;
+  width: calc(50% - 7px);
+  box-sizing: border-box;
+  border: 1px solid #a4e1cb;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 3px 10px #08754d1c;
+}
+[data-channel="email"] .cs-contact-channels::before {
+  transform: translateX(calc(100% + 4px));
+  border-color: #bedafa;
+  box-shadow: 0 3px 10px #075eba24;
+}
+.cs-contact-channels label { position: relative; cursor: pointer; }
+.cs-contact-channels input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.cs-contact-channels span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: #486483;
+  font-size: 13px;
+  font-weight: 800;
+}
+.cs-contact-channels i { display: grid; }
+.cs-contact-channels .cs-icon { width: 20px; height: 20px; }
+.cs-contact-channels label:hover span { background: #ffffff80; }
+.cs-contact-channels input:checked + span { color: #075eba; background: transparent; }
+.cs-contact-channels [value="whatsapp"]:checked + span { color: #08754d; }
+.cs-contact-channels input:focus-visible + span { outline: 3px solid #1887ec; outline-offset: 1px; }
+.cs-contact-field em { color: #607995; font-style: normal; font-weight: 500; }
+.cs-contact-field > small:empty { display: none; }
 .cs-contact-fields-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .cs-contact-field { display: grid; gap: 7px; min-width: 0; color: #143561; font-size: 12px; font-weight: 700; }
 .cs-contact-field > span:first-child b { color: #ee3b62; }
@@ -158,7 +207,27 @@
 .cs-contact-submit::after { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 20%, rgba(255,255,255,.22) 45%, transparent 70%); content: ""; transform: translateX(-120%); transition: transform .6s ease; }
 .cs-contact-submit:hover { transform: translateY(-2px); box-shadow: 0 18px 34px rgba(3, 118, 225, .28); }
 .cs-contact-submit:hover::after { transform: translateX(120%); }
-.cs-contact-submit__icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 11px; background: linear-gradient(145deg, #25d366, #08a84c); box-shadow: 0 8px 18px rgba(0, 123, 69, .25); }
+.cs-contact-submit__icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 11px; background: #ffffff24; }
+.cs-contact-form-card:has([data-channel="whatsapp"]) > header > span,
+[data-channel="whatsapp"] .cs-contact-submit { background-color: #087954; box-shadow: 0 10px 22px #0879542b; }
+.cs-contact-form-card > header > span,
+.cs-contact-submit { background: linear-gradient(115deg, transparent, #ffffff12) #065dbb; }
+.cs-contact-form-card:has([data-channel="whatsapp"]) header p { color: #087954; }
+.cs-contact-form-card:has([data-channel="whatsapp"])::before { background: linear-gradient(90deg, #087954, #14c7a6); }
+[data-channel="whatsapp"] .cs-contact-field :is(input, select, textarea):focus[aria-invalid="false"] {
+  border-color: #0e996c;
+  box-shadow: 0 0 0 4px #0e996c19;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cs-contact-channels::before {
+    transition: transform .42s cubic-bezier(.22, 1, .32, 1), border-color .32s, box-shadow .32s;
+  }
+  .cs-contact-channels span, .cs-contact-form-card header p { transition: color .28s, background-color .25s; }
+  .cs-contact-form-card > header > span, .cs-contact-submit {
+    transition: background-color .38s, box-shadow .38s, transform .2s;
+  }
+}
+.cs-contact-submit:disabled { opacity: .7; cursor: progress; }
 .cs-contact-submit .cs-icon { width: 21px; height: 21px; }
 .cs-contact-submit > i { display: grid; transition: transform .2s ease; }
 .cs-contact-submit:hover > i { transform: translateX(3px); }
@@ -166,7 +235,7 @@
 .cs-contact-status:empty { display: none; }
 .cs-contact-status.is-success { color: #008b5b; }
 .cs-contact-status.is-error { color: #df2949; }
-.cs-contact-privacy { display: flex; align-items: center; justify-content: center; gap: 8px; margin: -3px 0 0; color: #76889f; font-size: 10px; text-align: center; }
+.cs-contact-privacy { display: flex; align-items: center; justify-content: center; gap: 8px; margin: -3px 0 0; color: #526d89; font-size: 11px; text-align: center; }
 .cs-contact-privacy .cs-icon { width: 15px; height: 15px; flex: 0 0 15px; }
 
 .cs-contact-direct {
@@ -285,7 +354,7 @@
   .cs-contact-field select { height: 56px; font-size: 16px; }
   .cs-contact-field textarea { min-height: 152px; font-size: 16px; }
   .cs-contact-submit { min-height: 60px; font-size: 14px; }
-  .cs-contact-privacy { align-items: flex-start; padding-inline: 6px; font-size: 9px; line-height: 1.45; }
+  .cs-contact-privacy { padding-inline: 6px; line-height: 1.45; }
   .cs-contact-direct { padding: 25px 16px 20px; }
   .cs-contact-direct h2 { font-size: 25px; }
   .cs-contact-methods { grid-template-columns: 1fr; gap: 9px; margin-top: 21px; }

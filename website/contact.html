@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#073a69">
-  <meta name="description" content="Contactează echipa Cubis Shop prin telefon, WhatsApp sau email. Trimite rapid un mesaj precompletat direct în WhatsApp.">
+  <meta name="description" content="Scrie echipei Cubis Shop pe WhatsApp sau prin e-mail pentru întrebări despre produse, compatibilitate și comenzi.">
   <meta name="color-scheme" content="light">
   <link rel="canonical" href="https://cubisshop.ro/contact">
   <link rel="icon" href="/assets/cubis-shop-icon.png?v=20261012" type="image/png">
@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-5">
-  <link rel="stylesheet" href="/cubis-contact.css?v=20261012-contact-1">
+  <link rel="stylesheet" href="/cubis-contact.css?v=20261224-6">
   <title>Contact | Cubis Shop</title>
 </head>
 <body class="cs-page cs-contact-page">
@@ -50,9 +50,19 @@
         <article class="cs-contact-form-card">
           <header>
             <span data-contact-icon="message" aria-hidden="true"></span>
-            <div><p>Scrie-ne direct</p><h2>Trimite-ne un mesaj</h2></div>
+            <div><p>Contact Cubis Shop</p><h2>Scrie-ne un mesaj</h2></div>
           </header>
-          <form data-contact-form novalidate>
+          <form data-contact-form data-channel="whatsapp" method="post" novalidate>
+            <div class="cs-contact-channels" role="radiogroup" aria-label="Cum vrei să trimiți mesajul?">
+              <label>
+                <input type="radio" name="channel" value="whatsapp" checked>
+                <span><i data-contact-icon="whatsapp" aria-hidden="true"></i>WhatsApp</span>
+              </label>
+              <label>
+                <input type="radio" name="channel" value="email">
+                <span><i data-contact-icon="mail" aria-hidden="true"></i>E-mail</span>
+              </label>
+            </div>
             <div class="cs-contact-fields-row">
               <label class="cs-contact-field">
                 <span>Nume complet <b aria-hidden="true">*</b></span>
@@ -60,8 +70,8 @@
                 <small data-field-error></small>
               </label>
               <label class="cs-contact-field">
-                <span>Adresă de email <b aria-hidden="true">*</b></span>
-                <input name="email" type="email" autocomplete="email" inputmode="email" placeholder="exemplu@email.ro" maxlength="120" required>
+                <span>E-mail <b data-email-required aria-hidden="true" hidden>*</b><em data-email-optional>(opțional)</em></span>
+                <input name="email" type="email" autocomplete="email" inputmode="email" placeholder="nume@exemplu.ro" maxlength="120">
                 <small data-field-error></small>
               </label>
             </div>
@@ -84,7 +94,7 @@
 
             <label class="cs-contact-field">
               <span>Mesajul tău <b aria-hidden="true">*</b></span>
-              <textarea name="message" rows="6" placeholder="Scrie aici mesajul tău…" minlength="10" maxlength="1500" required></textarea>
+              <textarea name="message" rows="4" placeholder="Cum te putem ajuta?" minlength="10" maxlength="1500" required></textarea>
               <small class="cs-contact-message-meta"><span data-field-error></span><span><b data-message-count>0</b>/1500</span></small>
             </label>
 
@@ -94,7 +104,7 @@
               <i data-contact-icon="arrow" aria-hidden="true"></i>
             </button>
             <p class="cs-contact-status" data-contact-status role="status" aria-live="polite"></p>
-            <p class="cs-contact-privacy"><span data-contact-icon="lock" aria-hidden="true"></span>Datele completate sunt folosite doar pentru a pregăti mesajul tău în WhatsApp.</p>
+            <p class="cs-contact-privacy"><span data-contact-icon="lock" aria-hidden="true"></span><span data-channel-hint>Mesajul se deschide în WhatsApp, unde confirmi trimiterea.</span></p>
           </form>
         </article>
 
@@ -116,9 +126,9 @@
               <div><small>WhatsApp</small><strong>+40 726 285 155</strong><em>Răspundem cât mai rapid</em></div>
               <i data-contact-icon="arrow" aria-hidden="true"></i>
             </a>
-            <a href="mailto:office@cubisshop.ro">
+            <a href="mailto:contact@cubisshop.ro">
               <span class="is-email" data-contact-icon="mail" aria-hidden="true"></span>
-              <div><small>Email</small><strong>office@cubisshop.ro</strong><em>Răspuns în maximum 24h</em></div>
+              <div><small>E-mail</small><strong>contact@cubisshop.ro</strong><em>Răspuns în maximum 24h</em></div>
               <i data-contact-icon="arrow" aria-hidden="true"></i>
             </a>
           </div>
@@ -133,6 +143,6 @@
   </main>
 
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-contact.mjs?v=20261224-5"></script>
+  <script type="module" src="/cubis-contact.mjs?v=20261224-6"></script>
 </body>
 </html>

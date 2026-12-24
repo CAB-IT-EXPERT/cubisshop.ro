@@ -119,7 +119,7 @@ function shopNewsletterPublicEmail(array $data): string {
 }
 
 /** Atomic, bounded rate limit outside the web root; never stores plain email/IP. */
-function shopNewsletterPublicRateLimit(string $email, array $config, string $remoteIp, ?string $file = null, ?int $now = null): void {
+function shopNewsletterPublicRateLimit(string $email, array $config, string $remoteIp, ?string $file = null, ?int $now = null, string $scope = 'newsletter'): void {
     $secret = trim((string)($config['api_key'] ?? ''));
     if ($secret === '') throw new RuntimeException('Newsletter rate-limit secret is unavailable.');
     $now ??= time();
@@ -128,7 +128,7 @@ function shopNewsletterPublicRateLimit(string $email, array $config, string $rem
         if (is_link($directory) || (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory))) {
             throw new RuntimeException('Newsletter rate-limit directory is unavailable.');
         }
-        $file = $directory . '/requests.json';
+        $file = $directory . ($scope === 'contact' ? '/contact.json' : '/requests.json');
     }
     if (is_link($file)) throw new RuntimeException('Newsletter rate-limit storage is invalid.');
     $handle = @fopen($file, 'c+');
