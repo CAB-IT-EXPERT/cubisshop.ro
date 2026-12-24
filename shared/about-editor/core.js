@@ -6,12 +6,19 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 const canvas = $('#canvas'), sheet = $('#sheet'), main = $('main');
 const modal = $('#modal'), content = $('#content'), accept = $('#accept');
 const symbols = {
+  heading2:'M3 5v14M3 12h9M12 5v14M16 12a2.3 2.3 0 1 1 4.5 1L16 19h5',
+  devices:'M12 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v2M6 21h6m-2-4v4M16 10h5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm2.5 8.5h.1',
+  width:'M3 5v14M21 5v14M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3',
+  horizontal:'M2 12h20m-5-5 5 5-5 5M7 7l-5 5 5 5',
+  vertical:'M12 2v20M7 7l5-5 5 5M7 17l5 5 5-5',
+  radius:'M4 20V10a6 6 0 0 1 6-6h10M4 4h.1M20 20h.1M12 20h.1M20 12h.1',
+  spacing:'M3 4v16M21 4v16M6 10V7h12v3M12 7v11m-3 0h6',
   help:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3h.1',
-  layers:'M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',
+  layers:'M3 7l8-4q1-.5 2 0l8 4-8 4q-1 .5-2 0ZM3 12l8 4q1 .5 2 0l8-4M3 17l8 4q1 .5 2 0l8-4',
   swatch:'M3 3h6v15a3 3 0 1 1-6 0ZM9 10l6-6 5 5L8 21m7-7h6v7H6m0-4h.15',
   chevron:'m9 6 6 6-6 6', title:'M4 5v14M4 12h10M14 5v14m3-11 3-3v14',
   select:'M8 3H4v4M16 3h4v4M4 17v4h4m12-4v4h-4M7 8h10v8H7Z',
-  code:'m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18', table:'M3 4h18v16H3ZM3 9h18M3 15h18M10 9v11',
+  code:'m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18', table:'M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM3 9h18M3 15h18M10 9v11',
   rule:'M3 12h18M8 5h8M8 19h8', ordered:'M9 5h12M9 12h12M9 19h12M3 4l1-1v4M3 11q2-2 2 0l-2 2h2m-2 4h2l-1 2q2 2-1 2',
   indent:'M3 5h18M3 19h18M11 10h10M11 14h10m-18-5 4 3-4 3',
   outdent:'M3 5h18M3 19h18M11 10h10M11 14h10M7 9l-4 3 4 3',
@@ -20,7 +27,7 @@ const symbols = {
   back: 'M20 12H4m7-7-7 7 7 7',
   undo: 'M9 4 3 10l6 6M3 10h11q7 0 7 5t-7 5',
   redo: 'M15 4l6 6-6 6m6-6H10q-7 0-7 5t7 5',
-  save: 'M5 3h12l4 4v13q0 1-1 1H4q-1 0-1-1V5q0-2 2-2M7 3v6h9V3M7 21v-8h10v8',
+  save: 'M6 3h10l5 5v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM8 3v5h7V3M8 21v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6',
   eye: 'M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   hide: 'M3 3l18 18M10 5q7-1 12 7l-3 4m-3 2q-8 3-14-6l4-5m3 3a3 3 0 0 0 4 4',
   plus: 'M12 4v16M4 12h16', down:'m6 9 6 6 6-6', x:'M6 6l12 12M6 18 18 6',
@@ -52,7 +59,8 @@ function button(key, label, icon, caption = false) {
   if (caption) b.append(label);
   return b;
 }
-for (const el of $$('[data-icon]')) el.prepend(view.symbol(el.dataset.icon));
+// The newsletter already contains the storefront's SVGs.
+for (const el of $$('button[data-icon], i[data-icon]')) el.prepend(view.symbol(el.dataset.icon));
 for (const el of $$('button[aria-label]:not([data-cmd])')) el.title = el.getAttribute('aria-label');
 const cmd = key => $('[data-cmd="' + key + '"]');
 const pressed = (key, active) => cmd(key).setAttribute('aria-pressed', String(!!active));
@@ -67,6 +75,7 @@ const dirty = () => page && page !== original;
 const current = () => page.blocks[selected.i];
 function fieldRuns() {
   const { field, slot } = selected;
+  if (slot?.startsWith('text')) return current().extraText[Number(slot.slice(4))].runs;
   if (field === 'merchantTitle') return page.merchantTitle;
   if (field === 'button') return current().buttons[Number(slot)].label;
   if (field === 'item') return current().list.items[Number(slot)].text;
@@ -76,10 +85,6 @@ function fieldRuns() {
   }
   return current()[field];
 }
-const fieldNode = () => selected.field === 'merchantTitle' ? $('[data-field="merchantTitle"]') :
-  $('[data-index="' + selected.i + '"] [data-field="' + selected.field + '"]' +
-    (selected.slot != null ? '[data-slot="' + selected.slot + '"]' : ''));
-function sectionNode() { return $('[data-index="' + selected.i + '"]'); }
 function notify(message) {
   clearTimeout(toastTimer);
   $('#toast').textContent = message;
@@ -130,75 +135,28 @@ function historyStep(from, to) {
 function editBlock(patch) {
   const blocks = page.blocks.slice();
   blocks[selected.i] = { ...current(), ...patch };
+  if (patch.image && patch.image.position !== current().image?.position && current().order) {
+    const order = current().order.filter(key=>key !== 'image');
+    order[['left','top'].includes(patch.image.position) ? 'unshift' : 'push']('image');
+    blocks[selected.i].order = order;
+  }
   change({ ...page, blocks });
   render();
-}
-function active(index, field = 'title', slot) {
-  selected = { i:index, field, slot, start:0, end:0 };
-  markActive();
-  updateFormat();
-}
-function markActive() {
-  $('.ab-section.active')?.classList.remove('active');
-  $('.chosen')?.classList.remove('chosen');
-  const field = fieldNode();
-  if (selected.field !== 'merchantTitle') sectionNode()?.classList.add('active');
-  field?.classList.add('chosen');
-}
-function reveal() {
-  const node = fieldNode() || sectionNode();
-  if (node) node.scrollIntoView({ block: 'nearest' });
 }
 function render() {
   sheet.hidden = false;
   $('#start').hidden = true;
   document.body.classList.toggle('preview', preview);
+  if (preview) elementBar.hidden = true;
   const root = view.render(canvas, page, { ...options, device:activeDevice(), edit: !preview });
   if (!preview) {
-    root.querySelectorAll('.ab-section').forEach((row, i) => {
-      const bar = document.createElement('div');
-      bar.className = 'ab-actions';
-      function tool(key, label, glyph, disabled = false) {
-        const action = button(key, label, glyph);
-        action.disabled = disabled;
-        bar.append(action);
-        return action;
-      }
-      const block = page.blocks[i];
-      tool('settings', block.divider ? 'Opțiuni despărțitor' : 'Opțiuni secțiune', 'adjust');
-      if (block.table) tool('table', 'Editează tabelul', 'table');
-      if (block.list) tool('list', 'Editează lista', 'list');
-      if (block.buttons.length) tool('buttons','Butoane și acțiuni','cursor');
-      if (i) {
-        const handle = tool('drag', 'Trage pentru reordonare', 'grip');
-        handle.draggable = false;
-        handle.tabIndex = -1;
-        tool('up', 'Mută mai sus', 'up', i === 1);
-        tool('lower', 'Mută mai jos', 'lower', i === page.blocks.length - 1);
-        tool('duplicate', 'Duplică', 'copy');
-        const hidden = page.blocks[i].hidden;
-        tool('hide', hidden ? 'Arată secțiunea' : 'Ascunde secțiunea', hidden ? 'hide' : 'eye');
-        tool('remove', 'Șterge secțiunea', 'trash').className = 'danger';
-      }
-      row.append(bar);
-      const media = row.querySelector('.ab-media');
-      if (media) {
-        media.classList.add('editable');
-        const edit = button('image', 'Imagine', 'image', true);
-        edit.className = 'ab-change';
-        media.append(edit);
-      }
-      const icon = row.querySelector('.ab-icon');
-      if (icon) {
-        icon.setAttribute('role','button');
-        icon.setAttribute('aria-label','Alege iconița');
-        icon.tabIndex = 0;
-        icon.dataset.cmd = 'settings';
-      }
-    });
-    if (!fieldNode()) selected = { i:current() ? selected.i : 0, field:'title', start:0, end:0 };
+    const rows = root.querySelectorAll('.ab-section, .ab-merchant');
+    rows.forEach((row, position) => prepareSection(row, position, rows));
+    // A deleted object falls back to its section without activating a text field.
+    if (!selectedNode()) selected = { i:current() ? selected.i : 0, field:'section', start:0, end:0 };
     document.body.classList.toggle('editing-mobile', scope === 'mobile');
     $('#scope-name').textContent = modes[scope];
+    $('#scope-icon').replaceChildren(view.symbol(scope === 'all' ? 'devices' : scope === 'mobile' ? 'phone' : 'desktop'));
     markActive();
     updateFormat();
   }
@@ -213,6 +171,7 @@ function fit() {
   document.body.classList.toggle('desktop', device === 'desktop');
   sheet.style.width = preview ? width + 'px' : '';
   sheet.style.zoom = preview && !zoom ? String(Math.min(1, main.clientWidth / width)) : '';
+  if (!preview) positionElementBar();
 }
 function showPreview(value) {
   preview = value;
@@ -296,6 +255,7 @@ function openModal(title, html, onApply, label = 'Aplică', theme = '') {
   };
   decorateDialog();
   modal.showModal();
+  requestAnimationFrame(syncRanges);
   content.scrollTop = 0;
 }
 function invalid(message) {

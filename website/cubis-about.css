@@ -30,6 +30,9 @@
 .ab-hero .ab-body { font-size:clamp(16px,1.92cqi,21px); letter-spacing:-.018em; line-height:var(--ab-line) }
 .ab-title + .ab-body { margin-top:clamp(9px,1.1cqi,16px) }
 .ab-hero .ab-title + .ab-body { margin-top:clamp(14px,2cqi,25px) }
+.ab-copy > :is(.ab-body,.ab-title,.ab-buttons,.ab-list,.ab-media,.ab-table-wrap) + :is(.ab-title,.ab-icon,.ab-media),
+.ab-copy > :is(.ab-body,.ab-buttons,.ab-list,.ab-media,.ab-table-wrap) + .ab-body { margin-top:clamp(12px,1.5cqi,20px) }
+.ab-copy > .ab-media { width:100% }
 .ab-link { color:var(--blue); font-weight:650; text-decoration:underline; text-underline-offset:.18em }
 .ab-link:hover { text-decoration-thickness:2px }
 .ab-buttons { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:clamp(20px,2.6cqi,34px) }
@@ -47,6 +50,11 @@ a.ab-cta:not(.ab-solid):hover { background:#d2e7ff60 }
 .ab-page:has(>style) { contain:paint }
 .ab-page .ab-separator { padding:0; display:flow-root }
 .ab-page .ab-section.ab-separator, .ab-page .ab-section.ab-separator + .ab-section { border-top:0 }
+/* The divider owns the gap on both sides. Retain the padding inside painted cards. */
+.ab-page .ab-section:not(.ab-hero,.ab-tinted,.ab-separator):has(+ .ab-separator) { padding-bottom:0 }
+.ab-page .ab-separator + .ab-section:not(.ab-tinted,.ab-separator) { padding-top:0 }
+.ab-page .ab-tinted:has(+ .ab-separator) { margin-bottom:0 }
+.ab-page .ab-separator + :is(.ab-tinted,.ab-merchant) { margin-top:0 }
 .ab-divider { border:0; margin-inline:auto; height:0 }
 .ab-list { color:var(--text); font-size:clamp(15px,1.58cqi,18px); padding-inline-start:1.55em; margin:14px 0 0; line-height:var(--ab-line) }
 .ab-list li { position:relative; margin-bottom:.38em }
@@ -93,6 +101,8 @@ a.ab-cta:not(.ab-solid):hover { background:#d2e7ff60 }
 }
 .ab-intro { display:flex; gap:clamp(12px,1.8cqi,24px); align-items:center }
 .ab-intro svg { width:clamp(32px,4cqi,48px); height:auto; color:var(--blue) }
+.ab-merchant.ab-data-only { grid-template-columns:1fr }
+.ab-merchant.ab-data-only dl { border:0; padding:0 }
 .ab-merchantTitle { font-size:clamp(20px,2.45cqi,29px) }
 .ab-merchant dl { border-left:1px solid #d2e0f6; padding-left:3cqi; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:9px 18px; font-size:clamp(13px,1.35cqi,16px) }
 .ab-merchant dt { font-weight:700; color:#405577 }

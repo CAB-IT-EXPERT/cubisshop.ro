@@ -35,6 +35,7 @@ function settings() {
     $('#padding').value = data.padding ?? '';
     background = data.background || '';
     $('#fill').value = background || implicit;
+    syncRanges();
   }
   load(style);
   $('#fill').oninput = e => { background = e.target.value; };
@@ -65,7 +66,8 @@ function insert(block, at = page.blocks.length) {
   }
   const blocks = page.blocks.slice();
   blocks.splice(at,0,block);
-  change({ ...page, blocks });
+  const before = page.merchantIndex ?? page.blocks.length;
+  change({ ...page, blocks, merchantIndex:before + (at <= before ? 1 : 0) });
   render();
   active(at);
   reveal();
@@ -86,12 +88,16 @@ function add() {
   ]);
 }
 function moveBlock(step) {
-  const i = selected.i, dest = i + step;
-  if (!i || dest < 1 || dest >= page.blocks.length) return;
-  const blocks = page.blocks.slice();
-  blocks.splice(dest,0,blocks.splice(i,1)[0]);
-  change({ ...page, blocks });
-  selected = { ...selected, i:dest };
+  const order = view.sectionOrder(page);
+  const key = isMerchant() ? 'merchant' : selected.i;
+  const from = order.indexOf(key), to = from + step;
+  if (from < 1 || to < 1 || to >= order.length || from === to) return;
+  order.splice(to,0,order.splice(from,1)[0]);
+  const ids = order.filter(id => id !== 'merchant');
+  const blocks = ids.map(i => page.blocks[i]);
+  const merchantIndex = page.showMerchant ? order.indexOf('merchant') : page.merchantIndex;
+  change({ ...page, blocks, merchantIndex });
+  if (!isMerchant()) selected = { ...selected, i:ids.indexOf(key) };
   render();
   reveal();
 }
@@ -103,11 +109,30 @@ function clearDrop() {
 function trackDrop() {
   if (!drag) return;
   const { x, y, from } = drag;
-  const row = document.elementFromPoint(x,y)?.closest('.ab-section');
-  const to = Number(row?.dataset.index);
+  const hit = document.elementFromPoint(x,y);
+  const row = hit?.closest(rowSelector);
+  const to = row ? view.sectionOrder(page).indexOf(rowKey(row)) : 0;
   clearDrop();
-  drag.to = to;
-  if (to && to !== from) row.classList.add(to < from ? 'drop-before' : 'drop-after');
+  if (drag.part) {
+    drag.target = null;
+    if (row?.matches('.ab-section:not(.ab-separator)') && canvas.contains(row)) {
+      const i = rowKey(row);
+      const parts = view.contentParts(page.blocks[i]);
+      const other = hit.closest('[data-part]');
+      const index = parts.findIndex(p=>p.key === other?.dataset.part);
+      const rect = (other || row).getBoundingClientRect();
+      const after = index >= 0 && i === selected.i && index !== from ? index > from : y > rect.top+rect.height/2;
+      let pos = index < 0 ? (after ? parts.length : 0) : index + Number(after);
+      if (i === selected.i && pos > from) pos--;
+      if (i !== selected.i || pos !== from) {
+        drag.target = {i,pos};
+        (other || row).classList.add(after ? 'drop-after':'drop-before');
+      }
+    }
+  } else {
+    drag.to = to;
+    if (to && to !== from) row.classList.add(to < from ? 'drop-before' : 'drop-after');
+  }
   const bounds = main.getBoundingClientRect();
   const scroll = y < bounds.top+36 ? -10 : y > bounds.bottom-36 ? 10 : 0;
   if (scroll) {
@@ -120,9 +145,19 @@ canvas.addEventListener('pointerdown', event => {
   if (!grip || event.button !== 0 || drag) return;
   event.preventDefault();
   grip.setPointerCapture(event.pointerId);
-  drag = { from:Number(grip.closest('.ab-section').dataset.index), id:event.pointerId };
+  drag = { from:view.sectionOrder(page).indexOf(rowKey(grip.closest(rowSelector))), id:event.pointerId };
 });
-canvas.addEventListener('pointermove', event => {
+elementBar.addEventListener('pointerdown', event => {
+  const grip = event.target.closest('[data-element-action=drag]');
+  if (!grip || event.button !== 0 || drag) return;
+  const from = view.contentParts(current()).findIndex(p=>p.key === partNode()?.dataset.part);
+  if (from < 0) return;
+  event.preventDefault();
+  grip.setPointerCapture(event.pointerId);
+  drag = { part:true, from, id:event.pointerId };
+  elementBar.classList.add('dragging');
+});
+sheet.addEventListener('pointermove', event => {
   if (!drag || drag.id !== event.pointerId) return;
   cancelAnimationFrame(drag.timer);
   drag.x = event.clientX;
@@ -131,27 +166,33 @@ canvas.addEventListener('pointermove', event => {
 });
 function endDrag(event) {
   if (!drag || drag.id !== event.pointerId) return;
-  const { from, to, timer } = drag;
+  const { from, to, timer, part, target } = drag;
   cancelAnimationFrame(timer);
   drag = undefined;
   clearDrop();
+  elementBar.classList.remove('dragging');
+  if (part) {
+    if (event.type === 'pointerup' && target) movePart(target.i,target.pos);
+    return;
+  }
   if (event.type === 'pointerup' && to && to !== from) {
-    active(from);
+    active(view.sectionOrder(page)[from]);
     moveBlock(to-from);
   }
 }
-for (const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,endDrag);
+for (const name of ['pointerup','pointercancel','lostpointercapture']) sheet.addEventListener(name,endDrag);
 function removeBlock() {
   const i = selected.i;
   if (!i) return;
   confirmChange('Ștergi această secțiune?', 'Poți anula ștergerea până la salvarea paginii.', 'Șterge', () => {
-    change({ ...page, blocks:page.blocks.filter((_, n) => n !== i) });
-    selected = { i:i-1, field:'title', start:0,end:0 };
+    const before = page.merchantIndex ?? page.blocks.length;
+    change({ ...page, blocks:page.blocks.filter((_, n) => n !== i), merchantIndex:before - (i < before ? 1 : 0) });
+    selected = { i:i-1, field:'section', start:0,end:0 };
     render();
   });
 }
 function more() {
-  const details = selected.field === 'merchantTitle';
+  const details = isMerchant();
   const actions = [
     ['Conținut','list',navigate],
     ['Dispozitive','desktop',chooseScope],
@@ -207,6 +248,8 @@ function dispatch(key) {
   switch (key) {
     case 'undo': return historyStep(undo,redo);
     case 'redo': return historyStep(redo,undo);
+    case 'merchantHeading': return editMerchantHeading();
+    case 'insertText': return chooseNewText();
     case 'merchant':
       change({ ...page, showMerchant:!page.showMerchant });
       render();
@@ -250,15 +293,18 @@ document.addEventListener('click', event => {
   if (target.closest('a')) event.preventDefault();
   if (modal.open || target.closest('dialog')) return;
   const action = target.closest('[data-cmd]')?.dataset.cmd;
-  const row = target.closest('[data-index]');
-  if (!preview && row && !busy) {
-    const i = Number(row.dataset.index);
-    const field = target.closest('[data-field]');
-    if (field) return remember(field);
-    if (selected.i !== i || selected.field === 'merchantTitle') active(i);
-    if (target.closest('.ab-media')) return editPicture();
-    if (target.closest('.ab-cta')) return editButton(Number(target.closest('.ab-cta').querySelector('[data-field]').dataset.slot));
-    if (current().divider && !action) return editDivider();
+  const row = target.closest(rowSelector);
+  if (!preview && row && canvas.contains(row) && !busy) {
+    const node = target.closest(selectable);
+    if (node?.dataset.field) return remember(node);
+    if (!action) {
+      chooseNode(node);
+      if (event.detail === 2 && node !== row) $('#context-action').click();
+      return;
+    }
+    if (action === 'selectSection') return chooseNode(row);
+    if (action === 'image') chooseNode(row.querySelector('.ab-picture'));
+    else if (row !== sectionNode()) active(rowKey(row));
   }
   if (action) dispatch(action);
 });

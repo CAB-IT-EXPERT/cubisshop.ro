@@ -142,6 +142,10 @@ final class CubisAbout
                 'before'=>$item['before'], 'variant'=>$item['variant'], 'color'=>self::color($item['color'] ?? null),
                 'radius'=>self::integer($item['radius'] ?? null,0,60),
             ];
+            if (isset($item['hidden'])) {
+                self::check(is_bool($item['hidden']));
+                if ($item['hidden']) $result[array_key_last($result)]['hidden'] = true;
+            }
         }
         return $result;
     }
@@ -236,6 +240,36 @@ final class CubisAbout
         ];
     }
 
+    // Keep old documents valid without requiring a layout migration. The editor
+    // references only typed, validated content, never markup or CSS selectors.
+    private static function elementLayout(array $block): array
+    {
+        $layout = [];
+        $allowed = ['title','body','list','table','buttons','icon','image'];
+        foreach (self::sequence($block['extraText'] ?? [],0,30) as $index => $extra) {
+            $kind = $extra['kind'] ?? null;
+            self::check(in_array($kind,['title','body'],true));
+            $runs = self::rich($extra['runs'] ?? null, $kind === 'title' ? 250 : 8000);
+            $layout['extraText'][] = compact('kind','runs');
+            $allowed[] = 'text' . $index;
+        }
+        foreach (['order','hiddenParts'] as $name) {
+            if (!isset($block[$name])) continue;
+            $keys = self::sequence($block[$name],0,37);
+            $seen = [];
+            foreach ($keys as $key) {
+                self::check(in_array($key,$allowed,true) && !isset($seen[$key]), 'Ordinea elementelor este invalidă.');
+                $seen[$key] = true;
+            }
+            $layout[$name] = $keys;
+        }
+        if (isset($block['noTitle'])) {
+            self::check(is_bool($block['noTitle']));
+            if ($block['noTitle']) $layout['noTitle'] = true;
+        }
+        return $layout;
+    }
+
     private static function validate($page, array $allowed, array &$uploads): array
     {
         self::check(is_array($page) && is_bool($page['showMerchant'] ?? null));
@@ -244,6 +278,14 @@ final class CubisAbout
             'Pagina trebuie să conțină între 1 și 24 de secțiuni.');
         $merchantTitle = self::rich($page['merchantTitle'] ?? null, 160);
         $result = ['showMerchant' => $page['showMerchant'], 'merchantTitle' => $merchantTitle, 'blocks' => []];
+        foreach (['noMerchantTitle','merchantTitleAfter'] as $flag) {
+            if (!isset($page[$flag])) continue;
+            self::check(is_bool($page[$flag]));
+            if ($page[$flag]) $result[$flag] = true;
+        }
+        if (array_key_exists('merchantIndex', $page)) {
+            $result['merchantIndex'] = self::integer($page['merchantIndex'], 1, count($blocks));
+        }
         self::check(is_array($page['css'] ?? []));
         foreach (['all','mobile','desktop'] as $key) $result['css'][$key] = self::css($page['css'][$key] ?? '');
         foreach (self::sequence($page['presets'] ?? [],0,24) as $preset) {
@@ -261,12 +303,13 @@ final class CubisAbout
             $body = self::rich($block['body'] ?? null, 8000);
             $buttons = self::buttons($block);
             $image = self::image($block['image'] ?? null, $allowed, $uploads);
-            self::check($i !== 0 || trim(implode('', array_column($title, 'text'))) !== '', 'Completează titlul paginii.');
+            $layout = self::elementLayout($block);
+            self::check($i !== 0 || (!$title && !empty($layout['noTitle'])) || trim(implode('', array_column($title, 'text'))) !== '', 'Completează titlul paginii.');
             $name = self::text($block['name'] ?? '',35);
             self::check($name === '' || preg_match('/^[a-z0-9-]+$/D',$name) === 1,'Nume CSS neacceptat.');
             $row = compact('title', 'body', 'buttons', 'image', 'name') + [
                 'hidden'=>$block['hidden'], 'icon'=>$block['icon'], 'line'=>self::integer($block['line'] ?? null,110,220),
-            ] + self::layout($block);
+            ] + self::layout($block) + $layout;
             foreach (['mobile','desktop'] as $device) {
                 if (!isset($block[$device])) continue;
                 self::check(is_array($block[$device]));
@@ -279,10 +322,11 @@ final class CubisAbout
             }
             if (isset($block['table'])) $row['table'] = self::table($block['table']);
             if (isset($block['divider'])) {
-                self::check($i > 0 && !$title && !$body && !$image && !$buttons && !isset($row['list']) && !isset($row['table']));
+                self::check($i > 0 && !$title && !$body && !$image && !$buttons && !isset($row['list']) && !isset($row['table']) && !isset($row['extraText']));
                 $row['divider'] = self::divider($block['divider']);
             }
-            self::check($title || $body || $image || $buttons || isset($row['divider']) || isset($row['list']) || isset($row['table']),
+            self::check($title || $body || $image || $buttons || $row['icon'] || !empty($row['extraText']) ||
+                isset($row['divider']) || isset($row['list']) || isset($row['table']) || (($row['order'] ?? null) === [] && !empty($row['noTitle'])),
                 'Completează sau elimină secțiunea goală.');
             $result['blocks'][] = $row;
         }
@@ -311,9 +355,28 @@ final class CubisAbout
     {
         $page = self::read($dir)['page'];
         if ($page) {
-            $page['blocks'] = array_values(array_filter($page['blocks'], static fn($block) => !$block['hidden']));
+            $visible = static fn($block) => !$block['hidden'];
+            if (isset($page['merchantIndex'])) {
+                $before = array_slice($page['blocks'], 0, $page['merchantIndex']);
+                $page['merchantIndex'] = count(array_filter($before, $visible));
+            }
+            $page['blocks'] = array_values(array_filter($page['blocks'], $visible));
+            foreach ($page['blocks'] as &$block) {
+                foreach ($block['hiddenParts'] ?? [] as $key) {
+                    if (str_starts_with($key,'text')) $block['extraText'][(int)substr($key,4)]['runs'] = [];
+                    elseif (in_array($key,['title','body','buttons'],true)) $block[$key] = [];
+                    elseif ($key === 'icon') $block['icon'] = '';
+                    else unset($block[$key]);
+                }
+                if (isset($block['buttons'])) {
+                    $block['buttons'] = array_values(array_filter($block['buttons'], static fn($button) => empty($button['hidden'])));
+                }
+                unset($block['hiddenParts']);
+            }
+            unset($block);
             unset($page['presets']);
-            if (!$page['showMerchant']) unset($page['merchantTitle']);
+            if (!$page['showMerchant'] || !empty($page['noMerchantTitle'])) unset($page['merchantTitle']);
+            if (!$page['showMerchant']) unset($page['merchantIndex']);
         }
         return ['page' => $page];
     }

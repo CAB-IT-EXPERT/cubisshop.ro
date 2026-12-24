@@ -81,7 +81,36 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 #brand-nav-list { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .26s ease, opacity .23s; }
 #brand-nav-list.expanded { grid-template-rows: 1fr; opacity: 1; }
 .brand-nav-inner { min-height: 0; overflow: hidden; position: relative; padding-inline-start: 34px; }
-.brand-nav-inner::before { content: ""; position: absolute; inset: 0 auto 20px 24px; width: 9px; border: solid #719dbc85; border-width: 0 0 1px 1px; border-radius: 0 0 0 8px; }
+.brand-nav-inner::before, .brand-nav-inner::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(var(--brand-branch-end, 0px));
+  transition: transform .44s cubic-bezier(.35, .02, .16, 1), opacity .16s ease;
+}
+.brand-nav-inner::before {
+  left: 24px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 100%;
+  border: solid #82ceff85;
+  border-bottom-color: #80dcff;
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 8px;
+}
+.brand-nav-inner::after {
+  left: 30px;
+  bottom: calc(100% - 1.5px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #b7eeff;
+  box-shadow: 0 0 5px #5ad8ff, 0 0 10px #39bcffa6;
+}
+.brand-nav-inner:has(.nav-btn.active)::before,
+.brand-nav-inner:has(.nav-btn.active)::after { opacity: 1; }
 #brand-nav-list .nav-btn { width: 100%; min-height: 39px; padding-block: 4px; }
 #brand-nav-list .nav-btn > svg { width: 27px; height: 27px; flex-basis: 27px; padding: 5px; }
 #tab-shop-about.active { display:flex; flex:1; min-height:0; padding:0; overflow:hidden }
@@ -218,7 +247,8 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 }
 @media (prefers-reduced-motion: reduce) { #wa-toggle::after { transition: none; } }
 @media (prefers-reduced-motion: reduce) {
-  #brand-nav-list, #brand-nav-toggle svg, .branding-options .branding-link, .branding-options .branding-link::after { transition: none; }
+  #brand-nav-list, #brand-nav-toggle svg, .brand-nav-inner::before, .brand-nav-inner::after,
+  .branding-options .branding-link, .branding-options .branding-link::after { transition: none; }
   .branding-options .branding-link:is(:hover, :focus-visible) { transform: none; }
 }
 

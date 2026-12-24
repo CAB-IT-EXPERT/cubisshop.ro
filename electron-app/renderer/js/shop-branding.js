@@ -2,6 +2,22 @@
   const panel = document.getElementById('tab-shop-logos');
   const menu = document.getElementById('brand-nav-list');
   const toggle = document.getElementById('brand-nav-toggle');
+  const branch = menu.querySelector('.brand-nav-inner');
+
+  function alignBranch() {
+    const active = branch.querySelector('.nav-btn.active');
+    if (!active) {
+      branch.style.removeProperty('--brand-branch-end');
+      return;
+    }
+    const row = active.getBoundingClientRect();
+    const center = row.top - branch.getBoundingClientRect().top + row.height / 2;
+    branch.style.setProperty('--brand-branch-end', center + 'px');
+  }
+  const rowSizes = new ResizeObserver(alignBranch);
+  branch.querySelectorAll('.nav-btn').forEach(row => rowSizes.observe(row));
+  window.addEventListener('tab-change', alignBranch);
+
   function expandMenu(open) {
     toggle.setAttribute('aria-expanded', String(open));
     menu.inert = !open;

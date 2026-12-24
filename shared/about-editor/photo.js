@@ -75,6 +75,7 @@ function editPicture(adding = false, withText = false) {
       $('#crop-' + key).value = photo[key];
       $('#value-' + key).textContent = photo[key] + '%';
     }
+    syncRanges();
     const figure = stage.firstChild, img = figure.querySelector('img');
     const [w,h] = photo.ratio.split(':').map(Number);
     const ratio = w / h || img.naturalWidth / img.naturalHeight || 1;
@@ -129,7 +130,7 @@ function editPicture(adding = false, withText = false) {
   $('#cover').onclick = () => { generation++; photo = view.defaults().blocks[0].image; show(); };
   $('#delete-photo').onclick = () => {
     modal.close();
-    if (selected.i && !block.title.length && !block.body.length && !block.buttons.length && !block.table && !block.list) removeBlock();
+    if (selected.i && view.contentParts(block).length === 1) removeBlock();
     else editBlock({ image:null });
   };
   $('#upload').onclick = () => $('#photo-file').click();

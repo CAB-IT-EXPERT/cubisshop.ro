@@ -12,43 +12,51 @@
     <div class="top strip">
       <button data-cmd="back" aria-label="Înapoi la Personalizare" data-icon="back"></button>
       <h1>Despre noi</h1>
-      <span class="space"></span>
       <span id="state" role="status"></span>
+      <span class="space"></span>
       <button class="wide editing" data-cmd="guide" data-icon="help">Ghid rapid</button>
-      <button data-cmd="undo" aria-label="Anulează" data-icon="undo" disabled></button>
-      <button data-cmd="redo" aria-label="Refă" data-icon="redo" disabled></button>
+      <div class="history editing" role="group" aria-label="Istoric">
+        <button data-cmd="undo" aria-label="Anulează" data-icon="undo" disabled></button>
+        <button data-cmd="redo" aria-label="Refă" data-icon="redo" disabled></button>
+      </div>
       <button data-cmd="preview" class="outline wide" data-icon="eye">Previzualizare</button>
       <button data-cmd="save" class="primary" data-icon="save" disabled>Salvează</button>
     </div>
     <div class="strip editing row">
       <div id="format" role="toolbar" aria-label="Formatare">
-        <button data-cmd="font" aria-label="Font" class="choice"><span id="font">Manrope</span><i data-icon="down"></i></button>
-        <span class="split"></span>
-        <button data-cmd="size" aria-label="Mărime text" class="choice"><span id="size">16 px</span><i data-icon="down"></i></button>
-        <span class="split"></span>
-        <button data-cmd="bold" aria-label="Aldin"><b>B</b></button>
-        <button data-cmd="italic" aria-label="Cursiv"><i>I</i></button>
-        <button data-cmd="underline" aria-label="Subliniat"><u>U</u></button>
-        <button data-cmd="color" aria-label="Culoare text"><strong id="color">A</strong></button>
-        <button data-cmd="mark" aria-label="Evidențiere" data-icon="mark"></button>
-        <button data-cmd="strike" aria-label="Tăiat" class="wide"><s>S</s></button>
-        <span class="split wide"></span>
-        <button data-cmd="left" class="wide" aria-label="Aliniază la stânga" data-icon="left"></button>
-        <button data-cmd="center" class="wide" aria-label="Centrează" data-icon="center"></button>
-        <button data-cmd="right" class="wide" aria-label="Aliniază la dreapta" data-icon="right"></button>
-        <button data-cmd="justify" class="wide" aria-label="Aliniază la ambele margini" data-icon="justify"></button>
-        <span class="split wide"></span>
-        <button data-cmd="list" class="wide" aria-label="Liste" data-icon="list"></button>
-        <button data-cmd="ordered" class="wide" aria-label="Numerotare" data-icon="ordered"></button>
-        <button data-cmd="outdent" class="wide" aria-label="Micșorează indentarea" data-icon="outdent"></button>
-        <button data-cmd="indent" class="wide" aria-label="Mărește indentarea" data-icon="indent"></button>
-        <button data-cmd="sort" class="wide" aria-label="Sortare" data-icon="sort"></button>
-        <button data-cmd="link" aria-label="Link" data-icon="link"></button>
-        <button data-cmd="clear" class="wide" aria-label="Elimină formatarea" data-icon="clear"></button>
-        <span class="split wide"></span>
-        <button data-cmd="image" class="wide" aria-label="Imagine" data-icon="image"></button>
+        <div class="tool-cluster" role="group" aria-label="Font și mărime">
+          <button data-cmd="font" aria-label="Font" class="choice"><span id="font">Manrope</span><i data-icon="down"></i></button>
+          <button data-cmd="size" aria-label="Mărime text" class="choice"><span id="size">16 px</span><i data-icon="down"></i></button>
+        </div>
+        <div class="tool-cluster" role="group" aria-label="Aspectul textului">
+          <button data-cmd="bold" aria-label="Aldin"><b>B</b></button>
+          <button data-cmd="italic" aria-label="Cursiv"><i>I</i></button>
+          <button data-cmd="underline" aria-label="Subliniat"><u>U</u></button>
+          <button data-cmd="color" aria-label="Culoare text"><strong id="color">A</strong></button>
+          <button data-cmd="mark" aria-label="Evidențiere" data-icon="mark"></button>
+          <button data-cmd="strike" aria-label="Tăiat" class="wide"><s>S</s></button>
+        </div>
+        <div class="tool-cluster wide" role="group" aria-label="Aliniere">
+          <button data-cmd="left" class="wide" aria-label="Aliniază la stânga" data-icon="left"></button>
+          <button data-cmd="center" class="wide" aria-label="Centrează" data-icon="center"></button>
+          <button data-cmd="right" class="wide" aria-label="Aliniază la dreapta" data-icon="right"></button>
+          <button data-cmd="justify" class="wide" aria-label="Aliniază la ambele margini" data-icon="justify"></button>
+        </div>
+        <div class="tool-cluster wide" role="group" aria-label="Liste">
+          <button data-cmd="list" class="wide" aria-label="Liste" data-icon="list"></button>
+          <button data-cmd="ordered" class="wide" aria-label="Numerotare" data-icon="ordered"></button>
+          <button data-cmd="outdent" class="wide" aria-label="Micșorează indentarea" data-icon="outdent"></button>
+          <button data-cmd="indent" class="wide" aria-label="Mărește indentarea" data-icon="indent"></button>
+          <button data-cmd="sort" class="wide" aria-label="Sortare" data-icon="sort"></button>
+        </div>
+        <div class="tool-cluster" role="group" aria-label="Linkuri și imagini">
+          <button data-cmd="link" aria-label="Link" data-icon="link"></button>
+          <button data-cmd="image" class="wide" aria-label="Imagine" data-icon="image"></button>
+          <button data-cmd="clear" class="wide" aria-label="Elimină formatarea" data-icon="clear"></button>
+        </div>
         <button data-cmd="more" aria-label="Mai multe opțiuni" data-icon="more"></button>
       </div>
+      <div id="object-tools" role="toolbar" aria-label="Acțiuni pentru selecție" hidden></div>
     </div>
     <div class="strip editing extras">
       <button data-cmd="merchant" role="switch" aria-checked="true"><span class="toggle"></span>Datele comerciantului</button>
@@ -61,12 +69,13 @@
       <button data-cmd="add" class="light wide" data-icon="plus">Adaugă secțiune</button>
     </div>
     <div class="strip editing context">
-      <button data-cmd="navigate" class="context-nav" aria-label="Alege secțiunea sau textul" data-icon="down"><span id="focus-label">Titlu</span></button>
+      <button data-cmd="navigate" class="context-nav" aria-label="Cuprins" data-icon="layers"><span>Cuprins</span></button>
+      <nav id="selection-path" aria-label="Selecția curentă" aria-live="polite"></nav>
       <button data-cmd="settings" aria-label="Stil secțiune" data-icon="adjust"></button>
       <span class="space"></span>
       <button data-cmd="guide" class="narrow" aria-label="Ghid rapid" data-icon="help"></button>
-      <span class="scope-label">Aplică stilurile pentru</span>
-      <button data-cmd="scope" class="light" aria-label="Dispozitive pentru stiluri"><span id="scope-name">Ambele</span><i data-icon="down"></i></button>
+      <span class="scope-label">Stiluri pentru</span>
+      <button data-cmd="scope" class="light" aria-label="Dispozitive pentru stiluri"><i id="scope-icon" data-icon="devices"></i><span id="scope-name">Ambele</span><i data-icon="down"></i></button>
     </div>
     <div class="strip previewing">
       <button class="light" data-cmd="edit" data-icon="edit">Editează</button>
@@ -80,12 +89,15 @@
   <div id="work">
   <aside class="editing" id="inspector" aria-label="Instrumente de editare">
     <div class="inspector-top">
-      <div class="focus-row"><i id="focus-glyph"></i><div><span class="overline">Editezi acum</span><h2 id="editing-field"></h2></div></div>
+      <div class="focus-row"><i id="focus-glyph"></i><div><span class="overline">Selecție curentă</span><h2 id="editing-field"></h2></div></div>
+      <div id="selection-title" hidden></div>
       <p id="editing-hint"></p>
+      <div id="selection-children" hidden></div>
       <button id="context-action" class="outline"></button>
     </div>
     <div class="tool-group" id="local-actions">
       <h3>În această secțiune</h3>
+      <button data-cmd="insertText" data-icon="plus"><span>Adaugă text<small>Titlu sau paragraf nou</small></span></button>
       <button data-cmd="settings" data-icon="adjust"><span>Aspect și iconiță<small>Fundal, aliniere, spațiere</small></span></button>
       <button data-cmd="image" data-icon="image"><span>Imagine<small>Încarcă, decupează, redimensionează</small></span></button>
       <button data-cmd="buttons" data-icon="cursor"><span>Butoane<small>Text, iconițe și destinații</small></span></button>
@@ -103,6 +115,7 @@
     <div id="start" role="status">Se încarcă pagina…</div>
     <div id="sheet" hidden>
       <div id="canvas"></div>
+      <div id="element-actions" role="toolbar" aria-label="Acțiuni pentru elementul selectat" hidden></div>
       <div id="newsletter-preview" inert aria-hidden="true"><!-- newsletter --></div>
       <button id="add" class="editing outline" data-cmd="add" data-icon="plus">Adaugă secțiune</button>
     </div>

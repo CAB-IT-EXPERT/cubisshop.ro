@@ -1,6 +1,6 @@
 import { icon, initShell, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261224-9";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
-import "./cubis-about-view.js?v=20261224-3";
+import "./cubis-about-view.js?v=20261224-5";
 
 document.querySelectorAll(".cs-newsletter [data-icon]").forEach(node => { node.innerHTML = icon(node.dataset.icon); });
 bindNewsletter({ previewDemo: PREVIEW_DEMO });
@@ -30,7 +30,7 @@ render();
 mobile.addEventListener('change', render);
 host.removeAttribute("aria-busy");
 const intro = page.blocks[0];
-const title = view.plain(intro.title).trim();
+const title = (!intro.hiddenParts?.includes('title') && view.plain(intro.title).trim()) || 'Despre noi';
 const description = view.plain(intro.body).replace(/\s+/g, " ").trim().slice(0, 170);
 document.title = title + " | Cubis Shop";
 if (description) document.querySelector('meta[name="description"]').content = description;

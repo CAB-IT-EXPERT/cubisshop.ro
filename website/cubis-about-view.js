@@ -226,7 +226,7 @@
     const box = tag(el('section', 'ab-merchant'),'comerciant');
     box.id = 'firma';
     const intro = el('div', 'ab-intro');
-    intro.append(symbol('building'), tag(field('h2','merchantTitle', page.merchantTitle?.length ? page.merchantTitle : runs('Datele comerciantului'), edit, device),'titlu-firma'));
+    if (!page.noMerchantTitle) intro.append(symbol('building'), tag(field('h2','merchantTitle', page.merchantTitle?.length ? page.merchantTitle : runs('Datele comerciantului'), edit, device),'titlu-firma'));
     const list = el('dl');
     for (const [label, value, target] of rows) {
       if (!value) continue;
@@ -242,7 +242,11 @@
       if (!edit) return null;
       list.append(el('dd','','Completează Datele firmei pentru a afișa informațiile aici.'));
     }
-    box.append(intro, list);
+    if (page.noMerchantTitle) {
+      box.classList.add('ab-data-only');
+      box.append(list);
+    } else if (page.merchantTitleAfter) box.append(list,intro);
+    else box.append(intro,list);
     return box;
   }
   function actionNode(item, index, edit, device, company) {
@@ -315,13 +319,48 @@
     if (divider.kind !== 'space') line.style.borderTop = divider.size + 'px ' + divider.kind + ' ' + divider.color;
     return line;
   }
+  // The merchant panel is a single dynamic section, never a copy of company data.
+  // The index counts content blocks before it, including the fixed cover.
+  function sectionOrder(page) {
+    const order = page.blocks.map((_, i) => i);
+    if (page.showMerchant) order.splice(page.merchantIndex ?? order.length, 0, 'merchant');
+    return order;
+  }
+  // Legacy documents have fixed fields. Derive their original order until the
+  // editor saves an explicit order. Repeated headings and paragraphs use slots.
+  function contentParts(block) {
+    const parts = [];
+    function add(key,kind,value) {
+      if (!value || (Array.isArray(value) && !value.length)) return;
+      parts.push({key,kind,value,hidden:!!block.hiddenParts?.includes(key)});
+    }
+    const leadingPhoto = ['left','top'].includes(block.image?.position);
+    if (leadingPhoto) add('image','image',block.image);
+    add('icon','icon',block.icon);
+    add('title','title',block.title);
+    add('body','body',block.body);
+    for (const [i,text] of (block.extraText || []).entries()) add('text'+i,text.kind,text.runs);
+    add('list','list',block.list);
+    add('table','table',block.table);
+    add('buttons','buttons',buttonsOf(block));
+    if (!leadingPhoto) add('image','image',block.image);
+    if (!block.order) return parts;
+    const rank = key => block.order.includes(key) ? block.order.indexOf(key) : Infinity;
+    return parts.sort((a,b)=>rank(a.key)-rank(b.key));
+  }
   function render(host, page, options = {}) {
     const edit = !!options.edit;
     const device = options.device || 'desktop';
     const root = el('div','ab-page');
     root.id = 'ab-scope-' + (++scopeId);
     root.dataset.device = device;
-    for (const [i, source] of page.blocks.entries()) {
+    for (const i of sectionOrder(page)) {
+      if (i === 'merchant') {
+        const box = merchant(page, options.company || {}, edit, device);
+        if (box) root.append(box);
+        continue;
+      }
+      const source = page.blocks[i];
       if (source.hidden && !edit) continue;
       const block = stylesFor(source, device);
       const hero = i === 0;
@@ -344,52 +383,74 @@
       const copy = tag(el('div','ab-copy'),'continut');
       copy.style.textAlign = block.align;
       copy.style.setProperty('--ab-line', String(block.line / 100));
-      const buttons = buttonsOf(block);
-      const hasCopy = block.title.length || block.body.length || buttons.length || block.list || block.table;
-      if (block.icon) {
-        const icon = tag(el('div','ab-icon'),'iconita');
-        icon.append(symbol(block.icon));
-        if (block.image) copy.append(icon);
-        else row.append(icon);
-      }
-      if (block.title.length || edit) copy.append(tag(field(hero ? 'h1' : 'h2', 'title', block.title, edit, device),'titlu'));
-      if (block.body.length || (edit && !block.list)) {
-        const body = tag(field('p', 'body', block.body, edit, device),hero ? 'paragraf subtitlu' : 'paragraf');
-        if (hero && edit) {
-          body.setAttribute('aria-label','Subtitlu');
-          body.dataset.placeholder = 'Scrie subtitlul';
+      const parts = contentParts(block).filter(part=>edit || !part.hidden);
+      if (!parts.length && !edit) continue;
+      const hasPhoto = parts.some(p=>p.kind === 'image');
+      const hasCopy = parts.some(p=>p.kind !== 'image');
+      const decorate = (node,part) => {
+        if (edit) {
+          node.dataset.part = part.key;
+          if (part.hidden) node.classList.add('ab-part-muted');
         }
-        copy.append(body);
+        return node;
+      };
+      for (const [pos,part] of parts.entries()) {
+        const {key,kind,value} = part;
+        const primary = key === kind;
+        let node;
+        if (kind === 'icon') {
+          node = tag(el('div','ab-icon'),'iconita');
+          node.append(symbol(value));
+          if (!pos && !hasPhoto && parts.length > 1) {
+            row.append(decorate(node,part));
+            continue;
+          }
+        } else if (kind === 'title' || kind === 'body') {
+          const title = kind === 'title';
+          node = tag(field(title ? hero && primary ? 'h1' : 'h2' : 'p',kind,value,edit,device),
+            title ? 'titlu' : hero && primary ? 'paragraf subtitlu' : 'paragraf');
+          if (!primary && edit) node.dataset.slot = key;
+          if (hero && primary && !title && edit) {
+            node.setAttribute('aria-label','Subtitlu');
+            node.dataset.placeholder = 'Scrie subtitlul';
+          }
+        } else if (kind === 'list') node = listNode(value,edit,device);
+        else if (kind === 'table') node = tableNode(value,edit,device);
+        else if (kind === 'buttons') {
+          node = tag(el('div','ab-buttons'),'butoane');
+          node.style.justifyContent = {left:'flex-start',right:'flex-end',center:'center'}[block.align] || 'flex-start';
+          value.forEach((item,index)=>{
+            if (!edit && item.hidden) return;
+            const cta = actionNode(item,index,edit,device,options.company);
+            if (cta && item.hidden) cta.classList.add('ab-part-muted');
+            if (cta) node.append(cta);
+          });
+          if (!node.childElementCount) continue;
+        } else if (kind === 'image') {
+          node = el('div','ab-media');
+          node.append(picture(value,options));
+          if (pos === 0 || pos === parts.length-1) {
+            const place = hasCopy ? value.position : 'top';
+            row.classList.add('ab-photo','ab-' + place);
+            if (value.src === 'cover' && value.width === 100) row.classList.add('ab-stock');
+            row.append(decorate(node,part));
+            continue;
+          }
+        }
+        if (node) copy.append(decorate(node,part));
       }
-      if (block.list) copy.append(listNode(block.list,edit,device));
-      if (block.table) copy.append(tableNode(block.table,edit,device));
-      const bar = tag(el('div','ab-buttons'),'butoane');
-      bar.style.justifyContent = {left:'flex-start',right:'flex-end',center:'center'}[block.align] || 'flex-start';
-      buttons.forEach((item, index) => {
-        const cta = actionNode(item,index,edit,device,options.company);
-        if (cta) bar.append(cta);
-      });
-      if (bar.childElementCount) copy.append(bar);
-      if (hasCopy || edit) row.append(copy);
-      if (block.image) {
-        const place = hasCopy ? block.image.position : 'top';
-        row.classList.add('ab-photo','ab-' + place);
-        if (block.image.src === 'cover' && block.image.width === 100) row.classList.add('ab-stock');
-        const media = el('div','ab-media');
-        media.append(picture(block.image, options));
-        row.append(media);
+      if (copy.childElementCount || !parts.length) {
+        // A side image is visually ordered by CSS, with the text first in the DOM.
+        const side = row.querySelector('.ab-media');
+        row.insertBefore(copy,side);
       }
       root.append(row);
-    }
-    if (page.showMerchant) {
-      const box = merchant(page, options.company || {}, edit, device);
-      if (box) root.append(box);
     }
     applyCss(root, page.css, device);
     host.replaceChildren(root);
     return root;
   }
-  const view = { fonts, icons, runs, plain, photo, section, defaults, url, symbol, rich, picture, applyPhoto, render,
+  const view = { fonts, icons, runs, plain, photo, section, defaults, url, symbol, rich, picture, applyPhoto, render, sectionOrder, contentParts,
     compileCss, classNames, allowedProperties, applyCss, actionNode, action, destination, buttonsOf, styleRun, stylesFor, dividerNode, tableNode };
   if (typeof module !== 'undefined' && module.exports) module.exports = view;
   else window.CubisAbout = view;

@@ -79,7 +79,11 @@ function setField(parts, typing = false) {
   else {
     const blocks = page.blocks.slice();
     const block = blocks[i], slot = selected.slot;
-    if (field === 'button') {
+    if (slot?.startsWith('text')) {
+      const extraText = block.extraText.slice(), k = Number(slot.slice(4));
+      extraText[k] = { ...extraText[k], runs:value };
+      blocks[i] = { ...block, extraText };
+    } else if (field === 'button') {
       const buttons = block.buttons.slice();
       buttons[slot] = { ...buttons[slot], label:value };
       blocks[i] = { ...block, buttons };
@@ -97,6 +101,7 @@ function setField(parts, typing = false) {
     next = { ...page, blocks };
   }
   change(next, typing ? i + '-' + field + '-' + (selected.slot ?? '') : '');
+  updateElementBar();
 }
 function styleAt(pos) {
   const parts = fieldRuns();
@@ -157,12 +162,14 @@ function captureInput(node) {
 function updateFormat() {
   if (!page || preview) return;
   const field = fieldNode();
-  const details = selected.field === 'merchantTitle';
+  const details = isMerchant();
   const block = current();
-  const label = { title:'Titlu', body:selected.i ? 'Paragraf' : 'Subtitlu', merchantTitle:'Comerciant', item:'Listă', cell:'Tabel', button:'Buton' };
-  const where = selected.i ? 'Secțiunea ' + (selected.i + 1) : 'Copertă';
-  $('#focus-label').textContent = details ? label.merchantTitle : block.divider ? 'Despărțitor' : where + ' · ' + label[selected.field];
-  for (const b of $$('#format button')) b.disabled = !field && b.dataset.cmd !== 'more';
+  $('#format').hidden = !field;
+  $('#object-tools').hidden = !!field;
+  canvas.querySelector('.current-link')?.classList.remove('current-link');
+  const caret = getSelection()?.anchorNode;
+  const link = caret?.parentElement?.closest('.ab-link');
+  if (link && field?.contains(link) && selected.start === selected.end) link.classList.add('current-link');
   for (const k of ['settings','buttons','table']) cmd(k).disabled = details || (k !== 'settings' && !!block.divider);
   cmd('presets').disabled = !field;
   updateInspector(block,field);
@@ -252,33 +259,50 @@ function pickSize() {
 }
 function editLink() {
   if (selected.field === 'button') return editButton(Number(selected.slot));
-  const link = styleAt(selected.start).link;
-  const [a,b] = textRange();
+  const marker = fieldNode()?.querySelector('.current-link');
+  let position = selected.start;
+  if (marker) {
+    const prefix = document.createRange();
+    prefix.selectNodeContents(fieldNode());
+    prefix.setEndBefore(marker);
+    position = prefix.toString().length;
+  }
+  const link = styleAt(position).link;
+  let [a,b] = textRange();
   if (!b) return notify('Selectează textul pentru link.');
   if (link && selected.start === selected.end) {
-    const text = view.plain(fieldRuns());
-    let start = selected.start, end = start;
-    for (let pos = 0, i = 0; i < fieldRuns().length; i++) {
-      const part = fieldRuns()[i], stop = pos + part.text.length;
-      if (part.link === link && start >= pos && start < stop) { start = pos; end = stop; break; }
-      pos = stop;
+    // Adjacent runs can carry the same link with different fonts or colors.
+    const parts = fieldRuns();
+    const at = Math.min(position,b-1);
+    a = 0;
+    for (let i=0; i<parts.length; i++) {
+      b = a + parts[i].text.length;
+      if (at < b) {
+        for (let j=i-1; j>=0 && parts[j].link === link; j--) a -= parts[j].text.length;
+        for (let j=i+1; j<parts.length && parts[j].link === link; j++) b += parts[j].text.length;
+        break;
+      }
+      a = b;
     }
-    selected = { ...selected, start, end: end || text.length };
+  }
+  function applyLink(value) {
+    modal.close();
+    selected = { ...selected, start:a, end:b };
+    format({ link:value });
   }
   openModal('Link', '<label>Destinație<input type="text" autocomplete="off" placeholder="/contact sau https://…" maxlength="600"></label><p>Poți folosi și mailto: sau tel: pentru contact direct.</p><button class="outline" type="button">Elimină linkul</button>',() => {
     const href = view.url(input.value.trim());
     if (!href) return invalid('Introdu o pagină internă sau o adresă HTTPS validă.');
-    modal.close();
-    format({ link: href });
+    applyLink(href);
   });
   const input = content.querySelector('input');
   input.value = link || '';
   content.lastElementChild.hidden = !link && !cut(fieldRuns(),a,b).some(p => p.link);
-  content.lastElementChild.onclick = () => { modal.close(); format({ link:undefined }); };
+  content.lastElementChild.onclick = () => applyLink(undefined);
 }
 document.addEventListener('selectionchange', () => {
   const focus = document.activeElement;
-  if (focus?.dataset?.field) remember(focus);
+  if (focus?.dataset?.field && fieldNode() === focus) remember(focus);
 });
 canvas.addEventListener('focusin', e => remember(e.target));
 canvas.addEventListener('compositionend', e => captureInput(e.target));
@@ -310,7 +334,17 @@ canvas.addEventListener('beforeinput', e => {
 });
 document.addEventListener('keydown', e => {
   if (modal.open || busy) return;
-  if (e.key === 'Escape') { e.preventDefault(); back(); return; }
+  if (!preview && e.altKey && ['ArrowUp','ArrowDown'].includes(e.key)) {
+    const direction = e.key === 'ArrowUp' ? 'up' : 'lower';
+    const control = elementBar.hidden ? sectionNode()?.querySelector('[data-cmd="'+direction+'"]') :
+      elementBar.querySelector('[data-element-action="'+direction+'"]');
+    if (control) { e.preventDefault(); control.click(); return; }
+  }
+  if (e.key === 'Escape' && !e.isComposing) {
+    e.preventDefault();
+    if (preview || !selectParent()) back();
+    return;
+  }
   if (preview) return;
   if (e.target.dataset?.field && (e.ctrlKey || e.metaKey || e.key === 'Backspace' || e.key === 'Tab')) remember(e.target);
   if (e.target.matches('[data-field=item]') && handleListKey(e)) return;
@@ -318,7 +352,11 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     return;
   }
-  if (e.target.matches('.ab-icon') && e.key === 'Enter') { e.target.click(); return; }
+  if (e.target.matches('[data-pick][role=button]') && ['Enter',' '].includes(e.key)) {
+    e.preventDefault();
+    chooseNode(e.target);
+    return;
+  }
   if (!(e.ctrlKey || e.metaKey)) return;
   if (!fieldNode() && !['z','y','s'].includes(e.key.toLowerCase())) return;
   const key = { z:e.shiftKey ? 'redo' : 'undo', y:'redo', b:'bold', i:'italic', u:'underline', k:'link', s:'save' }[e.key.toLowerCase()];

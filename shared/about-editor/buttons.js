@@ -133,6 +133,7 @@ function editButton(index = -1, adding = false) {
     const text = $('#label').value.trim(), type = pick.value;
     const label = text === old ? item.label : [{ ...item.label[0],text }];
     return view.action(label,type.startsWith('/') ? type : type === 'url' ? $('#target').value.trim() : '',{
+      ...(item.hidden && {hidden:true}),
       action:type.startsWith('/') ? 'url' : type,
       newTab:!['phone','email'].includes(type) && $('#new-tab').checked,
       icon:$('#action-icon').value, before:$('#before').checked, color:$('#accent').value,

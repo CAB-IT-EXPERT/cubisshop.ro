@@ -8,32 +8,6 @@ function selectField(i,field,slot,from = 0,to = from) {
   restore(target);
   reveal();
 }
-function navigate() {
-  openModal('Conținutul paginii','<div id="outline" class="stack"></div>');
-  const outline = $('#outline');
-  function add(text,i,field,icon,slot) {
-    const b = button(null,text,icon,true);
-    b.className = 'entry';
-    b.dataset.kind = field;
-    b.setAttribute('aria-pressed',String(i === selected.i && field === selected.field));
-    b.onclick = () => {
-      modal.close();
-      if (field === 'divider') { active(i); reveal(); return editDivider(); }
-      selectField(i,field,slot);
-    };
-    outline.append(b);
-  }
-  page.blocks.forEach((b,i) => {
-    const label = (i+1) + '. ' + (b.hidden ? 'Ascunsă · ' : '');
-    if (b.divider) return add(label + 'Despărțitor',i,'divider','rule');
-    add(label + (view.plain(b.title).trim().slice(0,55) || 'Titlu secțiune'),i,'title','type');
-    if (!b.list) add(i ? 'Paragraf' : 'Subtitlu',i,'body','text');
-    if (b.list) add('Listă',i,'item','list','0');
-    if (b.table) add('Tabel',i,'cell','table','0-0');
-    b.buttons.forEach((item,k) => add(view.plain(item.label) || 'Buton',i,'button','cursor',String(k)));
-  });
-  if (page.showMerchant) add('Datele comerciantului',0,'merchantTitle','building');
-}
 function tableEditor(adding = false) {
   const block = current();
   const existing = !adding && block.table;
@@ -61,7 +35,7 @@ function tableEditor(adding = false) {
   $('#remove-table').hidden = !existing;
   $('#remove-table').onclick = () => {
     modal.close();
-    if (!(block.title.length || block.body.length || block.list || block.image || block.buttons.length)) return removeBlock();
+    if (selected.i && view.contentParts(block).length === 1) return removeBlock();
     editBlock({table:undefined});
   };
   function draw() {
@@ -136,7 +110,7 @@ function jumpCell(back) {
 function editDivider(adding = false) {
   const divider = adding ? { kind:'solid', color:'#cadbf1',size:2,width:100,gap:20 } : { ...current().divider };
   openModal('Despărțitor',[
-    '<div id="rule-demo"></div>',
+    '<div id="rule-demo"></div><p>Spațiul ales se aplică de fiecare parte a liniei, până la conținutul secțiunilor vecine.</p>',
     '<div class="flex"><label>Tip<select id="rule-kind"><option value="solid">Linie continuă</option><option value="dashed">Întreruptă</option><option value="dotted">Punctată</option><option value="double">Dublă</option><option value="space">Spațiu</option></select></label>',
     '<label>Culoare<input type="color" id="rule-color"></label></div>',
     '<div class="stack" id="rule-ranges"></div>',

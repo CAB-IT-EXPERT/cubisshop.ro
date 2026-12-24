@@ -41,6 +41,20 @@ test('default About Us keeps the actual content, contacts and links, without com
   assert.equal(view.defaults().blocks[0].image.width,100);
 });
 
+test('merchant position is optional, movable after the cover and independent of visibility', () => {
+  for (let count = 1; count <= 24; count++) {
+    const blocks = Array.from({length:count}, () => view.section());
+    const ids = blocks.map((_,i) => i);
+    assert.deepEqual(view.sectionOrder({blocks,showMerchant:true}),[...ids,'merchant']);
+    for (let merchantIndex = 1; merchantIndex <= count; merchantIndex++) {
+      const doc = {blocks,showMerchant:true,merchantIndex};
+      const order = view.sectionOrder(doc);
+      assert.deepEqual(order,[...ids.slice(0,merchantIndex),'merchant',...ids.slice(merchantIndex)]);
+      assert.deepEqual(view.sectionOrder({...doc,showMerchant:false}),ids);
+    }
+  }
+});
+
 test('only shop links and appropriate external links survive rendering', () => {
   for (const href of ['/contact','#firma','https://cubisshop.ro/magazin','mailto:test@example.com','tel:+40720000000']) {
     assert.equal(view.url(href),href);

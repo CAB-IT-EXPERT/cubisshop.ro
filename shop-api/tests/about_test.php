@@ -63,6 +63,8 @@ try {
     aboutCheck($first['buttons'][0]['href'] === '/magazin','Legacy button migration');
     $advanced = $saved;
     $document = &$advanced['page'];
+    $document['showMerchant'] = true;
+    $document['merchantIndex'] = 2;
     $run = ['text'=>'Șurub', 'font'=>'humanist', 'tracking'=>6, 'weight'=>600, 'casing'=>'capitalize',
         'mobile'=>['font'=>'system','size'=>12,'weight'=>400,'italic'=>false],
         'desktop'=>['font'=>'classic','size'=>34,'color'=>'#0056af']];
@@ -83,6 +85,16 @@ try {
     unset($document);
     $advanced = CubisAbout::save($advanced,$dir);
     $public = CubisAbout::visible($dir)['page'];
+    aboutCheck(CubisAbout::read($dir)['page']['merchantIndex'] === 2 && $public['merchantIndex'] === 1,
+        'Position must account for hidden blocks before the merchant section');
+    foreach ([0, 4, '1', null, 1.5] as $position) {
+        $invalid = $advanced;
+        $invalid['page']['merchantIndex'] = $position;
+        try {
+            CubisAbout::save($invalid, $dir);
+            throw new RuntimeException('Invalid merchant position accepted');
+        } catch (InvalidArgumentException $expected) {}
+    }
     aboutCheck(!isset($public['presets']) && count($public['blocks']) === 2,'Private styles or hidden sections exposed');
     aboutCheck($public['blocks'][0]['table']['rows'][0][0][0] == $run && $public['blocks'][0]['list']['items'][0]['text'][0] == $run,'Cell or list item lost formatting');
     aboutCheck($advanced === CubisAbout::read($dir) && $advanced === CubisAbout::save($advanced,$dir),'Document changed on reopen');
@@ -132,8 +144,40 @@ try {
     $saved = CubisAbout::save($saved,$dir);
     aboutCheck(CubisAbout::visible($dir)['page'] === $saved['page'] && is_file($file),'Duplicate lost picture');
     $saved['page']['blocks'][1]['image'] = null;
-    CubisAbout::save($saved,$dir);
+    $saved = CubisAbout::save($saved,$dir);
     aboutCheck(!is_file($file),'Unused image retained');
+    $saved['page']['merchantTitleAfter'] = true;
+    $saved['page']['blocks'][0]['title'] = [];
+    $saved['page']['blocks'][0]['noTitle'] = true;
+    $saved['page']['blocks'][0]['buttons'][0]['hidden'] = true;
+    $saved['page']['blocks'][1]['extraText'] = [
+        ['kind'=>'title','runs'=>[['text'=>'Alt titlu','bold'=>true]]],
+        ['kind'=>'body','runs'=>[['text'=>'Schiță personală']]],
+    ];
+    $saved['page']['blocks'][1]['order'] = ['body','text0','title','icon','text1','buttons'];
+    $saved['page']['blocks'][1]['hiddenParts'] = ['text1','title'];
+    $saved = CubisAbout::save($saved,$dir);
+    $public = CubisAbout::visible($dir)['page'];
+    aboutCheck($public['merchantTitleAfter'] && !$public['blocks'][0]['title'] && !$public['blocks'][0]['buttons'],'Hidden button or removed heading');
+    aboutCheck($public['blocks'][1]['order'] === $saved['page']['blocks'][1]['order'] && $public['blocks'][1]['extraText'][0]['runs'][0]['bold'], 'Part order or formatting lost');
+    aboutCheck(!$public['blocks'][1]['title'] && !$public['blocks'][1]['extraText'][1]['runs'] && CubisAbout::read($dir) === $saved,'Hidden element leakage');
+    foreach (['badKind','badLink','unknown','repeated','wrongSlot','invalidHidden'] as $fault) {
+        $invalid = $saved;
+        $row = &$invalid['page']['blocks'][1];
+        switch ($fault) {
+            case 'badKind': $row['extraText'][0]['kind']='html'; break;
+            case 'badLink': $row['extraText'][0]['runs'][0]['link']='javascript:void(0)'; break;
+            case 'unknown': $row['order'][]='merchant'; break;
+            case 'repeated': $row['order'][]='title'; break;
+            case 'wrongSlot': $row['order'][]='text9'; break;
+            case 'invalidHidden': $row['hiddenParts'][]='order'; break;
+        }
+        unset($row);
+        try {
+            CubisAbout::save($invalid,$dir);
+            throw new RuntimeException("Invalid element accepted: $fault");
+        } catch (InvalidArgumentException $expected) {}
+    }
     echo "About: formatted text, media, visibility, stale writes and input validation OK\n";
 } finally {
     if (is_dir($dir)) {

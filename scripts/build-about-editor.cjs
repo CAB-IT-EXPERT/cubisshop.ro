@@ -29,7 +29,7 @@ function build() {
   const cover = fs.readFileSync(path.join(root,'website/assets/cubis-about-cover.webp')).toString('base64');
   const css = '/* manrope */\n' + read('website/cubis-about.css').replace(/@font-face\s*{[^}]*}/g,'') + editor('editor.css');
   const js = [read('website/cubis-about-view.js'), '(() => {', "const COVER = 'data:image/webp;base64," + cover + "';",
-    ...['core.js','text.js','photo.js','styles.js','buttons.js','widgets.js','guidance.js','actions.js'].map(editor), '})();'].join('\n');
+    ...['core.js','selection.js','elements.js','text.js','photo.js','styles.js','buttons.js','widgets.js','guidance.js','actions.js'].map(editor), '})();'].join('\n');
   new (require('node:vm').Script)(js);
   return editor('editor.html').replace('/* styles */',() => css + '\n' + newsletterStyles())
     .replace('<!-- newsletter -->',newsletter).replace('/* runtime */',() => js);
