@@ -1,3 +1,4 @@
+import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
 import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261013-checkout";
 import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261224-9";
 
@@ -22,14 +23,14 @@ const elements = {
   couponApply: document.querySelector("[data-coupon-apply]"),
   couponStatus: document.querySelector("[data-coupon-status]"),
   error: document.querySelector("[data-checkout-error]"),
-  submit: document.querySelector("[data-checkout-submit]"),
-  submitLabel: document.querySelector("[data-submit-label]"),
-  submitIcon: document.querySelector("[data-submit-icon]"),
+  submitButtons: form.querySelectorAll("[data-checkout-submit]"),
+  bottomTotal: form.querySelector("[data-bottom-total]"),
   toast: document.querySelector("[data-checkout-toast]"),
 };
 
 const state = {
   cart: commerce.cart(),
+  submitting: false,
   rows: [],
   config: null,
   quote: null,
@@ -45,7 +46,7 @@ document.querySelectorAll("[data-section-icon]").forEach(host => { host.innerHTM
 document.querySelectorAll("[data-input-icon]").forEach(host => { host.innerHTML = icon(host.dataset.inputIcon); });
 document.querySelectorAll("[data-inline-icon]").forEach(host => { host.innerHTML = icon(host.dataset.inlineIcon); });
 document.querySelectorAll("[data-assurance-icon]").forEach(host => { host.innerHTML = icon(host.dataset.assuranceIcon); });
-document.querySelector("[data-submit-arrow]").innerHTML = icon("arrow");
+elements.submitButtons.forEach(button => { button.querySelector("[data-submit-arrow]").innerHTML = icon("arrow"); });
 
 function showToast(message) {
   clearTimeout(state.toastTimer);
@@ -76,11 +77,7 @@ function currentShipping() {
 }
 
 function shippingCost(method = currentShipping()) {
-  if (!method) return 0;
-  const threshold = method.free_above === null || method.free_above === undefined ? null : Number(method.free_above);
-  const subtotal = Number(state.quote?.subtotal ?? localSubtotal());
-  if (threshold !== null && threshold > 0 && subtotal >= threshold) return 0;
-  return Math.max(0, Number(method.cost || 0));
+  return shippingAmount(method, Number(state.quote?.subtotal ?? localSubtotal())) ?? 0;
 }
 
 function displayShipping(method, index) {
@@ -120,7 +117,7 @@ function renderProducts() {
 }
 
 function renderShippingMethods() {
-  const methods = (state.config?.shipping_methods || []).filter(method => method.is_active !== false);
+  const methods = activeShippingMethods(state.config);
   if (!methods.length) {
     elements.shippingMethods.innerHTML = `<div class="cs-checkout-choice-error">${icon("info")} Nu există momentan o metodă de livrare activă.</div>`;
     return;
@@ -167,13 +164,20 @@ function renderTotals() {
   elements.promotion.textContent = state.quote?.promotion_title ? displayPromotionTitle(state.quote.promotion_title) : "";
   elements.shipping.textContent = currentShipping() ? (delivery <= 0 ? "Gratuit" : money(delivery)) : "—";
   elements.total.textContent = money(total);
+  elements.bottomTotal.textContent = elements.total.textContent;
 }
 
 function updateSubmitButton() {
   const method = form.elements.payment_method?.value || "";
   const card = method === "card";
-  elements.submitLabel.textContent = card ? "Continuă către plata securizată" : "Trimite comanda";
-  elements.submitIcon.innerHTML = icon(card ? "card" : "lock");
+  const label = card ? "Continuă către plata securizată" : "Trimite comanda";
+  const progress = card ? "Pregătim plata…" : "Înregistrăm comanda…";
+  for (const button of elements.submitButtons) {
+    button.disabled = state.submitting || !method || !currentShipping();
+    button.classList.toggle("is-loading", state.submitting);
+    button.querySelector("[data-submit-label]").textContent = state.submitting ? progress : label;
+    button.querySelector("[data-submit-icon]").innerHTML = icon(card ? "card" : "lock");
+  }
 }
 
 function toggleCompanyFields() {
@@ -335,7 +339,7 @@ elements.couponInput.addEventListener("keydown", event => { if (event.key === "E
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
-  if (elements.submit.disabled) return;
+  if (state.submitting || !currentShipping() || !form.elements.payment_method?.value) return;
   elements.error.hidden = true;
   if (!form.checkValidity()) {
     form.reportValidity();
@@ -351,9 +355,8 @@ form.addEventListener("submit", async event => {
     showSubmitError("Coșul s-a modificat. Reîncarcă pagina și verifică produsele înainte de a trimite comanda.");
     return;
   }
-  elements.submit.disabled = true;
-  elements.submit.classList.add("is-loading");
-  elements.submitLabel.textContent = form.elements.payment_method.value === "card" ? "Pregătim plata…" : "Înregistrăm comanda…";
+  state.submitting = true;
+  updateSubmitButton();
   try {
     const order = await checkoutApi.createOrder(orderPayload());
     try {
@@ -385,8 +388,7 @@ form.addEventListener("submit", async event => {
     location.assign(`${resultUrl.pathname}${resultUrl.search}`);
   } catch (error) {
     showSubmitError(error?.message || "Comanda nu a putut fi trimisă. Verifică datele și încearcă din nou.");
-    elements.submit.disabled = false;
-    elements.submit.classList.remove("is-loading");
+    state.submitting = false;
     updateSubmitButton();
   }
 });

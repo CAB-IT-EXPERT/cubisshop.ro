@@ -10,11 +10,10 @@
   <link rel="canonical" href="https://cubisshop.ro/checkout">
   <link rel="icon" href="/assets/cubis-shop-icon.png?v=20261012" type="image/png">
   <link rel="apple-touch-icon" href="/assets/cubis-shop-icon.png?v=20261012">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-9">
-  <link rel="stylesheet" href="/cubis-checkout.css?v=20261224-6">
+  <link rel="stylesheet" href="/cubis-checkout.css?v=20261225-1">
+  <link rel="stylesheet" href="/cubis-order-banner.css?v=20261225-1">
   <title>Finalizare comandă | Cubis Shop</title>
 </head>
 <body class="cs-page cs-checkout-page" data-floating-page="checkout">
@@ -26,24 +25,19 @@
         <a href="/">Acasă</a><span aria-hidden="true">›</span><a href="/cos">Coșul meu</a><span aria-hidden="true">›</span><span aria-current="page">Finalizare comandă</span>
       </nav>
 
-      <section class="cs-checkout-hero" aria-labelledby="checkout-title">
-        <div class="cs-checkout-hero__content">
-          <a class="cs-checkout-back" href="/cos"><span aria-hidden="true">←</span> Înapoi la coș</a>
-          <span class="cs-checkout-eyebrow"><i aria-hidden="true"></i> Comandă securizată</span>
-          <h1 id="checkout-title">Finalizarea<br><em>comenzii.</em></h1>
-          <p>Completează datele, alege livrarea și verifică totalul înainte să trimiți comanda.</p>
-        </div>
-        <div class="cs-checkout-progress" aria-label="Progresul comenzii">
-          <div class="cs-checkout-progress__brand">
-            <span data-checkout-hero-lock aria-hidden="true"></span>
-            <p><strong>Checkout protejat</strong><small>Datele sunt transmise în siguranță.</small></p>
+      <section class="cs-order-banner cs-checkout-hero" aria-labelledby="checkout-title">
+        <div class="cs-order-heading">
+          <span class="cs-order-symbol" data-checkout-hero-lock aria-hidden="true"></span>
+          <div>
+            <div class="cs-order-title"><h1 id="checkout-title">Finalizare <em>comandă</em></h1></div>
+            <a href="/cos"><span aria-hidden="true">←</span> Înapoi la coș</a>
           </div>
-          <ol>
-            <li class="is-complete"><span data-progress-icon="check"></span><p><strong>Coș</strong><small>Produse verificate</small></p></li>
-            <li class="is-active" aria-current="step"><span>2</span><p><strong>Checkout</strong><small>Date și plată</small></p></li>
-            <li><span>3</span><p><strong>Confirmare</strong><small>Comandă trimisă</small></p></li>
-          </ol>
         </div>
+        <ol class="cs-order-steps" aria-label="Pașii comenzii">
+          <li class="is-complete"><span data-progress-icon="check" aria-hidden="true"></span>Coș</li>
+          <li aria-current="step"><span>2</span>Date și plată</li>
+          <li><span>3</span>Confirmare</li>
+        </ol>
       </section>
 
       <section class="cs-checkout-loading" data-checkout-loading aria-live="polite">
@@ -158,7 +152,6 @@
           <div class="cs-checkout-total"><span>Total de plată<small>Preț final, cu taxele incluse</small></span><strong data-checkout-total>0,00 RON</strong></div>
 
           <div class="cs-checkout-consents">
-            <label><input type="checkbox" name="confirm_order" required><span><i></i></span><em>Confirm că datele comenzii sunt corecte.</em></label>
             <label><input type="checkbox" name="accept_terms" required><span><i></i></span><em>Accept <a href="/termeni-si-conditii" target="_blank">Termenii și condițiile</a> și <a href="/politica-de-retur" target="_blank">Politica de retur</a>.</em></label>
             <label><input type="checkbox" name="newsletter_opt_in"><span><i></i></span><em>Vreau să primesc noutăți și oferte Cubis Shop.</em></label>
           </div>
@@ -174,6 +167,13 @@
             <article><span data-assurance-icon="headset"></span><p><strong>Suport dedicat</strong><small>Ajutor când ai nevoie</small></p></article>
           </div>
         </aside>
+
+        <div class="cs-checkout-bottom">
+          <div><span>Total de plată</span><strong data-bottom-total></strong></div>
+          <button class="cs-checkout-submit" type="submit" data-checkout-submit>
+            <span data-submit-icon aria-hidden="true"></span><b data-submit-label>Trimite comanda</b><i data-submit-arrow aria-hidden="true"></i>
+          </button>
+        </div>
       </form>
 
     </div>
@@ -181,6 +181,6 @@
 
   <div class="cs-checkout-toast" data-checkout-toast hidden role="status" aria-live="polite" aria-atomic="true"></div>
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-checkout.mjs?v=20261224-9"></script>
+  <script type="module" src="/cubis-checkout.mjs?v=20261225-1"></script>
 </body>
 </html>

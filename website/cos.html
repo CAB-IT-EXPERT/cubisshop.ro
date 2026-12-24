@@ -10,11 +10,10 @@
   <link rel="canonical" href="https://cubisshop.ro/cos">
   <link rel="icon" href="/assets/cubis-shop-icon.png?v=20261012" type="image/png">
   <link rel="apple-touch-icon" href="/assets/cubis-shop-icon.png?v=20261012">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-9">
-  <link rel="stylesheet" href="/cubis-cart.css?v=20261224-1">
+  <link rel="stylesheet" href="/cubis-cart.css?v=20261225-1">
+  <link rel="stylesheet" href="/cubis-order-banner.css?v=20261225-1">
   <title>Coșul meu | Cubis Shop</title>
 </head>
 <body class="cs-page cs-cart-page" data-floating-page="cart">
@@ -24,17 +23,19 @@
     <div class="cs-container">
       <nav class="cs-breadcrumb cs-cart-breadcrumb" aria-label="Breadcrumb"><a href="/">Acasă</a><span aria-hidden="true">›</span><span aria-current="page">Coșul meu</span></nav>
 
-      <section class="cs-cart-hero" aria-labelledby="cart-page-title">
-        <div class="cs-cart-hero__content">
-          <span class="cs-cart-eyebrow"><i aria-hidden="true"></i> Coșul tău Cubis Shop</span>
-          <h1 id="cart-page-title">Coșul tău<br><em>de cumpărături.</em></h1>
-          <p>Produsele alese sunt pregătite aici pentru o ultimă verificare înainte de comandă.</p>
+      <section class="cs-order-banner cs-cart-hero" aria-labelledby="cart-page-title">
+        <div class="cs-order-heading">
+          <span class="cs-order-symbol" data-cart-hero-icon aria-hidden="true"></span>
+          <div>
+            <div class="cs-order-title"><h1 id="cart-page-title">Coș de <em>cumpărături</em></h1><span class="cs-cart-hero__visual" data-cart-hero-count>0 produse</span></div>
+            <a href="/magazin#catalog"><span aria-hidden="true">←</span> Continuă cumpărăturile</a>
+          </div>
         </div>
-        <div class="cs-cart-hero__visual" aria-hidden="true">
-          <span class="cs-cart-hero__orbit is-one"></span><span class="cs-cart-hero__orbit is-two"></span>
-          <div class="cs-cart-hero__icon" data-cart-hero-icon></div>
-          <strong data-cart-hero-count>0 produse</strong>
-        </div>
+        <ol class="cs-order-steps" aria-label="Pașii comenzii">
+          <li aria-current="step"><span>1</span>Coș</li>
+          <li><span>2</span>Date și plată</li>
+          <li><span>3</span>Confirmare</li>
+        </ol>
       </section>
 
       <div class="cs-cart-loading" data-cart-loading role="status"><span class="cs-spinner"></span><strong>Pregătim coșul tău…</strong></div>
@@ -49,11 +50,10 @@
       <section class="cs-cart-layout" data-cart-content hidden aria-label="Produsele și rezumatul coșului">
         <div class="cs-cart-products-card">
           <header class="cs-cart-section-head">
-            <div><span>Produsele tale</span><h2>Coș de cumpărături</h2></div>
+            <div><h2>Produsele tale</h2></div>
             <strong data-cart-list-count>0 produse</strong>
           </header>
           <div class="cs-cart-items" data-cart-items aria-live="polite"></div>
-          <a class="cs-cart-continue" href="/magazin#catalog"><span aria-hidden="true">←</span> Continuă cumpărăturile</a>
         </div>
 
         <aside class="cs-cart-summary" aria-labelledby="cart-summary-title">
@@ -64,11 +64,11 @@
           <dl class="cs-cart-totals">
             <div><dt>Subtotal</dt><dd data-cart-subtotal>0,00 RON</dd></div>
             <div data-cart-savings-row hidden><dt>Economisești</dt><dd data-cart-savings>0,00 RON</dd></div>
-            <div><dt>Livrare</dt><dd>Se calculează la checkout</dd></div>
+            <div data-cart-delivery-row hidden><dt><span data-cart-delivery-name>Livrare</span><small data-cart-method></small></dt><dd data-cart-delivery></dd></div>
           </dl>
 
           <div class="cs-cart-grand-total">
-            <span>Total produse<small>Costul livrării nu este inclus</small></span>
+            <span data-cart-total-label>Total produse</span>
             <strong data-cart-total>0,00 RON</strong>
           </div>
 
@@ -77,11 +77,11 @@
             <b>Finalizează comanda</b>
             <i data-cart-checkout-arrow aria-hidden="true"></i>
           </button>
-          <p class="cs-cart-checkout-note">Livrarea și metoda de plată se aleg în pasul următor, înainte de trimiterea comenzii.</p>
+          <p class="cs-cart-checkout-note" data-cart-method-note hidden>Poți schimba metoda de livrare în pasul următor.</p>
 
           <div class="cs-cart-assurances" aria-label="Avantajele comenzii Cubis Shop">
-            <article><span data-assurance-icon="shield"></span><p><strong>Produse verificate</strong><small>Informații clare înainte de comandă.</small></p></article>
-            <article><span data-assurance-icon="headset"></span><p><strong>Suport dedicat</strong><small>Primești ajutor când ai nevoie.</small></p></article>
+            <article data-cart-payment hidden><span data-assurance-icon="card"></span><p><strong data-cart-payment-label></strong><small data-cart-payment-note></small></p></article>
+            <article><span data-assurance-icon="shield"></span><p><strong><a href="/garantii-si-reclamatii#durata">Garanție legală de 2 ani</a></strong><small>Pentru produse noi cumpărate de consumatori.</small></p></article>
             <article><span data-assurance-icon="lock"></span><p><strong>Comandă în siguranță</strong><small>Datele tale rămân protejate.</small></p></article>
           </div>
         </aside>
@@ -91,6 +91,6 @@
 
   <div class="cs-cart-toast" data-cart-toast role="status" aria-live="polite" aria-atomic="true" hidden></div>
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-cart.mjs?v=20261224-9"></script>
+  <script type="module" src="/cubis-cart.mjs?v=20261225-1"></script>
 </body>
 </html>

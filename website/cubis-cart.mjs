@@ -1,6 +1,7 @@
 import { cartProductId, cartSelection, commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute } from "./cubis-storefront.mjs?v=20261224-9";
+import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
 
-const state = { products: [], toastTimer: 0 };
+const state = { products: [], config: null, toastTimer: 0 };
 const elements = {
   loading: document.querySelector("[data-cart-loading]"),
   empty: document.querySelector("[data-cart-empty]"),
@@ -10,6 +11,15 @@ const elements = {
   listCount: document.querySelector("[data-cart-list-count]"),
   subtotal: document.querySelector("[data-cart-subtotal]"),
   total: document.querySelector("[data-cart-total]"),
+  totalLabel: document.querySelector("[data-cart-total-label]"),
+  deliveryRow: document.querySelector("[data-cart-delivery-row]"),
+  deliveryName: document.querySelector("[data-cart-delivery-name]"),
+  delivery: document.querySelector("[data-cart-delivery]"),
+  method: document.querySelector("[data-cart-method]"),
+  methodNote: document.querySelector("[data-cart-method-note]"),
+  payment: document.querySelector("[data-cart-payment]"),
+  paymentLabel: document.querySelector("[data-cart-payment-label]"),
+  paymentNote: document.querySelector("[data-cart-payment-note]"),
   savingsRow: document.querySelector("[data-cart-savings-row]"),
   savings: document.querySelector("[data-cart-savings]"),
   checkout: document.querySelector("[data-cart-checkout]"),
@@ -85,6 +95,23 @@ function showToast(message, variant = "") {
   state.toastTimer = window.setTimeout(() => { elements.toast.hidden = true; }, 2800);
 }
 
+function renderSummary(subtotal, currency) {
+  const methods = activeShippingMethods(state.config);
+  const delivery = shippingAmount(methods[0], subtotal);
+  elements.deliveryRow.hidden = delivery === null;
+  elements.methodNote.hidden = methods.length < 2;
+  elements.method.textContent = methods[0]?.name || "";
+  elements.deliveryName.textContent = methods.length > 1 ? "Livrare estimată" : "Livrare";
+  if (delivery !== null) elements.delivery.textContent = delivery === 0 ? "Gratuită" : money(delivery, currency);
+  elements.totalLabel.textContent = delivery === null ? "Total produse" : "Total estimat";
+  elements.total.textContent = money(subtotal + (delivery ?? 0), currency);
+
+  const { card_enabled: card, cash_on_delivery_enabled: cash } = state.config?.payments || {};
+  elements.payment.hidden = !card && !cash;
+  elements.paymentLabel.textContent = card && cash ? "Plată ramburs sau cu cardul" : card ? "Plată cu cardul" : "Plată ramburs";
+  elements.paymentNote.textContent = card && cash ? "Online sau la primirea coletului." : card ? "Plătești online la finalizarea comenzii." : "Plătești la primirea coletului.";
+}
+
 function renderCart() {
   const rows = cartRows();
   const validRows = rows.filter(row => row.product);
@@ -101,7 +128,7 @@ function renderCart() {
   elements.listCount.textContent = countLabel;
   elements.items.innerHTML = rows.map(cartItem).join("");
   elements.subtotal.textContent = money(subtotal, currency);
-  elements.total.textContent = money(subtotal, currency);
+  renderSummary(subtotal, currency);
   elements.savingsRow.hidden = savings <= 0;
   elements.savings.textContent = savings > 0 ? `−${money(savings, currency)}` : money(0, currency);
   elements.checkout.disabled = rows.length === 0 || validRows.length !== rows.length || validRows.some(row => !row.product.inStock);
@@ -148,7 +175,8 @@ addEventListener("storage", event => {
 });
 
 try {
-  const [, products] = await Promise.all([shellPromise, data.catalog()]);
+  const [{ config }, products] = await Promise.all([shellPromise, data.catalog()]);
+  state.config = config;
   state.products = products;
   commerce.registerProducts(products);
   renderCart();

@@ -1,4 +1,4 @@
-import { customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
+import { customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261225-1";
 import { icon, initShell } from "./cubis-storefront.mjs?v=20261224-9";
 
 const page = document.body.dataset.authPage === "register" ? "register" : "login";
@@ -25,6 +25,16 @@ function setStatus(message = "", type = "error") {
   status.className = `cs-auth-status${message ? ` is-${type}` : ""}`;
 }
 
+function explainRequestError(error, fallback, registering = false) {
+  // A dropped response doesn't tell us whether registration completed. Never replay a POST.
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(error?.message || "")) {
+    if (!navigator.onLine) return "Nu ai conexiune la internet. Reconectează-te și încearcă din nou.";
+    if (registering) return "Nu am putut confirma crearea contului. Verifică legătura la internet și încearcă să intri în cont cu datele completate.";
+    return "Nu am primit un răspuns de la magazin. Verifică legătura la internet și încearcă din nou.";
+  }
+  return error?.message || fallback;
+}
+
 function setBusy(busy, label = "") {
   form?.classList.toggle("is-busy", busy);
   form?.querySelectorAll("input, button").forEach(control => { control.disabled = busy; });
@@ -49,9 +59,16 @@ function safeRedirect() {
   }
 }
 
+const otherAuthPage = document.querySelector(".cs-auth-switch a");
+if (otherAuthPage && new URLSearchParams(location.search).has("redirect")) {
+  const url = new URL(otherAuthPage.href);
+  url.searchParams.set("redirect", safeRedirect());
+  otherAuthPage.href = url.href;
+}
+
 function fieldError(field) {
   if (field.validity.valueMissing) return field.type === "checkbox" ? "Bifează acordul pentru a continua." : "Completează acest câmp.";
-  if (field.validity.typeMismatch) return "Introdu o adresă de e-mail validă.";
+  if (field.validity.typeMismatch) return "Scrie adresa completă, de exemplu nume@exemplu.ro.";
   if (field.validity.tooShort) return `Introdu cel puțin ${field.minLength} caractere.`;
   if (field.validity.customError) return field.validationMessage;
   return "Verifică informația introdusă.";
@@ -82,9 +99,8 @@ function syncField(field) {
 
 function passwordScore(value) {
   if (!value) return 0;
-  let score = 0;
-  if (value.length >= 8) score += 1;
-  if (/[A-Za-zĂÂÎȘȚăâîșț]/u.test(value) && /\d/.test(value)) score += 1;
+  if (value.length < 8 || !/\d/.test(value) || !/[A-Za-zĂÂÎȘȚăâîșț]/u.test(value)) return 1;
+  let score = 2;
   if (/[A-ZĂÂÎȘȚ]/u.test(value) && /[a-zăâîșț]/u.test(value)) score += 1;
   if (value.length >= 12 || /[^A-Za-z0-9ĂÂÎȘȚăâîșț]/u.test(value)) score += 1;
   return score;
@@ -96,7 +112,7 @@ function syncStrength() {
   strength.dataset.score = String(score);
   const copy = [
     "Folosește minimum 8 caractere, litere și cifre.",
-    "Parolă slabă — mai adaugă o cifră sau o literă.",
+    "Folosește cel puțin 8 caractere, o literă și o cifră.",
     "Parolă acceptabilă — o poți face mai puternică.",
     "Parolă bună.",
     "Parolă foarte bună.",
@@ -111,7 +127,8 @@ form?.querySelectorAll("input").forEach(field => {
     syncField(field);
   });
   field.addEventListener("input", () => {
-    if (field.dataset.touched === "true") syncField(field);
+    if (status?.classList.contains("is-error")) setStatus();
+    if (field.dataset.touched === "true" || form.dataset.submitted === "true") syncField(field);
     if (field.name === "password") {
       syncStrength();
       const confirm = form.elements.password_confirm;
@@ -175,7 +192,7 @@ form?.addEventListener("submit", async event => {
     setStatus(page === "register" ? "Contul a fost creat. Te redirecționăm…" : "Autentificare reușită. Te redirecționăm…", "success");
     window.setTimeout(() => { location.href = safeRedirect(); }, 520);
   } catch (error) {
-    setStatus(error?.message || "Cererea nu a putut fi finalizată. Încearcă din nou.");
+    setStatus(explainRequestError(error, "Cererea nu a putut fi finalizată. Încearcă din nou.", page === "register"));
     setBusy(false);
   }
 });
@@ -196,7 +213,7 @@ forgotButton?.addEventListener("click", async () => {
     const result = await customerApi.forgotPassword(email.value.trim());
     setStatus(result?.message || "Dacă există un cont activ, vei primi instrucțiunile prin e-mail.", "success");
   } catch (error) {
-    setStatus(error?.message || "Resetarea parolei nu este disponibilă momentan.");
+    setStatus(explainRequestError(error, "Resetarea parolei nu este disponibilă momentan."));
   } finally {
     forgotButton.disabled = false;
   }
@@ -244,15 +261,14 @@ async function completeGoogleLogin(response) {
     setStatus(payload?.is_new_customer ? "Contul a fost creat. Te redirecționăm…" : "Autentificare reușită. Te redirecționăm…", "success");
     window.setTimeout(() => { location.href = safeRedirect(); }, 520);
   } catch (error) {
-    setStatus(error?.message || "Autentificarea Google nu a putut fi finalizată.");
+    setStatus(explainRequestError(error, "Autentificarea Google nu a putut fi finalizată."));
   }
 }
 
 async function initializeGoogle() {
   if (!googleHost) return;
-  // Google OAuth treats localhost and 127.0.0.1 as different JavaScript
-  // origins. Local previews use the registered localhost origin so opening the
-  // storefront through the numeric loopback address cannot trigger error 400.
+  // Google treats localhost and 127.0.0.1 as different origins. Keep a single
+  // preview origin, which must also be authorized for the chosen client ID.
   if (location.hostname === "127.0.0.1") {
     const canonicalLocalUrl = new URL(location.href);
     canonicalLocalUrl.hostname = "localhost";

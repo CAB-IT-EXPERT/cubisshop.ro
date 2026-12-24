@@ -16,6 +16,11 @@ for (const [name, source] of [["login", login], ["register", register]]) {
   assert.doesNotMatch(source, /accounts\.google\.com/, `${name} must not contact Google before the Cubis client id is available`);
   assert.doesNotMatch(source, /G-Trots|GTrots|g-trots/i, `${name} must not expose legacy identity`);
   assert.match(source, /autocomplete=/, `${name} fields must expose browser autofill semantics`);
+  assert.match(source, /class="cs-auth-parcel__mark" data-cubis-brand="icon"/, `${name} parcel must use the live shop icon`);
+  for (const [, id] of source.matchAll(/<input id="([^"]+)"/g)) {
+    assert.ok(source.includes(`for="${id}"`), `${name} needs a label for ${id}`);
+    assert.ok(source.includes(`id="${id}-error"`), `${name} needs an inline error for ${id}`);
+  }
 }
 
 assert.match(login, /data-forgot-password/, "login must expose password recovery");
@@ -29,6 +34,8 @@ for (const method of ["authConfig", "login", "register", "forgotPassword", "goog
 assert.match(script, /STORAGE_KEYS\.customerToken/, "successful auth must save the customer token");
 assert.match(script, /STORAGE_KEYS\.customerProfile/, "successful auth must save the customer profile");
 assert.match(script, /requested\.startsWith\("\/"\)/, "post-auth redirects must be restricted to local paths");
+assert.match(script, /url\.searchParams\.set\("redirect", safeRedirect\(\)\)/, "switching forms must preserve a local return URL");
+assert.match(script, /setStatus\(explainRequestError\(error,/, "network failures should have a localized recovery message");
 assert.match(script, /Autentificarea Google este dezactivată până la configurarea contului Cubis Shop\./, "disabled Google state must be explained honestly");
 assert.ok(script.indexOf("await customerApi.authConfig()") < script.indexOf("await ensureGoogleScript()"), "Google script must load only after Cubis auth config");
 assert.match(script, /location\.hostname === "127\.0\.0\.1"/, "numeric loopback previews must be detected before Google authentication");

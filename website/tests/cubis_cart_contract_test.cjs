@@ -19,6 +19,10 @@ assert.match(script, /commerce\.registerProducts\(products\)/, "cart must regist
 assert.match(script, /data\.catalog\(\)/, "cart must resolve products from the current catalog");
 assert.match(script, /product\.apiId/, "saved carts using historical API ids must still resolve current products");
 assert.match(script, /oldSubtotal - subtotal/, "cart must calculate promotional savings");
+assert.doesNotMatch(html, /Se calculează la checkout/);
+assert.match(html, /data-cart-delivery/);
+assert.match(script, /shippingAmount\(methods\[0\], subtotal\)/);
+assert.match(script, /card_enabled.*cash_on_delivery_enabled/);
 assert.doesNotMatch(script, /createPublicOrder|cancel|invoice|anaf|spv/i, "cart layout must not create or mutate orders");
 assert.match(css, /\.cs-cart-layout \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(330px, 390px\)/, "desktop cart must separate products and summary");
 assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.cs-cart-layout \{ grid-template-columns: 1fr;/, "mobile and tablet cart must stack sections");
