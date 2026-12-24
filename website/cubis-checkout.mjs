@@ -1,5 +1,5 @@
 import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261013-checkout";
-import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261223-3";
+import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261224-5";
 
 migrateHistoricalStorage();
 
@@ -34,9 +34,7 @@ const state = {
   config: null,
   quote: null,
   coupon: "",
-  profile: null,
   addresses: [],
-  authenticated: false,
   toastTimer: 0,
 };
 
@@ -48,11 +46,6 @@ document.querySelectorAll("[data-input-icon]").forEach(host => { host.innerHTML 
 document.querySelectorAll("[data-inline-icon]").forEach(host => { host.innerHTML = icon(host.dataset.inlineIcon); });
 document.querySelectorAll("[data-assurance-icon]").forEach(host => { host.innerHTML = icon(host.dataset.assuranceIcon); });
 document.querySelector("[data-submit-arrow]").innerHTML = icon("arrow");
-
-function readStoredProfile() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.customerProfile) || "null"); }
-  catch { return null; }
-}
 
 function showToast(message) {
   clearTimeout(state.toastTimer);
@@ -196,20 +189,22 @@ function setFormValue(name, value, { force = false } = {}) {
   if (force || !String(field.value || "").trim()) field.value = String(value);
 }
 
-function applyCustomerData(customer, address = null, { force = false } = {}) {
-  if (!customer && !address) return;
-  setFormValue("customer_name", address?.recipient_name || customer?.full_name, { force });
-  setFormValue("customer_phone", address?.phone || customer?.phone, { force });
-  setFormValue("customer_email", customer?.email, { force });
-  setFormValue("address", address?.address || customer?.address, { force });
-  setFormValue("city", address?.city || customer?.city, { force });
-  setFormValue("county", address?.county || customer?.county, { force });
-  setFormValue("postal_code", address?.postal_code || customer?.postal_code, { force });
-  setFormValue("company_name", customer?.company_name, { force });
-  setFormValue("company_cui", customer?.company_cui, { force });
-  setFormValue("company_registration_number", customer?.company_registration_number, { force });
-  setFormValue("company_address", customer?.company_address, { force });
-  if (customer?.customer_type === "company" && form.elements.customer_type) {
+function applyDeliveryAddress(address, { force = false } = {}) {
+  setFormValue("customer_name", address.recipient_name || address.full_name, { force });
+  setFormValue("customer_phone", address.phone, { force });
+  for (const field of ["address", "city", "county", "postal_code"]) {
+    setFormValue(field, address[field] ?? "", { force });
+  }
+}
+
+function applyCustomerData(customer, addresses) {
+  // Fill the delivery fields once, from one source, after the account is verified.
+  applyDeliveryAddress(addresses.find(address => address.is_default) || addresses[0] || customer);
+  setFormValue("customer_email", customer.email);
+  for (const field of ["company_name", "company_cui", "company_registration_number", "company_address"]) {
+    setFormValue(field, customer[field]);
+  }
+  if (customer.customer_type === "company" && form.elements.customer_type) {
     form.elements.customer_type.value = "company";
     toggleCompanyFields();
   }
@@ -222,31 +217,23 @@ function renderSavedAddresses() {
 }
 
 async function loadCustomer() {
-  const stored = readStoredProfile();
-  state.profile = stored;
-  if (stored) applyCustomerData(stored);
-  if (!localStorage.getItem(STORAGE_KEYS.customerToken)) return;
   try {
+    if (!localStorage.getItem(STORAGE_KEYS.customerToken)) return;
     const [me, addresses] = await Promise.all([
       customerApi.me(),
       customerApi.addresses().catch(() => []),
     ]);
-    state.profile = me?.customer || stored;
+    if (!me?.customer) return;
     state.addresses = Array.isArray(addresses) ? addresses : [];
-    state.authenticated = Boolean(me?.customer);
-    if (state.profile) {
-      localStorage.setItem(STORAGE_KEYS.customerProfile, JSON.stringify(state.profile));
-      applyCustomerData(state.profile, state.addresses.find(address => address.is_default) || state.addresses[0]);
-    }
-    if (state.authenticated) {
-      elements.accountNote.classList.add("is-logged-in");
-      elements.accountNote.querySelector("strong").textContent = "Date completate din cont";
-      elements.accountNote.querySelector("small").textContent = state.profile?.email || "Cont Cubis Shop";
-      const link = elements.accountNote.querySelector("a");
-      link.textContent = "Contul meu";
-      link.href = "/cont";
-    }
+    applyCustomerData(me.customer, state.addresses);
+    elements.accountNote.classList.add("is-logged-in");
+    elements.accountNote.querySelector("strong").textContent = "Date completate din cont";
+    elements.accountNote.querySelector("small").textContent = me.customer.email || "Cont Cubis Shop";
+    const link = elements.accountNote.querySelector("a");
+    link.textContent = "Contul meu";
+    link.href = "/cont";
     renderSavedAddresses();
+    localStorage.setItem(STORAGE_KEYS.customerProfile, JSON.stringify(me.customer));
   } catch {
     // Checkout-ul rămâne disponibil și dacă o sesiune veche nu mai este validă.
   }
@@ -339,7 +326,7 @@ elements.savedAddresses.addEventListener("click", event => {
   if (!button) return;
   const address = state.addresses[Number(button.dataset.savedAddress)];
   if (!address) return;
-  applyCustomerData(state.profile, address, { force: true });
+  applyDeliveryAddress(address, { force: true });
   showToast(`Am completat ${address.label || "adresa salvată"}.`);
 });
 
