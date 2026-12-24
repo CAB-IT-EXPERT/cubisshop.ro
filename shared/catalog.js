@@ -89,8 +89,70 @@ function menuImagePreference(preference, symbol) {
 function menuImageHelp(selected) {
   return selected === 'none' ? 'Se afișează doar denumirea.' : 'Lângă denumirea categoriei.';
 }
+// The icon pack indexes Romanian topics and the original SVG names. Narrow
+// ambiguous topics with those names, preserving paging and group filtering.
+const iconQueries = new Map([
+  ['truck', 'camion|camioane|camioneta|camionete|duba|dubita|dube|autoutilitara|tir|masina de livrare|masina de transport'],
+  ['truck delivery', 'curier|curieri|curierat|livrare prin curier|livrare la domiciliu|expediere|expeditie|transport|transportator'],
+  ['truck fast', 'livrare rapida|transport rapid|curier rapid|livrare expres|livrare express|livrare urgenta'],
+  ['truck return', 'retur prin curier|retur colet|colet returnat'],
+  ['livrare', 'livrari|livrarea|expedieri|livrare gratuita|transport gratuit'],
+  ['package livrare', 'colet|colete|coletul|pachet|pachete|pachetul|ambalaj|ambalaje|impachetare'],
+  ['box livrare', 'cutie|cutii|cutia|cutie de carton|cutie colet'],
+  ['warehouse', 'depozit|depozite|magazie'],
+  ['undo', 'retur|retururi|retur simplu|retur gratuit|returnare|returnari|returnarea|returnare produs|retur produs|inapoi|inapoiere|sageata inapoi|anulare'],
+  ['rotate ccw', 'rotire|sageata circulara|sageata retur|sageata de retur'],
+  ['arrow left', 'sageata stanga|sageata la stanga|spre stanga'],
+  ['arrow right', 'sageata dreapta|sageata la dreapta|spre dreapta'],
+  ['arrows exchange', 'schimb|schimb produs|inlocuire|schimbare'],
+  ['refund', 'rambursare|restituire|returnare bani|bani inapoi|restituire bani|rambursare bani'],
+  ['payment', 'plata|plati|metode de plata|modalitati de plata|plata online|plata electronica'],
+  ['credit plata', 'card bancar|carduri bancare|card de credit|card de debit|plata cu cardul|plata cu card|cu cardul|card de plata|card credit|card debit|plata card'],
+  ['cash plata', 'ramburs|plata ramburs|plata cash|numerar|plata in numerar|plata numerar|plata la livrare|plata la curier|bancnote|bancnota|bani cash'],
+  ['money plata', 'bani|suma|preturi|bani gheata'],
+  ['wallet', 'portofel|portofele|portofelul|portmoneu|portofel electronic'],
+  ['coins', 'moneda|monede|maruntis'],
+  ['bank', 'banca|banci|transfer bancar|ordin de plata'],
+  ['receipt', 'factura|facturi|bon|bon fiscal|chitanta|chitante'],
+  ['lock lacat', 'lacat|lacate|lacatul|incuietoare|incuiat|inchis|securizat|securizata|securitate|plata securizata|plati securizate|plata sigura|plati sigure|plata in siguranta'],
+  ['shield', 'scut|scuturi|protectie|siguranta|garantie|garantii'],
+  ['cart magazin', 'cos|cosuri|cos de cumparaturi|cos cumparaturi|carucior|carucior de cumparaturi'],
+  ['store magazin', 'magazin|magazine|magazin online'],
+  ['discount', 'reducere|reduceri|promotie|promotii|oferta|oferte'],
+  ['tag pret', 'eticheta|etichete|eticheta pret|eticheta de pret'],
+  ['gift', 'cadou|cadouri|dar|cutie cadou'],
+  ['headset', 'suport clienti|relatii clienti|asistenta|serviciu clienti|casti cu microfon'],
+  ['map pin', 'locatie|locatii|adresa|punct de ridicare'],
+  ['mail', 'posta|plic|mesaj email|posta electronica'],
+].flatMap(([query, words]) => words.split('|').map(word => [word,query])));
+
+function iconSearchQuery(text, guide = false) {
+  const name = normalize(text);
+  // Keep the search for SD cards in the category editor.
+  if (guide && /^(card|cardul|carduri)$/.test(name)) return 'credit plata';
+  return iconQueries.get(name) || text.trim();
+}
+function iconName(entry) {
+  const name = entry.key.split(':')[1] || '';
+  if (/^truck-return/.test(name)) return 'Retur prin curier';
+  if (/^truck-fast/.test(name)) return 'Livrare rapidă';
+  if (/^truck-delivery/.test(name)) return 'Curier';
+  if (/^truck/.test(name)) return 'Camion';
+  if (/^package/.test(name)) return 'Colet';
+  if (/^box(-|$)/.test(name)) return 'Cutie';
+  if (/^(undo|arrow-back|rotate-ccw)/.test(name)) return 'Retur';
+  if (/refund/.test(name)) return 'Rambursare';
+  if (/^wallet/.test(name)) return 'Portofel';
+  if (/^(cash|banknote)/.test(name)) return 'Numerar';
+  if (/^credit/.test(name)) return 'Card bancar';
+  if (/^payment/.test(name)) return 'Plată';
+  if (/^unlock/.test(name)) return 'Lacăt deschis';
+  if (/^(lock|padlock)/.test(name)) return 'Lacăt';
+  if (/^shield/.test(name)) return 'Scut';
+  return entry.label;
+}
 function iconLabel(entry) {
-  return entry.label + ' · ' + entry.key.replace(':', ' / ').replace(/-/g, ' ');
+  return iconName(entry) + ' · ' + entry.key.replace(':', ' / ').replace(/-/g, ' ');
 }
 function categoryIconDraft(category) {
   return {key:category?.icon_key || '', uri:category?.icon_url || '', motion:category?.icon_motion || 'none',
@@ -107,4 +169,4 @@ function categoryIconChanges(category, draft) {
   return data;
 }
 module.exports = { definitions, sorting, statuses, indexCatalog, filterCatalog, deletionNote,
-  iconGroups, iconMotions, iconColors, iconLabel, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp };
+  iconGroups, iconMotions, iconColors, iconSearchQuery, iconName, iconLabel, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp };

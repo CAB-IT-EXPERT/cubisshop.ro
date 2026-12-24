@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -14,15 +14,19 @@ async function waitFor(win, selector, timeoutMs = 6000) {
 }
 
 app.whenReady().then(async () => {
+  ipcMain.handle('app-update:get-state',()=>({}));
+  ipcMain.handle('branding:read',()=>({}));
+  ipcMain.handle('phone:request',()=>({}));
   const errors = [];
   const win = new BrowserWindow({
     show: false,
     width: 1520,
     height: 1000,
-    webPreferences: { nodeIntegration: true, contextIsolation: false, offscreen: true, backgroundThrottling: false },
+    webPreferences: { preload: path.resolve(__dirname,'../preload.js'), nodeIntegration: true, contextIsolation: false, offscreen: true, backgroundThrottling: false },
   });
-  win.webContents.on('console-message', (_event, level, message) => {
-    if (level >= 2 && !message.includes('Electron Security Warning') && !message.includes('Failed to fetch')) errors.push(message);
+  win.webContents.session.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*']},(_,cb)=>cb({cancel:true}));
+  win.webContents.on('console-message', ({level,message}) => {
+    if (level === "error" && !message.includes('Electron Security Warning') && !message.includes('Failed to fetch')) errors.push(message);
   });
   await win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   await win.webContents.executeJavaScript(`(() => {
@@ -58,25 +62,25 @@ app.whenReady().then(async () => {
       updateSmartBillSettings: async (payload) => ({ ...settings, ...payload }),
       getDashboardStats: async () => ({ revenue:0, orders_count:0, new_orders_count:0, acquisitions:0, profit:0, products_count:0, recent_orders:[] }),
     }, { get: (target, property) => target[property] || (async () => []) });
-    window.AUTH = { ...(window.AUTH || {}), isLoggedIn: () => true, getToken: () => 'qa-local' };
-    window.selectAppModule('shop');
+    window.AUTH = { ...(window.AUTH || {}), isLoggedIn: () => true, getToken: () => 'qa-local', getUser: () => ({id:'qa-admin',username:'demo',display_name:'Cont demo',role:'admin'}) };
+    window.selectAppModule?.('shop');
     window.dispatchEvent(new CustomEvent('auth-change', { detail:{ token:'qa-local', user:{ id:'qa-admin', username:'admin', role:'admin' } } }));
     window.switchTab('shop-invoice-configurator');
   })()`);
-  await waitFor(win, '#shop-invoice-configurator-content .shop-smartbill-config-head');
+  await waitFor(win, '#shop-invoice-configurator-content .sb-fields').catch(async e=>{console.error(errors,await win.webContents.executeJavaScript("document.querySelector('#shop-invoice-configurator-content').innerText")); throw e;});
   await sleep(350);
 
-  const outputDir = path.join(__dirname, '..', '..', 'tmp', 'qa-smartbill-ui');
+  const outputDir = process.env.CUBIS_QA_OUTPUT || path.join(__dirname, '..', '..', 'tmp', 'qa-smartbill-ui');
   fs.mkdirSync(outputDir, { recursive: true });
-  const screenshotPath = path.join(outputDir, 'smartbill-material-3.png');
+  const screenshotPath = path.join(outputDir, 'desktop.png');
   fs.writeFileSync(screenshotPath, (await win.webContents.capturePage()).toPNG());
 
   await win.webContents.executeJavaScript(`(() => {
-    const page = document.querySelector('#tab-shop-invoice-configurator .shop-invoice-configurator-page');
+    const page = document.querySelector('#tab-shop-invoice-configurator .sb-page');
     page.scrollTop = page.scrollHeight;
   })()`);
   await sleep(180);
-  const bottomScreenshotPath = path.join(outputDir, 'smartbill-material-3-settings.png');
+  const bottomScreenshotPath = path.join(outputDir, 'desktop-settings.png');
   fs.writeFileSync(bottomScreenshotPath, (await win.webContents.capturePage()).toPNG());
 
   const accordionMetrics = await win.webContents.executeJavaScript(`(() => {
@@ -89,22 +93,40 @@ app.whenReady().then(async () => {
       setTimeout(() => resolve({ initialOpen, openAfterFirst, openAfterSecond:items.filter((item) => item.open).length, firstStillOpen:Boolean(items[0]?.open) }), 80);
     }, 80));
   })()`);
-  const accordionScreenshotPath = path.join(outputDir, 'smartbill-material-3-accordion.png');
+  const accordionScreenshotPath = path.join(outputDir, 'desktop-accordion.png');
   fs.writeFileSync(accordionScreenshotPath, (await win.webContents.capturePage()).toPNG());
 
   const metrics = await win.webContents.executeJavaScript(`(() => ({
     logoCount: document.querySelectorAll('#tab-shop-invoice-configurator img[src$="smartbill-logo.png"]').length,
-    overviewCards: document.querySelectorAll('#shop-invoice-configurator-content .shop-smartbill-overview article').length,
+    overviewCards: document.querySelectorAll('#shop-invoice-configurator-content .sb-metrics article').length,
     seriesCards: document.querySelectorAll('#shop-invoice-configurator-content [data-smartbill-series]').length,
     capabilityCards: document.querySelectorAll('#shop-invoice-configurator-content [data-smartbill-capability]').length,
     issuingChecked: document.getElementById('shop-smartbill-issuing')?.getAttribute('aria-checked'),
-    horizontalOverflow: document.querySelector('#tab-shop-invoice-configurator .shop-invoice-configurator-page').scrollWidth > document.querySelector('#tab-shop-invoice-configurator .shop-invoice-configurator-page').clientWidth,
+    horizontalOverflow: document.querySelector('#tab-shop-invoice-configurator .sb-page').scrollWidth > document.querySelector('#tab-shop-invoice-configurator .sb-page').clientWidth,
   }))()`);
 
-  if (metrics.logoCount < 2) throw new Error('Logo-ul SmartBill nu apare în hero și în panoul de configurare.');
-  if (metrics.overviewCards !== 3 || metrics.seriesCards !== 2 || metrics.capabilityCards !== 6) throw new Error(`Structura Material 3 este incompletă: ${JSON.stringify(metrics)}`);
+  if (metrics.logoCount < 1) throw new Error('Logo-ul SmartBill nu apare în antet.');
+  if (metrics.overviewCards !== 3 || metrics.seriesCards !== 2 || metrics.capabilityCards !== 6) throw new Error(`Structura paginii este incompletă: ${JSON.stringify(metrics)}`);
   if (accordionMetrics.initialOpen !== 0 || accordionMetrics.openAfterFirst !== 1 || accordionMetrics.openAfterSecond !== 1 || accordionMetrics.firstStillOpen) throw new Error(`Acordeonul SmartBill nu păstrează o singură secțiune deschisă: ${JSON.stringify(accordionMetrics)}`);
   if (metrics.horizontalOverflow) throw new Error('Pagina SmartBill are overflow orizontal.');
+  const run = script => win.webContents.executeJavaScript(script);
+  await run(`document.querySelector('[data-smartbill-series]:last-child').click();
+    document.querySelector('#shop-smartbill-archive').click();
+    const due=document.querySelector('#shop-smartbill-due-days');due.value='14';due.dispatchEvent(new Event('input'));
+    document.querySelector('[data-smartbill-action]').click();`);
+  await sleep(230);
+  if (!await run(`document.querySelector('#shop-smartbill-due-days').value==='14' && !document.querySelector('#shop-smartbill-save').disabled && document.querySelector('#shop-smartbill-archive').getAttribute('aria-checked')==='false'`)) throw Error('Draft lost on sync');
+  await run("document.querySelector('#shop-smartbill-save').click()");
+  await sleep(250);
+  if (!await run("document.querySelector('#shop-smartbill-save').disabled && document.querySelector('#shop-smartbill-due-days').value==='14'")) throw Error('Save failed');
+  for (const width of [1152, 900]) {
+    win.setContentSize(width,760);
+    await run("document.querySelector('.sb-page').scrollTop=0");
+    await sleep(350);
+    const overflow = await run("Array.from(document.querySelectorAll('.sb-page, .sb-panel, .sb-series')).some(node=>node.scrollWidth>node.clientWidth+1)");
+    if (overflow) throw Error('Overflow at '+width);
+    fs.writeFileSync(path.join(outputDir,'desktop-'+width+'.png'), (await win.webContents.capturePage()).toPNG());
+  }
   if (errors.length) throw new Error(`Erori în consolă: ${errors.join(' | ')}`);
 
   console.log(JSON.stringify({ ...metrics, accordionMetrics, errors, screenshotPath, bottomScreenshotPath, accordionScreenshotPath }, null, 2));

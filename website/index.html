@@ -9,11 +9,11 @@
   <link rel="canonical" href="https://cubisshop.ro/">
   <link rel="icon" href="/assets/cubis-shop-icon.png?v=20261012" type="image/png">
   <link rel="apple-touch-icon" href="/assets/cubis-shop-icon.png?v=20261012">
-  <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-5">
+  <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-9">
   <link rel="stylesheet" href="/cubis-hero.css?v=4">
   <title>Cubis Shop — produse și accesorii compatibile</title>
 </head>
-<body class="cs-page cs-home-page">
+<body class="cs-page cs-home-page" data-floating-page="home">
   <div data-site-header class="cs-shell-placeholder" aria-live="polite"></div>
 
   <main id="main">
@@ -104,7 +104,15 @@
 
   <section class="cs-newsletter" aria-labelledby="newsletter-title">
     <div class="cs-container cs-newsletter__inner">
-      <div class="cs-newsletter__intro"><span class="cs-newsletter__icon" data-newsletter-icon aria-hidden="true"></span><div><h2 id="newsletter-title">Abonează-te la newsletter</h2><p>Primești noutăți, oferte și lansări de produse.</p></div></div>
+      <img class="cs-newsletter__icon" alt="" src="/assets/cubis-newsletter-mail.svg" width="188" height="84" loading="lazy">
+      <div class="cs-newsletter__intro">
+        <h2 id="newsletter-title">Abonează-te la newsletter</h2>
+        <ul>
+          <li><span data-icon="package" aria-hidden="true"></span><span>Lansări de produse</span></li>
+          <li><span data-icon="tag" aria-hidden="true"></span><span>Oferte exclusive</span></li>
+          <li><span data-icon="shield" aria-hidden="true"></span><span>Poți renunța oricând</span></li>
+        </ul>
+      </div>
       <div class="cs-newsletter__signup">
         <form data-newsletter-form>
           <label class="cs-newsletter__field" for="newsletter-email"><span data-icon="mail" aria-hidden="true"></span><span class="sr-only">Adresa de email</span><input id="newsletter-email" name="email" type="email" autocomplete="email" maxlength="180" aria-describedby="newsletter-consent" placeholder="Adresa ta de email…" required></label>
@@ -113,12 +121,11 @@
         </form>
         <p id="newsletter-consent" class="cs-newsletter__consent">Prin apăsarea „Mă abonez”, accepți să primești noutăți și oferte prin email. Te poți dezabona oricând. <a href="/politica-de-confidentialitate">Confidențialitate</a></p>
       </div>
-      <ul><li><span data-icon="check" aria-hidden="true"></span>Noutăți despre produse</li><li><span data-icon="check" aria-hidden="true"></span>Oferte exclusive</li><li><span data-icon="check" aria-hidden="true"></span>Te poți dezabona oricând</li></ul>
       <p class="cs-newsletter__message" data-newsletter-message role="status" aria-live="polite" aria-atomic="true" hidden tabindex="-1"></p>
     </div>
   </section>
 
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-home.mjs?v=20261224-5"></script>
+  <script type="module" src="/cubis-home.mjs?v=20261224-9"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowRight, ChevronDown, ChevronRight, Images, GalleryHorizontal, Palette, PhoneCall } from 'lucide-react-native';
+import { ArrowRight, ChevronDown, ChevronRight, Images, GalleryHorizontal, Palette, Truck, PhoneCall } from 'lucide-react-native';
 import { BrandImage } from '@/contexts/BrandingContext';
 import { Theme } from '@/constants/colors';
 import { WhatsAppLogo } from '@/components/ShopWhatsAppManager';
@@ -14,10 +14,11 @@ type MenuProps = {
   onLogos: () => void;
   onHero: () => void;
   onWhatsApp: () => void;
+  onDelivery: () => void;
   onPhone: () => void;
 };
 
-export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, onWhatsApp, onPhone }: MenuProps) {
+export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, onWhatsApp, onPhone, onDelivery }: MenuProps) {
   const progress = useRef(new Animated.Value(expanded ? 1 : 0)).current;
   useEffect(() => {
     const animation = Animated.timing(progress, {
@@ -34,7 +35,7 @@ export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, 
           <View style={s.tile}><Palette size={22} color={brand.primaryText} /></View>
           <View style={s.copy}>
             <Text style={s.name}>Personalizare</Text>
-            <Text style={s.detail}>Logo-uri, bannere, WhatsApp și telefon</Text>
+            <Text style={s.detail}>Logo-uri, bannere, contact și livrare</Text>
           </View>
         </TouchableOpacity>
         <TouchableOpacity onPress={onToggle} style={s.toggle} activeOpacity={0.7}
@@ -47,7 +48,7 @@ export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, 
         </TouchableOpacity>
       </View>
       <Animated.View style={{ overflow: 'hidden', opacity: progress, height: progress.interpolate({
-        inputRange: [0, 1], outputRange: [0, 218],
+        inputRange: [0, 1], outputRange: [0, 270],
       }) }} pointerEvents={expanded ? 'auto' : 'none'} accessibilityElementsHidden={!expanded}
         importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}>
         <View style={s.branch}>
@@ -82,12 +83,20 @@ export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, 
             <ChevronRight size={17} color={brand.primaryText} />
           </TouchableOpacity>
         </View>
+        <View style={[s.branch, {marginTop: 5}]}>
+          <View style={s.elbow} />
+          <TouchableOpacity accessibilityRole="button" activeOpacity={0.7} style={s.submenu} onPress={onDelivery}>
+            <Truck size={18} color={brand.primaryText} />
+            <Text style={[s.name, s.copy]}>Livrare și retur</Text>
+            <ChevronRight size={17} color={brand.primaryText} />
+          </TouchableOpacity>
+        </View>
       </Animated.View>
     </View>
   );
 }
 
-export function BrandingOverview({ onLogos, onHero, onWhatsApp, onPhone }: Pick<MenuProps, 'onLogos' | 'onHero' | 'onWhatsApp' | 'onPhone'>) {
+export function BrandingOverview({ onLogos, onHero, onWhatsApp, onPhone, onDelivery }: Pick<MenuProps, 'onLogos' | 'onHero' | 'onWhatsApp' | 'onPhone' | 'onDelivery'>) {
   return (
     <View style={s.layout}>
       <View style={s.banner}>
@@ -130,6 +139,14 @@ export function BrandingOverview({ onLogos, onHero, onWhatsApp, onPhone }: Pick<
         <View style={s.copy}>
           <Text style={s.linkTitle}>Telefon și program</Text>
           <Text style={s.linkDetail}>Apel direct și programul de lucru al magazinului.</Text>
+        </View>
+        <View style={s.next}><ArrowRight color={text.onBrand} size={19} /></View>
+      </TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" activeOpacity={0.76} style={s.link} onPress={onDelivery}>
+        <View style={s.tile}><Truck size={23} color={brand.primaryText} /></View>
+        <View style={s.copy}>
+          <Text style={s.linkTitle}>Livrare și retur</Text>
+          <Text style={s.linkDetail}>Textele despre livrare, retur și plată de pe paginile produselor.</Text>
         </View>
         <View style={s.next}><ArrowRight color={text.onBrand} size={19} /></View>
       </TouchableOpacity>

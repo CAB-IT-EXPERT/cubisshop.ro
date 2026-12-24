@@ -943,6 +943,7 @@
     if (!window.AUTH?.isLoggedIn?.() || !window.SHOP_API || smartBillAutoSyncInFlight) return smartBillAutoSyncInFlight;
     smartBillAutoSyncInFlight = window.SHOP_API.getSmartBillSettings()
       .then(settings => {
+        if (isShopViewActive('shop-invoice-configurator') && (smartBillSettingsDirty() || state.smartBillBusy)) return settings;
         state.smartBillSettings = settings;
         const warehouseSelect = $('shop-smartbill-product-warehouse');
         if (warehouseSelect) {
@@ -993,6 +994,9 @@
         shopViewLoadGeneration += 1;
         shopViewFreshAt.clear();
         shopViewLoads.clear();
+        state.smartBillDraft = null;
+        const billingSave = $('shop-smartbill-save');
+        if (billingSave) billingSave.disabled = true;
         cancelScheduledShopViewRefresh();
       }
       startSmartBillAutoSync();
@@ -5452,7 +5456,7 @@
     return Boolean(settings && (state.selectedInvoiceTheme !== settings.active_theme
       || String(draft.invoice_series || '').trim().toUpperCase() !== String(settings.invoice_series || 'CS')
       || Number(draft.next_number) !== Number(settings.next_number)
-      || Number(draft.due_days) !== Number(settings.due_days)
+      || draft.due_days === '' || Number(draft.due_days) !== Number(settings.due_days)
       || String(draft.default_notes || '').trim() !== String(settings.default_notes || '')));
   }
   function syncInvoiceSettingsSave() {
@@ -5515,7 +5519,7 @@
   function smartBillSettingsDirty() {
     const settings = state.smartBillSettings;
     const draft = state.smartBillDraft;
-    return Boolean(settings && draft && (String(draft.invoice_series || '') !== String(settings.invoice_series || '') || Number(draft.due_days) !== Number(settings.due_days) || String(draft.default_notes || '').trim() !== String(settings.default_notes || '') || Boolean(draft.archive_pdf_enabled) !== Boolean(settings.archive_pdf_enabled) || Boolean(draft.issuing_enabled) !== Boolean(settings.issuing_enabled)));
+    return Boolean(settings && draft && (String(draft.invoice_series || '') !== String(settings.invoice_series || '') || draft.due_days === '' || Number(draft.due_days) !== Number(settings.due_days) || String(draft.default_notes || '').trim() !== String(settings.default_notes || '') || Boolean(draft.archive_pdf_enabled) !== Boolean(settings.archive_pdf_enabled) || Boolean(draft.issuing_enabled) !== Boolean(settings.issuing_enabled)));
   }
 
   function renderSmartBillConfigurator() {
@@ -5523,7 +5527,9 @@
     const settings = state.smartBillSettings;
     const draft = state.smartBillDraft;
     if (!root || !settings || !draft) return;
-    const series = (settings.series || []).map(item => `<button type="button" class="shop-smartbill-choice ${draft.invoice_series === item.name ? 'active' : ''}" data-smartbill-series="${esc(item.name)}"><i class="shop-smartbill-series-icon"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6m-6 4h6"/></svg></i><span><strong>Seria ${esc(item.name)}</strong><small>Următorul număr în SmartBill: ${esc(item.next_number || '—')}</small></span><b>${draft.invoice_series === item.name ? '✓' : ''}</b></button>`).join('') || '<div class="shop-smartbill-empty"><span>!</span><div><strong>Nicio serie sincronizată</strong><small>Actualizează referințele din SmartBill pentru a continua.</small></div></div>';
+    const disabled = state.smartBillBusy ? 'disabled' : '';
+    const series = (settings.series || []).map(item => `<button type="button" class="sb-choice" data-smartbill-series="${esc(item.name)}" aria-pressed="${draft.invoice_series === item.name}" ${disabled}>
+      ${editorIcon('receipt')}<span><strong>Seria ${esc(item.name)}</strong><small>Următorul număr · ${esc(item.next_number ?? '—')}</small></span><i></i></button>`).join('') || '<p>Nu există serii sincronizate. Actualizează datele din SmartBill.</p>';
     const capabilityLabels = {
       catalog_read:'Catalog și stoc', invoice_issue:'Emiterea facturilor', invoice_read:'Citirea facturilor', stock_read:'Stoc contabil', series_read:'Serii fiscale', pdf_read:'PDF original',
       multi_warehouse_invoice:'Facturi din mai multe gestiuni', series_numbering:'Numerotarea seriilor', full_reverse:'Stornare integrală', partial_reverse:'Stornare parțială', stock_reentry:'Reintrarea în stoc', goods_receipts_v3:'Recepții marfă V3',
@@ -5534,36 +5540,46 @@
     const capabilityEntries = Object.entries(settings.capabilities || {});
     const capabilities = capabilityEntries.map(([key, item]) => {
       const status = String(item?.status || '').trim().toLowerCase();
-      const statusLabel = capabilityStatusLabels[status] || status.replaceAll('_', ' ') || 'Verificat';
-      const tone = status.includes('blocked') ? 'blocked' : (status === 'manual_required' || status === 'not_guaranteed_by_api_contract' ? 'warning' : 'success');
-      return `<details class="shop-smartbill-capability ${tone}" data-smartbill-capability><summary><span class="shop-smartbill-capability-status"><i></i>${esc(statusLabel)}</span><strong>${esc(capabilityLabels[key] || key.replaceAll('_', ' '))}</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary><div><p>${esc(item?.detail || '')}</p></div></details>`;
-    }).join('') || '<div class="shop-smartbill-capabilities-empty"><span>✓</span><div><strong>Conexiunea este protejată</strong><small>Nu există verificări suplimentare de afișat.</small></div></div>';
-    const dirty = smartBillSettingsDirty();
-    const syncMinutes = Math.max(1, Math.round(Number(settings.auto_sync_interval_seconds || 300) / 60));
-    const seriesCount = Array.isArray(settings.series) ? settings.series.length : 0;
-    const warehouseCount = Array.isArray(settings.warehouses) ? settings.warehouses.length : 0;
-    root.innerHTML = `<section class="shop-smartbill-config-head">
-        <span class="shop-smartbill-panel-logo"><img src="assets/smartbill-logo.png" alt="Logo SmartBill"></span>
-        <div><small>INTEGRARE OFICIALĂ V1 + V3</small><h2>SmartBill conectat la Cubis Shop</h2><p>Produsele și gestiunile sunt citite prin V3, iar emiterea, seriile și PDF-ul fiscal sunt gestionate prin V1.</p></div>
-        <b class="${settings.issuing_enabled ? 'active' : 'paused'}"><i></i>${settings.issuing_enabled ? 'EMITERE ACTIVĂ' : 'EMITERE OPRITĂ'}</b>
+      const statusLabel = capabilityStatusLabels[status] || status.replaceAll('_', ' ') || 'Stare necunoscută';
+      const tone = status.includes('blocked') ? 'blocked' : (!status || status === 'manual_required' || status === 'not_guaranteed_by_api_contract' ? 'warning' : 'success');
+      return `<details class="sb-check ${tone}" data-smartbill-capability><summary><strong>${esc(capabilityLabels[key] || key.replaceAll('_', ' '))}</strong><small>${esc(statusLabel)}</small>${editorIcon('down')}</summary><p>${esc(item?.detail || '')}</p></details>`;
+    }).join('');
+    const minutes = Math.max(1, Math.round(Number(settings.auto_sync_interval_seconds || 300) / 60));
+    const syncIcon = '<svg viewBox="0 0 24 24"><path d="M20 4v6h-6m6 0a8 8 0 1 0-.5 6"/></svg>';
+    const metric = (icon, label, value, hint) => `<article class="sb-row"><i>${icon}</i><div><small>${label}</small><strong>${value}</strong><small>${esc(hint)}</small></div></article>`;
+    const toggle = (id, icon, title, hint, checked, blocked = false) => `<div class="sb-row"><i>${editorIcon(icon)}</i><div><strong>${title}</strong><p>${esc(hint)}</p></div><button id="shop-smartbill-${id}" class="sb-switch" type="button" role="switch" aria-label="${title}" aria-checked="${checked}" ${blocked || disabled ? 'disabled' : ''}></button></div>`;
+    const previous = root.querySelector('[data-smartbill-capability][open]');
+    const openIndex = [...root.querySelectorAll('[data-smartbill-capability]')].indexOf(previous);
+    root.innerHTML = `<section class="sb-panel sb-metrics">
+      ${metric(syncIcon,'Sincronizare',settings.read_enabled ? `La fiecare ${minutes} min` : 'Indisponibilă','Serii și gestiuni')}
+      ${metric(editorIcon('layers'),'Serii fiscale',settings.series?.length || 0,settings.series_last_synced_at || 'În așteptare')}
+      ${metric(editorIcon('warehouse'),'Gestiuni',settings.warehouses?.length || 0,settings.warehouse_last_synced_at || 'În așteptare')}
+      <button class="sb-btn" type="button" data-smartbill-action="sync" ${disabled || !settings.read_enabled ? 'disabled' : ''}>${syncIcon}${state.smartBillBusy === 'sync' ? 'Se sincronizează…' : 'Sincronizează acum'}</button>
+    </section>
+    <div class="sb-columns">
+      <section class="sb-panel sb-fields">
+        <h2>${editorIcon('receipt')} Detalii factură</h2>
+        <div><h3>Seria facturii</h3><div class="sb-series">${series}</div>
+        <p>SmartBill alocă numărul fiscal la emitere.</p></div>
+        <label>Scadență <span class="sb-days"><input aria-label="Zile scadență" id="shop-smartbill-due-days" type="number" min="0" max="365" value="${esc(draft.due_days)}" ${disabled}> zile</span></label>
+        <label>Note implicite<textarea id="shop-smartbill-notes" maxlength="4000" placeholder="Mesaj opțional afișat pe factură" ${disabled}>${esc(draft.default_notes || '')}</textarea></label>
       </section>
-      <section class="shop-smartbill-overview">
-        <article><span><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 12-4.9L19 9"/><path d="M19 4v5h-5M19 12a7 7 0 0 1-12 4.9L5 15"/><path d="M5 20v-5h5"/></svg></span><div><small>SINCRONIZARE</small><strong>La fiecare ${syncMinutes} min</strong></div></article>
-        <article><span><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6m-6 4h6"/></svg></span><div><small>SERII DISPONIBILE</small><strong>${seriesCount} ${seriesCount === 1 ? 'serie' : 'serii'}</strong></div></article>
-        <article><span><svg viewBox="0 0 24 24"><path d="M4 8h16v12H4zM7 4h10v4M8 12h8m-8 4h5"/></svg></span><div><small>GESTIUNI PRODUSE</small><strong>${warehouseCount} ${warehouseCount === 1 ? 'gestiune' : 'gestiuni'}</strong></div></article>
+      <section class="sb-panel sb-rules">
+        <h2>${editorIcon('shield')} Emitere și livrare</h2>
+        ${toggle('issuing','file','Emitere facturi',draft.issuing_enabled ? 'Facturile noi se emit în SmartBill.' : settings.issuing_block_reason || 'Emiterea în SmartBill este oprită.',draft.issuing_enabled,!draft.issuing_enabled && !settings.issuing_ready)}
+        ${toggle('archive','box','Arhivare PDF','Păstrează pe server o copie a PDF-ului original.',draft.archive_pdf_enabled)}
+        <div class="sb-row"><i>${editorIcon('mail')}</i><div><strong>E-mail prin SmartBill</strong><p>Regulile pentru card și ramburs se aleg în Automatizări.</p></div><span class="client-status ${settings.email_enabled ? 'active' : ''}">${settings.email_enabled ? 'Permis' : 'Blocat'}</span></div>
+        <div class="sb-note">${editorIcon('info')}<p>Stocul contabil rămâne în SmartBill. Alege gestiunea în fișa fiecărui produs.</p></div>
       </section>
-      <section class="shop-smartbill-sync"><span><svg viewBox="0 0 24 24"><path d="M20 7h-5V2"/><path d="M20 7a8 8 0 1 0 1 8"/></svg></span><div><small>SINCRONIZARE AUTOMATĂ</small><strong>Referințele SmartBill sunt actualizate periodic</strong><p>Serii: ${esc(settings.series_last_synced_at || 'în așteptare')} · Gestiuni: ${esc(settings.warehouse_last_synced_at || 'în așteptare')}</p></div><button type="button" data-smartbill-action="sync" ${state.smartBillBusy || !settings.read_enabled ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M20 7h-5V2"/><path d="M20 7a8 8 0 1 0 1 8"/></svg><span>${state.smartBillBusy === 'sync' ? 'Se sincronizează…' : 'Actualizează acum'}</span></button></section>
-      <section class="shop-smartbill-issuing ${draft.issuing_enabled ? 'active' : ''}"><span class="shop-smartbill-power"><svg viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M6.4 5.6a8 8 0 1 0 11.2 0"/></svg></span><div><small>EMITERE DOCUMENTE</small><strong>Facturare SmartBill</strong><p>${draft.issuing_enabled ? 'Activă pentru facturile noi. SmartBill alocă numărul și operează gestiunea fiecărui produs.' : esc(settings.issuing_block_reason || 'Oprită. Nicio factură fiscală nu va fi emisă în SmartBill.')}</p><em>Stocul contabil rămâne exclusiv în SmartBill</em></div><button type="button" id="shop-smartbill-issuing" role="switch" aria-checked="${draft.issuing_enabled ? 'true' : 'false'}" aria-label="Activează facturarea SmartBill" ${state.smartBillBusy || (!draft.issuing_enabled && !settings.issuing_ready) ? 'disabled' : ''}><i></i></button></section>
-      <section class="shop-smartbill-form">
-        <header class="shop-smartbill-section-heading"><span><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><div><small>CONFIGURARE DOCUMENTE</small><strong>Reguli pentru facturile noi</strong><p>Numărul fiscal este alocat exclusiv de SmartBill în momentul emiterii.</p></div></header>
-        <label>Seria facturii</label><div class="shop-smartbill-series-list">${series}</div>
-        <div class="shop-smartbill-warehouse-note"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></span><p>Gestiunea se alege în fișa fiecărui produs. Nu este aplicată automat o gestiune unică întregului catalog.</p></div>
-        <div class="shop-smartbill-fields"><label><span>Zile scadență</span><input id="shop-smartbill-due-days" type="number" min="0" max="365" value="${esc(draft.due_days)}"></label><label><span>Note implicite</span><textarea id="shop-smartbill-notes" maxlength="4000" placeholder="Mesaj opțional afișat pe factură">${esc(draft.default_notes || '')}</textarea></label></div>
-        <div class="shop-smartbill-rules"><button type="button" id="shop-smartbill-archive" class="${draft.archive_pdf_enabled ? 'active' : ''}"><b>PDF</b><span><strong>Arhivare PDF original</strong><small>Documentul emis este descărcat și păstrat securizat pe server.</small></span><i>${draft.archive_pdf_enabled ? 'ACTIVĂ' : 'OPRITĂ'}</i></button><article class="${settings.email_enabled ? 'active' : ''}"><b>@</b><span><strong>E-mail prin SmartBill</strong><small>Regulile Card/Ramburs se configurează separat în Automatizări.</small></span><i>${settings.email_enabled ? 'PERMIS' : 'BLOCAT'}</i></article></div>
-      </section>
-      <section class="shop-smartbill-secrets"><b><svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3"/><path d="M5 11h14v10H5z"/><circle cx="12" cy="16" r="1"/></svg></b><div><strong>Cheile de acces rămân protejate pe server</strong><p>Tokenurile V1/V3 nu sunt incluse în JavaScript sau în pachetul Electron.</p></div></section>
-      <section class="shop-smartbill-capabilities"><header><span><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><strong>Capabilități verificate în siguranță</strong><small>Fără operații fiscale executate în timpul verificării.</small></div>${capabilityEntries.length ? `<b class="shop-smartbill-capabilities-count">${capabilityEntries.length} ${capabilityEntries.length === 1 ? 'verificare' : 'verificări'}</b>` : ''}</header>${capabilities}</section>
-      <button type="button" class="shop-smartbill-save" id="shop-smartbill-save" ${!dirty || state.smartBillBusy ? 'disabled' : ''}><span><small>${dirty ? 'MODIFICĂRI NESALVATE' : 'CONFIGURAȚIE ACTUALIZATĂ'}</small><strong>${state.smartBillBusy === 'save' ? 'Se salvează…' : dirty ? 'Salvează configurarea SmartBill' : 'Totul este salvat'}</strong></span><svg viewBox="0 0 24 24"><path d="M5 4h12l2 2v14H5z"/><path d="M8 4v6h8V4M8 16h8"/></svg></button>`;
+    </div>
+    <section class="sb-panel sb-checks"><h2>${editorIcon('list')} Verificări SmartBill <small>${capabilityEntries.length}</small></h2>
+      ${capabilities || '<p>Nu există verificări suplimentare.</p>'}
+    </section>`;
+    if (openIndex >= 0) root.querySelectorAll('[data-smartbill-capability]')[openIndex]?.setAttribute('open','');
+    const save = $('shop-smartbill-save');
+    save.querySelector('span').textContent = state.smartBillBusy === 'save' ? 'Se salvează…' : 'Salvează';
+    save.disabled = Boolean(disabled) || !smartBillSettingsDirty();
+    save.onclick = () => void saveInvoiceTheme();
     root.querySelectorAll('[data-smartbill-series]').forEach(button => button.addEventListener('click', () => { state.smartBillDraft.invoice_series = button.dataset.smartbillSeries; renderSmartBillConfigurator(); }));
     root.querySelectorAll('[data-smartbill-action]').forEach(button => button.addEventListener('click', () => void runSmartBillAction(button.dataset.smartbillAction)));
     root.querySelectorAll('[data-smartbill-capability]').forEach(item => item.addEventListener('toggle', () => {
@@ -5574,14 +5590,19 @@
     $('shop-smartbill-notes')?.addEventListener('input', event => { state.smartBillDraft.default_notes = event.target.value; $('shop-smartbill-save').disabled = !smartBillSettingsDirty(); });
     $('shop-smartbill-archive')?.addEventListener('click', () => { state.smartBillDraft.archive_pdf_enabled = !state.smartBillDraft.archive_pdf_enabled; renderSmartBillConfigurator(); });
     $('shop-smartbill-issuing')?.addEventListener('click', () => { state.smartBillDraft.issuing_enabled = !state.smartBillDraft.issuing_enabled; renderSmartBillConfigurator(); });
-    $('shop-smartbill-save')?.addEventListener('click', () => void saveInvoiceTheme());
   }
 
   async function runSmartBillAction(action) {
     if (state.smartBillBusy) return;
     state.smartBillBusy = action; renderSmartBillConfigurator();
     try {
-      if (action === 'sync') { state.smartBillSettings = await window.SHOP_API.syncSmartBillReferences(); toast('Sincronizarea SmartBill s-a încheiat. Actualizarea automată rămâne activă.'); }
+      if (action === 'sync') {
+        const updated = await window.SHOP_API.syncSmartBillReferences();
+        const keepDraft = smartBillSettingsDirty();
+        state.smartBillSettings = updated;
+        toast('Seriile și gestiunile au fost actualizate.');
+        if (keepDraft) return;
+      }
       state.smartBillDraft = { invoice_series: state.smartBillSettings.invoice_series || '', default_warehouse_id: state.smartBillSettings.default_warehouse_id || '', default_warehouse_name: state.smartBillSettings.default_warehouse_name || '', due_days: Number(state.smartBillSettings.due_days ?? 7), default_notes: state.smartBillSettings.default_notes || '', archive_pdf_enabled: state.smartBillSettings.archive_pdf_enabled !== false, issuing_enabled: Boolean(state.smartBillSettings.issuing_enabled) };
     } catch (error) { toast(error.message || 'SmartBill nu a confirmat operația.', 'error'); }
     finally { state.smartBillBusy = ''; renderSmartBillConfigurator(); }
@@ -5590,18 +5611,30 @@
   async function loadInvoiceConfigurator(options = {}) {
     const content = $('shop-invoice-configurator-content');
     if (!content) return;
-    if (!options.quiet || !content.childElementCount) content.innerHTML = '<div class="shop-commerce-loading">Se încarcă SmartBill...</div>';
+    const generation = shopViewLoadGeneration;
+    const keepDraft = () => generation !== shopViewLoadGeneration || state.smartBillBusy || smartBillSettingsDirty();
+    if (keepDraft()) return;
+    if (!options.quiet || !content.childElementCount) {
+      $('shop-smartbill-save').disabled = true;
+      content.innerHTML = '<div class="shop-commerce-loading">Se încarcă SmartBill…</div>';
+    }
     try {
-      state.smartBillSettings = await window.SHOP_API.getSmartBillSettings();
+      const updated = await window.SHOP_API.getSmartBillSettings();
+      if (keepDraft()) return;
+      state.smartBillSettings = updated;
       state.smartBillDraft = { invoice_series: state.smartBillSettings.invoice_series || '', default_warehouse_id: state.smartBillSettings.default_warehouse_id || '', default_warehouse_name: state.smartBillSettings.default_warehouse_name || '', due_days: Number(state.smartBillSettings.due_days ?? 7), default_notes: state.smartBillSettings.default_notes || '', archive_pdf_enabled: state.smartBillSettings.archive_pdf_enabled !== false, issuing_enabled: Boolean(state.smartBillSettings.issuing_enabled) };
       renderSmartBillConfigurator();
-    } catch (error) { failure('shop-invoice-configurator-content', error); }
+    } catch (error) {
+      if (keepDraft()) return;
+      $('shop-smartbill-save').disabled = true;
+      failure('shop-invoice-configurator-content', error);
+    }
   }
   async function saveInvoiceTheme() {
     if (state.smartBillBusy || !state.smartBillSettings || !state.smartBillDraft || !smartBillSettingsDirty()) return;
     const dueDays = Math.trunc(Number(state.smartBillDraft.due_days));
-    if (!state.smartBillDraft.invoice_series) return toast('Alege o serie SmartBill.', 'error');
-    if (!Number.isFinite(dueDays) || dueDays < 0 || dueDays > 365) return toast('Zilele de scadență trebuie să fie între 0 și 365.', 'error');
+    if (!state.smartBillSettings.series?.some(item => item.name === state.smartBillDraft.invoice_series)) return toast('Alege o serie SmartBill.', 'error');
+    if (state.smartBillDraft.due_days === '' || dueDays !== Number(state.smartBillDraft.due_days) || !Number.isFinite(dueDays) || dueDays < 0 || dueDays > 365) return toast('Introdu un număr întreg între 0 și 365 de zile.', 'error');
     state.smartBillBusy = 'save'; renderSmartBillConfigurator();
     try {
       state.smartBillSettings = await window.SHOP_API.updateSmartBillSettings({ invoice_series: state.smartBillDraft.invoice_series, due_days: dueDays, default_notes: String(state.smartBillDraft.default_notes || '').trim(), archive_pdf_enabled: state.smartBillDraft.archive_pdf_enabled, issuing_enabled: Boolean(state.smartBillDraft.issuing_enabled) });
@@ -5716,7 +5749,7 @@
     row.classList.toggle('needs-phone', button.disabled);
     const info = $('company-wa-info');
     if (info) info.textContent = button.disabled ? 'Introdu un număr valid pentru activare.' :
-      companyWhatsAppChecked() ? 'Pe toate paginile · ' + $('shop-company-phone').value.trim() : 'Permite contactul direct pe toate paginile magazinului.';
+      companyWhatsAppChecked() ? 'Activ · ' + $('shop-company-phone').value.trim() : 'Permite contactul direct pe site.';
     if (button.disabled) row.setAttribute('aria-describedby', 'company-wa-tip');
     else row.removeAttribute('aria-describedby');
   }

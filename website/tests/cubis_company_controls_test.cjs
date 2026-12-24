@@ -30,13 +30,48 @@ const document = {
   createElement: () => ({ dataset:{}, setAttribute() {}, remove() { link = null; } }),
   body: { append(node) { link = node; } },
 };
-const render = vm.runInNewContext(shop.slice(shop.indexOf("function renderWhatsApp"),shop.indexOf("export async function initShell")) + "\nrenderWhatsApp", {document,icon: () => "logo"});
-render({});
+const watchers = new Set();
+let width = 900;
+function matchMedia(query) {
+  assert.ok(["(max-width: 900px)", "(min-width: 901px)"].includes(query));
+  return {
+    get matches() { return query.startsWith("(max") ? width <= 900 : width >= 901; },
+    addEventListener(event, fn) { assert.equal(event, "change"); watchers.add(fn); },
+    removeEventListener(event, fn) { assert.equal(event, "change"); watchers.delete(fn); },
+  };
+}
+const source = shop.slice(shop.indexOf("let stopWhatsAppWatch"), shop.indexOf("export async function initShell"));
+const render = vm.runInNewContext(source.replace("export function", "function") + "\nrenderWhatsApp", {document,matchMedia,icon: () => "logo"});
+render({}, true);
 assert.ok(!link);
-render({whatsapp_number:"40726285155"});
+const company = {whatsapp_number:"40726285155"};
+render(company, true);
 assert.equal(link.href,"https://wa.me/40726285155");
-render({whatsapp_number:""});
+for (const device of ["mobile", "desktop", "both", null]) {
+  render(company, true, device);
+  assert.equal(watchers.size, Number(device === "mobile" || device === "desktop"));
+  for (width of [900, 901, 390, 1280]) {
+    watchers.forEach(sync => sync());
+    assert.equal(Boolean(link), device === "both" || device === (width <= 900 ? "mobile" : "desktop"));
+  }
+}
+const contact = { href: "https://wa.me/40700000000", querySelector: () => null };
+document.querySelectorAll = () => [contact];
+render(company, true, "mobile");
 assert.ok(!link);
+assert.equal(contact.href,"https://wa.me/40726285155");
+render(company, false, "desktop");
+assert.equal(watchers.size, 0);
+assert.ok(!link);
+assert.equal(contact.href,"https://wa.me/40726285155");
+render({whatsapp_number:""}, true);
+assert.ok(!link);
+for (const [file, page] of Object.entries({index:"home",magazin:"catalog",produs:"product",cos:"cart",checkout:"checkout"})) {
+  assert.ok(read(`../${file}.html`).includes(`data-floating-page="${page}"`), file);
+}
+for (const page of ["contact", "plata-finalizata", "plata-esuata"]) {
+  assert.doesNotMatch(read(`../${page}.html`), /data-floating-page/);
+}
 assert.match(shop,/href="\/despre-noi">Despre noi/);
 assert.match(shop,/href="\/politica-de-confidentialitate#solicitare-gdpr"/);
 assert.match(read("../cont.html"),/solicitare-gdpr/);

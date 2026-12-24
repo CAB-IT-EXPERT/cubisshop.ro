@@ -13,10 +13,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-5">
+  <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-9">
   <title>Produs | Cubis Shop</title>
 </head>
-<body class="cs-page cs-product-page">
+<body class="cs-page cs-product-page" data-floating-page="product">
   <div data-site-header class="cs-shell-placeholder"></div>
 
   <main id="main" class="cs-product-main">
@@ -90,11 +90,19 @@
         </div>
       </section>
 
-      <section class="cs-related cs-section cs-products-section" data-related-section hidden aria-labelledby="related-title">
-        <div class="cs-section-heading cs-related-heading"><div><p>DESCOPERĂ ȘI ALTE OPȚIUNI</p><h2 id="related-title">Produse similare<span aria-hidden="true">.</span></h2></div><a href="/magazin">Vezi toate produsele <span aria-hidden="true">↗</span></a></div>
+      <section class="cs-related" data-related-section hidden aria-labelledby="related-title">
+        <div class="cs-related-heading">
+          <h2 id="related-title">Produse similare</h2>
+          <a href="/magazin" aria-label="Vezi toate produsele din această categorie">Vezi toate<span aria-hidden="true"></span></a>
+        </div>
         <div class="cs-product-carousel" data-related-carousel>
           <div class="cs-product-grid cs-product-grid--carousel" data-related-grid tabindex="0" role="region" aria-label="Produse similare"></div>
-          <div class="cs-carousel-controls"><span data-related-carousel-count aria-live="off"></span><div class="cs-carousel-progress" aria-hidden="true"><span data-related-carousel-progress></span></div><button type="button" data-related-carousel-prev aria-label="Produsele similare anterioare"></button><button type="button" data-related-carousel-next aria-label="Produsele similare următoare"></button></div>
+          <div class="cs-carousel-controls" hidden>
+            <span data-related-carousel-count aria-live="off"></span>
+            <div class="cs-carousel-progress" aria-hidden="true"><span data-related-carousel-progress></span></div>
+            <button type="button" data-related-carousel-prev aria-label="Produsele similare anterioare"></button>
+            <button type="button" data-related-carousel-next aria-label="Produsele similare următoare"></button>
+          </div>
         </div>
       </section>
     </div>
@@ -109,21 +117,28 @@
 
   <section class="cs-newsletter" aria-labelledby="product-newsletter-title">
     <div class="cs-container cs-newsletter__inner">
-      <div class="cs-newsletter__intro"><span class="cs-newsletter__icon" data-newsletter-icon aria-hidden="true"></span><div><h2 id="product-newsletter-title">Abonează-te la newsletter</h2><p>Primești noutăți, oferte și lansări de produse.</p></div></div>
+      <img class="cs-newsletter__icon" alt="" src="/assets/cubis-newsletter-mail.svg" width="188" height="84" loading="lazy">
+      <div class="cs-newsletter__intro">
+        <h2 id="product-newsletter-title">Abonează-te la newsletter</h2>
+        <ul>
+          <li><span data-icon="package" aria-hidden="true"></span><span>Lansări de produse</span></li>
+          <li><span data-icon="tag" aria-hidden="true"></span><span>Oferte exclusive</span></li>
+          <li><span data-icon="shield" aria-hidden="true"></span><span>Poți renunța oricând</span></li>
+        </ul>
+      </div>
       <div class="cs-newsletter__signup">
         <form data-newsletter-form>
-          <label class="cs-newsletter__field" for="product-newsletter-email"><span class="sr-only">Adresa de email</span><input id="product-newsletter-email" name="email" type="email" autocomplete="email" maxlength="180" aria-describedby="product-newsletter-consent" placeholder="Adresa ta de email…" required></label>
+          <label class="cs-newsletter__field" for="product-newsletter-email"><span data-icon="mail" aria-hidden="true"></span><span class="sr-only">Adresa de email</span><input id="product-newsletter-email" name="email" type="email" autocomplete="email" maxlength="180" aria-describedby="product-newsletter-consent" placeholder="Adresa ta de email…" required></label>
           <label class="cs-newsletter__trap" aria-hidden="true">Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label>
-          <button type="submit"><span data-newsletter-label>Mă abonez</span></button>
+          <button type="submit"><span data-newsletter-label>Mă abonez</span><span data-icon="arrow" aria-hidden="true"></span></button>
         </form>
         <p id="product-newsletter-consent" class="cs-newsletter__consent">Prin apăsarea „Mă abonez”, accepți să primești noutăți și oferte prin email. Te poți dezabona oricând. <a href="/politica-de-confidentialitate">Confidențialitate</a></p>
       </div>
-      <ul><li>Noutăți despre produse</li><li>Oferte exclusive</li><li>Poți renunța oricând</li></ul>
       <p class="cs-newsletter__message" data-newsletter-message role="status" aria-live="polite" aria-atomic="true" hidden tabindex="-1"></p>
     </div>
   </section>
 
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-product.mjs?v=20261224-5"></script>
+  <script type="module" src="/cubis-product.mjs?v=20261224-9"></script>
 </body>
 </html>

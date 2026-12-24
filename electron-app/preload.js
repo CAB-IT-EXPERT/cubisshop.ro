@@ -7,6 +7,11 @@ window.cubisPayments = require(shared + 'payments');
 window.cubisAutomations = require(shared + 'automations');
 window.cubisUsers = require(shared + 'users');
 window.cubisWhatsApp = require(shared + 'whatsapp');
+window.cubisDelivery = {
+  ...require(shared + 'delivery'),
+  preview: require(shared + 'delivery-preview'),
+  request: (token, draft) => ipcRenderer.invoke('delivery:request', token, draft),
+};
 window.cubisPhone = {
   ...require(shared + 'phone'),
   request: (token, draft) => ipcRenderer.invoke('phone:request', token, draft),

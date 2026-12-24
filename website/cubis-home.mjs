@@ -1,4 +1,4 @@
-import { renderCategoryCard, data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261224-5";
+import { renderCategoryCard, data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261224-9";
 import { startHero } from "./cubis-hero.mjs?v=20261223-2";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 
@@ -105,8 +105,6 @@ function connectPreview(section, render, select, replay, stepSlide, setEditing) 
 function renderIcons() {
   document.querySelectorAll("[data-icon]").forEach(node => { node.innerHTML = icon(node.dataset.icon); });
   document.querySelectorAll("[data-guide-icon]").forEach(node => { node.innerHTML = icon(node.dataset.guideIcon); });
-  const newsletter = document.querySelector("[data-newsletter-icon]");
-  if (newsletter) newsletter.innerHTML = icon("mail");
 }
 
 function renderHero() {

@@ -1,4 +1,4 @@
-import { escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261224-5";
+import { escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261224-9";
 import { orderApi } from "./cubis-commerce-api.mjs?v=20261013-legal-1";
 
 const params = new URLSearchParams(location.search);

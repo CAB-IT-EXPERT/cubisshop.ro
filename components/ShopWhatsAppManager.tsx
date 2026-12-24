@@ -3,7 +3,9 @@ import { ActivityIndicator, AppState, Pressable, StyleSheet, Switch, Text, View 
 import Svg, { Path } from 'react-native-svg';
 import { ChevronRight, Phone, RefreshCw } from 'lucide-react-native';
 import { Theme } from '@/constants/colors';
-import { shopApi } from '@/services/shopApi';
+import { shopApi, SHOP_API_BASE } from '@/services/shopApi';
+import { createWhatsAppPages, request, type WhatsAppPageState } from '@/shared/phone';
+import ShopFloatingPages, { FloatingDevices } from './ShopFloatingPages';
 import { createSettings, logoPath, type WhatsAppState } from '@/shared/whatsapp';
 
 const { brand, border, surface, text } = Theme.colors;
@@ -15,7 +17,9 @@ export function WhatsAppLogo({ size = 24, color = '#fff' }: { size?: number; col
 
 export default function ShopWhatsAppManager({ token, onConfigure }: { token: string; onConfigure: () => void }) {
   const controller = useRef<ReturnType<typeof createSettings> | null>(null);
-  const [{ settings, busy, error }, setStatus] = useState<{
+  const pageController = useRef<ReturnType<typeof createWhatsAppPages> | null>(null);
+  const [pages, setPages] = useState<WhatsAppPageState>({ device: 'both', values: null, busy: true, error: '' });
+  const [{ settings, busy: companyBusy, error: companyError }, setStatus] = useState<{
     settings: WhatsAppState | null; busy: boolean; error: string;
   }>({ settings: null, busy: true, error: '' });
 
@@ -24,22 +28,32 @@ export default function ShopWhatsAppManager({ token, onConfigure }: { token: str
       getCompanySettings: () => shopApi.getCompanySettings(token),
       updateCompanySettings: (id, payload) => shopApi.updateCompanySettings(token, id, payload),
     }, (settings, busy, error) => setStatus({ settings, busy, error }));
+    const pageModel = createWhatsAppPages(draft => request(SHOP_API_BASE, token, draft), setPages);
+    pageController.current = pageModel;
     controller.current = model;
-    void model.refresh();
+    function refresh() {
+      void model.refresh();
+      void pageModel.refresh();
+    }
+    refresh();
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') void model.refresh();
+      if (state === 'active') refresh();
     });
     const interval = setInterval(() => {
-      if (AppState.currentState === 'active') void model.refresh();
+      if (AppState.currentState === 'active') refresh();
     }, 30000);
     return () => {
       clearInterval(interval);
       subscription.remove();
+      pageModel.dispose();
+      pageController.current = null;
       model.dispose();
       controller.current = null;
     };
   }, [token]);
 
+  const busy = companyBusy || pages.busy;
+  const error = companyError || pages.error;
   const enabled = !!settings?.enabled;
   const label = busy ? (settings ? 'Se salvează…' : 'Se încarcă…') : !settings ? 'Indisponibil' :
     enabled ? 'Activ pe site' : 'Inactiv';
@@ -59,7 +73,7 @@ export default function ShopWhatsAppManager({ token, onConfigure }: { token: str
               trackColor={{ false: '#ccd7e4', true: '#10ad61' }} thumbColor="#fff"
               onValueChange={() => void controller.current?.toggle()} />}
         </View>
-        <Text style={s.hint}>Când este activ, butonul apare în dreapta jos pe toate paginile magazinului.</Text>
+        <Text style={s.hint}>Alege pe ce dispozitive și pagini apare butonul flotant.</Text>
         <View style={s.contact}>
           <View style={s.row}>
             <View style={s.phone}><Phone color={brand.primaryText} size={19} /></View>
@@ -76,14 +90,20 @@ export default function ShopWhatsAppManager({ token, onConfigure }: { token: str
             <ChevronRight size={17} color={brand.primaryText} />
           </Pressable>
         </View>
+        {pages.values && <>
+          <FloatingDevices value={pages.device} disabled={busy || !!pages.error}
+            onChange={device => void pageController.current?.choose(device)} />
+          <ShopFloatingPages values={pages.values} active={enabled}
+            disabled={busy || !!pages.error} onToggle={key => void pageController.current?.toggle(key)} />
+        </>}
       </View>
       {error ? <View style={s.error}>
         <Text accessibilityRole="alert" style={s.errorText}>{error}</Text>
-        <Pressable accessibilityRole="button" onPress={() => void controller.current?.refresh()} style={s.retry}>
+        <Pressable accessibilityRole="button" onPress={() => { void controller.current?.refresh(); void pageController.current?.refresh(); }} style={s.retry}>
           <RefreshCw size={15} color={brand.primaryText} /><Text style={s.actionText}>Reîncarcă</Text>
         </Pressable>
       </View> : null}
-      <Text style={s.foot}>Modificările se salvează automat în Datele firmei.</Text>
+      <Text style={s.foot}>Modificările se salvează automat.</Text>
     </View>
   );
 }

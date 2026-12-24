@@ -1,4 +1,4 @@
-:is(#tab-shop-branding, #tab-shop-logos, #tab-shop-whatsapp, #tab-shop-phone) {
+:is(#tab-shop-branding, #tab-shop-logos, #tab-shop-whatsapp, #tab-shop-phone, #tab-shop-delivery) {
   --brand-blue: #075bdc;
   --brand-ink: #132d4c;
   --brand-border: #d7e5f7;
@@ -8,7 +8,7 @@
   padding: clamp(16px, 2.4vw, 32px);
   color: var(--brand-ink);
 }
-:is(#tab-shop-branding, #tab-shop-logos, #tab-shop-whatsapp, #tab-shop-phone) .branding-page { width: min(100%, 706px); margin: 0 auto; align-self: flex-start; }
+:is(#tab-shop-branding, #tab-shop-logos, #tab-shop-whatsapp, #tab-shop-phone, #tab-shop-delivery) .branding-page { width: min(100%, 706px); margin: 0 auto; align-self: flex-start; }
 .branding-page h1, .branding-page button, .branding-controls { display: flex; align-items: center; gap: 10px; }
 .branding-page h1 { font-size: 25px; letter-spacing: -.8px; line-height: 1.2; margin: 0 0 19px; font-weight: 800; }
 .branding-page svg { display: block; flex: none; width: 21px; height: 21px; stroke: var(--brand-blue); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.85; fill: none; }
@@ -84,44 +84,93 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 .brand-nav-inner::before { content: ""; position: absolute; inset: 0 auto 20px 24px; width: 9px; border: solid #719dbc85; border-width: 0 0 1px 1px; border-radius: 0 0 0 8px; }
 #brand-nav-list .nav-btn { width: 100%; min-height: 39px; padding-block: 4px; }
 #brand-nav-list .nav-btn > svg { width: 27px; height: 27px; flex-basis: 27px; padding: 5px; }
-.branding-hero, .branding-page .branding-link {
-  border-radius: 16px; border: 1px solid var(--brand-border);
-  display: flex; align-items: center; justify-content: space-between;
+/* Personalizare */
+#tab-shop-branding .branding-overview {
+  width: min(100%, 1016px);
+  container: branding / inline-size;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-weight: 400;
+  font-synthesis: none;
 }
-.branding-hero {
-  isolation: isolate; overflow: hidden; position: relative; gap: 16px;
-  background: radial-gradient(ellipse at 87% 2%, #cbf8ff, transparent 44%), linear-gradient(113deg, #fff 20%, #edf6ff 67%, #cfe7ff);
-  padding: 16px 23px;
+.branding-intro { display: flex; align-items: center; gap: 16px; margin: 4px 0 25px; }
+.branding-intro > svg {
+  box-sizing: border-box; padding: 13px; width: 54px; height: 54px; stroke: #086cdd; stroke-width: 1.55;
+  border-radius: 17px; background: #e4f1ff; border: 1px solid #d5e8ff;
 }
-.branding-hero::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: radial-gradient(#3281c536 1px, transparent 1.5px) 0 0/14px 14px;
-  mask-image: linear-gradient(90deg, transparent 40%, #000);
+.branding-intro h1 { font-size: 29px; font-weight: 400; line-height: 1.2; margin: 0; letter-spacing: -.8px; }
+.branding-intro p { margin: 4px 0 0; color: var(--brand-secondary); font-size: 14px; line-height: 1.45; }
+.branding-options {
+  --space: clamp(16px, 2.2cqi, 22px);
+  display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: clamp(12px, 1.7cqi, 18px);
 }
-.branding-kicker { display: flex; align-items: center; gap: 7px; color: var(--brand-blue); font-size: 11px; text-transform: uppercase; font-weight: 800; letter-spacing: 1.25px; }
-.branding-hero h1 { margin: 7px 0 5px; font-size: 26px; letter-spacing: -1px; }
-.branding-hero p { color: var(--brand-secondary); font-size: 14px; margin: 0; }
-.branding-stack { flex: 0 0 196px; position: relative; height: 105px; }
-.branding-stack img {
-  background: white; border: 1px solid #cfe0f0; padding: 7px; object-fit: contain;
-
-  border-radius: 16px; position: absolute; transition: transform .3s ease;
+.branding-options .branding-link {
+  display: grid; grid-column: span 2; grid-template-columns: 1fr auto; align-items: start;
+  align-content: start; text-align: left; min-width: 0; padding: var(--space); gap: 15px 10px;
+  color: var(--brand-ink); font-weight: 400; background: white; border: 1px solid #dce7f3;
+  box-shadow: 0 3px 12px #16437306; border-radius: 18px; overflow: hidden;
+  transition: box-shadow .2s, border-color .2s, transform .2s;
 }
-.branding-stack img:first-child { width: 124px; height: 94px; right: 4px; top: 3px; transform: rotate(7deg); }
-.branding-stack img:last-child { width: 68px; height: 68px; bottom: 1px; left: 0; transform: rotate(-9deg); }
-.branding-page .branding-link {
-  margin-top: 12px; padding: 12px 16px; gap: 13px; width: 100%; background: white; text-align: left;
-  transition: background .22s, border-color .22s, transform .22s;
+.branding-options .branding-link::after {
+  content: ""; grid-area: 1 / 2; align-self: center; width: 8px; height: 8px; margin-right: 4px;
+  border: solid #8099b4; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+  transition: transform .2s, border-color .2s;
 }
-.branding-link:hover { background: #fafdff; border-color: #8abfff; transform: translateY(-1px); }
-.branding-link-icon, .branding-link-arrow { display: grid; place-items: center; flex: none; }
-.branding-link-icon { background: linear-gradient(135deg,#e1f0ff,#ebf9ff); width: 40px; height: 40px; border-radius: 12px; }
+.branding-link-icon { display: grid; place-items: center; flex: none; background: linear-gradient(135deg,#e1f0ff,#ebf9ff); width: 40px; height: 40px; border-radius: 12px; }
 .branding-link-icon svg { width: 21px; height: 21px; }
-.branding-link-copy { flex: 1; display: grid; gap: 2px; color: var(--brand-ink); font-size: 16px; }
-.branding-link-copy small { color: var(--brand-secondary); font-size: 13px; font-weight: 400; line-height: 1.5; }
-.branding-link-arrow { width: 32px; height: 32px; border-radius: 50%; background: var(--brand-blue); }
-.branding-link-arrow svg { stroke: white; width: 18px; transition: transform .2s; }
-.branding-link:hover .branding-link-arrow svg { transform: translateX(2px); }
+.branding-options .branding-link-icon { width: 44px; height: 44px; border-radius: 14px; background: #edf5ff; }
+.branding-options .branding-link-icon svg { width: 23px; height: 23px; stroke: #096ade; stroke-width: 1.65; }
+.branding-options .branding-wa-mark { background: #e6f9f0; }
+.branding-options .branding-wa-mark .branding-wa-logo path { fill: #0a9c5e; }
+.branding-link-copy { grid-column: 1 / -1; display: grid; gap: 5px; font-size: 18px; line-height: 1.28; letter-spacing: -.25px; }
+.branding-link-copy small { color: #526b87; font-size: 13.5px; line-height: 1.5; letter-spacing: 0; text-wrap: pretty; }
+.branding-options .branding-feature {
+  grid-column: span 3; grid-template-rows: auto 1fr;
+  padding: 0; gap: 0; align-items: center;
+}
+.branding-feature .branding-link-copy { grid-area: 2 / 1; padding: 16px 0 19px var(--space); }
+.branding-options .branding-feature::after { grid-area: 2 / 2; margin: 0 var(--space) 0 14px; }
+.branding-art {
+  grid-column: 1 / -1; display: flex; justify-content: center; align-items: center;
+  height: clamp(124px, 16cqi, 164px); position: relative; overflow: hidden;
+}
+.branding-identity {
+  gap: 4%; background: radial-gradient(#639ee32b 1px, transparent 1px) center / 14px 14px,
+    linear-gradient(132deg, #edfaff, #dcecff);
+}
+.branding-wordmark, .branding-symbol {
+  display: grid; place-items: center; background: white; border: 1px solid #d7e6fa; object-fit: contain;
+  box-shadow: 0 7px 18px #204a8610, 0 2px 6px #204a8608;
+}
+.branding-wordmark { width: 39%; max-width: 178px; height: 70%; border-radius: 15px; }
+.branding-wordmark img { width: 86%; height: 83%; min-height: 0; object-fit: contain; }
+.branding-symbol { height: 48%; width: auto; aspect-ratio: 1; border-radius: 24%; padding: 7px; }
+.branding-slides { background: linear-gradient(134deg,#e4edff, #e6f6ff); }
+.branding-slides svg {
+  height: 94%; width: 88%; stroke: none; filter: drop-shadow(0 6px 6px #204a8615);
+}
+.branding-options .branding-link:is(:hover, :focus-visible) {
+  border-color: #9dc9fa; box-shadow: 0 8px 24px #154e9210; transform: translateY(-2px);
+}
+.branding-options .branding-link:is(:hover, :focus-visible)::after { transform: translateX(2px) rotate(45deg); border-color: #0672ea; }
+.branding-options .branding-link:active { transform: translateY(0); }
+@container branding (max-width: 690px) {
+  .branding-intro { margin: 0 0 18px; gap: 12px; }
+  .branding-intro h1 { font-size: 25px; }
+  .branding-intro p { font-size: 13px; }
+  .branding-link-copy { font-size: 16px; gap: 3px; }
+  .branding-link-copy small { font-size: 13px; }
+  .branding-options .branding-link:not(.branding-feature) {
+    grid-column: 1/-1; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px;
+  }
+  .branding-link:not(.branding-feature) .branding-link-copy { grid-area: 1 / 2; }
+  .branding-options .branding-link:not(.branding-feature)::after { grid-area: 1 / 3; }
+  .branding-art { height: 108px; }
+}
+@container branding (max-width: 490px) {
+  .branding-options .branding-feature { grid-column: 1/-1; }
+  .branding-art { height: 96px; }
+  .branding-feature .branding-link-copy { padding-block: 13px; }
+}
 .branding-crumbs { display: flex; align-items: center; gap: 12px; font-size: 14px; margin-bottom: 12px; }
 .branding-crumbs button { gap: 5px; min-height: 36px; border: 1px solid #d5e6f9; background: white; padding-inline: 8px 13px; font-size: 13px; }
 .branding-crumbs button:hover { background: #e6f2ff; }
@@ -137,7 +186,7 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 .wa-heading .branding-wa-mark { width: 50px; height: 50px; border-radius: 15px; }
 .wa-heading .branding-wa-logo { width: 29px; height: 29px; }
 .wa-copy { display: grid; gap: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.wa-copy h1 { font-size: 20px; margin: 0; letter-spacing: -.5px; }
+.wa-copy h1 { font-size: 20px; font-weight: 500; margin: 0; letter-spacing: -.5px; }
 .wa-copy span, .wa-settings p, .wa-foot { color: var(--brand-secondary); font-size: 13px; line-height: 1.5; }
 #wa-status { font-weight: 600; }
 #wa-status.is-active { color: #087c49; }
@@ -163,14 +212,9 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
   #wa-configure { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { #wa-toggle::after { transition: none; } }
-@media (max-width: 860px) {
-  .branding-hero { padding: 22px; }
-  .branding-stack { flex-basis: 126px; }
-  .branding-stack img:first-child { width: 96px; height: 78px; }
-  .branding-stack img:last-child { width: 56px; height: 56px; }
-}
 @media (prefers-reduced-motion: reduce) {
-  #brand-nav-list, #brand-nav-toggle svg, .branding-page .branding-link, .branding-link-arrow svg { transition: none; }
+  #brand-nav-list, #brand-nav-toggle svg, .branding-options .branding-link, .branding-options .branding-link::after { transition: none; }
+  .branding-options .branding-link:is(:hover, :focus-visible) { transform: none; }
 }
 
 /* Telefon și program */
@@ -196,11 +240,13 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 #phone-configure:hover:enabled, #phone-weekdays:hover:enabled { background:#e8f4ff; }
 #phone-configure svg, #phone-weekdays svg, #phone-save svg, .phone-message svg { width:16px; height:16px; }
 #phone-note { color:white; font-size:13px; margin:12px 0 0; }
-.phone-layout { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
+.phone-layout { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.phone-hours { display:flex; flex-direction:column; }
+#phone-days { flex:1; display:grid; grid-template-rows:repeat(7, minmax(51px, 1fr)); }
 .phone-layout .branding-card { border-radius:19px; }
 .phone-layout header { gap:10px; padding:15px 19px; border-bottom:1px solid #e8eff8; }
 .phone-layout header svg { width:32px; height:32px; padding:6px; border-radius:11px; background:#ebf4ff; }
-.phone-layout h2 { font-size:16px; letter-spacing:-.25px; margin:0; color:var(--brand-ink); }
+.phone-layout h2 { font-size:16px; font-weight:500; letter-spacing:-.25px; margin:0; color:var(--brand-ink); }
 .phone-layout small, #phone-status, #phone-feedback { color:var(--brand-secondary); font-size:12px; font-weight:400; line-height:1.55; }
 .phone-layout header small { margin-left:auto; }
 #phone-days, #phone-places { padding-inline:18px; }
@@ -222,22 +268,38 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 .phone-switch:hover:enabled i { outline:4px solid #e7f2ff; }
 .phone-switch:focus-visible { border-radius:10px; }
 #phone-weekdays { margin:6px 16px 15px; padding:10px; background:#f1f7ff; width:calc(100% - 32px); font-size:12px; gap:7px; }
-#phone-places .phone-switch { padding:16px 0; width:100%; gap:12px; }
+#phone-places .phone-switch { padding:10px 0; width:100%; gap:12px; }
 #phone-places .phone-preview { flex:none; display:grid; place-items:center; width:61px; height:47px; border-radius:12px; background:#eff6ff; }
 #phone-places .phone-switch[aria-checked=false] .phone-preview { background:#f3f6fa; }
 #phone-places .phone-preview svg { stroke:none; width:57px; height:42px; }
 #phone-places .phone-preview svg path { stroke-linejoin:round; }
 #phone-places .phone-switch span:nth-child(2) { flex:1; line-height:1.4; font-size:14px; }
 #phone-places small { display:block; margin-top:2px; }
-#phone-options { margin:0 16px 15px; display:grid; gap:7px; }
-#phone-options .phone-option-label { display:block; font-size:12px; font-weight:600; color:var(--brand-secondary); line-height:17px; }
-#phone-options .phone-option-label:nth-of-type(2) { margin-top:5px; }
-#phone-options .phone-option-label:first-child { border-top:1px solid #ebf1fa; padding-top:11px; }
-#phone-options > div { display:flex; padding:3px; gap:3px; border-radius:12px; background:#eef4fb; }
-#phone-options button { flex:1; min-height:34px; font-size:12px; border-radius:9px; gap:6px; color:#526883; font-weight:600; }
-#phone-options svg { width:16px; height:16px; stroke:currentColor; }
-#phone-options button:hover:enabled { color:#075bdc; }
-#phone-options [aria-pressed=true] { background:#fff; color:#065ed5; font-weight:700; box-shadow:0 1px 3px #1839651c; }
+.floating-devices { margin:0 16px 15px; display:grid; gap:7px; }
+.floating-devices .phone-option-label { display:block; font-size:12px; font-weight:600; color:var(--brand-secondary); line-height:17px; }
+.floating-devices .phone-option-label:first-child { border-top:1px solid #ebf1fa; padding-top:11px; }
+.floating-devices > div { display:flex; padding:3px; gap:3px; border-radius:12px; background:#eef4fb; }
+.floating-devices button { flex:1; min-height:34px; font-size:12px; border-radius:9px; gap:6px; color:#526883; font-weight:600; }
+.floating-devices svg { width:16px; height:16px; stroke:currentColor; }
+.floating-devices button:hover:enabled { color:#075bdc; }
+.floating-devices [aria-pressed=true] { background:#fff; color:#065ed5; font-weight:700; box-shadow:0 1px 3px #1839651c; }
+.floating-pages { margin: 0 18px 10px; border-top: 1px solid #e6eef9; }
+.wa-settings .floating-devices { margin: 18px 0 14px; }
+.wa-settings .floating-pages { margin: 0; }
+.floating-pages h3 {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 14px 0 8px;
+  color: var(--brand-ink); font-size: 14px; font-weight: 500; letter-spacing: -.15px;
+}
+.floating-pages h3 small { font-size: 12px; font-weight: 400; color: var(--brand-secondary); white-space: nowrap; }
+.branding-page .floating-pages .phone-switch {
+  display: flex; width: 100%; height: auto; min-height: 42px; gap: 11px; padding: 5px 7px;
+  color: var(--brand-ink); font-size: 13px; font-weight: 400; text-align: left; border-radius: 10px;
+}
+.floating-pages .phone-switch span { flex: 1; }
+.floating-pages .phone-switch svg { width: 18px; height: 18px; stroke: #527297; }
+.floating-pages .phone-switch[aria-checked=true] svg { stroke: var(--brand-blue); }
+.floating-pages .phone-switch:hover:enabled { background: #f3f8ff; }
+.floating-pages .phone-switch:focus-visible { outline: 2px solid #509cf5; }
 .phone-actions { z-index:2; justify-content:flex-end; padding:12px 16px; border-radius:16px; border:1px solid var(--brand-border); background:white; position:sticky; bottom:0; }
 .phone-actions button { min-height:39px; padding:0 14px; font-size:13px; }
 .phone-message { margin-right:auto; gap:8px; }
@@ -256,7 +318,7 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
   #phone-places .phone-preview { width:50px; height:42px; }
   #phone-places .phone-preview svg { width:48px; }
   #phone-places .phone-switch { gap:9px; }
-  #phone-options { margin-inline:12px; }
+  .floating-devices, .phone-display .floating-pages { margin-inline:12px; }
 }
 @container (max-width:705px) {
   .phone-layout { grid-template-columns:1fr; }

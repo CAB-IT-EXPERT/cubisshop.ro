@@ -8,6 +8,36 @@ final class CubisPhone
 {
     private const DIR = __DIR__ . '/uploads/phone';
 
+    private const PAGES = ['home', 'catalog', 'product', 'cart', 'checkout'];
+
+    private static function pages($input): array
+    {
+        if (!is_array($input) || count($input) !== count(self::PAGES)) {
+            throw new InvalidArgumentException('Verifică paginile butonului flotant.');
+        }
+        $pages = [];
+        foreach (self::PAGES as $key) {
+            if (!is_bool($input[$key] ?? null)) {
+                throw new InvalidArgumentException('Verifică paginile butonului flotant.');
+            }
+            $pages[$key] = $input[$key];
+        }
+        return $pages;
+    }
+
+    private static function device($value): string
+    {
+        if (!in_array($value, ['mobile', 'desktop', 'both'], true)) {
+            throw new InvalidArgumentException('Alege dispozitivele pentru butonul flotant.');
+        }
+        return $value;
+    }
+
+    private static function phoneDefaults(string $legacy): array
+    {
+        return ['home' => true] + array_fill_keys(self::PAGES, $legacy === 'all');
+    }
+
     private static function defaults(): array
     {
         $week = [];
@@ -27,10 +57,12 @@ final class CubisPhone
             if (!is_bool($body[$key] ?? null)) throw new InvalidArgumentException('Verifică opțiunile de afișare.');
             $data[$key] = $body[$key];
         }
-        foreach (['floatingDevice' => ['mobile', 'desktop', 'both'], 'floatingPages' => ['home', 'all']] as $key => $values) {
-            if (!in_array($body[$key] ?? null, $values, true)) throw new InvalidArgumentException('Verifică opțiunile butonului flotant.');
-            $data[$key] = $body[$key];
+        $data['floatingDevice'] = self::device($body['floatingDevice'] ?? null);
+        if (!in_array($body['floatingPages'] ?? null, ['home', 'all'], true)) {
+            throw new InvalidArgumentException('Verifică opțiunile butonului flotant.');
         }
+        $data['floatingPages'] = $body['floatingPages'];
+        if (array_key_exists('whatsappDevice', $body)) $data['whatsappDevice'] = self::device($body['whatsappDevice']);
         $week = $body['week'] ?? null;
         if (!is_array($week) || array_keys($week) !== range(0, 6)) {
             throw new InvalidArgumentException('Completează programul pentru toate cele șapte zile.');
@@ -46,6 +78,9 @@ final class CubisPhone
             }
             $data['week'][] = compact('open', 'from', 'to');
         }
+        foreach (['phonePages', 'whatsappPages'] as $field) {
+            if (array_key_exists($field, $body)) $data[$field] = self::pages($body[$field]);
+        }
         return $data;
     }
 
@@ -55,20 +90,52 @@ final class CubisPhone
         $data = is_file($file)
             ? self::validate(json_decode(file_get_contents($file), true, 8, JSON_THROW_ON_ERROR))
             : self::defaults();
-        return ['version' => hash('sha256', json_encode($data))] + $data;
+        $whatsapp = $data['whatsappPages'] ?? array_fill_keys(self::PAGES, true);
+        $device = $data['whatsappDevice'] ?? 'both';
+        unset($data['whatsappPages'], $data['whatsappDevice']);
+        $data['phonePages'] ??= self::phoneDefaults($data['floatingPages']);
+        // The two editors can save independently without replacing each other's settings.
+        return [
+            'version' => hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)),
+            'whatsappVersion' => hash('sha256', json_encode([$whatsapp, $device], JSON_THROW_ON_ERROR)),
+            'whatsappDevice' => $device,
+            'whatsappPages' => $whatsapp,
+        ] + $data;
     }
 
     public static function save(array $body, string $dir = self::DIR): array
     {
-        $data = self::validate($body);
+        $whatsappOnly = ($body['scope'] ?? '') === 'whatsapp';
+        if ($whatsappOnly) {
+            $pages = self::pages($body['whatsappPages'] ?? null);
+            $device = array_key_exists('whatsappDevice', $body) ? self::device($body['whatsappDevice']) : null;
+        } else {
+            $data = self::validate($body);
+        }
         if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) throw new RuntimeException('Director indisponibil.');
         $lock = fopen($dir . '/write.lock', 'c');
         if (!$lock) throw new RuntimeException('Director inaccesibil.');
         $tmp = $dir . '/current.tmp';
         try {
             if (!flock($lock, LOCK_EX)) throw new RuntimeException('Salvare indisponibilă.');
-            if (($body['version'] ?? '') !== self::read($dir)['version']) {
-                throw new CubisPhoneConflict('Programul s-a modificat pe alt dispozitiv. Reîncarcă setările înainte de a continua.');
+            $current = self::read($dir);
+            $version = $whatsappOnly ? 'whatsappVersion' : 'version';
+            if (($body['version'] ?? '') !== $current[$version]) {
+                throw new CubisPhoneConflict('Setările s-au modificat pe alt dispozitiv. Reîncarcă înainte de a continua.');
+            }
+            if ($whatsappOnly) {
+                $data = $current;
+                unset($data['version'], $data['whatsappVersion']);
+                $data['whatsappPages'] = $pages;
+                $data['whatsappDevice'] = $device ?? $current['whatsappDevice'];
+            } else {
+                // Older apps only have the home/all preset. Keep manual choices on schedule-only edits.
+                if ($data['floatingPages'] !== $current['floatingPages']) {
+                    $data['phonePages'] = self::phoneDefaults($data['floatingPages']);
+                }
+                $data['phonePages'] ??= $current['phonePages'];
+                $data['whatsappPages'] = $current['whatsappPages'];
+                $data['whatsappDevice'] = $current['whatsappDevice'];
             }
             $json = json_encode($data, JSON_THROW_ON_ERROR);
             if (file_put_contents($tmp, $json) !== strlen($json) || !rename($tmp, $dir . '/current.json')) {
@@ -115,5 +182,5 @@ try {
     jsonResponse(['error' => $error->getMessage()], 422);
 } catch (Throwable $error) {
     error_log('[Cubis telefon] ' . $error->getMessage());
-    jsonResponse(['error' => 'Nu am putut salva programul. Încearcă din nou.'], 500);
+    jsonResponse(['error' => 'Nu am putut salva setările. Încearcă din nou.'], 500);
 }

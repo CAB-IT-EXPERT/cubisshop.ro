@@ -1,6 +1,6 @@
 (function () {
   const { definitions, sorting, statuses, indexCatalog, filterCatalog, deletionNote } = window.cubisCatalog;
-  const { iconGroups, iconMotions, iconColors, iconLabel, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp } = window.cubisCatalog;
+  const { iconGroups, iconMotions, iconColors, iconLabel, iconSearchQuery, iconName, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp } = window.cubisCatalog;
   const byId = id => document.getElementById(id);
   const keys = Object.keys(definitions);
   const prefix = { categories: 'category', brands: 'brand', manufacturers: 'manufacturer' };
@@ -191,7 +191,7 @@
     </div>`;
   }
 
-  function browseIcons(draft, onPick, uploadFile) {
+  function browseIcons(draft, onPick, uploadFile, guideTitle) {
     const chooser = document.createElement('dialog');
     chooser.className = 'rg-dialog rg-browser';
     chooser.setAttribute('aria-labelledby','rg-icon-title');
@@ -207,13 +207,20 @@
         </div>
       </section>
       <footer><p>PNG sau WebP transparent · max. 512 KB<br>Culori originale · recomandat 256 × 256 px</p>
-        <button class="rg-no-icon" type="button" title="Elimină iconița categoriei la salvare">${icon('blank')}Fără iconiță</button>
+        <button class="rg-no-icon" type="button" title="Elimină iconița la salvare">${icon('blank')}Fără iconiță</button>
         <button class="rg-upload" type="button">${icon('upload')}Încarcă iconița ta</button></footer>`;
     document.body.append(chooser);
     const get = selector => chooser.querySelector(selector);
     const query = get('input'), group = get('select'), prev = get('.rg-back'), next = get('.rg-next');
     const grid = get('.rg-icon-grid'), status = get('header small');
     const sample = get('.rg-icon-sample');
+    if (guideTitle) {
+      chooser.classList.add('guide-library');
+      query.placeholder = 'Caută colet, camion, card…';
+      const context = document.createElement('span');
+      context.textContent = guideTitle;
+      get('h2').append(context);
+    }
     let revision = 0, page = 1, timer;
     function load(target, delay=0) {
       const current = ++revision;
@@ -225,7 +232,7 @@
       grid.replaceChildren();
       timer = setTimeout(async () => {
         try {
-          const data = await window.SHOP_API.listCategoryIcons(query.value.trim(),group.value,target);
+          const data = await window.SHOP_API.listCategoryIcons(iconSearchQuery(query.value, !!guideTitle),group.value,target);
           if (current !== revision || !chooser.open) return;
           page = data.page;
           prev.disabled = page <= 1;
@@ -248,12 +255,12 @@
             const preview = () => {
               sample.hidden = false;
               sample.querySelector('i').replaceChildren(picture.cloneNode());
-              sample.querySelector('b').textContent = entry.label;
-              sample.querySelector('p').textContent = entry.key.split(':').reverse().join('  ·  ').replaceAll('-',' ');
+              sample.querySelector('b').textContent = iconName(entry);
+              sample.querySelector('p').textContent = guideTitle ? 'Colecția ' + entry.key.split(':')[0] : entry.key.split(':').reverse().join('  ·  ').replaceAll('-',' ');
             };
             tile.onpointerenter = tile.onfocus = preview;
             tile.onclick = () => {
-              onPick({key:entry.key,uri:picture.src,label:entry.label});
+              onPick({key:entry.key,uri:picture.src,label:iconName(entry)});
               chooser.close();
             };
             grid.append(tile);
@@ -273,7 +280,7 @@
     prev.onclick = () => load(page-1);
     next.onclick = () => load(page+1);
     get('.rg-close').onclick = () => chooser.close();
-    get('.rg-no-icon').onclick = () => {chooser.close(); onPick(categoryIconDraft());};
+    get('.rg-no-icon').onclick = () => {chooser.close(); onPick({...categoryIconDraft(), cleared:true});};
     get('.rg-upload').onclick = () => {chooser.close(); uploadFile.click();};
     chooser.onclick = event => {
       if (event.target !== chooser) return;
@@ -342,6 +349,23 @@
     paint();
   }
 
+  async function readIconFile(photo) {
+    if (!['image/png','image/webp'].includes(photo.type) || photo.size > 524288)
+      throw new Error('Alege o iconiță PNG sau WebP de maximum 512 KB.');
+    const uri = await new Promise((resolve,reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(photo);
+    });
+    const image = new Image();
+    image.src = uri;
+    await image.decode();
+    if (Math.max(image.naturalWidth,image.naturalHeight)>1024)
+      throw new Error('Iconița poate avea cel mult 1024 × 1024 px.');
+    return {key:'',uri};
+  }
+
   function bindCategoryIcon(draft) {
     draft.symbol = categoryIconDraft(draft.item);
     const row = editor.querySelector('.rg-icon-field');
@@ -389,26 +413,14 @@
     file.onchange = async () => {
       const photo = file.files?.[0]; file.value = '';
       if (!photo) return;
-      if (!['image/png','image/webp'].includes(photo.type) || photo.size > 524288)
-        return showError(editor,'Alege o iconiță PNG sau WebP de maximum 512 KB.');
       const save = byId('shop-category-save');
       draft.pending++;
       save.disabled = change.disabled = pick.disabled = remove.disabled = true;
       try {
-        const uri = await new Promise((resolve,reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(photo);
-        });
-        const image = new Image(); image.src = uri;
-        await image.decode();
-        if (draft !== edit) return;
-        if (Math.max(image.naturalWidth,image.naturalHeight)>1024)
-          return showError(editor,'Iconița poate avea cel mult 1024 × 1024 px.');
-        choose({key:'',uri});
-      } catch {
-        if (draft === edit) showError(editor,'Nu am putut citi iconița. Încearcă alt fișier.');
+        const selected = await readIconFile(photo);
+        if (draft === edit) choose(selected);
+      } catch (error) {
+        if (draft === edit) showError(editor,error.message || 'Nu am putut citi iconița. Încearcă alt fișier.');
       } finally {
         save.disabled = --draft.pending > 0;
         change.disabled = pick.disabled = remove.disabled = false;
@@ -613,6 +625,6 @@
   window.addEventListener('tab-change', event => {
     if (!loading && keys.includes(String(event.detail).replace(/^shop-/, ''))) loadCatalog();
   });
-  window.SHOP_CATALOG = { load: loadCatalog, openCategory: item => openEditor('categories',item),
+  window.SHOP_CATALOG = { browseIcons, readIconFile, load: loadCatalog, openCategory: item => openEditor('categories',item),
     openBrand: item => openEditor('brands',item), openManufacturer: item => openEditor('manufacturers',item) };
 })();

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEditor } = require('../../shared/phone');
+const { createEditor, createWhatsAppPages, pages } = require('../../shared/phone');
 
 function fixture() {
   let current = { version: '1', desktop: true, menu: true, floating: true,
@@ -100,6 +100,110 @@ test('storefront honors disabled locations and never enables new buttons on a fa
     const result = await phonePreferences(false);
     assert.ok(!result.desktop && !result.menu && !result.floating);
   }
+});
+
+test('phone page choices migrate, save independently and reset', async () => {
+  const { editor, state, remote } = fixture();
+  await editor.load();
+  assert.deepEqual(state().draft.phonePages, { home: true, catalog: false, product: false, cart: false, checkout: false });
+  for (const { key } of pages) editor.togglePage(key);
+  editor.togglePage('unknown');
+  assert.equal(await editor.save(), true);
+  await editor.load();
+  assert.deepEqual(remote().phonePages, { home: false, catalog: true, product: true, cart: true, checkout: true });
+  editor.togglePage('product');
+  editor.reset();
+  assert.equal(state().draft.phonePages.product, true);
+  assert.equal(remote().desktop && remote().menu, true);
+  assert.equal(remote().floatingDevice, 'mobile');
+});
+
+test('WhatsApp saves its own page settings, checks the response and recovers after conflicts', async () => {
+  const current = { whatsappVersion: 'one', whatsappPages: Object.fromEntries(pages.map(page => [page.key, true])) };
+  let state, mode = 'conflict';
+  const editor = createWhatsAppPages(async input => {
+    if (!input) return current;
+    assert.deepEqual(Object.keys(input).sort(), ['scope', 'version', 'whatsappDevice', 'whatsappPages']);
+    assert.equal(input.scope, 'whatsapp');
+    assert.equal(input.version, 'one');
+    if (mode === 'conflict') return { error: 'Conflict', conflict: true };
+    if (mode === 'unchanged') return current;
+    return { whatsappVersion: 'two', whatsappPages: input.whatsappPages };
+  }, view => { state = view; });
+  await editor.refresh();
+  await editor.toggle('product');
+  assert.equal(state.error, 'Conflict');
+  assert.equal(state.values.product, true);
+  mode = 'unchanged';
+  await editor.refresh();
+  await editor.toggle('product');
+  assert.match(state.error, /confirma/);
+  mode = 'saved';
+  await editor.refresh();
+  await editor.toggle('product');
+  assert.deepEqual(state.values, { ...current.whatsappPages, product: false });
+  assert.equal(state.error, '');
+});
+
+test('WhatsApp device changes are confirmed, persist with page toggles and roll back on failure', async () => {
+  let current = { whatsappVersion: '1', whatsappPages: Object.fromEntries(pages.map(page => [page.key, true])) };
+  let view, saves = 0, reject = false;
+  const editor = createWhatsAppPages(async input => {
+    if (input && !reject) {
+      current = { ...input, whatsappVersion: String(++saves + 1) };
+    }
+    return current;
+  }, state => { view = state; });
+  await editor.refresh();
+  assert.equal(view.device, 'both');
+  await editor.choose('tablet');
+  await editor.choose(['mobile']);
+  await editor.choose('both');
+  assert.equal(saves, 0);
+  await editor.choose('mobile');
+  await editor.toggle('product');
+  await editor.refresh();
+  assert.equal(view.device, 'mobile');
+  assert.equal(view.values.product, false);
+  await editor.choose('desktop');
+  assert.equal(view.device, 'desktop');
+  assert.equal(view.values.product, false);
+  reject = true;
+  await editor.choose('both');
+  assert.equal(view.device, 'desktop');
+  assert.match(view.error, /confirma/);
+});
+
+test('a late WhatsApp page refresh cannot discard a more recent switch', async () => {
+  const initial = { whatsappVersion: '1', whatsappPages: Object.fromEntries(pages.map(page => [page.key, true])) };
+  let release, state;
+  const editor = createWhatsAppPages(async input => {
+    if (input) return { whatsappVersion: '2', whatsappPages: input.whatsappPages };
+    if (!state?.values) return initial;
+    return new Promise(resolve => { release = () => resolve(initial); });
+  }, view => { state = view; });
+  await editor.refresh();
+  const refresh = editor.refresh();
+  await editor.toggle('home');
+  release();
+  await refresh;
+  assert.equal(state.values.home, false);
+  assert.equal(state.busy, false);
+});
+
+test('the storefront respects all combinations of page switches and the phone master', async () => {
+  const { floatingVisibility } = await import('../../website/cubis-phone.mjs');
+  const { remote } = fixture();
+  for (const { key } of pages) {
+    assert.deepEqual(floatingVisibility(remote(), key), { phone: key === 'home', whatsapp: true });
+    for (const phone of [false, true]) for (const whatsapp of [false, true]) {
+      const data = { ...remote(), phonePages: { [key]: phone }, whatsappPages: { [key]: whatsapp } };
+      assert.deepEqual(floatingVisibility(data, key), { phone, whatsapp });
+      assert.deepEqual(floatingVisibility({ ...data, floating: false }, key), { phone: false, whatsapp });
+    }
+  }
+  assert.deepEqual(floatingVisibility(remote()), { phone: false, whatsapp: true });
+  assert.deepEqual(floatingVisibility({ ...remote(), floatingPages: 'all' }), { phone: true, whatsapp: true });
 });
 
 test('the mobile and desktop summary use the same local day as the storefront', async () => {

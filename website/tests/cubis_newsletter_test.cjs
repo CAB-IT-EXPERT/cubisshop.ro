@@ -99,6 +99,11 @@ function fixture(request, previewDemo = false) {
     const html = fs.readFileSync(path.join(website, page), 'utf8');
     assert.match(html, /name="email" type="email" autocomplete="email" maxlength="180"/);
     assert.match(html, /data-newsletter-label/);
+    const section = html.match(/<section class="cs-newsletter"[\s\S]*?<\/section>/)?.[0];
+    assert.match(section, /src="\/assets\/cubis-newsletter-mail\.svg"/);
+    for (const name of ['package', 'tag', 'shield', 'mail', 'arrow']) {
+      assert.ok(section.includes(`data-icon="${name}"`), `${page} newsletter is missing the ${name} icon`);
+    }
     assert.match(html, /role="status" aria-live="polite" aria-atomic="true"/);
     assert.match(html, /Prin apăsarea „Mă abonez”/);
     assert.match(html, /name="website" type="text" tabindex="-1" autocomplete="off"/);

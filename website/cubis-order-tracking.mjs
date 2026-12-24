@@ -1,5 +1,5 @@
 import { orderApi } from "./cubis-commerce-api.mjs?v=20261013-track";
-import { escapeHtml, icon, initShell, money, productCountLabel } from "./cubis-storefront.mjs?v=20261224-5";
+import { escapeHtml, icon, initShell, money, productCountLabel } from "./cubis-storefront.mjs?v=20261224-9";
 
 const mainStatuses = [
   { value: "new", label: "Comandă primită", short: "Primită", description: "Am primit comanda și verificăm toate detaliile.", icon: "document" },

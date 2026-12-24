@@ -45,7 +45,77 @@ try {
         } catch (InvalidArgumentException $expected) {}
     }
     if (CubisPhone::read($dir) !== $saved) throw new RuntimeException('Lost the previous schedule');
-    echo "Phone settings, validation and concurrent editors OK\n";
+    $homeOnly = array_fill_keys(['home', 'catalog', 'product', 'cart', 'checkout'], false);
+    $homeOnly['home'] = true;
+    $all = array_fill_keys(array_keys($homeOnly), true);
+    if ($saved['phonePages'] !== $all || $initial['phonePages'] !== $homeOnly || $initial['whatsappPages'] !== $all) {
+        throw new RuntimeException('Unexpected page defaults');
+    }
+
+    // Migrate an existing schedule without writing or changing its settings on read.
+    $legacy = array_diff_key($saved, array_flip(['phonePages','whatsappPages','whatsappDevice','version','whatsappVersion']));
+    file_put_contents($dir . '/current.json', json_encode($legacy));
+    $before = CubisPhone::read($dir);
+    if ($before !== $saved) throw new RuntimeException('Legacy reader mismatch');
+    $wa = ['scope'=>'whatsapp', 'whatsappPages'=>$all, 'version'=>$before['whatsappVersion']];
+    $wa['whatsappPages']['product'] = false;
+    $afterWa = CubisPhone::save($wa, $dir);
+    if ($afterWa['version'] !== $before['version'] || $afterWa['whatsappPages'] !== $wa['whatsappPages']) {
+        throw new RuntimeException('WhatsApp changed the phone version or lost selections');
+    }
+    $before['phonePages']['checkout'] = false;
+    $before['phonePages']['home'] = false;
+    $afterPhone = CubisPhone::save($before, $dir);
+    if ($afterPhone !== CubisPhone::read($dir) || $afterPhone['whatsappPages'] !== $wa['whatsappPages'] ||
+        $afterPhone['phonePages'] !== $before['phonePages'] || $afterPhone['week'] !== $saved['week']) {
+        throw new RuntimeException('Overlapping saves did not preserve both page lists');
+    }
+    try {
+        CubisPhone::save($wa, $dir);
+        throw new RuntimeException('Stale WhatsApp save');
+    } catch (CubisPhoneConflict $expected) {}
+    $legacy['version'] = $afterPhone['version'];
+    $legacy['menu'] = true;
+    $afterLegacy = CubisPhone::save($legacy, $dir);
+    foreach (['phonePages', 'whatsappPages'] as $field) {
+        if ($afterLegacy[$field] !== $afterPhone[$field]) throw new RuntimeException('Legacy app reset pages');
+        foreach ([null, [], ['cart' => true], ['home' => 1] + $all, ['other' => false] + $all] as $bad) {
+            $input = $field === 'phonePages' ? $afterLegacy : ['scope'=>'whatsapp','version'=>$afterLegacy['whatsappVersion']];
+            $input[$field] = $bad;
+            try {
+                CubisPhone::save($input, $dir);
+                throw new RuntimeException('Invalid page options accepted');
+            } catch (InvalidArgumentException $expected) {}
+        }
+    }
+    $afterLegacy['phonePages'] = array_fill_keys(array_keys($all), false);
+    if (CubisPhone::save($afterLegacy, $dir)['phonePages'] !== $afterLegacy['phonePages']) throw new RuntimeException('Empty selection lost');
+    $state = CubisPhone::read($dir);
+    if ($state['whatsappDevice'] !== 'both') throw new RuntimeException('Unexpected WhatsApp default');
+    foreach (['mobile', 'desktop', 'both', 'mobile'] as $choice) {
+        $request = ['scope'=>'whatsapp', 'whatsappPages'=>$state['whatsappPages'],
+            'version'=>$state['whatsappVersion'], 'whatsappDevice'=>$choice];
+        $next = CubisPhone::save($request, $dir);
+        if ($next !== CubisPhone::read($dir) || $next['whatsappDevice'] !== $choice ||
+            $next['version'] !== $state['version'] || $next['whatsappVersion'] === $state['whatsappVersion'] ||
+            $next['whatsappPages'] !== $state['whatsappPages'] || $next['floatingDevice'] !== $state['floatingDevice']) {
+            throw new RuntimeException('WhatsApp device save lost state');
+        }
+        $state = $next;
+    }
+    foreach (['tablet', false, null, ['mobile']] as $bad) {
+        try {
+            CubisPhone::save(['whatsappDevice'=>$bad, 'version'=>$state['whatsappVersion']] + $request, $dir);
+            throw new RuntimeException('Invalid WhatsApp device accepted');
+        } catch (InvalidArgumentException $expected) {}
+    }
+    $state['whatsappDevice'] = 'desktop';
+    $state['floatingDevice'] = 'desktop';
+    $savedPhone = CubisPhone::save($state, $dir);
+    $oldClient = CubisPhone::save(['scope'=>'whatsapp', 'version'=>$state['whatsappVersion'], 'whatsappPages'=>$all], $dir);
+    if ($savedPhone['whatsappDevice'] !== 'mobile' || $oldClient['whatsappDevice'] !== 'mobile' ||
+        $oldClient['floatingDevice'] !== 'desktop') throw new RuntimeException('Cross-editor device change');
+    echo "Phone settings, independent device and page switches, legacy migration and concurrent editors OK\n";
 } finally {
     foreach (['write.lock', 'current.tmp', 'current.json'] as $file) {
         if (is_file($dir . '/' . $file)) unlink($dir . '/' . $file);

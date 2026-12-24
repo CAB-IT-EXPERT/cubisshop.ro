@@ -5,10 +5,69 @@ const placements = [
   { key: 'menu', name: 'Meniul mobil', hint: 'Deasupra opțiunii „Urmărire comandă”' },
   { key: 'floating', name: 'Buton flotant', hint: 'În dreapta jos, deasupra WhatsApp' },
 ];
+const devices = { mobile: 'Mobil', desktop: 'Desktop', both: 'Ambele' };
+const validDevice = value => Object.keys(devices).includes(value);
 const options = [
-  { key: 'floatingDevice', name: 'Dispozitive', choices: { mobile: 'Mobil', desktop: 'Desktop', both: 'Ambele' } },
+  { key: 'floatingDevice', name: 'Dispozitive', choices: devices },
   { key: 'floatingPages', name: 'Pagini', choices: { home: 'Prima pagină', all: 'Toate paginile' } },
 ];
+
+const pages = [
+  { key: 'home', name: 'Pagina principală', label: 'Afișare pe pagina principală', path: 'M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z' },
+  { key: 'catalog', name: 'Magazin', label: 'Afișare în magazin', path: 'M3 10 5 4h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0ZM5 13v7h14v-7M10 20v-4h4v4' },
+  { key: 'product', name: 'Pagini de produs', label: 'Afișare în paginile de produs', path: 'm12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5' },
+  { key: 'cart', name: 'Coș de cumpărături', label: 'Afișare în coș', path: 'M2 4h3l3 12h10l3-9H6M10 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z' },
+  { key: 'checkout', name: 'Finalizare comandă', label: 'Afișare la finalizarea comenzii', path: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM3 10h18M7 15h3' },
+];
+const validPages = values => pages.every(({ key }) => typeof values?.[key] === 'boolean');
+const defaultPhonePages = preset => Object.fromEntries(pages.map(({ key }) => [key, key === 'home' || preset === 'all']));
+const matchesPages = (values, expected) => pages.every(({ key }) => values?.[key] === expected[key]);
+
+// WhatsApp switches save immediately. Its version is independent of the schedule.
+function createWhatsAppPages(settings, render) {
+  let current = null, pending = null, disposed = false, revision = 0;
+  async function sync(change) {
+    if (disposed || pending === 'save' || (!change && pending)) return;
+    // A user action supersedes a silent refresh, even if the earlier response arrives last.
+    const requestId = ++revision;
+    pending = change ? 'save' : 'refresh';
+    if (change || !current) render({ values: change?.whatsappPages || null, device: change?.whatsappDevice || 'both', busy: true, error: '' });
+    let error = '';
+    try {
+      const result = await settings(change ? {
+        scope: 'whatsapp', version: current.whatsappVersion, ...change,
+      } : undefined);
+      if (disposed || requestId !== revision) return;
+      if (result?.error) throw new Error(result.error);
+      const device = result?.whatsappDevice === undefined ? 'both' : result.whatsappDevice;
+      if (!result?.whatsappVersion || !validPages(result.whatsappPages) || !validDevice(device) ||
+          (change && (!matchesPages(result.whatsappPages, change.whatsappPages) || device !== change.whatsappDevice))) {
+        throw new Error('Nu am putut confirma setările WhatsApp. Reîncarcă pagina.');
+      }
+      current = { ...result, whatsappDevice: device };
+    } catch (reason) {
+      error = reason?.message || 'Nu am putut salva afișarea butonului WhatsApp.';
+    } finally {
+      if (requestId === revision) {
+        pending = null;
+        if (!disposed) render({ values: current?.whatsappPages || null, device: current?.whatsappDevice || 'both', busy: false, error });
+      }
+    }
+  }
+  return {
+    refresh: () => sync(),
+    async toggle(key) {
+      if (!current || !pages.some(page => page.key === key)) return;
+      const { whatsappPages, whatsappDevice } = current;
+      await sync({ whatsappPages: { ...whatsappPages, [key]: !whatsappPages[key] }, whatsappDevice });
+    },
+    async choose(device) {
+      if (!current || !validDevice(device) || current.whatsappDevice === device) return;
+      await sync({ whatsappPages: current.whatsappPages, whatsappDevice: device });
+    },
+    dispose: () => { disposed = true; },
+  };
+}
 
 // Miniatures show the affected part of the storefront in both editors.
 function placementPreview(key, enabled) {
@@ -49,7 +108,7 @@ async function request(base, token, draft) {
       } : {}),
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok) return { error: data?.error || 'Serviciul „Telefon și program” nu este disponibil.', conflict: res.status === 409 };
+    if (!res.ok) return { error: data?.error || 'Setările de afișare nu sunt disponibile.', conflict: res.status === 409 };
     return data;
   } catch {
     throw new Error('Nu am putut contacta magazinul. Verifică conexiunea la internet.');
@@ -82,6 +141,10 @@ function createEditor(api, render) {
           options.some(({ key, choices }) => !Object.keys(choices).includes(data[key]))) {
         throw new Error('Programul nu a fost confirmat. Reîncarcă setările.');
       }
+      if (data.phonePages === undefined) data.phonePages = defaultPhonePages(data.floatingPages);
+      if (!validPages(data.phonePages) || (save && !matchesPages(data.phonePages, draft.phonePages))) {
+        throw new Error('Nu am putut confirma paginile butonului flotant. Reîncarcă setările.');
+      }
       if (!save) phone = String(company?.phone || '').trim();
       conflict = false;
       draft = original = data;
@@ -103,8 +166,13 @@ function createEditor(api, render) {
     load: () => send(false),
     save: () => send(true),
     toggle: key => edit({ [key]: !draft[key] }),
+    togglePage(key) {
+      if (draft && pages.some(page => page.key === key)) edit({ phonePages: { ...draft.phonePages, [key]: !draft.phonePages[key] } });
+    },
     choose(key, value) {
-      if (options.some(group => group.key === key && Object.keys(group.choices).includes(value))) edit({ [key]: value });
+      if (options.some(group => group.key === key && Object.keys(group.choices).includes(value))) {
+        edit(key === 'floatingPages' ? { floatingPages: value, phonePages: defaultPhonePages(value) } : { [key]: value });
+      }
     },
     day(index, patch) {
       const day = { ...draft.week[index], ...patch };
@@ -117,4 +185,4 @@ function createEditor(api, render) {
   };
 }
 
-module.exports = { createEditor, request, placements, options, placementPreview, todayLabel, days, validDay };
+module.exports = { createEditor, createWhatsAppPages, devices, pages, request, placements, options, placementPreview, todayLabel, days, validDay };

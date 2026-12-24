@@ -1,10 +1,10 @@
 /* Shared customer, subscriber, campaign, payment, automation, company and invoice workspace. Tables and numbered pagination use the catalog styles. */
-:is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings) .shop-commerce-page {
+:is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings, #tab-shop-invoice-configurator) .shop-commerce-page {
   padding: 22px clamp(18px, 3vw, 48px) 54px;
   background: linear-gradient(165deg, #f1f8ff, #f7fafc 36%);
 }
-:is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings) .shop-commerce-page > :is(header,main) { width: min(1240px,100%); margin-inline: auto; }
-:is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings, #shop-customer-modal) {
+:is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings, #tab-shop-invoice-configurator) .shop-commerce-page > :is(header,main) { width: min(1240px,100%); margin-inline: auto; }
+:is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings, #tab-shop-invoice-configurator, #shop-customer-modal) {
   --ink: #14324e;
   --muted: #58708a;
   --edge: #d7e4f0;
@@ -36,7 +36,7 @@
     stroke-linecap: round; stroke-linejoin: round;
   }
 }
-:is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings) {
+:is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings, #tab-shop-invoice-configurator) {
   .shop-commerce-content > :is(.shop-commerce-loading, .shop-commerce-error) {
     background: white; color: var(--muted); font-size: 14px; border: 1px solid var(--edge);
     border-radius: 17px; min-height: 150px; padding: 18px;
@@ -61,14 +61,14 @@
   #shop-privacy-inbox .pr-emblem { width: 31px; height: 31px; color: var(--blue); background: #edf6ff; box-shadow: none; border-radius: 9px; }
 }
 @media (max-width: 1100px) {
-  :is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings) .records-heading { padding: 12px; flex-wrap: wrap; gap: 10px; }
-  :is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings) .records-heading-copy { min-width: 134px; }
+  :is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings, #tab-shop-invoice-configurator) .records-heading { padding: 12px; flex-wrap: wrap; gap: 10px; }
+  :is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings, #tab-shop-invoice-configurator) .records-heading-copy { min-width: 134px; }
 }
 @media (max-width: 960px) {
   #shop-privacy-inbox { order: 4; width: 100%; }
 }
 @media (max-width: 600px) {
-  :is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings) {
+  :is(#tab-shop-customers, #tab-shop-invoices, #tab-shop-newsletter, #tab-shop-discounts, #tab-shop-payments, #tab-shop-automations, #tab-shop-company, #tab-settings, #tab-shop-invoice-configurator) {
     .shop-commerce-page { padding: 12px 10px 24px; }
     .records-heading { padding: 10px; gap: 8px; }
     .records-heading-copy { min-width: 0; }

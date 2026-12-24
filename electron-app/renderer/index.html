@@ -133,7 +133,9 @@
   <link rel="stylesheet" href="theme/shipping.css" />
   <link rel="stylesheet" href="theme/orders.css" />
   <link rel="stylesheet" href="theme/branding.css" />
+  <link rel="stylesheet" href="theme/delivery.css" />
   <link rel="stylesheet" href="theme/hero.css" />
+  <link rel="stylesheet" href="theme/billing.css" />
 </head>
 <body>
 
@@ -342,6 +344,9 @@
             <button type="button" class="nav-btn" data-tab="shop-phone" data-admin-only="true" title="Telefon și program">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path id="phone-glyph" d="M22 17v3a2 2 0 0 1-2.2 2A20 20 0 0 1 2 4.2 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7l.7 3a2 2 0 0 1-.5 2L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2-.5l3 .8a2 2 0 0 1 1.7 2ZM15 2a8 8 0 0 1 7 7m-7-3a4 4 0 0 1 3 3"/></svg><span>Telefon și program</span>
             </button>
+            <button type="button" class="nav-btn" data-tab="shop-delivery" data-admin-only="true" title="Livrare și retur">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><g id="guide-truck"><path d="M2 17V5h13v12H8M15 9h4l3 4v4h-1M2 17h2m11 0h2"/><circle cx="6" cy="17" r="2"/><circle cx="19" cy="17" r="2"/></g></svg><span>Livrare și retur</span>
+            </button>
           </div>
         </div>
       </div>
@@ -453,38 +458,117 @@
     </div>
   </div>
   <div class="tab-panel shop-tab-panel" id="tab-shop-branding">
-    <div class="branding-page">
-      <div class="branding-hero">
+    <div class="branding-page branding-overview">
+      <header class="branding-intro">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#brand-palette"/></svg>
         <div>
-          <div class="branding-kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#brand-palette"/></svg>Configurare</div>
           <h1>Personalizare</h1>
-          <p>Identitatea vizuală a magazinului tău</p>
+          <p>Aspectul magazinului și informațiile pentru clienți</p>
         </div>
-        <div class="branding-stack" aria-hidden="true">
-          <img src="../assets/cubis-shop-logo.png" alt="">
-          <img src="../assets/cubis-shop-icon.png" alt="">
+      </header>
+      <nav class="branding-options" aria-label="Secțiuni de personalizare">
+        <button class="branding-link branding-feature" type="button" data-shop-open="shop-logos">
+          <span class="branding-art branding-identity" aria-hidden="true">
+            <span class="branding-wordmark"><img src="../assets/cubis-shop-logo.png" alt=""></span>
+            <img class="branding-symbol" src="../assets/cubis-shop-icon.png" alt="">
+          </span>
+          <span class="branding-link-copy">Logo-uri<small>Sigla și logo-ul pentru site, aplicații și e-mailuri.</small></span>
+        </button>
+        <button class="branding-link branding-feature" type="button" data-shop-open="shop-hero">
+          <span class="branding-art branding-slides" aria-hidden="true">
+            <svg viewBox="0 0 328 146" fill="none">
+              <defs>
+                <linearGradient id="brand-sky" x1="0" x2="1" y1="0" y2="1">
+                  <stop stop-color="#487ef0"/><stop offset="1" stop-color="#71dfef"/>
+                </linearGradient>
+                <linearGradient id="brand-mountains" x1="0" x2="1">
+                  <stop stop-color="#235acf"/><stop offset="1" stop-color="#157ecd"/>
+                </linearGradient>
+                <clipPath id="brand-slide"><rect x="48" y="21" width="232" height="104" rx="10"/></clipPath>
+              </defs>
+              <rect x="7" y="36" width="314" height="74" rx="10" fill="#b5ccf7"/>
+              <rect x="24" y="28" width="280" height="90" rx="10" fill="#90b2f3"/>
+              <rect x="45" y="18" width="238" height="110" rx="13" fill="white"/>
+              <g clip-path="url(#brand-slide)">
+                <rect x="48" y="21" width="232" height="104" fill="url(#brand-sky)"/>
+                <circle cx="233" cy="51" r="15" fill="#f3feff" opacity=".92"/>
+                <path d="M92 124 185 63q6-4 12 1l27 21 51-40 12 8v76H92Z" fill="#bce9ff" opacity=".7"/>
+                <path d="m47 89 47-11q6-1 14 2l49 18 42-16q9-4 18 1l65 23v22H47Z" fill="#427ce3"/>
+                <path d="M46 109q36-16 78-7l37 9 90-37q8-3 15 1l20 9v43H46Z" fill="url(#brand-mountains)"/>
+                <rect x="66" y="43" width="80" height="7" rx="3.5" fill="#fff"/>
+                <rect x="66" y="57" width="56" height="4" rx="2" fill="#dbeeff"/>
+                <rect x="66" y="70" width="35" height="12" rx="6" fill="#fff"/>
+                <rect x="150" y="114" width="12" height="4" rx="2" fill="#fff"/>
+                <circle cx="168" cy="116" r="2" fill="#93b9f4"/><circle cx="176" cy="116" r="2" fill="#93b9f4"/>
+              </g>
+            </svg>
+          </span>
+          <span class="branding-link-copy">Bannere<small>Imagini, texte și butoane pentru prima pagină.</small></span>
+        </button>
+        <button class="branding-link" type="button" data-shop-open="shop-whatsapp">
+          <span class="branding-link-icon branding-wa-mark"><svg class="branding-wa-logo" viewBox="0 0 24 24" aria-hidden="true"><path/></svg></span>
+          <span class="branding-link-copy">Buton de WhatsApp<small>Numărul de contact și vizibilitatea pe site.</small></span>
+        </button>
+        <button class="branding-link" type="button" data-shop-open="shop-phone">
+          <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#phone-glyph"/></svg></span>
+          <span class="branding-link-copy">Telefon și program<small>Numărul pentru apeluri și programul de lucru.</small></span>
+        </button>
+        <button class="branding-link" type="button" data-shop-open="shop-delivery">
+          <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#guide-truck"/></svg></span>
+          <span class="branding-link-copy">Livrare și retur<small>Texte și iconițe pentru livrare, retur și plată.</small></span>
+        </button>
+      </nav>
+    </div>
+  </div>
+  <div class="tab-panel shop-tab-panel" id="tab-shop-delivery">
+    <div class="branding-page">
+      <nav class="branding-crumbs" aria-label="Navigare în personalizare">
+        <button type="button" data-shop-open="shop-branding"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Personalizare</button>
+        <span>/</span><strong>Livrare și retur</strong>
+      </nav>
+      <form class="branding-card guide-editor" spellcheck="false">
+        <header class="guide-head">
+          <div class="guide-parcel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-5 9 5v10l-9 5-9-5V7Zm0 0 9 5 9-5m-9 5v10M7.5 4.5l9 5v4"/></svg></div>
+          <div><h1>Livrare și retur</h1><p>Informații pe toate paginile de produs</p></div>
+          <svg class="guide-route" viewBox="0 0 200 76" aria-hidden="true">
+            <path stroke-dasharray="4 6" d="M1 68C32 31 90 83 105 48S68 14 82 44s74 7 96-6"/>
+            <path d="M187 17a9 9 0 0 0-18 0c0 6 9 15 9 15s9-9 9-15Z"/><circle cx="178" cy="17" r="3"/>
+          </svg>
+          <button type="button" data-guide-toggle aria-controls="guide-preview" aria-expanded="false" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            Previzualizare
+          </button>
+        </header>
+        <div data-guide-fields>
+          <div class="guide-columns" aria-hidden="true"><span>Iconiță</span><span>Titlu</span><span>Descriere</span></div>
         </div>
-      </div>
-      <button class="branding-link" type="button" data-shop-open="shop-logos">
-        <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="16" height="15" rx="3"/><path d="M7 6V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11M3 17l5-5 5 5 3-3 3 3"/><circle cx="14" cy="10" r="1"/></svg></span>
-        <span class="branding-link-copy"><strong>Logo-uri</strong><small>Sigla și logo-ul pentru site, aplicații și e-mailuri.</small></span>
-        <span class="branding-link-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
-      </button>
-      <button class="branding-link" type="button" data-shop-open="shop-hero">
-        <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M1 7v10M23 7v10M5 15l4-4 3 3 3-3 4 4"/><circle cx="13" cy="9" r="1"/></svg></span>
-        <span class="branding-link-copy"><strong>Bannere</strong><small>Imagini, texte și butoane pentru prima pagină.</small></span>
-        <span class="branding-link-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
-      </button>
-      <button class="branding-link" type="button" data-shop-open="shop-whatsapp">
-        <span class="branding-link-icon branding-wa-mark"><svg class="branding-wa-logo" viewBox="0 0 24 24" aria-hidden="true"><path/></svg></span>
-        <span class="branding-link-copy"><strong>Buton de WhatsApp</strong><small>Afișare pe site și număr de contact.</small></span>
-        <span class="branding-link-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
-      </button>
-      <button class="branding-link" type="button" data-shop-open="shop-phone">
-        <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#phone-glyph"/></svg></span>
-        <span class="branding-link-copy"><strong>Telefon și program</strong><small>Apel direct și programul de lucru al magazinului.</small></span>
-        <span class="branding-link-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
-      </button>
+        <section id="guide-preview" aria-label="Previzualizare pe pagina de produs" hidden>
+          <div class="guide-screen-bar">
+            <strong>Previzualizare în timp real</strong>
+            <div class="guide-devices" role="group" aria-label="Dispozitiv">
+              <button type="button" data-guide-device="phone" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg>Telefon
+              </button>
+              <button type="button" data-guide-device="desktop" aria-pressed="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10"/></svg>Calculator
+              </button>
+            </div>
+            <button type="button" data-guide-zoom aria-label="Mărește la dimensiunea reală" title="Mărește la dimensiunea reală" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/><path class="zoom-plus" d="M10 7v6"/></svg>
+            </button>
+          </div>
+          <div class="guide-screen"></div>
+        </section>
+        <footer>
+          <div class="guide-status" role="status"></div>
+          <button type="button" data-guide-reload hidden>Reîncarcă</button>
+          <button type="button" data-guide-undo hidden>Renunță</button>
+          <button type="submit" class="branding-save" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM7 3v6h9V3M7 21v-8h10v8"/></svg>
+            Salvează
+          </button>
+        </footer>
+      </form>
     </div>
   </div>
   <div class="tab-panel shop-tab-panel" id="tab-shop-phone">
@@ -513,7 +597,10 @@
           <section class="branding-card phone-display">
             <header><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><h2>Afișare pe site</h2><small id="phone-count"></small></header>
             <div id="phone-places"></div>
-            <div id="phone-options" hidden></div>
+            <div id="phone-options" class="floating-devices" hidden></div>
+            <div id="phone-pages" class="floating-pages" role="group" aria-labelledby="phone-pages-title" hidden>
+              <h3 id="phone-pages-title">Afișarea butonului flotant <small></small></h3>
+            </div>
           </section>
         </div>
         <div class="phone-actions">
@@ -542,15 +629,19 @@
             <span id="wa-reason" role="tooltip" hidden></span>
           </div>
         </div>
-        <p>Când este activ, butonul apare în dreapta jos pe toate paginile magazinului.</p>
+        <p>Alege pe ce dispozitive și pagini apare butonul flotant.</p>
         <div class="wa-contact">
           <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.18 2A19.82 19.82 0 0 1 11.2 18.8a19.5 19.5 0 0 1-6-6A19.82 19.82 0 0 1 2.1 4.18 2 2 0 0 1 4.09 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.89.69 2.81a2 2 0 0 1-.45 2.11L8.06 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.69A2 2 0 0 1 22 16.9z"/></svg></span>
           <div class="wa-copy"><span>Telefonul firmei</span><strong id="wa-number">—</strong></div>
           <button type="button" id="wa-configure" disabled>Configurează<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
         </div>
+        <div id="wa-options" class="floating-devices" hidden></div>
+        <div id="wa-pages" class="floating-pages" role="group" aria-labelledby="wa-pages-title" hidden>
+          <h3 id="wa-pages-title">Afișarea butonului flotant <small></small></h3>
+        </div>
         <div class="wa-error" role="alert" hidden><span></span><button type="button" id="wa-retry">Reîncarcă</button></div>
       </section>
-      <p class="wa-foot">Modificările se salvează automat în Datele firmei.</p>
+      <p class="wa-foot">Modificările se salvează automat.</p>
     </div>
   </div>
   <div class="tab-panel shop-tab-panel" id="tab-shop-hero"></div>
@@ -769,36 +860,14 @@
   </div>
 
   <div class="tab-panel shop-tab-panel" id="tab-shop-invoice-configurator">
-    <div class="shop-invoice-configurator-page">
-      <button type="button" class="shop-back-btn" data-shop-open="shop-dashboard" aria-label="Înapoi la Panoul SHOP" title="Panou SHOP"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <section class="shop-invoice-configurator-hero">
-        <span class="shop-invoice-configurator-glow" aria-hidden="true"></span>
-        <div class="shop-invoice-configurator-symbol smartbill-hero-logo" aria-hidden="true">
-          <img src="assets/smartbill-logo.png" alt="" />
-        </div>
-        <div class="shop-invoice-configurator-copy">
-          <span class="shop-invoice-configurator-state"><i></i>CONEXIUNE SECURIZATĂ</span>
-          <span class="shop-kicker">CUBIS SHOP × SMARTBILL</span>
-          <h1>Facturare SmartBill</h1>
-          <p>Configurează facturarea dintr-un singur loc. Seriile, numerele fiscale, PDF-urile și stocul contabil rămân gestionate exclusiv de SmartBill.</p>
-        </div>
-        <div class="shop-smartbill-hero-overview" aria-hidden="true">
-          <div class="shop-smartbill-hero-overview-head">
-            <span><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
-            <div><small>FLUX FISCAL</small><strong>Controlat de SmartBill</strong></div>
-          </div>
-          <div class="shop-smartbill-hero-flow">
-            <span><i></i>Comandă Cubis</span>
-            <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
-            <span><i></i>Factură SmartBill</span>
-          </div>
-          <div class="shop-smartbill-hero-points">
-            <span><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>Număr fiscal real</span>
-            <span><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>PDF original</span>
-          </div>
-        </div>
-      </section>
-      <section class="shop-invoice-configurator-workspace" id="shop-invoice-configurator-content"><div class="shop-commerce-loading">Se încarcă SmartBill...</div></section>
+    <div class="shop-commerce-page sb-page">
+      <header class="records-heading">
+        <button type="button" class="records-nav" data-shop-open="shop-dashboard" aria-label="Înapoi la Panoul SHOP"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+        <img src="assets/smartbill-logo.png" alt="" width="50" height="50">
+        <div class="records-heading-copy"><h1>Facturare SmartBill</h1><p>Configurează emiterea și arhivarea facturilor pentru comenzile noi.</p></div>
+        <button type="button" class="sb-btn primary" id="shop-smartbill-save" disabled><svg viewBox="0 0 24 24"><path d="m5 12 5 5 10-11"/></svg><span>Salvează</span></button>
+      </header>
+      <main id="shop-invoice-configurator-content"><div class="shop-commerce-loading">Se încarcă SmartBill…</div></main>
     </div>
   </div>
 
@@ -931,8 +1000,10 @@
 <script src="js/shop-product-variants.js"></script>
 <script src="js/shop-payments.js"></script>
 <script src="js/shop-commerce.js"></script>
+<script src="js/shop-floating-pages.js"></script>
 <script src="js/shop-whatsapp.js"></script>
 <script src="js/shop-phone.js"></script>
+<script src="js/shop-delivery.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -16,10 +16,20 @@ export function dialNumber(value) {
   return /^[1-9]\d{7,14}$/.test(digits) ? "+" + digits : "";
 }
 
+// Product and catalog share navigation, as do cart and checkout. Use the actual page.
+export function floatingVisibility(settings, page) {
+  if (!page) return { phone: settings.floating && settings.floatingPages === "all", whatsapp: true };
+  const enabled = (map, legacy) => map === undefined ? legacy : map?.[page] === true;
+  return {
+    phone: settings.floating && enabled(settings.phonePages, page === "home" || settings.floatingPages === "all"),
+    whatsapp: enabled(settings.whatsappPages, true),
+  };
+}
+
 export async function phonePreferences(demo) {
   if (demo) return defaults;
   // Never enable a placement the owner may have turned off when the service is unreachable.
-  const unavailable = { ...defaults, desktop: false, menu: false, floating: false };
+  const unavailable = { ...defaults, desktop: false, menu: false, floating: false, whatsappPages: {}, whatsappDevice: null };
   try {
     const res = await fetch("https://cubisshop.ro/shop-api/phone-api.php", {
       credentials: "omit", cache: "no-store", signal: globalThis.AbortSignal?.timeout?.(6000),
@@ -56,8 +66,8 @@ export function openingHours(week, now = new Date()) {
   return { summary, open, today };
 }
 
-export function mountPhone(company, preferences, icon, homepage) {
-  const { desktop, menu, floating, floatingDevice, floatingPages, week } = preferences;
+export function mountPhone(company, preferences, icon, showFloating) {
+  const { desktop, menu, floatingDevice, week } = preferences;
   const number = dialNumber(company?.phone);
   const display = String(company?.phone || "").trim();
   const label = "Sună la " + display;
@@ -110,7 +120,7 @@ export function mountPhone(company, preferences, icon, homepage) {
     }
     if (desktop) addBox(document.querySelector(".cs-account-nav"), "desktop");
     if (menu) addBox(document.querySelector(".cs-mobile-drawer__support"), "menu");
-    if (floating && (homepage || floatingPages === "all")) {
+    if (showFloating) {
       const link = document.createElement("a");
       link.className = "cs-call-float cs-call-float--" + floatingDevice;
       link.href = "tel:" + number;

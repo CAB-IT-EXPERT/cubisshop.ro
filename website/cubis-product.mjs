@@ -13,7 +13,7 @@ import {
   PREVIEW_DEMO,
   productRoute,
   previewUrl,
-} from "./cubis-storefront.mjs?v=20261224-5";
+} from "./cubis-storefront.mjs?v=20261224-9";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 
 let currentProduct = null;
@@ -324,7 +324,7 @@ function purchaseBar() {
   if (existing) return existing;
   document.querySelector("[data-delivery-card]")?.remove();
   const oldStyle = document.querySelector('link[href="/cubis-storefront.css?v=20261012-product-modern-6"]');
-  if (oldStyle) oldStyle.href = "/cubis-storefront.css?v=20261224-5";
+  if (oldStyle) oldStyle.href = "/cubis-storefront.css?v=20261224-9";
   const bar = document.createElement("aside");
   bar.hidden = true;
   bar.className = "cs-sticky-purchase";
@@ -463,14 +463,57 @@ function descriptionMarkup(product) {
   return `<div class="cs-rich-text">${heading}${description}</div>`;
 }
 
+async function renderDelivery(product, config) {
+  const panel = document.querySelector('[data-product-panel="delivery"]');
+  const root = "https://cubisshop.ro/shop-api";
+  const shipping = (config.shipping_methods || []).find(method => method.is_active !== false);
+  const items = [
+    ["delivery", "truck", "Livrare", shipping
+      ? `${shipping.eta_label || "Termen confirmat la checkout"}; cost ${money(shipping.cost, product.currency)}.`
+      : "Opțiunile sunt confirmate la checkout."],
+    ["returns", "rotate", "Retur", "Eligibilitatea și costul returului sunt verificate conform politicii magazinului și datelor comenzii."],
+    ["payment", "lock", "Plată", "Metodele active și sigure sunt afișate la checkout."],
+  ];
+  panel.innerHTML = `<div class="cs-delivery-details">${items.map(([key, glyph, title, fallback]) =>
+    `<article><span aria-hidden="true">${icon(glyph)}</span><div><h3>${title}</h3><p data-guide="${key}">${escapeHtml(fallback)}</p></div></article>`
+  ).join("")}</div>`;
+  const details = panel.firstElementChild;
+  try {
+    const response = await fetch(root + "/delivery-api.php", {
+      cache: "no-store", credentials: "omit", signal: globalThis.AbortSignal?.timeout?.(6000),
+    });
+    if (!response.ok) return;
+    const data = await response.json();
+    for (const [key] of items) {
+      const text = details.querySelector(`[data-guide="${key}"]`);
+      const card = text.closest("article");
+      const title = data.titles?.[key];
+      if (typeof title === "string" && title.trim()) card.querySelector("h3").textContent = title.trim();
+      if (typeof data[key] === "string" && data[key].trim()) text.textContent = data[key].trim();
+      const symbol = data.icons?.[key];
+      const badge = card.querySelector("span");
+      if (symbol?.key === "none") {
+        badge.remove();
+      } else if (typeof symbol?.file === "string" && /^[a-f0-9]{32}\.(svg|png|webp)$/.test(symbol.file)) {
+        const image = new Image();
+        image.alt = "";
+        image.className = "cs-icon";
+        image.onload = () => badge.replaceChildren(image);
+        image.src = root + "/uploads/delivery/" + symbol.file;
+      }
+    }
+  } catch {
+    // The automatic texts remain usable when the settings service is unavailable.
+  }
+}
+
 async function renderPanels(product, config) {
+  void renderDelivery(product, config);
   document.querySelector('[data-product-panel="description"]').innerHTML = descriptionMarkup(product);
   document.querySelector('[data-product-panel="specifications"]').innerHTML = specsMarkup(product);
   document.querySelector('[data-product-panel="compatibility"]').innerHTML = compatibilityMarkup(product);
   document.querySelector('[data-product-panel="reviews"]').innerHTML = `<div class="cs-panel-loading">Se încarcă recenziile…</div>`;
   document.querySelector('[data-product-panel="reviews"]').innerHTML = await reviewsMarkup(product);
-  const shipping = (config.shipping_methods || []).find(method => method.is_active !== false);
-  document.querySelector('[data-product-panel="delivery"]').innerHTML = `<div class="cs-delivery-details"><article>${icon("truck")}<div><h3>Livrare</h3><p>${shipping ? `${escapeHtml(shipping.eta_label || "Termen confirmat la checkout")}; cost ${escapeHtml(money(shipping.cost, product.currency))}.` : "Opțiunile sunt confirmate la checkout."}</p></div></article><article>${icon("rotate")}<div><h3>Retur</h3><p>Eligibilitatea și costul returului sunt verificate conform politicii magazinului și datelor comenzii.</p></div></article><article>${icon("lock")}<div><h3>Plată</h3><p>Metodele active și sigure sunt afișate la checkout.</p></div></article></div>`;
 }
 
 function bindTabs() {
@@ -647,27 +690,32 @@ function bindRelatedCarousel(section) {
   const progress = section.querySelector("[data-related-carousel-progress]");
   const cards = [...rail.querySelectorAll(":scope > .cs-product-card")];
   const cardCount = cards.length;
-  if (!cardCount) {
+  section.dataset.carouselBound = "true";
+  section.dataset.relatedCount = String(cardCount);
+  // One recommendation gets the full row. Two always fit side by side.
+  if (cardCount <= 2) {
+    rail.removeAttribute("tabindex");
     controls.hidden = true;
     return;
   }
-  section.dataset.carouselBound = "true";
   previous.innerHTML = icon("chevron");
   next.innerHTML = icon("chevron");
-  cards.forEach(card => {
+  const clones = cards.map(card => {
     const clone = card.cloneNode(true);
     clone.classList.add("is-carousel-clone");
     clone.setAttribute("aria-hidden", "true");
-    clone.inert = true;
+    // Keep links and actions clickable across the loop, with one tab stop per original control.
     clone.querySelectorAll("a, button, input, select, textarea, [tabindex]").forEach(control => control.setAttribute("tabindex", "-1"));
     rail.append(clone);
+    return clone;
   });
 
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const paused = new Set();
+  const paused = new Set(["offscreen"]);
   let autoTimer = 0;
-  let resumeTimer = 0;
+  let wheelTimer = 0;
   let normalizeTimer = 0;
+  let shownIndex = -1;
   let animationFrame = 0;
   let animationVersion = 0;
   const gap = () => parseFloat(getComputedStyle(rail).gap || 0);
@@ -679,18 +727,22 @@ function bindRelatedCarousel(section) {
   };
   const hasOverflow = () => cardCount * step() - gap() > rail.clientWidth + 2;
   const update = () => {
-    const overflowing = hasOverflow();
     const index = logicalIndex();
-    controls.hidden = !overflowing;
-    rail.querySelectorAll(".is-carousel-clone").forEach(card => { card.hidden = !overflowing; });
+    if (shownIndex === index) return;
+    shownIndex = index;
     count.textContent = `${String(index + 1).padStart(2, "0")} / ${String(cardCount).padStart(2, "0")}`;
-    previous.disabled = !overflowing;
-    next.disabled = !overflowing;
     progress.style.transform = `scaleX(${(index + 1) / cardCount})`;
+  };
+  const measure = () => {
+    const overflowing = hasOverflow();
+    controls.hidden = !overflowing;
+    rail.tabIndex = overflowing ? 0 : -1;
+    clones.forEach(card => { card.hidden = !overflowing; });
+    update();
   };
   const normalizeLoop = () => {
     const cycle = cycleWidth();
-    if (cycle && rail.scrollLeft >= cycle - 1) rail.scrollLeft %= cycle;
+    if (cycle && rail.scrollLeft >= cycle - 1) rail.scrollLeft = Math.max(0, rail.scrollLeft - cycle);
     update();
   };
   const stopAnimation = () => {
@@ -725,7 +777,7 @@ function bindRelatedCarousel(section) {
       animationFrame = requestAnimationFrame(frame);
     });
   };
-  const move = async (direction, duration = 900) => {
+  const move = async (direction, duration = 580) => {
     if (!hasOverflow()) return;
     const unit = step();
     const cycle = cycleWidth();
@@ -739,7 +791,7 @@ function bindRelatedCarousel(section) {
     }
     if (await animateTo((rawIndex + direction) * unit, duration)) normalizeLoop();
   };
-  const schedule = (delay = 1100) => {
+  const schedule = (delay = 4600) => {
     clearTimeout(autoTimer);
     if (reducedMotion.matches || paused.size || document.hidden || !hasOverflow()) return;
     autoTimer = setTimeout(async () => {
@@ -751,13 +803,11 @@ function bindRelatedCarousel(section) {
   const pause = reason => {
     paused.add(reason);
     clearTimeout(autoTimer);
-    clearTimeout(resumeTimer);
     if (reason !== "visibility") stopAnimation();
   };
-  const resume = (reason, delay = 1100) => {
+  const resume = (reason, delay) => {
     paused.delete(reason);
-    clearTimeout(resumeTimer);
-    if (!paused.size) resumeTimer = setTimeout(() => schedule(delay), 220);
+    if (!paused.size) schedule(delay);
   };
   const manualMove = direction => {
     pause("manual");
@@ -777,12 +827,16 @@ function bindRelatedCarousel(section) {
   });
   rail.addEventListener("touchstart", () => pause("touch"), { passive: true });
   rail.addEventListener("touchend", () => resume("touch"), { passive: true });
-  rail.addEventListener("mouseenter", () => pause("hover"));
-  rail.addEventListener("mouseleave", () => resume("hover"));
+  section.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") pause("hover"); });
+  section.addEventListener("pointerleave", event => { if (event.pointerType === "mouse") resume("hover"); });
+  section.addEventListener("focusin", () => pause("focus"));
+  section.addEventListener("focusout", event => {
+    if (!section.contains(event.relatedTarget)) resume("focus");
+  });
   rail.addEventListener("wheel", () => {
     pause("wheel");
-    clearTimeout(resumeTimer);
-    resumeTimer = setTimeout(() => resume("wheel"), 1400);
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => resume("wheel"), 1400);
   }, { passive: true });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause("visibility");
@@ -792,9 +846,18 @@ function bindRelatedCarousel(section) {
     if (reducedMotion.matches) pause("motion");
     else resume("motion", 1000);
   });
-  new ResizeObserver(update).observe(rail);
-  update();
-  schedule(1000);
+  new ResizeObserver(() => {
+    measure();
+    schedule();
+  }).observe(rail);
+  new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) pause("offscreen");
+    else {
+      paused.delete("offscreen");
+      schedule(1000);
+    }
+  }).observe(rail);
+  measure();
 }
 
 function relatedProducts(product, allProducts) {
@@ -810,7 +873,9 @@ async function renderRelated(product, allProducts) {
   const section = document.querySelector("[data-related-section]");
   section.hidden = rows.length === 0;
   if (rows.length) {
-    section.querySelector(".cs-related-heading a").href = previewUrl("/magazin?category=" + encodeURIComponent(product.category_id || product.categorySlug));
+    const categoryLink = section.querySelector(".cs-related-heading a");
+    categoryLink.querySelector("span").innerHTML = icon("arrow");
+    categoryLink.href = previewUrl("/magazin?category=" + encodeURIComponent(product.category_id || product.categorySlug));
     document.querySelector("[data-related-grid]").innerHTML = rows.map(item => productCard(item)).join("");
     commerce.registerProducts(rows);
     bindRelatedCarousel(section);
@@ -818,8 +883,7 @@ async function renderRelated(product, allProducts) {
 }
 
 function initializeNewsletter() {
-  const iconHost = document.querySelector("[data-newsletter-icon]");
-  if (iconHost) iconHost.innerHTML = icon("mail");
+  document.querySelectorAll(".cs-newsletter [data-icon]").forEach(node => { node.innerHTML = icon(node.dataset.icon); });
   bindNewsletter({ previewDemo: PREVIEW_DEMO });
 }
 

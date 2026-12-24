@@ -12,8 +12,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-5">
-  <link rel="stylesheet" href="/cubis-contact.css?v=20261224-6">
+  <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-9">
+  <link rel="stylesheet" href="/cubis-contact.css?v=20261224-8">
   <title>Contact | Cubis Shop</title>
 </head>
 <body class="cs-page cs-contact-page">
@@ -52,15 +52,15 @@
             <span data-contact-icon="message" aria-hidden="true"></span>
             <div><p>Contact Cubis Shop</p><h2>Scrie-ne un mesaj</h2></div>
           </header>
-          <form data-contact-form data-channel="whatsapp" method="post" novalidate>
+          <form data-contact-form data-channel="email" method="post" novalidate>
             <div class="cs-contact-channels" role="radiogroup" aria-label="Cum vrei să trimiți mesajul?">
               <label>
-                <input type="radio" name="channel" value="whatsapp" checked>
-                <span><i data-contact-icon="whatsapp" aria-hidden="true"></i>WhatsApp</span>
+                <input type="radio" name="channel" value="email" checked>
+                <span><i data-contact-icon="mail" aria-hidden="true"></i>E-mail</span>
               </label>
               <label>
-                <input type="radio" name="channel" value="email">
-                <span><i data-contact-icon="mail" aria-hidden="true"></i>E-mail</span>
+                <input type="radio" name="channel" value="whatsapp" disabled>
+                <span><i data-contact-icon="whatsapp" aria-hidden="true"></i>WhatsApp</span>
               </label>
             </div>
             <div class="cs-contact-fields-row">
@@ -70,8 +70,8 @@
                 <small data-field-error></small>
               </label>
               <label class="cs-contact-field">
-                <span>E-mail <b data-email-required aria-hidden="true" hidden>*</b><em data-email-optional>(opțional)</em></span>
-                <input name="email" type="email" autocomplete="email" inputmode="email" placeholder="nume@exemplu.ro" maxlength="120">
+                <span>E-mail <b data-email-required aria-hidden="true">*</b><em data-email-optional hidden>(opțional)</em></span>
+                <input name="email" type="email" autocomplete="email" inputmode="email" placeholder="nume@exemplu.ro" maxlength="120" required>
                 <small data-field-error></small>
               </label>
             </div>
@@ -98,13 +98,13 @@
               <small class="cs-contact-message-meta"><span data-field-error></span><span><b data-message-count>0</b>/1500</span></small>
             </label>
 
-            <button class="cs-contact-submit" type="submit">
-              <span class="cs-contact-submit__icon" data-contact-icon="whatsapp" aria-hidden="true"></span>
-              <span data-submit-label>Trimite pe WhatsApp</span>
+            <button class="cs-contact-submit" type="submit" disabled>
+              <span class="cs-contact-submit__icon" data-contact-icon="mail" aria-hidden="true"></span>
+              <span data-submit-label>Trimite prin e-mail</span>
               <i data-contact-icon="arrow" aria-hidden="true"></i>
             </button>
             <p class="cs-contact-status" data-contact-status role="status" aria-live="polite"></p>
-            <p class="cs-contact-privacy"><span data-contact-icon="lock" aria-hidden="true"></span><span data-channel-hint>Mesajul se deschide în WhatsApp, unde confirmi trimiterea.</span></p>
+            <p class="cs-contact-privacy"><span data-contact-icon="lock" aria-hidden="true"></span><span data-channel-hint>Mesajul ajunge direct la contact@cubisshop.ro.</span></p>
           </form>
         </article>
 
@@ -116,14 +116,14 @@
           </div>
 
           <div class="cs-contact-methods">
-            <a href="tel:+40726285155">
+            <a data-direct-phone hidden>
               <span class="is-phone" data-contact-icon="phone" aria-hidden="true"></span>
-              <div><small>Telefon</small><strong>+40 726 285 155</strong><em>Luni–Vineri · 09:00–18:00</em></div>
+              <div><small>Telefon</small><strong></strong><em>Luni–Vineri · 09:00–18:00</em></div>
               <i data-contact-icon="arrow" aria-hidden="true"></i>
             </a>
-            <a href="https://wa.me/40726285155" target="_blank" rel="noopener noreferrer">
+            <a data-direct-whatsapp hidden target="_blank" rel="noopener noreferrer">
               <span class="is-whatsapp" data-contact-icon="whatsapp" aria-hidden="true"></span>
-              <div><small>WhatsApp</small><strong>+40 726 285 155</strong><em>Răspundem cât mai rapid</em></div>
+              <div><small>WhatsApp</small><strong></strong><em>Răspundem cât mai rapid</em></div>
               <i data-contact-icon="arrow" aria-hidden="true"></i>
             </a>
             <a href="mailto:contact@cubisshop.ro">
@@ -143,6 +143,6 @@
   </main>
 
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-contact.mjs?v=20261224-6"></script>
+  <script type="module" src="/cubis-contact.mjs?v=20261224-9"></script>
 </body>
 </html>

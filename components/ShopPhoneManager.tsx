@@ -1,17 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { CalendarDays, Check, Clock3, Copy, Eye, House, Layers, Monitor, MonitorSmartphone, Pencil, PhoneCall, Smartphone } from 'lucide-react-native';
+import { CalendarDays, Check, Clock3, Copy, Eye, Pencil, PhoneCall } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SvgXml } from 'react-native-svg';
 import { Theme } from '@/constants/colors';
 import { shopApi, SHOP_API_BASE } from '@/services/shopApi';
-import { createEditor, days, placements, placementPreview, todayLabel, options, request, validDay, type PhoneState } from '@/shared/phone';
+import { createEditor, days, placements, placementPreview, todayLabel, request, validDay, type PhoneState } from '@/shared/phone';
 import { validPhone } from '@/shared/whatsapp';
+import ShopFloatingPages, { FloatingDevices } from './ShopFloatingPages';
 
 const { brand, border, surface, text } = Theme.colors;
 const { regular, semibold, bold } = Theme.typography;
-const icons: Record<string, typeof Monitor> = { mobile: Smartphone, desktop: Monitor, both: MonitorSmartphone, home: House, all: Layers };
 type Picker = { index: number; key: 'from' | 'to'; date: Date };
 
 function PhoneSwitch({ label, hint, value, disabled, onToggle, children }: {
@@ -116,20 +116,10 @@ export default function ShopPhoneManager({ token, onConfigure }: { token: string
           <View style={s.copy}><Text style={s.label}>{name}</Text><Text style={s.small}>{hint}</Text></View>
         </PhoneSwitch>
       ))}
-      {draft.floating && <View style={s.choices}>
-        {options.map(({ key, name, choices }) => <View key={key} style={s.segments} accessibilityLabel={name}>
-          {Object.entries(choices).map(([value, label]) => {
-            const Icon = icons[value];
-            const active = draft[key] === value;
-            return <Pressable key={value} accessibilityRole="button" aria-selected={active} accessibilityState={{ selected: active, disabled: locked }}
-              accessibilityLabel={label} disabled={locked} onPress={() => editor.current?.choose(key, value)}
-              style={({ pressed }) => [s.option, active && s.selected, pressed && s.pressed]}>
-              <Icon size={15} color={active ? brand.primaryText : text.secondary} />
-              <Text style={[s.optionLabel, active && s.selectedText]}>{label}</Text>
-            </Pressable>;
-          })}
-        </View>)}
-      </View>}
+      {draft.floating && <FloatingDevices value={draft.floatingDevice} disabled={locked}
+        onChange={device => editor.current?.choose('floatingDevice', device)} />}
+      <ShopFloatingPages values={draft.phonePages} active={draft.floating} disabled={locked}
+        onToggle={key => editor.current?.togglePage(key)} />
     </View>
     <View style={s.card}>
       <View style={s.heading}><View style={s.icon}><CalendarDays color={brand.primaryText} size={18} /></View><Text style={s.title}>Program de lucru</Text><Text style={s.small}>Ora României</Text></View>
@@ -205,12 +195,6 @@ const s = StyleSheet.create({
   track: { width: 42, height: 24, borderRadius: 12, padding: 3, backgroundColor: '#c5d2e2' },
   on: { backgroundColor: '#0877eb' },
   thumb: { width: 18, height: 18, borderRadius: 9, backgroundColor: 'white' },
-  choices: { gap: 7, marginBottom: 3 },
-  segments: { flexDirection: 'row', gap: 3, padding: 3, borderRadius: 13, backgroundColor: '#eef4fb' },
-  option: { flex: 1, backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent', flexDirection: 'row', gap: 5, minHeight: 39, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
-  optionLabel: { flexShrink: 1, fontFamily: semibold, fontSize: 12, textAlign: 'center', color: text.secondary },
-  selected: { backgroundColor: 'white', borderColor: '#d9e7fa' },
-  selectedText: { color: brand.primaryText },
   day: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 52, borderTopWidth: 1, borderColor: '#eaf1fa' },
   times: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   time: { width: 60, minHeight: 38, backgroundColor: '#f6faff', borderRadius: 10, borderWidth: 1, borderColor: '#d8e6f8', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0 },

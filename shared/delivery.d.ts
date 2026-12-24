@@ -1,0 +1,10 @@
+import type { CategoryIconDraft } from './catalog';
+export type GuideKey = 'delivery' | 'returns' | 'payment';
+type Texts = Record<GuideKey, string>;
+type BaseGuide = Texts & { version: string; titles: Texts };
+export type Guide = BaseGuide & { icons: Record<GuideKey, CategoryIconDraft> };
+type GuidePayload = BaseGuide & { icon_changes: Partial<Texts> };
+export const fields: { key: GuideKey; title: string; hint: string; glyph: string }[];
+export function changes(saved: Guide, draft: Guide): GuidePayload | null;
+export function shippingText(methods: {is_active:boolean; eta_label:string; cost:number}[]): string;
+export function request(base: string, token: string, draft?: GuidePayload): Promise<Guide>;

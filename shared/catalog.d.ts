@@ -22,6 +22,8 @@ export function menuImageChoice(preference:ShopCategory['menu_icon_source'], has
 export function menuImagePreference(preference:ShopCategory['menu_icon_source'], symbol:CategoryIconDraft):MenuImageSource|null;
 export function menuImageHelp(selected:MenuImageSource):string;
 export function homeImageChoice(preference:HomeImageSource, hasThumbnail:boolean, hasIcon:boolean):HomeImageSource|null;
+export function iconSearchQuery(text:string,guide?:boolean):string;
+export function iconName(entry:{label:string;key:string}):string;
 export function iconLabel(entry:{label:string;key:string}):string;
 export function categoryIconDraft(category?:ShopCategory): CategoryIconDraft;
 export function categoryIconChanges(category:ShopCategory|undefined, draft:CategoryIconDraft): Pick<import('../services/shopApi').ShopCategoryPayload,'icon_key'|'icon_remove'|'icon_base64'|'icon_motion'|'icon_color'>;

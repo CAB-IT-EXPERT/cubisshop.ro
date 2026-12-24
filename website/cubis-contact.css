@@ -112,15 +112,15 @@
   inset: 5px auto 5px 5px;
   width: calc(50% - 7px);
   box-sizing: border-box;
-  border: 1px solid #a4e1cb;
+  border: 1px solid #bedafa;
   border-radius: 11px;
   background: #fff;
-  box-shadow: 0 3px 10px #08754d1c;
-}
-[data-channel="email"] .cs-contact-channels::before {
-  transform: translateX(calc(100% + 4px));
-  border-color: #bedafa;
   box-shadow: 0 3px 10px #075eba24;
+}
+[data-channel="whatsapp"] .cs-contact-channels::before {
+  transform: translateX(calc(100% + 4px));
+  border-color: #a4e1cb;
+  box-shadow: 0 3px 10px #08754d1c;
 }
 .cs-contact-channels label { position: relative; cursor: pointer; }
 .cs-contact-channels input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -263,6 +263,7 @@
 .cs-contact-direct h2 { max-width: 310px; margin: 15px 0 8px; font-size: clamp(23px, 2vw, 29px); letter-spacing: -.04em; line-height: 1.15; }
 .cs-contact-direct__heading p { margin: 0; color: #c7daf0; font-size: 12px; line-height: 1.55; }
 .cs-contact-methods { position: relative; z-index: 1; display: grid; gap: 10px; margin-top: 26px; }
+.cs-contact-methods > a[hidden], .cs-contact-channels[hidden] { display: none; }
 .cs-contact-methods > a {
   display: grid;
   min-width: 0;

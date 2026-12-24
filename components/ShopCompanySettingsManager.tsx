@@ -344,7 +344,7 @@ function CompanyEditor({ initial, multiple, token, onSaved, onClose }: {
         keyboardType="phone-pad" maxLength={50} placeholder="+40 7xx xxx xxx" selectTextOnFocus={!!spotlight}
         onBlur={() => setSpotlight(null)} spotlight={spotlight} onChangeText={value => update('phone', value)} />
       <Toggle label="Buton de WhatsApp" whatsapp value={hasPhone && !!company.whatsapp_enabled}
-        hint={!hasPhone ? 'Adaugă un număr valid pentru activare.' : company.whatsapp_enabled ? 'Activ pe toate paginile magazinului.' : 'Permite contactul direct pe site.'}
+        hint={!hasPhone ? 'Adaugă un număr valid pentru activare.' : company.whatsapp_enabled ? 'Activ pe site. Alege paginile din Personalizare.' : 'Permite contactul direct pe site.'}
         onChange={value => update('whatsapp_enabled', value)} onBlocked={hasPhone ? undefined : () => { Keyboard.dismiss(); setNeedsPhone(true); }} />
       <Field label="E-mail" value={company.email} maxLength={180} onChangeText={value => update('email', value)} keyboardType="email-address" autoCapitalize="none" placeholder="contact@exemplu.ro" />
       <Field label="Website" value={company.website} maxLength={180} onChangeText={value => update('website', value)} autoCapitalize="none" keyboardType="url" />

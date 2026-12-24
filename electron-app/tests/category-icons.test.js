@@ -1,4 +1,14 @@
 const assert = require('node:assert/strict');
+const { iconSearchQuery, iconName } = require('../../shared/catalog');
+for (const [phrase,query] of [
+  ['camion','truck'], ['Livrare rapidă','truck fast'], ['CURiER','truck delivery'],
+  ['cutii','box livrare'], ['retur','undo'], ['săgeată înapoi','undo'], ['sageata inapoi','undo'],
+  ['plată cu cardul','credit plata'], ['plata cu cardul','credit plata'], ['portofel','wallet'],
+  ['plată ramburs','cash plata'], ['LACĂT','lock lacat'], ['scut','shield'], ['telefon','telefon'],
+]) assert.equal(iconSearchQuery(phrase),query);
+assert.equal(iconSearchQuery('card',true),'credit plata');
+assert.equal(iconSearchQuery('card'),'card');
+assert.equal(iconName({key:'tabler:wallet',label:'Husă'}),'Portofel');
 const { categoryIconChanges:changes, categoryIconDraft:draft, iconGroups, iconMotions, iconColors, homeImageChoice, menuImageChoice, menuImagePreference } = require('../../shared/catalog');
 const cleared = {...draft(),cleared:true};
 assert.equal(menuImagePreference(null,draft()),null);

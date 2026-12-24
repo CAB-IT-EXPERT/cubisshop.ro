@@ -1,8 +1,12 @@
-import { icon, initShell } from "./cubis-storefront.mjs?v=20261224-5";
+import { icon, initShell } from "./cubis-storefront.mjs?v=20261224-9";
 import { commerceApiRequest } from "./cubis-commerce-api.mjs";
 
-let WHATSAPP_NUMBER = "40726285155";
+import { dialNumber } from "./cubis-phone.mjs";
+
+const directWhatsApp = document.querySelector("[data-direct-whatsapp]");
+const directPhone = document.querySelector("[data-direct-phone]");
 const form = document.querySelector("[data-contact-form]");
+const whatsappChoice = form.querySelector('[value="whatsapp"]');
 const status = document.querySelector("[data-contact-status]");
 const submitLabel = document.querySelector("[data-submit-label]");
 const messageField = form?.elements.message;
@@ -10,7 +14,7 @@ const messageCount = document.querySelector("[data-message-count]");
 const fields = [...form.querySelectorAll(".cs-contact-field :is(input, select, textarea)")];
 const submit = form.querySelector("button[type=submit]");
 const hint = form.querySelector("[data-channel-hint]");
-const whatsappHint = hint.textContent;
+const emailHint = hint.textContent;
 
 function syncChannel() {
   const email = form.elements.channel.value === "email";
@@ -18,9 +22,10 @@ function syncChannel() {
   form.elements.email.required = email;
   form.querySelector("[data-email-required]").hidden = !email;
   form.querySelector("[data-email-optional]").hidden = email;
-  submitLabel.textContent = email ? "Trimite prin e-mail" : "Trimite pe WhatsApp";
+  submit.disabled = !email && !directWhatsApp.href;
+  submitLabel.textContent = email ? "Trimite prin e-mail" : submit.disabled ? "Se încarcă…" : "Trimite pe WhatsApp";
   submit.querySelector(".cs-contact-submit__icon").innerHTML = icon(email ? "mail" : "whatsapp");
-  hint.textContent = email ? "Mesajul ajunge direct la contact@cubisshop.ro." : whatsappHint;
+  hint.textContent = email ? emailHint : "Mesajul se deschide în WhatsApp, unde confirmi trimiterea.";
   status.textContent = "";
   syncFieldState(form.elements.email);
 }
@@ -75,7 +80,7 @@ function changeChannel() {
   for (const animation of channelMotion.values()) animation.cancel();
   channelMotion.clear();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const offset = form.dataset.channel === "email" ? 9 : -9;
+  const offset = form.dataset.channel === "email" ? -9 : 9;
   const parts = form.closest(".cs-contact-form-card").querySelectorAll(
     "header .cs-icon, .cs-contact-fields-row, form > .cs-contact-field, .cs-contact-submit > span, .cs-contact-privacy"
   );
@@ -131,16 +136,18 @@ form.addEventListener("submit", async event => {
       status.textContent = "Mesaj trimis! Îți vom răspunde pe e-mail.";
       status.className = "cs-contact-status is-success";
     } catch (error) {
-      status.textContent = error instanceof TypeError ? "Verifică conexiunea sau încearcă pe WhatsApp." : error.message;
+      status.textContent = error instanceof TypeError ? "Verifică conexiunea și încearcă din nou." : error.message;
       status.className = "cs-contact-status is-error";
     } finally {
       for (const control of form.elements) control.disabled = false;
+      whatsappChoice.disabled = !directWhatsApp.href;
       submitLabel.textContent = "Trimite prin e-mail";
     }
     return;
   }
 
-  const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappMessage(new FormData(form)))}`;
+  if (!directWhatsApp.href) return;
+  const url = `${directWhatsApp.href}?text=${encodeURIComponent(whatsappMessage(new FormData(form)))}`;
   const whatsappLink = document.createElement("a");
   whatsappLink.href = url;
   whatsappLink.target = "_blank";
@@ -157,5 +164,25 @@ form.addEventListener("submit", async event => {
 
 syncChannel();
 updateMessageCount();
-const { config } = await shellPromise;
-if (config?.company?.whatsapp_number) WHATSAPP_NUMBER = config.company.whatsapp_number;
+const { config } = await shellPromise.catch(() => ({}));
+const company = config?.company;
+const phone = dialNumber(company?.phone);
+if (phone) {
+  directPhone.href = `tel:${phone}`;
+  directPhone.querySelector("strong").textContent = company.phone;
+  directPhone.hidden = false;
+}
+
+const number = company?.whatsapp_number;
+if (typeof number === "string" && /^[1-9]\d{7,14}$/.test(number)) {
+  directWhatsApp.href = `https://wa.me/${number}`;
+  directWhatsApp.querySelector("strong").textContent = phone === "+" + number ? company.phone : "+" + number;
+  directWhatsApp.hidden = false;
+  whatsappChoice.disabled = form.elements.email.disabled;
+} else {
+  form.querySelector(".cs-contact-channels").hidden = true;
+}
+if (whatsappChoice.checked) {
+  if (!directWhatsApp.href) form.elements.channel.value = "email";
+  syncChannel();
+}

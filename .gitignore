@@ -82,6 +82,7 @@ web_modules/
 /shop-api/uploads/branding/
 /shop-api/uploads/hero/
 /shop-api/uploads/phone/
+/shop-api/uploads/delivery/
 .build-branding/
 *.codex-tmpdeploy-backups_*
 .codex-sdk57-web-check/

@@ -10,7 +10,7 @@ import { LayoutGrid, ArrowRightLeft, AlignLeft, ArrowUpDown, Ban, Check, Chevron
 import { SvgUri, SvgXml } from 'react-native-svg';
 import { shopApi, type CategoryIcon, type CategoryIconPage, type ShopCategory } from '@/services/shopApi';
 import { definitions, sorting, statuses, indexCatalog, filterCatalog, deletionNote, type CatalogView, type Entry,
-  categoryIconChanges, categoryIconDraft, iconColors, iconGroups, iconLabel, iconMotions, homeImageChoice, homeImageOptions, menuImageChoice, menuImagePreference, menuImageOptions, menuImageHelp,
+  categoryIconChanges, categoryIconDraft, iconColors, iconGroups, iconLabel, iconName, iconSearchQuery, iconMotions, homeImageChoice, homeImageOptions, menuImageChoice, menuImagePreference, menuImageOptions, menuImageHelp,
   type CategoryIconDraft, type HomeImageSource, type MenuImageSource } from '../shared/catalog';
 import { ProductInput, ProductLabel } from './ShopProductControls';
 import ShopPagination from './ShopPagination';
@@ -61,9 +61,9 @@ function Tool({ icon: Icon, label, onPress, danger, disabled }: {
   </TouchableOpacity>;
 }
 
-function Sheet({ title, icon: Icon, onClose, busy, danger, children, footer, compact }: {
+function Sheet({ title, icon: Icon, onClose, busy, danger, children, footer, compact, subtitle }: {
   title:string; icon:LucideIcon; onClose:()=>void; busy?:boolean; danger?:boolean;
-  children:React.ReactNode; footer?:React.ReactNode; compact?:boolean;
+  children:React.ReactNode; footer?:React.ReactNode; compact?:boolean; subtitle?:string;
 }) {
   const insets = useSafeAreaInsets();
   return <Modal transparent visible animationType="fade" onRequestClose={()=>{if(!busy) onClose();}}>
@@ -72,7 +72,10 @@ function Sheet({ title, icon: Icon, onClose, busy, danger, children, footer, com
       <View style={[s.sheet,{paddingBottom:Math.max(14,insets.bottom)}, danger && s.confirm]} accessibilityViewIsModal>
         <View style={[s.sheetHead,compact&&s.compactHead]}>
           <View style={[s.tile,compact&&s.compactTile,danger && s.dangerTool]}><Icon size={21} color={danger?red:blue}/></View>
-          <Text style={s.sheetTitle}>{title}</Text>
+          {subtitle ? <View style={s.flex}>
+            <Text style={s.kicker} numberOfLines={1}>{subtitle.toLocaleUpperCase('ro-RO')}</Text>
+            <Text style={s.guideHeading}>{title}</Text>
+          </View> : <Text style={s.sheetTitle}>{title}</Text>}
           <Tool icon={X} label="Închide" disabled={busy} onPress={onClose}/>
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.body,compact&&s.compactBody]}>{children}</ScrollView>
@@ -90,7 +93,7 @@ function Choice({title,selected,onPress}:{title:string;selected:boolean;onPress:
   </TouchableOpacity>;
 }
 
-function IconPicture({value,size=26}:{value:CategoryIconDraft;size?:number}) {
+export function IconPicture({value,size=26}:{value:CategoryIconDraft;size?:number}) {
   const color=iconColors.find(choice=>choice.id===value.color)?.hex ?? '#000000';
   if(value.svg) return <SvgXml xml={value.svg} color={color} width={size} height={size}/>;
   if(!value.uri) return <FolderTree size={size} color={blue}/>;
@@ -122,7 +125,10 @@ function MotionPreview({value}:{value:CategoryIconDraft}) {
   ]}}><IconPicture value={value}/></Animated.View>;
 }
 
-function IconLibrary({token,value,onChoose,onClose}:{token:string;value:CategoryIconDraft;onChoose:(next:CategoryIconDraft)=>void;onClose:()=>void}) {
+export function IconLibrary({token,value,onChoose,onClose,guideTitle}:{
+  token:string; value:CategoryIconDraft; onChoose:(next:CategoryIconDraft)=>void; onClose:()=>void; guideTitle?:string;
+}) {
+  const tint = guideTitle ? '#006ae6' : 'black';
   const [q,setQ]=useState('');
   const [searchFocused,setSearchFocused]=useState(false);
   const [group,setGroup]=useState('');
@@ -136,14 +142,14 @@ function IconLibrary({token,value,onChoose,onClose}:{token:string;value:Category
     let live=true;
     setError('');setData(undefined);setPicked(undefined);
     const timer=setTimeout(()=>{
-      shopApi.listCategoryIcons(token,q.trim(),group,page).then(result=>{
+      shopApi.listCategoryIcons(token,iconSearchQuery(q, !!guideTitle),group,page).then(result=>{
         if(!live) return;
         setData(result);
         setPicked(result.items.find(x=>x.key===value.key) || result.items[0]);
       }).catch(()=>{if(live)setError('Biblioteca nu a putut fi încărcată.');});
     },q ? 200 : 0);
     return ()=>{live=false;clearTimeout(timer);};
-  },[token,q,group,page,value.key,attempt]);
+  },[token,q,group,page,value.key,attempt,guideTitle]);
   const upload=async()=>{
     setBusy(true);setError('');
     try {
@@ -152,13 +158,13 @@ function IconLibrary({token,value,onChoose,onClose}:{token:string;value:Category
     } catch(e) {setError(e instanceof Error?e.message:'Nu am putut citi iconița.');}
     finally{setBusy(false);}
   };
-  return <Sheet compact title="Alege o iconiță" icon={LayoutGrid} onClose={onClose} busy={busy} footer={<>
+  return <Sheet compact title="Alege o iconiță" subtitle={guideTitle} icon={LayoutGrid} onClose={onClose} busy={busy} footer={<>
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {picked && <View style={s.line}>
-      <View style={s.tile}><SvgXml xml={picked.svg} color="black" width={32} height={32}/></View>
-      <View style={s.flex}><Text style={s.name} numberOfLines={1}>{picked.label}</Text>
-        <Text style={s.meta} numberOfLines={1}>{picked.key.replace(':',' / ').replace(/-/g,' ')}</Text></View>
-      <TouchableOpacity accessibilityRole="button" disabled={busy} style={s.primary} onPress={()=>onChoose({key:picked.key,label:picked.label,uri:'',motion:value.motion,svg:picked.svg,color:value.color})}>
+      <View style={s.tile}><SvgXml xml={picked.svg} color={tint} width={30} height={30}/></View>
+      <View style={s.flex}><Text style={s.name} numberOfLines={1}>{iconName(picked)}</Text>
+        <Text style={s.meta} numberOfLines={1}>{guideTitle ? 'Colecția ' + picked.key.split(':')[0] : picked.key.replace(':',' / ').replace(/-/g,' ')}</Text></View>
+      <TouchableOpacity accessibilityRole="button" disabled={busy} style={s.primary} onPress={()=>onChoose({key:picked.key,label:iconName(picked),uri:'',motion:value.motion,svg:picked.svg,color:value.color})}>
         <Check size={17} color="white"/><Text style={s.white}>Alege</Text>
       </TouchableOpacity>
     </View>}
@@ -167,7 +173,7 @@ function IconLibrary({token,value,onChoose,onClose}:{token:string;value:Category
       <Search size={17} color={blue}/>
       <ProductInput accessibilityLabel="Caută iconițe" style={[s.search,s.iconSearch]} value={q} maxLength={100}
         onFocus={()=>setSearchFocused(true)} onBlur={()=>setSearchFocused(false)} onChangeText={text=>{setQ(text);setPage(1);}}
-        placeholder="Ceasuri, camere foto, baterii…" autoCorrect={false} autoCapitalize="none"/>
+        placeholder={guideTitle ? 'Caută colet, camion, card…' : 'Ceasuri, camere foto, baterii…'} autoCorrect={false} autoCapitalize="none"/>
       {!!q && <TouchableOpacity accessibilityLabel="Golește căutarea" onPress={()=>{setQ('');setPage(1);}}><X size={17} color={blue}/></TouchableOpacity>}
     </View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.line}>
@@ -187,14 +193,16 @@ function IconLibrary({token,value,onChoose,onClose}:{token:string;value:Category
         : data.items.map(entry=><TouchableOpacity accessibilityRole="radio" accessibilityLabel={iconLabel(entry)}
           key={entry.key} aria-checked={picked?.key===entry.key} style={[s.iconButton,picked?.key===entry.key&&s.picked]}
           onPress={()=>setPicked(entry)}>
-          <SvgXml xml={entry.svg} color="black" width={25} height={25}/>
+          <SvgXml xml={entry.svg} color={tint} width={25} height={25}/>
+          {!!guideTitle && picked?.key===entry.key && <View style={s.iconCheck}><Check size={10} strokeWidth={3} color="white"/></View>}
         </TouchableOpacity>)}
     </View>
     <TouchableOpacity disabled={busy} accessibilityRole="button" accessibilityLabel="Fără iconiță" style={[s.line,s.compactUpload]}
       onPress={()=>onChoose({...categoryIconDraft(),cleared:true})}>
       <Ban size={18} color={muted}/>
       <Text style={[s.name,s.flex]}>Fără iconiță</Text>
-      {value.key || value.uri ? <ChevronRight size={17} color={muted}/> : <Check size={17} color={blue}/>}
+      {value.key || value.uri || (guideTitle && !value.cleared)
+        ? <ChevronRight size={17} color={muted}/> : <Check size={17} color={blue}/>}
     </TouchableOpacity>
     <TouchableOpacity disabled={busy} accessibilityRole="button" accessibilityLabel="Încarcă iconiță" style={[s.line,s.compactUpload]} onPress={upload}>
       <ImageIcon size={20} color={blue}/>
@@ -605,6 +613,8 @@ const s=StyleSheet.create({
   photos:{gap:8},menuPhoto:{width:80,height:60},photoAction:{alignSelf:'flex-start',paddingVertical:6},
   compactHead:{paddingHorizontal:16,paddingVertical:11,backgroundColor:'white',borderBottomWidth:0},
   compactTile:{width:36,height:36,borderRadius:10},
+  guideHeading:{fontFamily:'Inter-Bold',fontSize:18,letterSpacing:-.4,color:ink},
+  iconCheck:{...center,position:'absolute',top:-4,right:-4,width:15,height:15,borderRadius:8,backgroundColor:blue},
   compactBody:{paddingTop:2,paddingBottom:11,gap:8},
   compactUpload:{paddingHorizontal:11,paddingVertical:9,borderRadius:12,backgroundColor:'#f6f9fd'},
   uploadInfo:{fontFamily:'Inter-Regular',fontSize:11,lineHeight:16,color:muted},

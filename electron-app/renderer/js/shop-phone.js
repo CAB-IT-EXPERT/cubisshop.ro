@@ -1,14 +1,7 @@
 (() => {
   const panel = document.getElementById('tab-shop-phone');
   const get = name => panel.querySelector('#phone-' + name);
-  const { days, placements, options, createEditor, request, validDay, placementPreview, todayLabel } = window.cubisPhone;
-  const symbols = {
-    desktop: '<rect x="2" y="3" width="20" height="14" rx="3"/><path d="M12 17v4m-5 0h10"/>',
-    mobile: '<rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M11 18.5h2"/>',
-    both: '<rect x="14" y="9" width="8" height="13" rx="2"/><path d="M10 16H4q-2 0-2-2V5q0-2 2-2h14q2 0 2 2v1M8 16v4m-3 0h6"/>',
-    home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z"/>',
-    all: '<path d="m3 7 9-4 9 4-9 4zm0 5 9 4 9-4m-18 5 9 4 9-4"/>',
-  };
+  const { days, placements, createEditor, request, validDay, placementPreview, todayLabel } = window.cubisPhone;
   let editor;
   const dayRows = days.map((name, i) => {
     const row = document.createElement('div');
@@ -36,23 +29,8 @@
     get('places').append(button);
     return { button, key };
   });
-  const choiceRows = options.flatMap(({ key, name, choices }) => {
-    const group = document.createElement('div');
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', name);
-    const label = document.createElement('span');
-    label.className = 'phone-option-label';
-    label.textContent = key === 'floatingDevice' ? 'Dispozitive cu buton flotant' : 'Pagini cu buton flotant';
-    get('options').append(label, group);
-    return Object.entries(choices).map(([value, label]) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24">' + symbols[value] + '</svg>' + label;
-      button.onclick = () => editor.choose(key, value);
-      group.append(button);
-      return { button, key, value };
-    });
-  });
+  const renderPages = window.mountFloatingPages(get('pages'), key => editor?.togglePage(key));
+  const renderDevices = window.mountFloatingDevices(get('options'), value => editor?.choose('floatingDevice', value));
 
   function render({ draft, phone, busy, error, saved, dirty, conflict, invalid }) {
     const locked = busy || conflict;
@@ -77,11 +55,8 @@
         button.querySelector('.phone-preview').innerHTML = placementPreview(key, draft[key]);
       }
     });
-    get('options').hidden = !draft.floating;
-    choiceRows.forEach(({ button, key, value }) => {
-      button.disabled = locked;
-      button.setAttribute('aria-pressed', String(draft[key] === value));
-    });
+    renderDevices(draft.floating ? draft.floatingDevice : null, locked);
+    renderPages(draft.phonePages, locked, draft.floating);
     dayRows.forEach(({ row, button, inputs }, i) => {
       const day = draft.week[i];
       button.disabled = locked;

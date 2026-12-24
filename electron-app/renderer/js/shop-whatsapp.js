@@ -6,10 +6,19 @@
   const toggle = find('toggle');
   const wrap = find('toggle-wrap');
   const errorBox = panel.querySelector('.wa-error');
-  let controller;
+  let controller, pageController;
   let refreshTimer;
+  let main = { settings: null, busy: true, error: '' };
+  let pages = { values: null, busy: false, error: '' };
+  const renderDevices = window.mountFloatingDevices(find('options'), device => pageController?.choose(device));
+  const renderPages = window.mountFloatingPages(find('pages'), key => pageController?.toggle(key));
 
-  function render(settings, busy, error) {
+  function render() {
+    const { settings } = main;
+    const busy = main.busy || pages.busy;
+    const error = main.error || pages.error;
+    renderDevices(pages.values ? pages.device : null, busy || !!pages.error);
+    renderPages(pages.values, busy || !!pages.error, !!settings?.enabled);
     const enabled = !!settings?.enabled;
     const reason = settings?.reason || '';
     const status = find('status');
@@ -31,18 +40,29 @@
   }
 
   function refresh() {
-    if (!document.hidden) void controller?.refresh();
+    if (!document.hidden) {
+      void controller?.refresh();
+      void pageController?.refresh();
+    }
   }
   function syncPage() {
     clearInterval(refreshTimer);
     controller?.dispose();
-    controller = null;
-    if (!panel.classList.contains('active') || !window.AUTH?.isAdmin?.()) {
-      render(null, true, '');
-      return;
-    }
-    controller = createSettings(window.SHOP_API, render);
-    void controller.refresh();
+    pageController?.dispose();
+    controller = pageController = null;
+    main = { settings: null, busy: true, error: '' };
+    pages = { values: null, busy: false, error: '' };
+    render();
+    if (!panel.classList.contains('active') || !window.AUTH?.isAdmin?.()) return;
+    controller = createSettings(window.SHOP_API, (settings, busy, error) => {
+      main = { settings, busy, error };
+      render();
+    });
+    pageController = window.cubisPhone.createWhatsAppPages(
+      body => window.cubisPhone.request(window.AUTH.getToken(), body),
+      state => { pages = state; render(); }
+    );
+    refresh();
     refreshTimer = setInterval(refresh, 30000);
   }
   toggle.addEventListener('click', () => void controller?.toggle());

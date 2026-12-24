@@ -8,7 +8,7 @@ exports.default = async function afterPack(context) {
   const resources = context.packager.getResourcesDir(context.appOutDir);
   const archive = path.join(resources, 'app.asar');
   const { extractFile } = await import('@electron/asar');
-  for (const name of ['hero.js', 'hero-icons.json', 'catalog.js']) {
+  for (const name of ['hero.js', 'hero-icons.json', 'catalog.js', 'delivery.js', 'delivery-preview.js', 'delivery-fonts.json']) {
     const relative = path.join('shared', name);
     const source = fs.readFileSync(path.join(__dirname, '..', '..', relative));
     const packed = fs.existsSync(archive)

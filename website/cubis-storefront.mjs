@@ -1,5 +1,5 @@
 import { normalize } from "./cubis-search-normalize.mjs";
-import { mountPhone, phonePreferences } from "./cubis-phone.mjs";
+import { floatingVisibility, mountPhone, phonePreferences } from "./cubis-phone.mjs?v=20261224-9";
 import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-3";
@@ -1334,10 +1334,24 @@ function bindShellInteractions() {
   });
 }
 
-export function renderWhatsApp(company) {
+let stopWhatsAppWatch;
+
+export function renderWhatsApp(company, showFloating, device = "both") {
+  // The download and 404 pages render this button without initShell.
+  if (showFloating === undefined) {
+    return phonePreferences(PREVIEW_DEMO).then(settings => renderWhatsApp(company, true, settings.whatsappDevice));
+  }
+  stopWhatsAppWatch?.();
+  stopWhatsAppWatch = undefined;
   document.querySelector(".cs-whatsapp-float")?.remove();
   const number = company?.whatsapp_number || "";
   if (!/^[1-9]\d{7,14}$/.test(number)) return;
+  for (const contact of document.querySelectorAll('a[href^="https://wa.me/"]')) {
+    contact.href = "https://wa.me/" + number;
+    const label = contact.querySelector("strong");
+    if (label) label.textContent = company.phone;
+  }
+  if (!showFloating || !["mobile", "desktop", "both"].includes(device)) return;
   const link = document.createElement("a");
   if (!document.querySelector("link[data-wa-style]")) {
     const css = document.createElement("link");
@@ -1346,18 +1360,22 @@ export function renderWhatsApp(company) {
     css.href = "/cubis-whatsapp.css?v=20261221-1";
     document.head.append(css);
   }
-  for (const contact of document.querySelectorAll('a[href^="https://wa.me/"]')) {
-    contact.href = "https://wa.me/" + number;
-    const label = contact.querySelector("strong");
-    if (label) label.textContent = company.phone;
-  }
   link.className = "cs-whatsapp-float";
   link.href = "https://wa.me/" + number;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   link.setAttribute("aria-label", "Scrie-ne pe WhatsApp");
   link.innerHTML = icon("whatsapp") + '<span aria-hidden="true">Scrie-ne pe WhatsApp</span>';
-  document.body.append(link);
+  if (device === "both") {
+    document.body.append(link);
+    return;
+  }
+  // The phone button and footer reserve space only while WhatsApp is mounted.
+  const media = matchMedia(device === "mobile" ? "(max-width: 900px)" : "(min-width: 901px)");
+  const sync = () => media.matches ? document.body.append(link) : link.remove();
+  sync();
+  media.addEventListener("change", sync);
+  stopWhatsAppWatch = () => media.removeEventListener("change", sync);
 }
 
 export async function initShell({ active = "", preview = false } = {}) {
@@ -1388,8 +1406,11 @@ export async function initShell({ active = "", preview = false } = {}) {
   if (header) header.innerHTML = shellHeader(active, filters, config, freeShippingMethods);
   if (footer) footer.innerHTML = shellFooter(filters, config);
   applyBranding();
-  renderWhatsApp(config?.company);
-  void phone.then(settings => mountPhone(config?.company, settings, icon, active === "home"));
+  void phone.then(settings => {
+    const visible = floatingVisibility(settings, document.body.dataset.floatingPage);
+    renderWhatsApp(config?.company, visible.whatsapp, settings.whatsappDevice);
+    mountPhone(config?.company, settings, icon, visible.phone);
+  });
   if (preview) return { filters, config };
   bindFooterSections();
   bindShellInteractions();
