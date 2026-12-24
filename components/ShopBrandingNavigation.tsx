@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
-import { ArrowRight, ArrowLeft, ChevronDown, ChevronRight, Images, GalleryHorizontal, Palette, Truck, PhoneCall, FilePenLine, Monitor, Smartphone, MousePointer2, Image as ImageIcon, Type, AlignLeft } from 'lucide-react-native';
+import { ArrowRight, ArrowLeft, ChevronDown, ChevronRight, Images, GalleryHorizontal, Palette, Share2, Truck, PhoneCall, FilePenLine, Monitor, Smartphone, MousePointer2, Image as ImageIcon, Type, AlignLeft } from 'lucide-react-native';
 import { BrandImage } from '@/contexts/BrandingContext';
 import { Theme } from '@/constants/colors';
 import { WhatsAppLogo } from '@/components/ShopWhatsAppManager';
@@ -14,12 +14,13 @@ type MenuProps = {
   onLogos: () => void;
   onHero: () => void;
   onWhatsApp: () => void;
+  onSocial: () => void;
   onDelivery: () => void;
   onAbout: () => void;
   onPhone: () => void;
 };
 
-export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, onWhatsApp, onPhone, onDelivery, onAbout }: MenuProps) {
+export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, onWhatsApp, onPhone, onSocial, onDelivery, onAbout }: MenuProps) {
   const progress = useRef(new Animated.Value(expanded ? 1 : 0)).current;
   useEffect(() => {
     const animation = Animated.timing(progress, {
@@ -49,7 +50,7 @@ export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, 
         </TouchableOpacity>
       </View>
       <Animated.View style={{ overflow: 'hidden', opacity: progress, height: progress.interpolate({
-        inputRange: [0, 1], outputRange: [0, 324],
+        inputRange: [0, 1], outputRange: [0, 378],
       }) }} pointerEvents={expanded ? 'auto' : 'none'} accessibilityElementsHidden={!expanded}
         importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}>
         <View style={s.branch}>
@@ -86,6 +87,14 @@ export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, 
         </View>
         <View style={[s.branch, {marginTop: 5}]}>
           <View style={s.elbow} />
+          <TouchableOpacity accessibilityRole="button" activeOpacity={0.7} style={s.submenu} onPress={onSocial}>
+            <Share2 size={18} color={brand.primaryText} />
+            <Text style={[s.name, s.copy]}>Rețele sociale</Text>
+            <ChevronRight size={17} color={brand.primaryText} />
+          </TouchableOpacity>
+        </View>
+        <View style={[s.branch, {marginTop: 5}]}>
+          <View style={s.elbow} />
           <TouchableOpacity accessibilityRole="button" activeOpacity={0.7} style={s.submenu} onPress={onDelivery}>
             <Truck size={18} color={brand.primaryText} />
             <Text style={[s.name, s.copy]}>Livrare și retur</Text>
@@ -106,7 +115,7 @@ export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, 
   );
 }
 
-export function BrandingOverview({ onLogos, onHero, onWhatsApp, onPhone, onDelivery, onAbout }: Pick<MenuProps, 'onLogos' | 'onHero' | 'onWhatsApp' | 'onPhone' | 'onDelivery' | 'onAbout'>) {
+export function BrandingOverview({ onLogos, onHero, onWhatsApp, onPhone, onSocial, onDelivery, onAbout }: Pick<MenuProps, 'onLogos' | 'onHero' | 'onWhatsApp' | 'onPhone' | 'onSocial' | 'onDelivery' | 'onAbout'>) {
   return (
     <View style={s.layout}>
       <View style={s.banner}>
@@ -149,6 +158,14 @@ export function BrandingOverview({ onLogos, onHero, onWhatsApp, onPhone, onDeliv
         <View style={s.copy}>
           <Text style={s.linkTitle}>Telefon și program</Text>
           <Text style={s.linkDetail}>Apel direct și programul de lucru al magazinului.</Text>
+        </View>
+        <View style={s.next}><ArrowRight color={text.onBrand} size={19} /></View>
+      </TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" activeOpacity={0.76} style={s.link} onPress={onSocial}>
+        <View style={s.tile}><Share2 size={23} color={brand.primaryText} /></View>
+        <View style={s.copy}>
+          <Text style={s.linkTitle}>Rețele sociale</Text>
+          <Text style={s.linkDetail}>Profilurile afișate în subsolul magazinului.</Text>
         </View>
         <View style={s.next}><ArrowRight color={text.onBrand} size={19} /></View>
       </TouchableOpacity>

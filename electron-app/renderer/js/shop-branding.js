@@ -229,7 +229,7 @@
     }
   });
   window.addEventListener('tab-change', e => {
-    if (e.detail === 'shop-hero' || e.detail === 'shop-whatsapp' || e.detail === 'shop-phone' || e.detail === 'shop-delivery' || e.detail === 'shop-about') return expandMenu(true);
+    if (e.detail === 'shop-hero' || e.detail === 'shop-whatsapp' || e.detail === 'shop-phone' || e.detail === 'shop-social' || e.detail === 'shop-delivery' || e.detail === 'shop-about') return expandMenu(true);
     if (e.detail !== 'shop-branding' && e.detail !== 'shop-logos') return;
     expandMenu(true);
     refresh();

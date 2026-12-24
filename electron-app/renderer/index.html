@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cubis Shop CRM</title>
   <link rel="stylesheet" href="shop-product-variants.css">
+  <link rel="stylesheet" href="shop-compliance.css">
   <link rel="icon" href="../assets/cubis-shop-icon.png" />
   <style>
     *, *::before, *::after { box-sizing: border-box; }
@@ -344,6 +345,9 @@
             <button type="button" class="nav-btn" data-tab="shop-phone" data-admin-only="true" title="Telefon și program">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path id="phone-glyph" d="M22 17v3a2 2 0 0 1-2.2 2A20 20 0 0 1 2 4.2 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7l.7 3a2 2 0 0 1-.5 2L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2-.5l3 .8a2 2 0 0 1 1.7 2ZM15 2a8 8 0 0 1 7 7m-7-3a4 4 0 0 1 3 3"/></svg><span>Telefon și program</span>
             </button>
+            <button type="button" class="nav-btn" data-tab="shop-social" data-admin-only="true" title="Rețele sociale">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><g id="social-glyph"><circle cx="18" cy="5" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 10.5 7-4M8 13.5l7 4"/></g></svg><span>Rețele sociale</span>
+            </button>
             <button type="button" class="nav-btn" data-tab="shop-delivery" data-admin-only="true" title="Livrare și retur">
               <svg viewBox="0 0 24 24" aria-hidden="true"><g id="guide-truck"><path d="M2 17V5h13v12H8M15 9h4l3 4v4h-1M2 17h2m11 0h2"/><circle cx="6" cy="17" r="2"/><circle cx="19" cy="17" r="2"/></g></svg><span>Livrare și retur</span>
             </button>
@@ -516,6 +520,10 @@
           <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#phone-glyph"/></svg></span>
           <span class="branding-link-copy">Telefon și program<small>Numărul pentru apeluri și programul de lucru.</small></span>
         </button>
+        <button class="branding-link" type="button" data-shop-open="shop-social">
+          <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#social-glyph"/></svg></span>
+          <span class="branding-link-copy">Rețele sociale<small>Profilurile afișate în subsolul magazinului.</small></span>
+        </button>
         <button class="branding-link" type="button" data-shop-open="shop-delivery">
           <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#guide-truck"/></svg></span>
           <span class="branding-link-copy">Livrare și retur<small>Texte și iconițe pentru livrare, retur și plată.</small></span>
@@ -528,6 +536,48 @@
     </div>
   </div>
   <div class="tab-panel shop-tab-panel" id="tab-shop-about"></div>
+  <div class="tab-panel shop-tab-panel" id="tab-shop-social">
+    <div class="branding-page">
+      <nav class="branding-crumbs" aria-label="Navigare în personalizare">
+        <button type="button" data-shop-open="shop-branding"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Personalizare</button>
+        <span>/</span><strong>Rețele sociale</strong>
+      </nav>
+      <section class="branding-card social-editor" aria-label="Rețele sociale">
+        <div class="social-preview">
+          <div class="social-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>Previzualizare în subsol</div>
+          <div data-social="preview"></div>
+        </div>
+        <div class="social-form" data-social="form" hidden>
+          <div class="social-heading">
+            <div>
+              <h2>Profilurile magazinului</h2>
+              <p>Adaugă linkurile publice și alege ordinea iconițelor.</p>
+            </div>
+            <button type="button" class="social-primary" data-social="add" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Adaugă profil</button>
+          </div>
+          <div data-social="rows"></div>
+          <div data-social="quick"></div>
+        </div>
+        <dialog data-social="dialog" aria-labelledby="social-title">
+          <div class="social-heading">
+            <div><h2 id="social-title">Alege rețeaua</h2><p>Adaugă câte un profil pentru fiecare platformă.</p></div>
+            <button type="button" data-social="close" aria-label="Închide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+          </div>
+          <div class="social-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input data-social="search" type="search" placeholder="Caută o rețea sau un domeniu" aria-label="Caută o rețea" autocomplete="off" autofocus>
+          </div>
+          <div data-social="picker"></div>
+          <p data-social="empty" hidden>Nicio rețea găsită. Încearcă alt nume.</p>
+        </dialog>
+        <div class="social-actions">
+          <span data-social="message" role="status"></span>
+          <button type="button" data-social="retry" hidden>Reîncarcă</button>
+          <button type="button" data-social="reset" hidden>Renunță</button>
+          <button type="button" data-social="save" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Salvează</button>
+        </div>
+      </section>
+    </div>
+  </div>
   <div class="tab-panel shop-tab-panel" id="tab-shop-delivery">
     <div class="branding-page">
       <nav class="branding-crumbs" aria-label="Navigare în personalizare">
@@ -1007,10 +1057,12 @@
 <script src="js/shop-privacy.js"></script>
 <script src="js/shop-product-variants.js"></script>
 <script src="js/shop-payments.js"></script>
+<script src="js/shop-compliance.js"></script>
 <script src="js/shop-commerce.js"></script>
 <script src="js/shop-floating-pages.js"></script>
 <script src="js/shop-whatsapp.js"></script>
 <script src="js/shop-phone.js"></script>
+<script src="js/shop-social.js"></script>
 <script src="js/shop-delivery.js"></script>
 <script src="js/shop-about.js"></script>
 <script src="js/app.js"></script>

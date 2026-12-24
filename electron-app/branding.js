@@ -2,6 +2,8 @@ const { ipcMain, nativeImage } = require('electron');
 const path = require('path');
 const about = require(require('fs').existsSync(path.join(__dirname, 'shared/about.js')) ? './shared/about' : '../shared/about');
 const delivery = require(require('fs').existsSync(path.join(__dirname, 'shared/delivery.js')) ? './shared/delivery' : '../shared/delivery');
+const compliance = require(require('fs').existsSync(path.join(__dirname, 'shared/cubis-compliance.mjs')) ? './shared/cubis-compliance.mjs' : '../website/cubis-compliance.mjs');
+const social = require(require('fs').existsSync(path.join(__dirname, 'shared/cubis-social.mjs')) ? './shared/cubis-social.mjs' : '../website/cubis-social.mjs');
 const phone = require(require('fs').existsSync(path.join(__dirname, 'shared/phone.js')) ? './shared/phone' : '../shared/phone');
 
 const endpoint = 'https://cubisshop.ro/shop-api/branding-api.php';
@@ -50,6 +52,16 @@ exports.registerBranding = getWindow => {
   ipcMain.handle('delivery:request', (event, token, body) => {
     if (event.sender !== getWindow()?.webContents) throw new Error('Fereastră necunoscută.');
     return delivery.request('https://cubisshop.ro/shop-api', token, body);
+  });
+
+  ipcMain.handle('compliance:request', (event, token, productId, body) => {
+    if (event.sender !== getWindow()?.webContents || (body && !token)) throw new Error('Cerere invalidă.');
+    return compliance.request('https://cubisshop.ro/shop-api', token, productId, body);
+  });
+
+  ipcMain.handle('social:request', (event, token, body) => {
+    if (event.sender !== getWindow()?.webContents || (body && !token)) throw new Error('Cerere invalidă.');
+    return social.request('https://cubisshop.ro/shop-api', token, body);
   });
 
   ipcMain.handle('phone:request', (event, token, body) => {

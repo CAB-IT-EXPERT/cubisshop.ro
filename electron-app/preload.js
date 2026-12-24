@@ -18,6 +18,14 @@ window.cubisDelivery = {
   preview: require(shared + 'delivery-preview'),
   request: (token, draft) => ipcRenderer.invoke('delivery:request', token, draft),
 };
+window.cubisCompliance = {
+  ...require(shared === './shared/' ? './shared/cubis-compliance.mjs' : '../website/cubis-compliance.mjs'),
+  request: (token, productId, draft) => ipcRenderer.invoke('compliance:request', token, productId, draft),
+};
+window.cubisSocial = {
+  ...require(shared === './shared/' ? './shared/cubis-social.mjs' : '../website/cubis-social.mjs'),
+  request: (token, draft) => ipcRenderer.invoke('social:request', token, draft),
+};
 window.cubisPhone = {
   ...require(shared + 'phone'),
   request: (token, draft) => ipcRenderer.invoke('phone:request', token, draft),

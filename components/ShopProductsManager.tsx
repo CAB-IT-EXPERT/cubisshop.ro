@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import ShopProductCompliance, { useLegalNotice } from '@/components/ShopProductCompliance';
 import { runWhenIdle } from '@/utils/runWhenIdle';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -358,7 +359,7 @@ function rememberProductManagerSnapshot(token: string, bootstrap: ShopProductMan
 }
 
 export default function ShopProductsManager({ onOpenOrder, header, bottomInset = 0 }: { onOpenOrder?: (orderId: string) => void; header?: React.ReactNode; bottomInset?: number }) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const insets = useSafeAreaInsets();
   const { width: viewportWidth } = useWindowDimensions();
   const detailImageWidth = Math.min(420, Math.max(250, viewportWidth - 44));
@@ -402,6 +403,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const [metaDescriptionTouched, setMetaDescriptionTouched] = useState(false);
   const [slugAvailability, setSlugAvailability] = useState<{ status: 'idle' | 'checking' | 'available' | 'unavailable' | 'error'; slug: string; message: string }>({ status: 'idle', slug: '', message: 'Adresa se verifică automat.' });
   const [form, setForm] = useState<FormState>(emptyForm);
+  const notice = useLegalNotice(editorVisible, form.id, token);
   const [smartBillSettings, setSmartBillSettings] = useState<ShopSmartBillSettings | null>(null);
   const [smartBillLookup, setSmartBillLookup] = useState<ShopSmartBillSkuLookup | null>(null);
   const [smartBillLookupBusy, setSmartBillLookupBusy] = useState(false);
@@ -925,9 +927,10 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
           throw new Error(`Produsul a fost salvat, dar asocierea SmartBill nu a fost confirmată: ${linkError instanceof Error ? linkError.message : 'eroare necunoscută'}`);
         }
       }
+      const noticeWarning = await notice.save(saved.id);
       resetEditor();
       await load(true, { page, pageSize, query, includeMetadata: false });
-      const saveWarnings = [];
+      const saveWarnings = noticeWarning ? [noticeWarning] : [];
       if (saved.stripe_sync_status === 'error') {
         saveWarnings.push(`Stripe: ${saved.stripe_sync_error || 'sincronizarea va trebui reincercata.'}`);
       }
@@ -1060,6 +1063,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
       <View style={styles.stickyToolbar}>
         <View style={styles.toolbarSearchRow}>
           <View style={styles.search}><View style={styles.searchIcon}><Search size={17} color="#087FF5" /></View><TextInput value={query} onChangeText={(value) => { setQuery(value); setPage(1); }} placeholder="Caută produse sau coduri" placeholderTextColor={Colors.textMuted} style={styles.searchInput} />{query ? <TouchableOpacity accessibilityLabel="Șterge căutarea" style={styles.clearSearch} onPress={clearSearch}><X size={15} color={Colors.textSecondary} /></TouchableOpacity> : null}</View>
+          {user?.role === 'admin' && <ShopProductCompliance token={token} />}
           <TouchableOpacity accessibilityLabel="Adaugă produs" activeOpacity={0.78} style={styles.add} onPress={openNew}><Plus size={23} color={Colors.white} /></TouchableOpacity>
         </View>
         <View style={styles.toolbarMetaRow}>
@@ -1275,6 +1279,9 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
               {isBoomagProduct && form.stock_mode === 'tracked' && !smartBillStockManaged ? <Field icon={Bell} label="Alertă sub" value={form.low_stock_threshold} onChangeText={(value) => patchForm('low_stock_threshold', value)} placeholder="3" keyboardType="number-pad" /> : null}
               <EditorHeading icon={ShieldCheck} title="Garanție" hint="Introdu durata în luni, dacă se aplică." />
               <View style={styles.twoColumns}><View style={styles.column}><Field icon={ShieldCheck} label="Garanție legală" value={form.legal_warranty_months} onChangeText={(value) => patchForm('legal_warranty_months', value)} keyboardType="number-pad" placeholder="Nesetat" /></View><View style={styles.column}><Field icon={ShieldCheck} label="Garanție comercială" value={form.commercial_warranty_months} onChangeText={(value) => patchForm('commercial_warranty_months', value)} keyboardType="number-pad" placeholder="Nesetat" /></View></View>
+              <ShopProductCompliance token={token} local={{ product: form, notice, onApply: (values, ce) => {
+                setForm(prev => ({ ...prev, ...values, ce_marking_applicable: ce }));
+              } }} />
             </View>
             <View style={editorStep !== 2 && styles.stepHidden}>
               <EditorHeading icon={Images} title="Galerie foto" hint="Glisează pentru a vedea fotografiile. Trage de număr ca să le reordonezi." />

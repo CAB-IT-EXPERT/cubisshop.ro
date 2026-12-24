@@ -238,7 +238,7 @@
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Adaugă produs</span>'
       : contentId === 'shop-shipping-content' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Adaugă livrare</span>'
       : contentId === 'shop-nirs-content' ? '<span class="shop-nir-add-icon">+</span> NIR nou' : '+ Adaugă';
-    return `<div class="shop-commerce-page"><button type="button" class="shop-back-btn" data-shop-open="shop-dashboard" aria-label="Înapoi la Panoul SHOP" title="Panou SHOP"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><header class="shop-commerce-head shop-commerce-hero" data-commerce-kind="${kind}"><span class="shop-commerce-hero-glow"></span><div class="shop-commerce-title">${titleIcon}<span>CUBIS SHOP CRM</span><h1>${esc(title)}</h1><p>${esc(description)}</p></div><div class="shop-commerce-hero-symbol" aria-hidden="true">${symbols[kind] || '◇'}</div><div class="shop-commerce-head-actions"><button type="button" class="shop-commerce-refresh" data-commerce-refresh="${contentId}" title="Reîncarcă" aria-label="Reîncarcă datele"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5"/><path d="M20 4v7h-7"/></svg></button>${hasAdd ? `<button type="button" class="shop-commerce-add" data-commerce-add="${contentId}" ${contentId === 'shop-company-content' ? 'hidden' : ''}>${addLabel}</button>` : ''}</div></header><main id="${contentId}" class="shop-commerce-content"><div class="shop-commerce-loading">Se încarcă...</div></main></div>`;
+    return `<div class="shop-commerce-page"><button type="button" class="shop-back-btn" data-shop-open="shop-dashboard" aria-label="Înapoi la Panoul SHOP" title="Panou SHOP"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><header class="shop-commerce-head shop-commerce-hero" data-commerce-kind="${kind}"><span class="shop-commerce-hero-glow"></span><div class="shop-commerce-title">${titleIcon}<span>CUBIS SHOP CRM</span><h1>${esc(title)}</h1><p>${esc(description)}</p></div><div class="shop-commerce-hero-symbol" aria-hidden="true">${symbols[kind] || '◇'}</div><div class="shop-commerce-head-actions">${kind === 'products' ? '<button type="button" class="shop-commerce-refresh" data-compliance-global data-admin-only="true" aria-label="Conformitate generală produse" title="Conformitate generală produse">' + editorIcon('shield') + '</button>' : ''}<button type="button" class="shop-commerce-refresh" data-commerce-refresh="${contentId}" title="Reîncarcă" aria-label="Reîncarcă datele"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5"/><path d="M20 4v7h-7"/></svg></button>${hasAdd ? `<button type="button" class="shop-commerce-add" data-commerce-add="${contentId}" ${contentId === 'shop-company-content' ? 'hidden' : ''}>${addLabel}</button>` : ''}</div></header><main id="${contentId}" class="shop-commerce-content"><div class="shop-commerce-loading">Se încarcă...</div></main></div>`;
   }
   function dashboardCard(target, tone, kicker, title, description) {
     return `<button type="button" class="shop-area-card ${tone}" data-shop-open="${target}"><span class="shop-area-icon">${target === 'shop-sources' ? '◎' : target === 'shop-suppliers' ? '⌁' : target === 'shop-payments' ? '▣' : '⇢'}</span><span class="shop-area-copy"><small>${kicker}</small><strong>${title}</strong><em>${description}</em></span><span class="shop-area-arrow">&rarr;</span></button>`;
@@ -460,6 +460,13 @@
       <div class="shop-commerce-columns three"><label>${editorLabel('layers', 'Tipul stocului')}<select id="shop-product-stock-mode"><option value="tracked">Stoc limitat</option><option value="unlimited">Stoc nelimitat</option></select><small id="shop-product-boomag-stock-hint" hidden></small></label><label>${editorLabel('box', 'Cantitate')}<input id="shop-product-stock" type="number" min="0" step="1" /></label><label>${editorLabel('bell', 'Alertă de stoc sub')}<input id="shop-product-low-stock" type="number" min="0" step="1" value="3" /></label></div>
       ${editorHeading('shield', 'Garanție', 'Completează doar perioadele aplicabile, în luni.')}
       <div class="shop-commerce-columns"><label>${editorLabel('shield', 'Garanție legală (luni)')}<input id="shop-product-legal-warranty" type="number" min="0" max="240" placeholder="Nesetat" /></label><label>${editorLabel('shield', 'Garanție comercială (luni)')}<input id="shop-product-commercial-warranty" type="number" min="0" max="240" placeholder="Nesetat" /></label></div>
+      <div class="cp-product-settings">
+        <label class="cp-notice-row">
+          ${editorIcon('shield')}<span><b>Afișează garanția legală</b><small id="cp-switch-info">Afișul UE pe pagina produsului</small></span>
+          <input type="checkbox" role="switch" id="cp-legal" aria-label="Afișează garanția legală" checked />
+        </label>
+        <button type="button" data-compliance-product>${editorIcon('list')}<span><b>Conformitate produs</b><small id="cp-summary">Date generale și detalii proprii</small></span><i aria-hidden="true">›</i></button>
+      </div>
       <div hidden><textarea id="shop-product-manufacturer-address"></textarea><input id="shop-product-manufacturer-email" /><input id="shop-product-eu-name" /><textarea id="shop-product-eu-address"></textarea><input id="shop-product-eu-email" /><select id="shop-product-ce"><option value=""></option><option value="yes"></option><option value="no"></option></select><input id="shop-product-model" /><input id="shop-product-identifier" /><textarea id="shop-product-safety-warnings"></textarea><textarea id="shop-product-safety-documents"></textarea><textarea id="shop-product-compliance-documents"></textarea><input id="shop-product-software-updates" /><textarea id="shop-product-repairability"></textarea><textarea id="shop-product-spare-parts"></textarea></div>
     </div>
     <div id="shop-editor-panel-2" data-product-panel="2" hidden>
@@ -2485,6 +2492,7 @@
       state.smartBillSkuLookup = null;
       if (!product) $('shop-product-legal-warranty').value = '';
       $('shop-product-discount-type').value = product?.discount_type || 'percent';
+      window.SHOP_COMPLIANCE.start(product?.id);
       $('shop-product-ce').value = product?.ce_marking_applicable == null ? '' : product.ce_marking_applicable ? 'yes' : 'no';
       state.richRange = null;
       syncRichFormatting();
@@ -2858,8 +2866,9 @@
           throw new Error(`Produsul a fost salvat, dar asocierea SmartBill nu a fost confirmată: ${linkError.message || 'eroare necunoscută'}`);
         }
       }
+      const noticeWarning = await window.SHOP_COMPLIANCE.saveNotice(saved.id);
       closeModal('shop-product-modal');
-      const warnings = [];
+      const warnings = noticeWarning ? [noticeWarning] : [];
       if (saved.stripe_sync_status === 'error') warnings.push(`Stripe: ${saved.stripe_sync_error || 'sincronizarea trebuie reincercata.'}`);
       if (saved.seo_page && !saved.seo_page.success) warnings.push(`Pagina Google: ${saved.seo_page.error || 'generarea trebuie reincercata.'}`);
       if (saved.newsletter_notification?.failed) warnings.push(`Newsletter: ${saved.newsletter_notification.failed} e-mailuri nu au putut fi trimise. Detaliile apar în Abonați newsletter.`);

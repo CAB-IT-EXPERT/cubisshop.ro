@@ -11,6 +11,10 @@ electron-app/
 desktop-update-server/
 website/*
 !website/cubis-product-search.mjs
+!website/cubis-social.mjs
+!website/cubis-social.d.mts
+!website/cubis-compliance.mjs
+!website/cubis-compliance.d.mts
 website_downloads/
 server/
 supabase/

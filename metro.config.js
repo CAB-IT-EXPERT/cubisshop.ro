@@ -2,9 +2,9 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 
-// Only the shared search module is needed from the storefront in Expo.
+// Only shared storefront code should enter the Expo dependency graph.
 config.resolver.blockList = [
-  /[\\/]website[\\/](?!cubis-product-search\.mjs$).*/,
+  /[\\/]website[\\/](?!cubis-(?:product-search|social|compliance)\.mjs$).*/,
   /[\\/]website_public_g-trots\.ro[\\/].*/,
   /[\\/]website_downloads[\\/].*/,
   /[\\/]electron-app[\\/].*/,
