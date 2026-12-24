@@ -52,7 +52,7 @@ if (is_file($nirBundlePath) && filesize($nirBundlePath) > 0) require_once $nirBu
 
 const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026122301;
+const CUBIS_SHOP_SCHEMA_VERSION = 2026122401;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 
 final class CubisShopSchemaUnavailable extends RuntimeException {}
@@ -302,6 +302,12 @@ function ensurePrivacyAndWhatsAppSchema(PDO $db): void {
     }
 }
 
+function ensureCategoryMenuImageSchema(PDO $db): void {
+    if (!$db->query("SHOW COLUMNS FROM shop_categories WHERE Field = 'menu_image_path'")->fetch()) {
+        $db->exec('ALTER TABLE shop_categories ADD COLUMN menu_image_path VARCHAR(255) NULL');
+    }
+}
+
 function ensureShopSchema(PDO $db): void {
     $db->exec(
         "CREATE TABLE IF NOT EXISTS shop_categories (
@@ -313,6 +319,7 @@ function ensureShopSchema(PDO $db): void {
             slug VARCHAR(150) NOT NULL UNIQUE,
             description TEXT NULL,
             thumbnail_path VARCHAR(255) NULL,
+            menu_image_path VARCHAR(255) NULL,
             is_active TINYINT(1) NOT NULL DEFAULT 1,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -322,6 +329,7 @@ function ensureShopSchema(PDO $db): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
 
+    ensureCategoryMenuImageSchema($db);
     $parentColumn = $db->query("SHOW COLUMNS FROM shop_categories LIKE 'parent_id'")->fetch();
     if (!$parentColumn) {
         $db->exec('ALTER TABLE shop_categories ADD COLUMN parent_id CHAR(36) NULL AFTER id, ADD INDEX idx_shop_categories_parent (parent_id)');
@@ -2442,16 +2450,18 @@ function ensureUniqueProductName(PDO $db, string $name, ?string $excludeId = nul
 }
 
 function categoryRow(array $row, array $config): array {
-    $path = trim((string)($row['thumbnail_path'] ?? ''));
-    $row['thumbnail_url'] = $path === ''
-        ? null
-        : (preg_match('#^https?://#i', $path) ? $path : rtrim((string)$config['public_base_url'], '/') . '/' . ltrim($path, '/'));
+    foreach (['thumbnail', 'menu_image'] as $field) {
+        $path = trim((string)($row[$field . '_path'] ?? ''));
+        $row[$field . '_url'] = $path === ''
+            ? null
+            : (preg_match('#^https?://#i', $path) ? $path : rtrim((string)$config['public_base_url'], '/') . '/' . ltrim($path, '/'));
+        unset($row[$field . '_path']);
+    }
     $row['is_active'] = (bool)$row['is_active'];
     $row['is_protected'] = shopCategoryIsProtected($row);
     $row['system_key'] = empty($row['system_key']) ? null : (string)$row['system_key'];
     $row['parent_id'] = empty($row['parent_id']) ? null : (string)$row['parent_id'];
     $row['parent_name'] = empty($row['parent_name']) ? null : (string)$row['parent_name'];
-    unset($row['thumbnail_path']);
     return $row;
 }
 
@@ -2479,9 +2489,32 @@ function saveCategoryImage(?string $encoded): ?string {
     }
     $relativePath = $relativeDir . '/' . bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
     if (file_put_contents(__DIR__ . '/' . $relativePath, $binary, LOCK_EX) === false) {
+        @unlink(__DIR__ . '/' . $relativePath);
         throw new RuntimeException('Imaginea categoriei nu a putut fi salvata.');
     }
     return $relativePath;
+}
+
+/** Save both uploads as one change. Omitted fields keep their paths, including on older clients. */
+function writeCategoryImages(array $body, array $current, callable $write): void {
+    $paths = [];
+    $created = [];
+    $previous = [];
+    try {
+        foreach (['thumbnail', 'menu_image'] as $field) {
+            $previous[$field] = $current[$field . '_path'] ?? null;
+            $paths[$field] = !empty($body[$field . '_remove']) ? null : $previous[$field];
+            $input = $body[$field . '_base64'] ?? null;
+            if ($input === null || $input === '') continue;
+            if (!is_string($input) || trim($input) === '') throw new InvalidArgumentException('Imaginea categoriei nu este validă.');
+            $paths[$field] = $created[] = saveCategoryImage($input);
+        }
+        $write($paths['thumbnail'], $paths['menu_image']);
+    } catch (Throwable $error) {
+        foreach ($created as $path) removeCategoryImage($path);
+        throw $error;
+    }
+    foreach (array_diff($previous, $paths) as $path) removeCategoryImage($path);
 }
 
 function removeCategoryImage(?string $path): void {
@@ -9416,14 +9449,10 @@ try {
         if ($name === '') jsonResponse(['error' => 'Numele categoriei este obligatoriu.'], 422);
         $id = uuidV4();
         $parentId = categoryParentId($db, $body['parent_id'] ?? null);
-        $imagePath = saveCategoryImage(isset($body['thumbnail_base64']) ? (string)$body['thumbnail_base64'] : null);
-        try {
-            $stmt = $db->prepare('INSERT INTO shop_categories (id, parent_id, name, slug, description, thumbnail_path, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)');
-            $stmt->execute([$id, $parentId, $name, uniqueSlug($db, 'shop_categories', $name), trim((string)($body['description'] ?? '')), $imagePath, !empty($body['is_active']) ? 1 : 0]);
-        } catch (Throwable $error) {
-            removeCategoryImage($imagePath);
-            throw $error;
-        }
+        writeCategoryImages($body, [], function ($thumbnail, $menuImage) use ($db, $id, $parentId, $name, $body) {
+            $stmt = $db->prepare('INSERT INTO shop_categories (id, parent_id, name, slug, description, thumbnail_path, menu_image_path, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->execute([$id, $parentId, $name, uniqueSlug($db, 'shop_categories', $name), trim((string)($body['description'] ?? '')), $thumbnail, $menuImage, !empty($body['is_active']) ? 1 : 0]);
+        });
         $stmt = $db->prepare('SELECT c.*, p.name AS parent_name FROM shop_categories c LEFT JOIN shop_categories p ON p.id = c.parent_id WHERE c.id = ?');
         $stmt->execute([$id]);
         jsonResponse(categoryRow($stmt->fetch(), $config), 201);
@@ -9439,28 +9468,24 @@ try {
         if ($name === '') jsonResponse(['error' => 'Numele categoriei este obligatoriu.'], 422);
         $parentId = categoryParentId($db, $body['parent_id'] ?? null, $id);
 
-        $newImagePath = null;
-        $nextImagePath = (string)($current['thumbnail_path'] ?? '');
-        if (!empty($body['thumbnail_remove'])) $nextImagePath = '';
-        if (!empty($body['thumbnail_base64'])) {
-            $newImagePath = saveCategoryImage((string)$body['thumbnail_base64']);
-            $nextImagePath = $newImagePath;
-        }
-        try {
-            $update = $db->prepare('UPDATE shop_categories SET parent_id = ?, name = ?, slug = ?, description = ?, thumbnail_path = ?, is_active = ? WHERE id = ?');
-            $update->execute([$parentId, $name, uniqueSlug($db, 'shop_categories', $name, $id), trim((string)($body['description'] ?? '')), $nextImagePath ?: null, !empty($body['is_active']) ? 1 : 0, $id]);
-        } catch (Throwable $error) {
-            removeCategoryImage($newImagePath);
-            throw $error;
-        }
-        if ($nextImagePath !== (string)($current['thumbnail_path'] ?? '')) removeCategoryImage((string)($current['thumbnail_path'] ?? ''));
+        writeCategoryImages($body, $current, function ($thumbnail, $menuImage) use ($db, $id, $parentId, $name, $body, $current) {
+            // Do not restore an image replaced by another editor while the uploads were being processed.
+            $update = $db->prepare('UPDATE shop_categories SET parent_id = ?, name = ?, slug = ?, description = ?, thumbnail_path = ?, menu_image_path = ?, is_active = ?
+                WHERE id = ? AND thumbnail_path <=> ? AND menu_image_path <=> ?');
+            $update->execute([$parentId, $name, uniqueSlug($db, 'shop_categories', $name, $id), trim((string)($body['description'] ?? '')), $thumbnail, $menuImage, !empty($body['is_active']) ? 1 : 0, $id, $current['thumbnail_path'], $current['menu_image_path']]);
+            if (!$update->rowCount()) {
+                $check = $db->prepare('SELECT id FROM shop_categories WHERE id = ? AND thumbnail_path <=> ? AND menu_image_path <=> ?');
+                $check->execute([$id, $current['thumbnail_path'], $current['menu_image_path']]);
+                if (!$check->fetchColumn()) throw new InvalidArgumentException('Categoria a fost modificată între timp. Reîncarcă lista și încearcă din nou.');
+            }
+        });
         $stmt->execute([$id]);
         jsonResponse(categoryRow($stmt->fetch(), $config));
     }
 
     if ($action === 'deleteCategory' && $method === 'DELETE') {
         $id = trim((string)($_GET['id'] ?? ($body['id'] ?? '')));
-        $stmt = $db->prepare('SELECT id, system_key, is_protected, thumbnail_path FROM shop_categories WHERE id = ?');
+        $stmt = $db->prepare('SELECT id, system_key, is_protected, thumbnail_path, menu_image_path FROM shop_categories WHERE id = ?');
         $stmt->execute([$id]);
         $category = $stmt->fetch();
         if (!$category) jsonResponse(['error' => 'Categoria nu exista.'], 404);
@@ -9475,14 +9500,16 @@ try {
         try {
             $detach = $db->prepare('UPDATE shop_categories SET parent_id = NULL WHERE parent_id = ?');
             $detach->execute([$id]);
-            $delete = $db->prepare('DELETE FROM shop_categories WHERE id = ?');
-            $delete->execute([$id]);
+            $delete = $db->prepare('DELETE FROM shop_categories WHERE id = ? AND thumbnail_path <=> ? AND menu_image_path <=> ?');
+            $delete->execute([$id, $category['thumbnail_path'], $category['menu_image_path']]);
+            if (!$delete->rowCount()) throw new InvalidArgumentException('Categoria a fost modificată între timp. Reîncarcă lista și încearcă din nou.');
             $db->commit();
         } catch (Throwable $error) {
             if ($db->inTransaction()) $db->rollBack();
             throw $error;
         }
         removeCategoryImage($imagePath);
+        removeCategoryImage($category['menu_image_path']);
         jsonResponse(['success' => true]);
     }
 
