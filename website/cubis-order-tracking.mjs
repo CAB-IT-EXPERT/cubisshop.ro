@@ -1,5 +1,5 @@
 import { orderApi } from "./cubis-commerce-api.mjs?v=20261013-track";
-import { escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261223-3";
+import { escapeHtml, icon, initShell, money, productCountLabel } from "./cubis-storefront.mjs?v=20261224-5";
 
 const mainStatuses = [
   { value: "new", label: "Comandă primită", short: "Primită", description: "Am primit comanda și verificăm toate detaliile.", icon: "document" },
@@ -180,7 +180,7 @@ function renderOrder(order) {
 
     <div class="cs-track-content-grid">
       <section class="cs-track-order-card">
-        <header><div><small>Rezumat comandă</small><h2>Produsele tale</h2></div><span>${Number(order.items?.length || 0)} ${Number(order.items?.length || 0) === 1 ? "produs" : "produse"}</span></header>
+        <header><div><small>Rezumat comandă</small><h2>Produsele tale</h2></div><span>${productCountLabel(order.items)}</span></header>
         <div class="cs-track-products">${productRows(order)}</div>
         <div class="cs-track-totals">
           <p><span>Subtotal</span><b>${money(order.subtotal, order.currency)}</b></p>

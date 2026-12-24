@@ -1,5 +1,5 @@
 import { customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
-import { escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261223-3";
+import { escapeHtml, icon, initShell, money, productCountLabel } from "./cubis-storefront.mjs?v=20261224-5";
 
 migrateHistoricalStorage();
 
@@ -98,7 +98,14 @@ function renderOrders() {
     host.innerHTML = emptyState("document", "Nu ai încă nicio comandă", "Produsele comandate cu acest e-mail vor apărea aici.", "/magazin");
     return;
   }
-  host.innerHTML = state.orders.map(order => `<article class="cs-order-card"><i>${accountIcon("package")}</i><div><h3>Comanda ${escapeHtml(order.order_number || "")}</h3><p>${escapeHtml(order.status_label || "Status în curs")} · ${escapeHtml(formatDate(order.created_at))} · ${Number(order.items?.length || 0)} produse</p></div><strong>${money(order.total, order.currency)}</strong><a href="${escapeHtml(order.tracking_url || "/urmarire-comanda")}">Urmărește</a></article>`).join("");
+  host.innerHTML = state.orders.map(order => `<article class="cs-order-card">
+    <i>${accountIcon("package")}</i>
+    <div><h3>Comanda <span>${escapeHtml(order.order_number || "")}</span></h3>
+      <p>${escapeHtml(order.status_label || "Status în curs")} · ${escapeHtml(formatDate(order.created_at))} · <span>${productCountLabel(order.items)}</span></p>
+    </div>
+    <strong>${money(order.total, order.currency)}</strong>
+    <a href="${escapeHtml(order.tracking_url || "/urmarire-comanda")}">Urmărește</a>
+  </article>`).join("");
 }
 
 function renderAddresses() {

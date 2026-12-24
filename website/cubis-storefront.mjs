@@ -175,6 +175,13 @@ export function money(value, currency = "RON") {
   }).format(Number(value || 0));
 }
 
+export function productCountLabel(items) {
+  const count = (items || []).reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
+  if (count === 1) return "1 produs";
+  const needsDe = count >= 20 && (count % 100 === 0 || count % 100 >= 20);
+  return `${count}${needsDe ? " de" : ""} produse`;
+}
+
 export function icon(name, className = "") {
   const paths = {
     search: '<circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>',

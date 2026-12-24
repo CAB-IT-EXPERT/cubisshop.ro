@@ -1,4 +1,4 @@
-import { cartProductId, cartSelection, commerce, data, escapeHtml, icon, initShell, money, productRoute } from "./cubis-storefront.mjs?v=20261223-3";
+import { cartProductId, cartSelection, commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute } from "./cubis-storefront.mjs?v=20261224-5";
 
 const state = { products: [], toastTimer: 0 };
 const elements = {
@@ -23,10 +23,6 @@ document.querySelector("[data-cart-empty-icon]").innerHTML = icon("cart");
 document.querySelector("[data-cart-checkout-icon]").innerHTML = icon("lock");
 document.querySelector("[data-cart-checkout-arrow]").innerHTML = icon("arrow");
 document.querySelectorAll("[data-assurance-icon]").forEach(host => { host.innerHTML = icon(host.dataset.assuranceIcon); });
-
-function pluralProducts(count) {
-  return `${count} ${count === 1 ? "produs" : "produse"}`;
-}
 
 function productImage(product) {
   return product?.imageUrl
@@ -92,7 +88,7 @@ function showToast(message, variant = "") {
 function renderCart() {
   const rows = cartRows();
   const validRows = rows.filter(row => row.product);
-  const totalQuantity = rows.reduce((sum, row) => sum + row.quantity, 0);
+  const countLabel = productCountLabel(rows);
   const subtotal = validRows.reduce((sum, row) => sum + row.product.price * row.quantity, 0);
   const oldSubtotal = validRows.reduce((sum, row) => sum + (row.product.oldPrice || row.product.price) * row.quantity, 0);
   const savings = Math.max(0, oldSubtotal - subtotal);
@@ -101,8 +97,8 @@ function renderCart() {
   elements.loading.hidden = true;
   elements.empty.hidden = rows.length > 0;
   elements.content.hidden = rows.length === 0;
-  elements.heroCount.textContent = pluralProducts(totalQuantity);
-  elements.listCount.textContent = pluralProducts(totalQuantity);
+  elements.heroCount.textContent = countLabel;
+  elements.listCount.textContent = countLabel;
   elements.items.innerHTML = rows.map(cartItem).join("");
   elements.subtotal.textContent = money(subtotal, currency);
   elements.total.textContent = money(subtotal, currency);

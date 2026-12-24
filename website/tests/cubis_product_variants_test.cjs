@@ -52,8 +52,12 @@ async function checkVariants() {
   global.document = { addEventListener() {} };
   global.fetch = async () => ({ ok: false });
   Object.defineProperty(global, 'localStorage', { value: { getItem: () => null }, configurable: true });
-  const { normalizeProduct, selectVariant, cartSelection, cartProductId, productRoute } =
+  const { normalizeProduct, selectVariant, cartSelection, cartProductId, productRoute, productCountLabel } =
     await import('../cubis-storefront.mjs');
+  assert.equal(productCountLabel([]), '0 produse');
+  assert.equal(productCountLabel([{ quantity: 1 }]), '1 produs');
+  assert.equal(productCountLabel([{ quantity: '2' }]), '2 produse');
+  assert.equal(productCountLabel([{ quantity: 3 }, { quantity: 17 }]), '20 de produse');
   const raw = {
     id: 'product', slug: 'set', name: 'Set', sku: 'BASE', price: 250, sale_price: 200,
     stock_mode: 'tracked', stock_quantity: 3,
