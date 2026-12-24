@@ -55,7 +55,8 @@
         "to": "shared",
         "filter": [
           "hero.js",
-          "hero-icons.json"
+          "hero-icons.json",
+          "catalog.js"
         ]
       },
       "preload.js",

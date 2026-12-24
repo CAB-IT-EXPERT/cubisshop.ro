@@ -1,18 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   BackHandler,
   Easing,
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -34,13 +31,11 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as SecureStore from 'expo-secure-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CalendarDays,
-  Camera,
   Check,
   ChevronDown,
   ChevronRight,
@@ -52,21 +47,14 @@ import {
   Factory,
   FolderTree,
   House,
-  ImageIcon,
-  LockKeyhole,
   LogOut,
   MailCheck,
   Package,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Save,
   BadgePercent,
   Building2,
   ShoppingCart,
   Sparkles,
   Tags,
-  Trash2,
   Truck,
   UsersRound,
   UserCog,
@@ -100,37 +88,18 @@ import { useShopNavigation } from '@/contexts/ShopNavigationContext';
 import {
   shopApi,
   shopOrderCustomerDisplayName,
-  ShopBrand,
-  ShopBrandPayload,
-  ShopCategory,
-  ShopCategoryPayload,
   ShopDashboardStats,
-  ShopManufacturer,
-  ShopManufacturerPayload,
 } from '@/services/shopApi';
 
-import ShopRegistryExportButton from '@/components/ShopRegistryExportButton';
+import ShopCatalogManager from '@/components/ShopCatalogManager';
 
 type CatalogView = 'categories' | 'brands' | 'manufacturers';
 type SettingsView = 'sources' | 'suppliers' | 'nirs' | 'invoices' | 'invoice-configurator' | 'automations' | 'payments' | 'shipping' | 'customers' | 'newsletter' | 'discounts' | 'company' | 'branding' | 'logos' | 'hero' | 'users';
 type PrimaryTab = 'home' | 'orders' | 'products' | 'more';
 type ShopView = PrimaryTab | CatalogView | SettingsView;
-type DeleteTarget = { type: 'category'; item: ShopCategory } | { type: 'brand'; item: ShopBrand } | { type: 'manufacturer'; item: ShopManufacturer };
 type DashboardSeriesKey = 'revenue' | 'returns' | 'pending' | 'orders';
 type DashboardPeriod = '24h' | 'today' | 'yesterday' | '7d' | '14d' | '28d' | '30d' | '3m' | '6m' | '12m' | '16m' | 'current_week_sun' | 'current_week_mon' | 'previous_week_sun' | 'previous_week_mon' | 'current_month' | 'previous_month' | 'current_year' | 'previous_year' | 'all' | 'custom';
 type DashboardGranularity = 'hour' | 'day' | 'week' | 'month';
-const SECOND_HAND_CATEGORY_SYSTEM_KEY = 'second_hand_scooters';
-
-function secondHandCategoryFirst(categories: ShopCategory[]): ShopCategory[] {
-  return categories
-    .map((category, index) => ({ category, index }))
-    .sort((left, right) => {
-      const leftPriority = left.category.system_key === SECOND_HAND_CATEGORY_SYSTEM_KEY ? 0 : 1;
-      const rightPriority = right.category.system_key === SECOND_HAND_CATEGORY_SYSTEM_KEY ? 0 : 1;
-      return leftPriority - rightPriority || left.index - right.index;
-    })
-    .map(({ category }) => category);
-}
 
 const ReanimatedSvgPath = Reanimated.createAnimatedComponent(Path);
 const dashboardGranularityLabels: Record<DashboardGranularity, string> = { hour: 'Orar', day: 'Zilnic', week: 'Săptămânal', month: 'Lunar' };
@@ -326,7 +295,7 @@ const moreAreaGroups = [
     key: 'catalog', title: 'CATALOG', color: Theme.colors.brand.primaryText,
     areas: [
       { key: 'categories', title: 'Categorii', description: 'Categorii, subcategorii și imagini.', Icon: FolderTree, color: Theme.colors.state.error },
-      { key: 'brands', title: 'Compatibilități branduri', description: 'Mărcile cu care sunt compatibile produsele.', Icon: Tags, color: Theme.colors.brand.cyanStrong },
+      { key: 'brands', title: 'Compatibilități', description: 'Modele și dispozitive compatibile.', Icon: Tags, color: Theme.colors.brand.cyanStrong },
       { key: 'manufacturers', title: 'Producători', description: 'Companiile care fabrică produsele.', Icon: Factory, color: Theme.colors.brand.secondary },
       { key: 'discounts', title: 'Reduceri', description: 'Campanii globale sau per produs și anunțuri pe site.', Icon: BadgePercent, color: Theme.colors.state.warningBright },
     ],
@@ -443,32 +412,6 @@ export default function ShopModuleScreen() {
     transform: [{ translateY: 4 * (1 - homeIconDrawProgress.value) }],
   }));
   const dashboardScrollGesture = useMemo(() => Gesture.Native().disallowInterruption(false), []);
-  const [categories, setCategories] = useState<ShopCategory[]>([]);
-  const [brands, setBrands] = useState<ShopBrand[]>([]);
-  const [manufacturers, setManufacturers] = useState<ShopManufacturer[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [categoryModal, setCategoryModal] = useState(false);
-  const [brandModal, setBrandModal] = useState(false);
-  const [manufacturerModal, setManufacturerModal] = useState(false);
-  const [editingCategory, setEditingCategory] = useState<ShopCategory | null>(null);
-  const [editingBrand, setEditingBrand] = useState<ShopBrand | null>(null);
-  const [editingManufacturer, setEditingManufacturer] = useState<ShopManufacturer | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const [categoryName, setCategoryName] = useState('');
-  const [categoryDescription, setCategoryDescription] = useState('');
-  const [categoryParent, setCategoryParent] = useState<string | null>(null);
-  const [categoryActive, setCategoryActive] = useState(true);
-  const [categoryImage, setCategoryImage] = useState<string | null>(null);
-  const [categoryImageBase64, setCategoryImageBase64] = useState<string | null>(null);
-  const [categoryImageRemoved, setCategoryImageRemoved] = useState(false);
-  const [brandName, setBrandName] = useState('');
-  const [brandWebsite, setBrandWebsite] = useState('');
-  const [brandActive, setBrandActive] = useState(true);
-  const [manufacturerName, setManufacturerName] = useState('');
-  const [manufacturerWebsite, setManufacturerWebsite] = useState('');
-  const [manufacturerActive, setManufacturerActive] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -535,26 +478,6 @@ export default function ShopModuleScreen() {
     const timer = setInterval(updateGreeting, 60000);
     return () => clearInterval(timer);
   }, [view]);
-
-  const loadCatalog = useCallback(async (quiet = false) => {
-    if (!token) return;
-    if (!quiet) setLoading(true);
-    setError('');
-    try {
-      const [nextCategories, nextBrands, nextManufacturers] = await Promise.all([
-        shopApi.listCategories(token),
-        shopApi.listBrands(token),
-        shopApi.listManufacturers(token),
-      ]);
-      setCategories(secondHandCategoryFirst(nextCategories));
-      setBrands(nextBrands);
-      setManufacturers(nextManufacturers);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Datele SHOP nu au putut fi incarcate.');
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
 
   const loadDashboard = useCallback(async () => {
     if (!token) return;
@@ -629,11 +552,6 @@ export default function ShopModuleScreen() {
     Animated.timing(dashboardRangeMotion, { toValue: 0, duration: 140, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => setDashboardRangeModal(false));
   }, [dashboardRangeMotion]);
 
-  const openCatalog = (next: CatalogView) => {
-    setView(next);
-    void loadCatalog();
-  };
-
   const openOrders = useCallback((filter: 'all' | 'new' = 'all', orderId: string | null = null) => {
     setOrdersInitialFilter(filter);
     setInitialOrderId(orderId);
@@ -659,174 +577,6 @@ export default function ShopModuleScreen() {
     else if (item.entity_type === 'invoice' && item.entity_id) openInvoiceFromOrder(item.entity_id);
   };
   const notificationButton = <ShopNotificationsButton onOpenEntity={openShopNotification} />;
-
-  const openCategoryForm = (category?: ShopCategory) => {
-    const current = category || null;
-    setEditingCategory(current);
-    setCategoryName(current?.name || '');
-    setCategoryDescription(current?.description || '');
-    setCategoryParent(current?.parent_id || null);
-    setCategoryActive(current?.is_active ?? true);
-    setCategoryImage(current?.thumbnail_url || null);
-    setCategoryImageBase64(null);
-    setCategoryImageRemoved(false);
-    setCategoryModal(true);
-  };
-
-  const closeCategoryForm = () => {
-    setCategoryModal(false);
-    setEditingCategory(null);
-    setCategoryName('');
-    setCategoryDescription('');
-    setCategoryParent(null);
-    setCategoryActive(true);
-    setCategoryImage(null);
-    setCategoryImageBase64(null);
-    setCategoryImageRemoved(false);
-  };
-
-  const openBrandForm = (brand?: ShopBrand) => {
-    const current = brand || null;
-    setEditingBrand(current);
-    setBrandName(current?.name || '');
-    setBrandWebsite(current?.website_url || '');
-    setBrandActive(current?.is_active ?? true);
-    setBrandModal(true);
-  };
-
-  const openManufacturerForm = (manufacturer?: ShopManufacturer) => {
-    const current = manufacturer || null;
-    setEditingManufacturer(current);
-    setManufacturerName(current?.name || '');
-    setManufacturerWebsite(current?.website_url || '');
-    setManufacturerActive(current?.is_active ?? true);
-    setManufacturerModal(true);
-  };
-
-  const pickCategoryImage = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Acces necesar', 'Permite accesul la fotografii pentru a alege miniatura categoriei.');
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.82,
-      base64: true,
-    });
-    const asset = result.assets?.[0];
-    if (!result.canceled && asset?.base64) {
-      setCategoryImage(asset.uri);
-      setCategoryImageBase64(`data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`);
-      setCategoryImageRemoved(false);
-    }
-  };
-
-  const saveCategory = async () => {
-    if (!token || saving) return;
-    if (!categoryName.trim()) {
-      Alert.alert('Nume obligatoriu', 'Completeaza numele categoriei.');
-      return;
-    }
-    setSaving(true);
-    try {
-      const payload: ShopCategoryPayload = {
-        name: categoryName.trim(),
-        description: categoryDescription.trim(),
-        parent_id: categoryParent,
-        is_active: categoryActive,
-        ...(categoryImageBase64 ? { thumbnail_base64: categoryImageBase64 } : {}),
-        ...(categoryImageRemoved ? { thumbnail_remove: true } : {}),
-      };
-      if (editingCategory) await shopApi.updateCategory(token, editingCategory.id, payload);
-      else await shopApi.createCategory(token, payload);
-      closeCategoryForm();
-      await loadCatalog(true);
-    } catch (saveError) {
-      Alert.alert('Nu s-a putut salva', saveError instanceof Error ? saveError.message : 'Incearca din nou.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveBrand = async () => {
-    if (!token || saving) return;
-    if (!brandName.trim()) {
-      Alert.alert('Nume obligatoriu', 'Completeaza numele brandului.');
-      return;
-    }
-    setSaving(true);
-    try {
-      const payload: ShopBrandPayload = {
-        name: brandName.trim(),
-        website_url: brandWebsite.trim(),
-        is_active: brandActive,
-      };
-      if (editingBrand) await shopApi.updateBrand(token, editingBrand.id, payload);
-      else await shopApi.createBrand(token, payload);
-      setBrandModal(false);
-      await loadCatalog(true);
-    } catch (saveError) {
-      Alert.alert('Nu s-a putut salva', saveError instanceof Error ? saveError.message : 'Incearca din nou.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveManufacturer = async () => {
-    if (!token || saving) return;
-    if (!manufacturerName.trim()) {
-      Alert.alert('Nume obligatoriu', 'Completeaza numele producatorului.');
-      return;
-    }
-    setSaving(true);
-    try {
-      const payload: ShopManufacturerPayload = {
-        name: manufacturerName.trim(),
-        website_url: manufacturerWebsite.trim(),
-        is_active: manufacturerActive,
-      };
-      if (editingManufacturer) await shopApi.updateManufacturer(token, editingManufacturer.id, payload);
-      else await shopApi.createManufacturer(token, payload);
-      setManufacturerModal(false);
-      await loadCatalog(true);
-    } catch (saveError) {
-      Alert.alert('Nu s-a putut salva', saveError instanceof Error ? saveError.message : 'Incearca din nou.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const performDelete = async () => {
-    if (!token || !deleteTarget || saving) return;
-    if (deleteTarget.type === 'category' && deleteTarget.item.is_protected) {
-      setDeleteTarget(null);
-      Alert.alert('Categorie protejata', 'Categoria pentru produse second-hand poate fi redenumita sau dezactivata, dar nu poate fi stearsa.');
-      return;
-    }
-    setSaving(true);
-    try {
-      if (deleteTarget.type === 'category') await shopApi.deleteCategory(token, deleteTarget.item.id);
-      else if (deleteTarget.type === 'brand') await shopApi.deleteBrand(token, deleteTarget.item.id);
-      else await shopApi.deleteManufacturer(token, deleteTarget.item.id);
-      setDeleteTarget(null);
-      await loadCatalog(true);
-    } catch (deleteError) {
-      Alert.alert('Nu s-a putut sterge', deleteError instanceof Error ? deleteError.message : 'Incearca din nou.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const availableParents = useMemo(
-    () => categories.filter((category) => (
-      category.id !== editingCategory?.id
-      && (!editingCategory || !isCategoryDescendant(category.id, editingCategory.id, categories))
-    )),
-    [categories, editingCategory]
-  );
 
   if (view === 'home') {
     const toggleDashboardSeries = (key: DashboardSeriesKey) => setDashboardSeries((current) => (
@@ -1049,10 +799,7 @@ export default function ShopModuleScreen() {
                               onOverview={() => setView('branding')} onLogos={() => setView('logos')} onHero={() => setView('hero')} />
                           ) : null;
                         }
-                        const openArea = () => {
-                          if (key === 'categories' || key === 'brands' || key === 'manufacturers') openCatalog(key);
-                          else setView(key);
-                        };
+                        const openArea = () => setView(key);
                         return (
                           <TouchableOpacity key={key} style={styles.moreCard} activeOpacity={0.72} accessibilityRole="button" onPress={openArea}>
                             <View style={[styles.moreCardIcon, { backgroundColor: `${color}16` }]}><Icon size={21} color={color} /></View>
@@ -1168,186 +915,11 @@ export default function ShopModuleScreen() {
     );
   }
 
-  const isCategories = view === 'categories';
-  const isBrands = view === 'brands';
-  const compactCatalog = viewportWidth < 720;
-  const viewTitle = isCategories ? 'Categorii și subcategorii' : isBrands ? 'Compatibilități branduri' : 'Producători';
-  const viewSubtitle = isCategories ? 'Construiește o structură clară pentru fiecare produs.' : isBrands ? 'Grupează produsele după mărcile cu care sunt compatibile.' : 'Păstrează la îndemână companiile care fabrică produsele.';
-  const viewCount = isCategories ? categories.length : isBrands ? brands.length : manufacturers.length;
-  const catalogAccent = isCategories ? '#F45B7A' : isBrands ? '#009F8B' : '#087FF5';
   return (
     <View style={styles.container}>
-      <Header
-        title="Catalog SHOP"
-        showBack
-        onBack={() => setView('more')}
-        right={
-          <TouchableOpacity style={styles.headerAction} onPress={() => void loadCatalog()} disabled={loading}>
-            <RefreshCw size={18} color={Colors.orange} />
-          </TouchableOpacity>
-        }
-      />
-      <ScrollView contentContainerStyle={[styles.catalogContent, { paddingBottom: 178 + insets.bottom }]} showsVerticalScrollIndicator={false}>
-        <View style={styles.catalogHero}>
-          <View style={[styles.catalogHeroAura, { backgroundColor: `${catalogAccent}10` }]} />
-          <View style={[styles.catalogHeroIcon, { backgroundColor: `${catalogAccent}12` }]}>{isCategories ? <FolderTree size={27} color={catalogAccent} /> : isBrands ? <Tags size={27} color={catalogAccent} /> : <Factory size={27} color={catalogAccent} />}</View>
-          <View style={styles.catalogHeroText}>
-            <Text style={[styles.catalogKicker, { color: catalogAccent }]}>ORGANIZARE CATALOG</Text>
-            <Text style={styles.catalogTitle}>{viewTitle}</Text>
-            <Text style={styles.catalogSubtitle}>{viewSubtitle}</Text>
-          </View>
-          <View style={[styles.counter, { borderColor: `${catalogAccent}25` }]}><Text style={[styles.counterValue, { color: catalogAccent }]}>{viewCount}</Text><Text style={styles.counterLabel}>TOTAL</Text></View>
-        </View>
-
-        <View style={styles.tabs}>
-          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: isCategories }} style={[styles.tab, isCategories && styles.tabActive]} onPress={() => setView('categories')}><View style={[styles.tabIcon, isCategories && styles.tabIconActive]}><FolderTree size={16} color={isCategories ? '#FFFFFF' : '#F45B7A'} /></View><Text numberOfLines={1} style={[styles.tabText, isCategories && styles.tabTextActive]}>Categorii</Text></TouchableOpacity>
-          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: isBrands }} style={[styles.tab, isBrands && styles.tabActive]} onPress={() => setView('brands')}><View style={[styles.tabIcon, isBrands && styles.tabIconActive]}><Tags size={16} color={isBrands ? '#FFFFFF' : '#009F8B'} /></View><Text numberOfLines={1} style={[styles.tabText, isBrands && styles.tabTextActive]}>Branduri</Text></TouchableOpacity>
-          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: view === 'manufacturers' }} style={[styles.tab, view === 'manufacturers' && styles.tabActive]} onPress={() => setView('manufacturers')}><View style={[styles.tabIcon, view === 'manufacturers' && styles.tabIconActive]}><Factory size={16} color={view === 'manufacturers' ? '#FFFFFF' : '#087FF5'} /></View><Text numberOfLines={1} style={[styles.tabText, view === 'manufacturers' && styles.tabTextActive]}>Producători</Text></TouchableOpacity>
-        </View>
-
-        {loading ? (
-          <View style={styles.stateBox}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se incarca datele...</Text></View>
-        ) : error ? (
-          <View style={styles.stateBox}><Text style={styles.errorText}>{error}</Text><TouchableOpacity style={styles.retryButton} onPress={() => void loadCatalog()}><Text style={styles.retryText}>Incearca din nou</Text></TouchableOpacity></View>
-        ) : isCategories ? (
-          <CategoryTable compact={compactCatalog} categories={categories} onEdit={openCategoryForm} onDelete={(item) => setDeleteTarget({ type: 'category', item })} />
-        ) : isBrands ? (
-          <BrandTable compact={compactCatalog} brands={brands} onEdit={openBrandForm} onDelete={(item) => setDeleteTarget({ type: 'brand', item })} />
-        ) : (
-          <ManufacturerTable compact={compactCatalog} manufacturers={manufacturers} onEdit={openManufacturerForm} onDelete={(item) => setDeleteTarget({ type: 'manufacturer', item })} />
-        )}
-      </ScrollView>
-
-      <View style={[styles.catalogFloatingActions, { bottom: 86 + insets.bottom }]}>
-      <TouchableOpacity
-        style={[styles.fab, { position: 'relative', right: 0, backgroundColor: catalogAccent }]}
-        activeOpacity={0.82}
-        accessibilityLabel={isCategories ? 'Adaugă categorie' : isBrands ? 'Adaugă compatibilitate brand' : 'Adaugă producător'}
-        onPress={() => isCategories ? openCategoryForm() : isBrands ? openBrandForm() : openManufacturerForm()}>
-        <Plus size={28} color={Colors.white} strokeWidth={2.6} />
-      </TouchableOpacity>
-      <ShopRegistryExportButton key={view} kind={isCategories ? 'categories' : isBrands ? 'brands' : 'manufacturers'} total={viewCount} />
-      </View>
-
-      <ShopBottomNavigation activeTab="more" onSelect={(tab) => setView(tab)} bottomInset={insets.bottom} />
-
-      <Modal visible={categoryModal} transparent animationType="slide" onRequestClose={() => { if (!saving) closeCategoryForm(); }}>
-        <Pressable style={styles.modalBackdrop} onPress={() => !saving && closeCategoryForm()}>
-          <Pressable style={[styles.modalCard, { paddingBottom: Math.max(20, insets.bottom) }]} onPress={(event) => event.stopPropagation()}>
-            <View style={styles.modalHeader}>
-              <View style={[styles.modalHeaderIcon, { backgroundColor: '#F45B7A12' }]}><FolderTree size={24} color="#F45B7A" /></View>
-              <View style={styles.modalHeaderCopy}><Text style={[styles.modalKicker, { color: '#F45B7A' }]}>STRUCTURĂ CATALOG</Text><Text style={styles.modalTitle}>{editingCategory ? 'Editează categoria' : 'Categorie nouă'}</Text><Text style={styles.modalSubtitle}>Imagine, identitate și poziție în catalog.</Text></View>
-              <TouchableOpacity style={styles.closeButton} onPress={closeCategoryForm} disabled={saving}><X size={20} color={Colors.textSecondary} /></TouchableOpacity>
-            </View>
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.modalBody}>
-              {editingCategory?.is_protected ? <View style={styles.systemCategoryNote}>
-                <View style={styles.systemCategoryNoteIcon}><LockKeyhole size={18} color={Colors.orange} /></View>
-                <View style={styles.systemCategoryNoteCopy}><Text style={styles.systemCategoryNoteTitle}>Categorie permanentă a magazinului</Text><Text style={styles.systemCategoryNoteText}>O poți redenumi și activa sau dezactiva. ID-ul intern rămâne stabil, iar categoria nu poate fi ștearsă.</Text><Text selectable style={styles.systemCategoryKey}>ID: {editingCategory.system_key || editingCategory.id}</Text></View>
-              </View> : null}
-              <View style={styles.catalogFormSection}>
-                <View style={styles.catalogFormSectionHead}><View style={styles.catalogFormStep}><Text style={styles.catalogFormStepText}>01</Text></View><View><Text style={styles.catalogFormSectionTitle}>Identitatea categoriei</Text><Text style={styles.catalogFormSectionText}>Numele și imaginea văzute în catalog.</Text></View></View>
-                <Text style={styles.fieldLabel}>MINIATURĂ</Text>
-                <View style={styles.imageRow}>
-                  <TouchableOpacity style={styles.imagePicker} onPress={() => void pickCategoryImage()}>
-                    {categoryImage && !categoryImageRemoved ? <Image source={{ uri: categoryImage }} style={styles.previewImage} /> : <ImageIcon size={27} color="#F45B7A" />}
-                  </TouchableOpacity>
-                  <View style={styles.imageActions}>
-                    <TouchableOpacity style={styles.secondaryButton} onPress={() => void pickCategoryImage()}><Camera size={16} color="#F45B7A" /><Text style={[styles.secondaryButtonText, { color: '#F45B7A' }]}>Alege imaginea</Text></TouchableOpacity>
-                    {categoryImage && !categoryImageRemoved && <TouchableOpacity onPress={() => { setCategoryImage(null); setCategoryImageBase64(null); setCategoryImageRemoved(true); }}><Text style={styles.removeImageText}>Șterge miniatura</Text></TouchableOpacity>}
-                  </View>
-                </View>
-                <Text style={styles.fieldLabel}>NUME *</Text>
-                <TextInput style={styles.input} value={categoryName} onChangeText={setCategoryName} placeholder="Ex: Accesorii" placeholderTextColor={Colors.textMuted} maxLength={120} />
-                <Text style={styles.fieldLabel}>DESCRIERE</Text>
-                <TextInput style={[styles.input, styles.textarea]} value={categoryDescription} onChangeText={setCategoryDescription} placeholder="Descriere scurtă pentru categorie" placeholderTextColor={Colors.textMuted} multiline maxLength={1000} />
-              </View>
-              <View style={styles.catalogFormSection}>
-                <View style={styles.catalogFormSectionHead}><View style={styles.catalogFormStep}><Text style={styles.catalogFormStepText}>02</Text></View><View><Text style={styles.catalogFormSectionTitle}>Poziție și vizibilitate</Text><Text style={styles.catalogFormSectionText}>Alege nivelul și starea categoriei.</Text></View></View>
-                <Text style={styles.fieldLabel}>CATEGORIE PĂRINTE</Text>
-                <Text style={styles.fieldHint}>Alege un părinte doar dacă aceasta este o subcategorie.</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.parentOptions}>
-                  <ParentChip label="Fără părinte" selected={categoryParent === null} onPress={() => setCategoryParent(null)} />
-                  {availableParents.map((category) => <ParentChip key={category.id} label={categoryHierarchyLabel(category, categories)} selected={categoryParent === category.id} onPress={() => setCategoryParent(category.id)} />)}
-                </ScrollView>
-                <View style={[styles.switchRow, categoryActive && styles.switchRowActive]}><View style={styles.switchCopy}><Text style={styles.switchTitle}>Categorie activă</Text><Text style={styles.fieldHint}>Poate fi folosită în catalog.</Text></View><Switch value={categoryActive} onValueChange={setCategoryActive} trackColor={{ false: Theme.colors.border.default, true: '#F45B7A' }} thumbColor={Theme.colors.surface.base} /></View>
-              </View>
-              <TouchableOpacity style={[styles.saveButton, saving && styles.buttonDisabled]} onPress={() => void saveCategory()} disabled={saving}>
-                {saving ? <ActivityIndicator color={Colors.white} /> : <><Save size={18} color={Colors.white} /><Text style={styles.saveButtonText}>Salvează categoria</Text></>}
-              </TouchableOpacity>
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      <Modal visible={brandModal} transparent animationType="slide" onRequestClose={() => { if (!saving) setBrandModal(false); }}>
-        <Pressable style={styles.modalBackdrop} onPress={() => !saving && setBrandModal(false)}>
-          <Pressable style={[styles.modalCard, styles.brandModal, { paddingBottom: Math.max(20, insets.bottom) }]} onPress={(event) => event.stopPropagation()}>
-            <View style={styles.modalHeader}>
-              <View style={[styles.modalHeaderIcon, { backgroundColor: '#009F8B12' }]}><Tags size={24} color="#009F8B" /></View>
-              <View style={styles.modalHeaderCopy}><Text style={[styles.modalKicker, { color: '#009F8B' }]}>COMPATIBILITATE SHOP</Text><Text style={styles.modalTitle}>{editingBrand ? 'Editează compatibilitatea' : 'Compatibilitate nouă'}</Text><Text style={styles.modalSubtitle}>Identitate și legătură oficială.</Text></View>
-              <TouchableOpacity style={styles.closeButton} onPress={() => setBrandModal(false)} disabled={saving}><X size={20} color={Colors.textSecondary} /></TouchableOpacity>
-            </View>
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.modalBody}>
-              <View style={styles.catalogFormSection}>
-                <View style={styles.catalogFormSectionHead}><View style={styles.catalogFormStep}><Text style={styles.catalogFormStepText}>01</Text></View><View><Text style={styles.catalogFormSectionTitle}>Detaliile brandului</Text><Text style={styles.catalogFormSectionText}>Informațiile folosite în catalog.</Text></View></View>
-                <Text style={styles.fieldLabel}>NUME *</Text>
-                <TextInput style={styles.input} value={brandName} onChangeText={setBrandName} placeholder="Ex: Apple, Samsung" placeholderTextColor={Colors.textMuted} maxLength={120} />
-                <Text style={styles.fieldLabel}>SITE WEB</Text>
-                <TextInput style={styles.input} value={brandWebsite} onChangeText={setBrandWebsite} placeholder="https://..." placeholderTextColor={Colors.textMuted} autoCapitalize="none" keyboardType="url" maxLength={255} />
-                <View style={[styles.switchRow, brandActive && styles.switchRowActive]}><View style={styles.switchCopy}><Text style={styles.switchTitle}>Compatibilitate activă</Text><Text style={styles.fieldHint}>Poate fi asociată produselor.</Text></View><Switch value={brandActive} onValueChange={setBrandActive} trackColor={{ false: Theme.colors.border.default, true: '#009F8B' }} thumbColor={Theme.colors.surface.base} /></View>
-              </View>
-              <TouchableOpacity style={[styles.saveButton, { backgroundColor: '#009F8B' }, saving && styles.buttonDisabled]} onPress={() => void saveBrand()} disabled={saving}>
-                  {saving ? <ActivityIndicator color={Colors.white} /> : <><Save size={18} color={Colors.white} /><Text style={styles.saveButtonText}>Salvează compatibilitatea</Text></>}
-              </TouchableOpacity>
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      <Modal visible={manufacturerModal} transparent animationType="slide" onRequestClose={() => { if (!saving) setManufacturerModal(false); }}>
-        <Pressable style={styles.modalBackdrop} onPress={() => !saving && setManufacturerModal(false)}>
-          <Pressable style={[styles.modalCard, styles.brandModal, { paddingBottom: Math.max(20, insets.bottom) }]} onPress={(event) => event.stopPropagation()}>
-            <View style={styles.modalHeader}>
-              <View style={[styles.modalHeaderIcon, { backgroundColor: '#087FF512' }]}><Factory size={24} color="#087FF5" /></View>
-              <View style={styles.modalHeaderCopy}><Text style={[styles.modalKicker, { color: '#087FF5' }]}>PRODUCĂTOR SHOP</Text><Text style={styles.modalTitle}>{editingManufacturer ? 'Editează producătorul' : 'Producător nou'}</Text><Text style={styles.modalSubtitle}>Identitate și prezență online.</Text></View>
-              <TouchableOpacity style={styles.closeButton} onPress={() => setManufacturerModal(false)} disabled={saving}><X size={20} color={Colors.textSecondary} /></TouchableOpacity>
-            </View>
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.modalBody}>
-              <View style={styles.catalogFormSection}>
-                <View style={styles.catalogFormSectionHead}><View style={styles.catalogFormStep}><Text style={styles.catalogFormStepText}>01</Text></View><View><Text style={styles.catalogFormSectionTitle}>Detaliile producătorului</Text><Text style={styles.catalogFormSectionText}>Informațiile afișate în catalog.</Text></View></View>
-                <Text style={styles.fieldLabel}>NUME *</Text>
-                <TextInput style={styles.input} value={manufacturerName} onChangeText={setManufacturerName} placeholder="Ex: Bosch" placeholderTextColor={Colors.textMuted} maxLength={120} />
-                <Text style={styles.fieldLabel}>SITE WEB</Text>
-                <TextInput style={styles.input} value={manufacturerWebsite} onChangeText={setManufacturerWebsite} placeholder="https://..." placeholderTextColor={Colors.textMuted} autoCapitalize="none" keyboardType="url" maxLength={255} />
-                <View style={[styles.switchRow, manufacturerActive && styles.switchRowActive]}><View style={styles.switchCopy}><Text style={styles.switchTitle}>Producător activ</Text><Text style={styles.fieldHint}>Poate fi asociat produselor.</Text></View><Switch value={manufacturerActive} onValueChange={setManufacturerActive} trackColor={{ false: Theme.colors.border.default, true: '#087FF5' }} thumbColor={Theme.colors.surface.base} /></View>
-              </View>
-              <TouchableOpacity style={[styles.saveButton, { backgroundColor: '#087FF5' }, saving && styles.buttonDisabled]} onPress={() => void saveManufacturer()} disabled={saving}>
-                {saving ? <ActivityIndicator color={Colors.white} /> : <><Save size={18} color={Colors.white} /><Text style={styles.saveButtonText}>Salvează producătorul</Text></>}
-              </TouchableOpacity>
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      <Modal visible={!!deleteTarget} transparent animationType="fade" onRequestClose={() => { if (!saving) setDeleteTarget(null); }}>
-        <Pressable style={[styles.modalBackdrop, styles.deleteBackdrop]} onPress={() => !saving && setDeleteTarget(null)}>
-          <Pressable style={styles.deletePanel} onPress={(event) => event.stopPropagation()}>
-            <View style={styles.deleteIcon}><Trash2 size={25} color={Colors.error} /></View>
-            <Text style={styles.deleteKicker}>CONFIRMARE STERGERE</Text>
-            <Text style={styles.deleteTitle}>{deleteTarget?.type === 'category' ? 'Stergi categoria?' : deleteTarget?.type === 'brand' ? 'Stergi compatibilitatea?' : 'Stergi producatorul?'}</Text>
-            <Text style={styles.deleteText}>
-              {deleteTarget ? `„${deleteTarget.item.name}” va fi sters definitiv.` : ''}
-              {deleteTarget?.type === 'category' ? ' Subcategoriile sale vor ramane in catalog fara parinte.' : ''}
-            </Text>
-            <View style={styles.deleteActions}>
-              <TouchableOpacity style={styles.cancelButton} onPress={() => setDeleteTarget(null)} disabled={saving}><Text style={styles.cancelButtonText}>Renunta</Text></TouchableOpacity>
-              <TouchableOpacity style={[styles.deleteButton, saving && styles.buttonDisabled]} onPress={() => void performDelete()} disabled={saving}>
-                {saving ? <ActivityIndicator color={Colors.white} /> : <><Trash2 size={17} color={Colors.white} /><Text style={styles.deleteButtonText}>Sterge</Text></>}
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <Header title="Catalog" showBack onBack={() => setView('more')} right={notificationButton} />
+      {token && <ShopCatalogManager key={view} view={view} token={token} onView={setView} />}
+      <ShopBottomNavigation activeTab="more" onSelect={setView} bottomInset={insets.bottom} />
     </View>
   );
 }
@@ -1395,107 +967,6 @@ function ShopBottomNavigation({
       })}
     </View>
   );
-}
-
-function isCategoryDescendant(candidateId: string, ancestorId: string, categories: ShopCategory[]): boolean {
-  const byId = new Map(categories.map((category) => [category.id, category]));
-  const visited = new Set<string>();
-  let cursor = byId.get(candidateId);
-  while (cursor?.parent_id && !visited.has(cursor.id)) {
-    if (cursor.parent_id === ancestorId) return true;
-    visited.add(cursor.id);
-    cursor = byId.get(cursor.parent_id);
-  }
-  return false;
-}
-
-function categoryHierarchyLabel(category: ShopCategory, categories: ShopCategory[]): string {
-  const byId = new Map(categories.map((item) => [item.id, item]));
-  const names = [category.name];
-  const visited = new Set([category.id]);
-  let parentId = category.parent_id;
-  while (parentId && !visited.has(parentId) && names.length < 8) {
-    visited.add(parentId);
-    const parent = byId.get(parentId);
-    if (!parent) break;
-    names.unshift(parent.name);
-    parentId = parent.parent_id;
-  }
-  return names.join(' › ');
-}
-
-function ParentChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <TouchableOpacity style={[styles.parentChip, selected && styles.parentChipActive]} onPress={onPress}><Text numberOfLines={1} style={[styles.parentChipText, selected && styles.parentChipTextActive]}>{label}</Text></TouchableOpacity>;
-}
-
-function CategoryTable({ categories, onEdit, onDelete, compact = false }: { categories: ShopCategory[]; onEdit: (item: ShopCategory) => void; onDelete: (item: ShopCategory) => void; compact?: boolean }) {
-  if (!categories.length) return <EmptyCatalog icon={<FolderTree size={31} color="#F45B7A" />} kicker="STRUCTURĂ CATALOG" title="Catalogul așteaptă prima categorie" text="Adaugă o categorie principală, apoi organizează subcategoriile exact cum ai nevoie." />;
-  if (compact) return <View style={styles.catalogCardList}>{categories.map((category) => <View key={category.id} style={styles.catalogEntityCard}>
-    <View style={styles.catalogEntityTop}>
-      {category.thumbnail_url ? <Image source={{ uri: category.thumbnail_url }} style={styles.catalogEntityImage} /> : <View style={[styles.catalogEntityImageFallback, { backgroundColor: '#F45B7A12' }]}>{category.is_protected ? <LockKeyhole size={22} color="#F45B7A" /> : <FolderTree size={23} color="#F45B7A" />}</View>}
-      <View style={styles.catalogEntityCopy}><View style={styles.catalogEntityTitleRow}><Text numberOfLines={1} style={styles.catalogEntityTitle}>{category.name}</Text>{category.is_protected ? <View style={styles.systemPill}><LockKeyhole size={10} color="#A45100" /><Text style={styles.systemPillText}>SISTEM</Text></View> : null}</View><Text numberOfLines={1} style={styles.catalogEntitySlug}>/{category.slug}</Text></View>
-      <StatusBadge active={category.is_active} />
-    </View>
-    {category.description ? <Text numberOfLines={2} style={styles.catalogEntityDescription}>{category.description}</Text> : null}
-    <View style={styles.catalogEntityFooter}><View style={styles.catalogEntityMeta}><FolderTree size={15} color="#F45B7A" /><View><Text style={styles.catalogEntityMetaLabel}>POZIȚIE ÎN CATALOG</Text><Text numberOfLines={1} style={styles.catalogEntityMetaValue}>{category.parent_name || 'Categorie principală'}</Text></View></View><View style={styles.catalogEntityActions}><TableAction label="Editează" onPress={() => onEdit(category)} icon={<Pencil size={17} color="#087FF5" />} />{category.is_protected ? <View accessibilityLabel="Categorie protejată împotriva ștergerii" style={styles.tableActionLocked}><LockKeyhole size={16} color="#A45100" /></View> : <TableAction label="Șterge" onPress={() => onDelete(category)} icon={<Trash2 size={17} color={Colors.error} />} danger />}</View></View>
-  </View>)}</View>;
-  return (
-    <View style={styles.tableCard}><ScrollView horizontal showsHorizontalScrollIndicator><View style={styles.tableWide}>
-      <View style={[styles.tableRow, styles.tableHead]}><Text style={[styles.th, styles.colImage]}>POZA</Text><Text style={[styles.th, styles.colName]}>CATEGORIE</Text><Text style={[styles.th, styles.colParent]}>PARINTE</Text><Text style={[styles.th, styles.colStatus]}>STATUS</Text><Text style={[styles.th, styles.colActions]}>ACTIUNI</Text></View>
-      {categories.map((category) => <View key={category.id} style={styles.tableRow}>
-        <View style={styles.colImage}>{category.thumbnail_url ? <Image source={{ uri: category.thumbnail_url }} style={styles.tableImage} /> : category.parent_id ? <View style={styles.tableImageFallback}><ImageIcon size={18} color={Colors.textMuted} /></View> : null}</View>
-        <View style={styles.colName}><View style={styles.cellTitleRow}><Text style={styles.cellTitle}>{category.name}</Text></View><Text style={styles.cellSub} numberOfLines={1}>/{category.slug}</Text>{category.description ? <Text style={styles.cellDescription} numberOfLines={1}>{category.description}</Text> : null}</View>
-        <View style={styles.colParent}><Text style={category.parent_name ? styles.cellText : styles.cellMuted}>{category.parent_name || 'Categorie principala'}</Text></View>
-        <View style={styles.colStatus}><StatusBadge active={category.is_active} /></View>
-        <View style={[styles.colActions, styles.actionRow]}><TableAction label="Editeaza" onPress={() => onEdit(category)} icon={<Pencil size={16} color="#087FF5" />} />{category.is_protected ? <View accessibilityLabel="Categorie protejata impotriva stergerii" style={styles.tableActionLocked}><LockKeyhole size={16} color="#A8EAF4" /></View> : <TableAction label="Sterge" onPress={() => onDelete(category)} icon={<Trash2 size={16} color={Colors.error} />} danger />}</View>
-      </View>)}
-    </View></ScrollView></View>
-  );
-}
-
-function BrandTable({ brands, onEdit, onDelete, compact = false }: { brands: ShopBrand[]; onEdit: (item: ShopBrand) => void; onDelete: (item: ShopBrand) => void; compact?: boolean }) {
-  if (!brands.length) return <EmptyCatalog icon={<Tags size={31} color="#009F8B" />} kicker="COMPATIBILITĂȚI" title="Adaugă primul brand compatibil" text="Clienții vor înțelege mai ușor pentru ce mărci este potrivit fiecare produs." />;
-  if (compact) return <View style={styles.catalogCardList}>{brands.map((brand) => <CatalogRegistryCard key={brand.id} item={brand} kind="brand" onEdit={() => onEdit(brand)} onDelete={() => onDelete(brand)} />)}</View>;
-  return (
-    <View style={styles.tableCard}><ScrollView horizontal showsHorizontalScrollIndicator><View style={styles.tableWide}>
-      <View style={[styles.tableRow, styles.tableHead]}><Text style={[styles.th, styles.colBrandName]}>COMPATIBILITATE</Text><Text style={[styles.th, styles.colWebsite]}>SITE WEB</Text><Text style={[styles.th, styles.colStatus]}>STATUS</Text><Text style={[styles.th, styles.colActions]}>ACTIUNI</Text></View>
-      {brands.map((brand) => <View key={brand.id} style={styles.tableRow}>
-        <View style={styles.colBrandName}><Text style={styles.cellTitle}>{brand.name}</Text><Text style={styles.cellSub}>/{brand.slug}</Text></View>
-        <View style={styles.colWebsite}><Text style={brand.website_url ? styles.cellText : styles.cellMuted} numberOfLines={1}>{brand.website_url || '—'}</Text></View>
-        <View style={styles.colStatus}><StatusBadge active={brand.is_active} /></View>
-        <View style={[styles.colActions, styles.actionRow]}><TableAction label="Editeaza" onPress={() => onEdit(brand)} icon={<Pencil size={16} color="#087FF5" />} /><TableAction label="Sterge" onPress={() => onDelete(brand)} icon={<Trash2 size={16} color={Colors.error} />} danger /></View>
-      </View>)}
-    </View></ScrollView></View>
-  );
-}
-
-function ManufacturerTable({ manufacturers, onEdit, onDelete, compact = false }: { manufacturers: ShopManufacturer[]; onEdit: (item: ShopManufacturer) => void; onDelete: (item: ShopManufacturer) => void; compact?: boolean }) {
-  if (!manufacturers.length) return <EmptyCatalog icon={<Factory size={31} color="#087FF5" />} kicker="PRODUCĂTORI" title="Adaugă primul producător" text="Centralizează firmele care fabrică produsele și păstrează datele catalogului curate." />;
-  if (compact) return <View style={styles.catalogCardList}>{manufacturers.map((manufacturer) => <CatalogRegistryCard key={manufacturer.id} item={manufacturer} kind="manufacturer" onEdit={() => onEdit(manufacturer)} onDelete={() => onDelete(manufacturer)} />)}</View>;
-  return (
-    <View style={styles.tableCard}><ScrollView horizontal showsHorizontalScrollIndicator><View style={styles.tableWide}>
-      <View style={[styles.tableRow, styles.tableHead]}><Text style={[styles.th, styles.colBrandName]}>PRODUCATOR</Text><Text style={[styles.th, styles.colWebsite]}>SITE WEB</Text><Text style={[styles.th, styles.colStatus]}>STATUS</Text><Text style={[styles.th, styles.colActions]}>ACTIUNI</Text></View>
-      {manufacturers.map((manufacturer) => <View key={manufacturer.id} style={styles.tableRow}>
-        <View style={styles.colBrandName}><Text style={styles.cellTitle}>{manufacturer.name}</Text><Text style={styles.cellSub}>/{manufacturer.slug}</Text></View>
-        <View style={styles.colWebsite}><Text style={manufacturer.website_url ? styles.cellText : styles.cellMuted} numberOfLines={1}>{manufacturer.website_url || '—'}</Text></View>
-        <View style={styles.colStatus}><StatusBadge active={manufacturer.is_active} /></View>
-        <View style={[styles.colActions, styles.actionRow]}><TableAction label="Editeaza" onPress={() => onEdit(manufacturer)} icon={<Pencil size={16} color="#087FF5" />} /><TableAction label="Sterge" onPress={() => onDelete(manufacturer)} icon={<Trash2 size={16} color={Colors.error} />} danger /></View>
-      </View>)}
-    </View></ScrollView></View>
-  );
-}
-
-function CatalogRegistryCard({ item, kind, onEdit, onDelete }: { item: ShopBrand | ShopManufacturer; kind: 'brand' | 'manufacturer'; onEdit: () => void; onDelete: () => void }) {
-  const isBrand = kind === 'brand';
-  const accent = isBrand ? '#009F8B' : '#087FF5';
-  return <View style={styles.catalogEntityCard}>
-    <View style={styles.catalogEntityTop}>
-      <View style={[styles.catalogEntityImageFallback, { backgroundColor: `${accent}12` }]}>{isBrand ? <Tags size={23} color={accent} /> : <Factory size={23} color={accent} />}</View>
-      <View style={styles.catalogEntityCopy}><Text numberOfLines={1} style={styles.catalogEntityTitle}>{item.name}</Text><Text numberOfLines={1} style={[styles.catalogEntitySlug, { color: accent }]}>/{item.slug}</Text></View>
-      <StatusBadge active={item.is_active} />
-    </View>
-    <View style={styles.catalogEntityFooter}><View style={styles.catalogEntityMeta}>{isBrand ? <Tags size={15} color={accent} /> : <Factory size={15} color={accent} />}<View style={styles.catalogEntityMetaCopy}><Text style={styles.catalogEntityMetaLabel}>{isBrand ? 'SITE COMPATIBILITATE' : 'SITE PRODUCĂTOR'}</Text><Text numberOfLines={1} style={item.website_url ? styles.catalogEntityMetaValue : styles.catalogEntityMetaMuted}>{item.website_url || 'Nespecificat'}</Text></View></View><View style={styles.catalogEntityActions}><TableAction label="Editează" onPress={onEdit} icon={<Pencil size={17} color="#087FF5" />} /><TableAction label="Șterge" onPress={onDelete} icon={<Trash2 size={17} color={Colors.error} />} danger /></View></View>
-  </View>;
 }
 
 function formatShopMoney(value: number) {
@@ -1739,18 +1210,6 @@ function DashboardMetric({ title, value, color, selected, onPress }: { title: st
   return <TouchableOpacity activeOpacity={0.78} onPress={onPress} style={[styles.dashboardMetric, { borderColor: selected ? color : '#5F6368', backgroundColor: selected ? color : 'transparent' }]}><Text style={[styles.dashboardMetricTitle, selected && styles.dashboardMetricSelectedText]}>{title}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={[styles.dashboardMetricValue, selected && styles.dashboardMetricSelectedText]}>{value}</Text></TouchableOpacity>;
 }
 
-function StatusBadge({ active }: { active: boolean }) {
-  return <View style={[styles.badge, active ? styles.badgeActive : styles.badgeInactive]}><View style={[styles.badgeDot, { backgroundColor: active ? Colors.success : Colors.textMuted }]} /><Text style={[styles.badgeText, { color: active ? '#168457' : Colors.textSecondary }]}>{active ? 'Activă' : 'Inactivă'}</Text></View>;
-}
-
-function TableAction({ label, icon, onPress, danger }: { label: string; icon: React.ReactNode; onPress: () => void; danger?: boolean }) {
-  return <TouchableOpacity accessibilityLabel={label} style={[styles.tableAction, danger && styles.tableActionDanger]} onPress={onPress}>{icon}</TouchableOpacity>;
-}
-
-function EmptyCatalog({ icon, kicker, title, text }: { icon: React.ReactNode; kicker: string; title: string; text: string }) {
-  return <View style={styles.emptyBox}><View style={styles.emptyAura} /><View style={styles.emptyIcon}>{icon}</View><Text style={styles.emptyKicker}>{kicker}</Text><Text style={styles.emptyTitle}>{title}</Text><Text style={styles.emptyText}>{text}</Text><View style={styles.emptyHint}><Plus size={15} color="#087FF5" /><Text style={styles.emptyHintText}>Folosește butonul plutitor pentru a începe</Text></View></View>;
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bg },
   settingsKeyboard: { flex: 1 },
@@ -1929,137 +1388,4 @@ const styles = StyleSheet.create({
   bottomNavigationIcon: { width: 38, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   bottomNavigationLabel: { color: Colors.textMuted, fontFamily: 'Inter-Medium', fontSize: 9 },
   bottomNavigationLabelActive: { color: Colors.orange, fontFamily: 'Inter-SemiBold' },
-  headerAction: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.colors.surface.brandSoft, borderWidth: 1, borderColor: Theme.colors.border.brandSoft },
-  catalogContent: { width: '100%', maxWidth: 820, alignSelf: 'center', padding: 12 },
-  catalogHero: { minHeight: 148, position: 'relative', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 13, padding: 17, borderRadius: 27, borderWidth: 1, borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.base, shadowColor: '#2B5E85', shadowOpacity: 0.08, shadowRadius: 14, shadowOffset: { width: 0, height: 7 }, elevation: 2 },
-  catalogHeroAura: { width: 190, height: 190, position: 'absolute', right: -88, top: -92, borderRadius: 95 },
-  catalogHeroIcon: { width: 58, height: 58, flexShrink: 0, borderRadius: 19, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-4deg' }] },
-  catalogHeroText: { minWidth: 0, flex: 1 },
-  catalogKicker: { fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 1.15 },
-  catalogTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 20, lineHeight: 25, marginTop: 4 },
-  catalogSubtitle: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 10, lineHeight: 15, marginTop: 5 },
-  counter: { alignItems: 'center', minWidth: 50, paddingHorizontal: 8, paddingVertical: 9, borderWidth: 1, borderRadius: 16, backgroundColor: Theme.colors.surface.base },
-  counterValue: { fontFamily: 'Inter-Bold', fontSize: 18 },
-  counterLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.7 },
-  tabs: { minHeight: 76, flexDirection: 'row', gap: 5, marginVertical: 12, padding: 5, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 23, backgroundColor: Theme.colors.surface.base },
-  tab: { minWidth: 0, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 3, paddingVertical: 7, borderRadius: 18 },
-  tabActive: { backgroundColor: Theme.colors.brand.primaryAction },
-  tabIcon: { width: 28, height: 27, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: Theme.colors.surface.muted },
-  tabIconActive: { backgroundColor: '#FFFFFF20' },
-  tabText: { maxWidth: '100%', color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 8.5 },
-  tabTextActive: { color: Colors.white },
-  stateBox: { minHeight: 230, alignItems: 'center', justifyContent: 'center', gap: 12, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 25, backgroundColor: Theme.colors.surface.base },
-  stateText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 12 },
-  errorText: { color: Theme.colors.state.error, fontFamily: 'Inter-Regular', fontSize: 12, textAlign: 'center', paddingHorizontal: 24 },
-  retryButton: { borderRadius: 10, backgroundColor: Colors.orangeDim, paddingHorizontal: 14, paddingVertical: 9 },
-  retryText: { color: Colors.orange, fontFamily: 'Inter-SemiBold', fontSize: 11 },
-  tableCard: { overflow: 'hidden', borderWidth: 0, borderRadius: 24, backgroundColor: Theme.colors.surface.base },
-  tableWide: { minWidth: 770 },
-  tableRow: { minHeight: 76, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D8E5EF', paddingHorizontal: 16 },
-  tableHead: { minHeight: 46, backgroundColor: Theme.colors.surface.muted },
-  th: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 0.8 },
-  colImage: { width: 64 }, colName: { width: 255 }, colParent: { width: 190 }, colStatus: { width: 110 }, colActions: { width: 115 },
-  colBrandName: { width: 260 }, colWebsite: { width: 280 },
-  tableImage: { width: 42, height: 42, borderRadius: 11 },
-  tableImageFallback: { width: 42, height: 42, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.colors.surface.muted },
-  cellTitle: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 12 },
-  cellTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  cellSub: { color: Colors.orange, fontFamily: 'Inter-Regular', fontSize: 9, marginTop: 2 },
-  cellDescription: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 9, marginTop: 2, maxWidth: 225 },
-  cellText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 11 },
-  cellMuted: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 10 },
-  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  tableAction: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 0, backgroundColor: 'rgba(56,189,248,0.11)' },
-  tableActionDanger: { backgroundColor: 'rgba(239,68,68,0.11)' },
-  tableActionLocked: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(240,127,0,0.12)' },
-  badge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
-  badgeActive: { borderColor: 'rgba(34,197,94,0.22)', backgroundColor: 'rgba(34,197,94,0.07)' },
-  badgeInactive: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.muted },
-  badgeDot: { width: 6, height: 6, borderRadius: 3 }, badgeText: { fontFamily: 'Inter-SemiBold', fontSize: 9 },
-  catalogCardList: { gap: 9 },
-  catalogEntityCard: { gap: 11, padding: 13, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, backgroundColor: Theme.colors.surface.base },
-  catalogEntityTop: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  catalogEntityImage: { width: 52, height: 52, flexShrink: 0, borderRadius: 16, backgroundColor: Theme.colors.surface.muted },
-  catalogEntityImageFallback: { width: 52, height: 52, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
-  catalogEntityCopy: { minWidth: 0, flex: 1 },
-  catalogEntityTitleRow: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  catalogEntityTitle: { minWidth: 0, flexShrink: 1, color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13 },
-  catalogEntitySlug: { marginTop: 3, color: '#F45B7A', fontFamily: 'Inter-Medium', fontSize: 8.5 },
-  catalogEntityDescription: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 9.5, lineHeight: 14 },
-  systemPill: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 8, backgroundColor: '#FFF2E2' },
-  systemPillText: { color: '#A45100', fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.5 },
-  catalogEntityFooter: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: Theme.colors.border.subtle },
-  catalogEntityMeta: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  catalogEntityMetaCopy: { minWidth: 0, flex: 1 },
-  catalogEntityMetaLabel: { color: Theme.colors.text.muted, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.65 },
-  catalogEntityMetaValue: { marginTop: 2, color: Theme.colors.text.secondary, fontFamily: 'Inter-SemiBold', fontSize: 9 },
-  catalogEntityMetaMuted: { marginTop: 2, color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 9 },
-  catalogEntityActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  emptyBox: { minHeight: 320, position: 'relative', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: 25, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 27, backgroundColor: Theme.colors.surface.base },
-  emptyAura: { width: 240, height: 240, position: 'absolute', left: -145, bottom: -145, borderRadius: 120, backgroundColor: Theme.colors.surface.brandSoft },
-  emptyIcon: { width: 68, height: 68, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.colors.surface.muted, marginBottom: 11, transform: [{ rotate: '-4deg' }] },
-  emptyKicker: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 1.1, marginBottom: 7 },
-  emptyTitle: { maxWidth: 290, color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 17, lineHeight: 22, textAlign: 'center' },
-  emptyText: { maxWidth: 295, color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 10.5, lineHeight: 16, textAlign: 'center', marginTop: 7 },
-  emptyHint: { marginTop: 17, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 13, backgroundColor: Theme.colors.surface.brandSoft },
-  emptyHintText: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-SemiBold', fontSize: 8.5 },
-  catalogFloatingActions: { position: 'absolute', right: 17, flexDirection: 'row', alignItems: 'center', gap: 9 },
-  fab: { position: 'absolute', right: 22, width: 58, height: 58, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.colors.brand.primaryAction, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 7 },
-  modalBackdrop: { flex: 1, justifyContent: 'flex-end', paddingTop: 28, backgroundColor: Theme.colors.overlay.scrim },
-  modalCard: { width: '100%', maxWidth: 760, maxHeight: '94%', alignSelf: 'center', paddingHorizontal: 13, paddingTop: 13, borderTopLeftRadius: 30, borderTopRightRadius: 30, borderWidth: 1, borderBottomWidth: 0, borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.subtle },
-  brandModal: { maxHeight: '82%' },
-  modalHeader: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 12, padding: 10, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 21, backgroundColor: Theme.colors.surface.base },
-  modalHeaderIcon: { width: 48, height: 48, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 16, transform: [{ rotate: '-4deg' }] },
-  modalHeaderCopy: { minWidth: 0, flex: 1 },
-  modalKicker: { fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: 1.05 },
-  modalTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 18, marginTop: 3 },
-  modalSubtitle: { color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 8.5, marginTop: 3 },
-  modalBody: { gap: 11, paddingBottom: 5 },
-  catalogFormSection: { gap: 2, padding: 13, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, backgroundColor: Theme.colors.surface.base },
-  catalogFormSectionHead: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 13, paddingBottom: 11, borderBottomWidth: 1, borderBottomColor: Theme.colors.border.subtle },
-  catalogFormStep: { width: 37, height: 37, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.surface.brandSoft },
-  catalogFormStepText: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 9 },
-  catalogFormSectionTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 12 },
-  catalogFormSectionText: { marginTop: 3, color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 8.5 },
-  systemCategoryNote: { flexDirection: 'row', gap: 11, marginBottom: 18, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: 'rgba(240,127,0,0.26)', backgroundColor: 'rgba(240,127,0,0.08)' },
-  systemCategoryNoteIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(240,127,0,0.14)' },
-  systemCategoryNoteCopy: { flex: 1 },
-  systemCategoryNoteTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 11 },
-  systemCategoryNoteText: { marginTop: 4, color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 9.5, lineHeight: 14 },
-  systemCategoryKey: { marginTop: 7, color: Colors.orange, fontFamily: 'Inter-SemiBold', fontSize: 8.5 },
-  closeButton: { width: 40, height: 40, flexShrink: 0, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.muted },
-  fieldLabel: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 9, letterSpacing: 0.8, marginBottom: 7, marginTop: 3 },
-  fieldHint: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 9, marginTop: -3, marginBottom: 7 },
-  input: { minHeight: 52, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, backgroundColor: Theme.colors.surface.subtle, color: Colors.textPrimary, fontFamily: 'Inter-Regular', fontSize: 13, paddingHorizontal: 15, marginBottom: 14 },
-  textarea: { minHeight: 78, paddingTop: 12, textAlignVertical: 'top' },
-  imageRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 18 },
-  imagePicker: { width: 82, height: 82, borderRadius: 20, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderStyle: 'dashed', backgroundColor: Theme.colors.surface.subtle },
-  previewImage: { width: '100%', height: '100%' },
-  imageActions: { flex: 1, alignItems: 'flex-start', gap: 9 },
-  secondaryButton: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: Theme.colors.surface.muted },
-  secondaryButtonText: { color: Colors.orange, fontFamily: 'Inter-SemiBold', fontSize: 10 },
-  removeImageText: { color: Theme.colors.state.error, fontFamily: 'Inter-SemiBold', fontSize: 9 },
-  parentOptions: { gap: 7, paddingBottom: 16 },
-  parentChip: { maxWidth: 220, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 13, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: Theme.colors.surface.subtle },
-  parentChipActive: { borderColor: Theme.colors.border.focus, backgroundColor: Theme.colors.surface.brandSoft },
-  parentChipText: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 10 },
-  parentChipTextActive: { color: Theme.colors.brand.primaryText },
-  switchRow: { minHeight: 70, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 17, backgroundColor: Theme.colors.surface.subtle, marginBottom: 2 },
-  switchRowActive: { borderColor: Theme.colors.border.brandSoft, backgroundColor: Theme.colors.surface.brandSoft },
-  switchCopy: { minWidth: 0, flex: 1 },
-  switchTitle: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 12 },
-  saveButton: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 17, backgroundColor: Theme.colors.brand.primaryAction, marginBottom: 4 },
-  saveButtonText: { color: Colors.white, fontFamily: 'Inter-Bold', fontSize: 12 },
-  buttonDisabled: { opacity: 0.58 },
-  deleteBackdrop: { justifyContent: 'center', paddingHorizontal: 22 },
-  deletePanel: { width: '100%', maxWidth: 440, alignSelf: 'center', alignItems: 'center', borderWidth: 0, borderRadius: 28, padding: 26, backgroundColor: Theme.colors.surface.base },
-  deleteIcon: { width: 54, height: 54, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.errorDim, marginBottom: 14 },
-  deleteKicker: { color: Theme.colors.state.error, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 1.2 },
-  deleteTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 20, marginTop: 5 },
-  deleteText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 8 },
-  deleteActions: { width: '100%', flexDirection: 'row', gap: 9, marginTop: 20 },
-  cancelButton: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 0, borderRadius: 999, backgroundColor: Theme.colors.surface.muted },
-  cancelButtonText: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 11 },
-  deleteButton: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 999, backgroundColor: Colors.error },
-  deleteButtonText: { color: Colors.white, fontFamily: 'Inter-Bold', fontSize: 11 },
 });

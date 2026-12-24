@@ -1,0 +1,10 @@
+import type { ShopBrand, ShopCategory } from '../services/shopApi';
+export type CatalogView = 'categories' | 'brands' | 'manufacturers';
+export type Entry = ShopBrand | ShopCategory;
+export type Row<T extends Entry = Entry> = { item: T; path: string; keywords: string };
+export const definitions: Record<CatalogView, {title:string; noun:string; edit:string; example:string; hint:string; search:string}>;
+export const sorting: [string, string][];
+export const statuses: [string, string][];
+export function indexCatalog<T extends Entry>(items: T[]): Row<T>[];
+export function filterCatalog<T extends Entry>(rows: Row<T>[], query: string, status?: string, order?: string): Row<T>[];
+export function deletionNote(childCount: number): string;

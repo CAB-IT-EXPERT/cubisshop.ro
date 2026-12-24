@@ -9,7 +9,7 @@ function secondHandCategoryCheck(bool $condition, string $message): void
 $root = dirname(__DIR__, 2);
 $api = file_get_contents($root . '/shop-api/api.php');
 $mobileApi = file_get_contents($root . '/services/shopApi.ts');
-$mobileCatalog = file_get_contents($root . '/components/ShopModuleScreen.tsx');
+$mobileCatalog = file_get_contents($root . '/components/ShopCatalogManager.tsx');
 $desktopCatalog = file_get_contents($root . '/electron-app/renderer/js/shop-catalog.js');
 $desktopCommerce = file_get_contents($root . '/electron-app/renderer/js/shop-commerce.js');
 $homepage = file_get_contents($root . '/website/index.html');
@@ -38,9 +38,9 @@ secondHandCategoryCheck(
 );
 
 secondHandCategoryCheck(str_contains($mobileApi, 'system_key: string | null') && str_contains($mobileApi, 'is_protected: boolean'), 'Aplicatia mobila trebuie sa primeasca marcajele categoriei.');
-secondHandCategoryCheck(str_contains($mobileCatalog, 'category.is_protected') && str_contains($mobileCatalog, 'Categorie permanenta a magazinului'), 'Aplicatia mobila trebuie sa ascunda stergerea si sa explice protectia.');
+secondHandCategoryCheck(str_contains($mobileCatalog, 'category.is_protected') && str_contains($mobileCatalog, 'Categorie permanentă a magazinului'), 'Aplicatia mobila trebuie sa ascunda stergerea si sa explice protectia.');
 secondHandCategoryCheck(str_contains($desktopCatalog, 'protectedCategoryIndicator') && str_contains($desktopCatalog, 'item?.is_protected'), 'Aplicatia desktop trebuie sa ascunda si sa blocheze stergerea.');
-secondHandCategoryCheck(str_contains($mobileApi, 'secondHandCategoryFirst') && str_contains($mobileCatalog, 'secondHandCategoryFirst'), 'Aplicatia mobila trebuie sa afiseze categoria second-hand prima.');
+secondHandCategoryCheck(str_contains($mobileApi, 'secondHandCategoryFirst(await shopCall<ShopCategory[]>') && str_contains($mobileCatalog, 'shopApi.listCategories(token)'), 'Aplicatia mobila trebuie sa afiseze categoria second-hand prima.');
 secondHandCategoryCheck(str_contains($desktopCatalog, 'secondHandCategoryFirst') && str_contains($desktopCommerce, 'secondHandCategoryFirst'), 'Aplicatia desktop trebuie sa afiseze categoria second-hand prima in administrare si la produse.');
 secondHandCategoryCheck(!str_contains($desktopCatalog, 'shop-system-category-badge') && !str_contains($mobileCatalog, 'systemPill'), 'Categoria protejata trebuie sa arate ca celelalte in liste; numai stergerea ramane blocata.');
 

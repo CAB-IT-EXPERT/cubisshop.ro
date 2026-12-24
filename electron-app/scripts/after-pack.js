@@ -4,11 +4,11 @@ const path = require('path');
 const KEEP_LOCALES = new Set(['en-US.pak', 'ro.pak']);
 
 exports.default = async function afterPack(context) {
-  // The preload script imports both files before registering the desktop bridges.
+  // The preload script imports the shared models before registering the desktop bridges.
   const resources = context.packager.getResourcesDir(context.appOutDir);
   const archive = path.join(resources, 'app.asar');
   const { extractFile } = await import('@electron/asar');
-  for (const name of ['hero.js', 'hero-icons.json']) {
+  for (const name of ['hero.js', 'hero-icons.json', 'catalog.js']) {
     const relative = path.join('shared', name);
     const source = fs.readFileSync(path.join(__dirname, '..', '..', relative));
     const packed = fs.existsSync(archive)

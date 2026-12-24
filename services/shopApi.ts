@@ -8,6 +8,7 @@ export type ShopCategory = {
   slug: string;
   description: string | null;
   thumbnail_url: string | null;
+  menu_image_url?: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -45,6 +46,8 @@ export type ShopCategoryPayload = {
   is_active: boolean;
   thumbnail_base64?: string;
   thumbnail_remove?: boolean;
+  menu_image_base64?: string;
+  menu_image_remove?: boolean;
 };
 
 export type ShopBrandPayload = {

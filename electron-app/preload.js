@@ -1,7 +1,9 @@
 // Expose only the commercial file, deep-link and update bridges.
 const { ipcRenderer } = require('electron');
+const shared = require('fs').existsSync(__dirname + '/shared/hero.js') ? './shared/' : '../shared/';
+window.cubisCatalog = require(shared + 'catalog');
 window.cubisHero = {
-  model: require(require('fs').existsSync(__dirname + '/shared/hero.js') ? './shared/hero' : '../shared/hero'),
+  model: require(shared + 'hero'),
   request: (token, body) => ipcRenderer.invoke('hero:request', token, body),
 };
 window.cubisBranding = {
