@@ -10,7 +10,7 @@ const nodes = {
   "company-wa-switch": { getAttribute(k) { return this[k]; }, setAttribute(k,v) { this[k] = v; } },
   "company-wa-row": { classList: { toggle() {} }, setAttribute() {}, removeAttribute() {} },
 };
-const sync = vm.runInNewContext(desktop.slice(desktop.indexOf("  function companyWhatsAppChecked"),desktop.indexOf("  function openCompany(id")) + "\nsyncCompanyWhatsApp", { $: id => nodes[id] });
+const sync = vm.runInNewContext(desktop.slice(desktop.indexOf("  function companyWhatsAppChecked"),desktop.indexOf("  function openCompany(id")) + "\nsyncCompanyWhatsApp", { $: id => nodes[id], window: { cubisWhatsApp: require("../../shared/whatsapp") } });
 const button = nodes["company-wa-switch"];
 sync(true);
 assert.equal(button.disabled,true);

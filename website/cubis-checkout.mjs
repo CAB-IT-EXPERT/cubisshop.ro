@@ -141,8 +141,8 @@ function renderShippingMethods() {
 function renderPaymentMethods() {
   const payments = state.config?.payments || {};
   const choices = [];
-  if (payments.card_enabled) choices.push({ value: "card", icon: "card", name: "Card online", detail: "Plată rapidă și securizată" });
-  if (payments.cash_on_delivery_enabled) choices.push({ value: "cash_on_delivery", icon: "package", name: "Ramburs la curier", detail: "Plătești când primești coletul" });
+  if (payments.card_enabled) choices.push({ value: "card", icon: "card", name: String(payments.card_label || "").trim() || "Card online", detail: "Plată rapidă și securizată" });
+  if (payments.cash_on_delivery_enabled) choices.push({ value: "cash_on_delivery", icon: "package", name: String(payments.cash_on_delivery_label || "").trim() || "Ramburs la curier", detail: "Plătești când primești coletul" });
   if (!choices.length) {
     elements.paymentMethods.innerHTML = `<div class="cs-checkout-choice-error">${icon("info")} Nu există momentan o metodă de plată activă.</div>`;
     updateSubmitButton();
@@ -150,7 +150,7 @@ function renderPaymentMethods() {
   }
   elements.paymentMethods.innerHTML = choices.map((choice, index) => `<label class="cs-checkout-choice${choices.length === 1 ? " is-single" : ""}">
     <input type="radio" name="payment_method" value="${choice.value}" ${index === 0 ? "checked" : ""} required>
-    <span class="cs-checkout-choice__box"><i class="cs-checkout-choice__icon">${icon(choice.icon)}</i><span class="cs-checkout-choice__copy"><strong>${choice.name}</strong><small>${choice.detail}</small></span></span>
+    <span class="cs-checkout-choice__box"><i class="cs-checkout-choice__icon">${icon(choice.icon)}</i><span class="cs-checkout-choice__copy"><strong>${escapeHtml(choice.name)}</strong><small>${choice.detail}</small></span></span>
     <i class="cs-checkout-choice__check">${icon("check")}</i>
   </label>`).join("");
   updateSubmitButton();

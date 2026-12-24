@@ -1,4 +1,5 @@
 import { normalize } from "./cubis-search-normalize.mjs";
+import { mountPhone, phonePreferences } from "./cubis-phone.mjs";
 import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-3";
@@ -1247,7 +1248,7 @@ function bindMobileDrawer() {
     drawer.hidden = false;
     opener.setAttribute("aria-expanded", "true");
     document.body.classList.add("cs-menu-open");
-    backgroundState = [...document.querySelectorAll(".cs-header, .cs-skip-link, main, [data-site-footer]")].map(node => ({ node, inert: node.inert }));
+    backgroundState = [...document.querySelectorAll(".cs-header, .cs-skip-link, main, [data-site-footer], .cs-call-float, .cs-whatsapp-float")].map(node => ({ node, inert: node.inert }));
     backgroundState.forEach(({ node }) => { node.inert = true; });
     requestAnimationFrame(() => {
       if (opener.getAttribute("aria-expanded") !== "true") return;
@@ -1268,6 +1269,10 @@ function bindMobileDrawer() {
     const link = event.target.closest("a[href]");
     if (!link || event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const href = link.href;
+    if (href.startsWith("tel:")) {
+      closeDrawer({ restoreFocus: false });
+      return;
+    }
     event.preventDefault();
     closeDrawer({ restoreFocus: false, afterClose: () => { location.href = href; } });
   });
@@ -1356,6 +1361,7 @@ export function renderWhatsApp(company) {
 }
 
 export async function initShell({ active = "", preview = false } = {}) {
+  const phone = phonePreferences(PREVIEW_DEMO);
   if (!preview) initCookieConsent();
   document.documentElement.dataset.theme = "light";
   document.documentElement.style.colorScheme = "light";
@@ -1383,6 +1389,7 @@ export async function initShell({ active = "", preview = false } = {}) {
   if (footer) footer.innerHTML = shellFooter(filters, config);
   applyBranding();
   renderWhatsApp(config?.company);
+  void phone.then(settings => mountPhone(config?.company, settings, icon, active === "home"));
   if (preview) return { filters, config };
   bindFooterSections();
   bindShellInteractions();

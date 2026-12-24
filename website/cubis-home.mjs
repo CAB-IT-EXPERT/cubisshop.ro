@@ -119,9 +119,10 @@ function renderHero() {
     ["truck", "Livrare rapidă", "în toată România"],
     ["rotate", "Retur 14 zile", "fără bătăi de cap"],
     ["lock", "Plată securizată", "100% sigur"],
-    ["headset", "Suport clienți", "Luni - Vineri, 09:00 - 18:00"],
+    ["headset", "Suport clienți", "Luni–Vineri · 09:00–18:00"],
   ];
   benefitHost.innerHTML = benefits.map(([name, title, detail]) => `<span>${icon(name)}<b>${title}</b><small>${detail}</small></span>`).join("");
+  benefitHost.lastElementChild.querySelector("small").setAttribute("data-phone-hours", "");
 }
 
 function renderDepartments(categories, products) {
