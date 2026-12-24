@@ -12,6 +12,7 @@ const stripe = fs.readFileSync(path.resolve(root, "..", "shop-api", "stripe.php"
 const api = fs.readFileSync(path.resolve(root, "..", "shop-api", "api.php"), "utf8");
 
 assert.match(checkout, /data-checkout-form/);
+assert.match(script, /<small class="cs-checkout-variant">\$\{escapeHtml\(product\.variantLabel\)\}/, "the option must remain readable outside the clamped product title");
 assert.match(checkout, /name="customer_type"/);
 assert.match(checkout, /data-shipping-methods/);
 assert.match(checkout, /data-payment-methods/);

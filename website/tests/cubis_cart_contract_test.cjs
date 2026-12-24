@@ -24,5 +24,6 @@ assert.match(css, /\.cs-cart-layout \{[^}]*grid-template-columns: minmax\(0, 1fr
 assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.cs-cart-layout \{ grid-template-columns: 1fr;/, "mobile and tablet cart must stack sections");
 assert.match(css, /@media \(max-width: 650px\)[\s\S]*\.cs-cart-item \{[^}]*grid-template-columns: 112px minmax\(0, 1fr\) 38px;/, "mobile cart items must use compact touch-friendly rows");
 assert.match(css, /\.cs-cart-checkout \{[^}]*min-height: 62px/, "checkout CTA must be touch friendly");
+assert.match(css, /@media \(max-width: 650px\)[\s\S]*\.cs-cart-hero__visual \{ display: none;/, "the decorative count must not cover the cart title on phones");
 
 console.log("cubis-cart: OK · shared cart state, responsive layout, quantities, removal and totals");

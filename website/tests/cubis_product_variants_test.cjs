@@ -83,6 +83,8 @@ async function checkVariants() {
   assert.equal(product.inStock, true);
   assert.equal(cartProductId(white.cartId), product.id);
   assert.equal(cartSelection(product, white.cartId).name, 'Set · Culoare: Alb');
+  assert.equal(cartSelection(product, white.cartId).baseName, 'Set');
+  assert.equal(cartSelection(product, white.cartId).variantLabel, 'Culoare: Alb');
   assert.match(productRoute(white), /optiune=white/);
   for (const key of ['set', 'set::removed', 'set::black.white']) {
     assert.equal(cartSelection(product, key), null);

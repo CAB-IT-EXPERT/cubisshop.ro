@@ -46,16 +46,20 @@ function confirmCashOnDelivery() {
     return;
   }
   const stored = storedCheckout();
-  const storedMatches = String(stored.order_number || "") === orderNumber;
-  const trackingHref = storedMatches ? trackingHrefFromToken(stored.tracking_token) : "";
-  commerce.clearCart();
+  if (stored.order_number !== orderNumber || stored.payment_method !== "cash_on_delivery") {
+    render({type: "pending", eyebrow: "Verifică starea comenzii", title: "Detaliile comenzii nu mai sunt în acest browser", copy: "Folosește numărul comenzii și adresa de e-mail pentru a verifica înregistrarea. Coșul tău a rămas neschimbat.", orderNumber, primaryHref: "/urmarire-comanda", primaryLabel: "Verifică o comandă", showAccount: false});
+    return;
+  }
+  const trackingHref = trackingHrefFromToken(stored.tracking_token);
   render({
     type: "success",
     eyebrow: "Comandă confirmată",
     title: "Comanda ta a fost înregistrată!",
-    copy: "Plata se face la livrare, direct curierului. Am trimis pe e-mail confirmarea și detaliile comenzii.",
+    copy: stored.email_sent
+      ? "Plata se face la livrare, direct curierului. Am trimis confirmarea prin e-mail."
+      : "Plata se face la livrare, direct curierului. Păstrează numărul comenzii pentru a-i urmări starea.",
     orderNumber,
-    total: storedMatches && Number(stored.total) > 0 ? Number(stored.total) : null,
+    total: Number(stored.total) > 0 ? Number(stored.total) : null,
     trackingHref,
   });
 }
@@ -77,19 +81,21 @@ async function confirmPayment() {
     }
     const order = result.order || {};
     const stored = storedCheckout();
+    const matches = order.orderNumber && stored.order_number === order.orderNumber && stored.payment_method === "card";
     const trackingHref = safeTrackingHref(order.trackingUrl)
-      || safeTrackingHref(stored.tracking_url)
-      || trackingHrefFromToken(stored.tracking_token);
-    commerce.clearCart();
-    sessionStorage.setItem(STORAGE_KEYS.checkout, JSON.stringify({
-      order_number: order.orderNumber || params.get("comanda") || "",
-      payment_method: order.paymentMethod || "card",
-      payment_status: order.paymentStatus || result.payment_status,
-      total: order.total || 0,
-      tracking_url: trackingHref,
-      tracking_token: stored.tracking_token || "",
-    }));
-    render({ type: "success", eyebrow: "Plată confirmată", title: "Comanda ta este confirmată!", copy: `Am înregistrat plata și am trimis detaliile comenzii la ${order.customerEmail || "adresa ta de e-mail"}.`, orderNumber: order.orderNumber || params.get("comanda") || "", total: Number(order.total || 0), trackingHref });
+      || (matches ? safeTrackingHref(stored.tracking_url) || trackingHrefFromToken(stored.tracking_token) : "");
+    // A previous receipt can be revisited after the shopper has started another cart.
+    if (matches && stored.cart_snapshot) {
+      try {
+        sessionStorage.setItem(STORAGE_KEYS.checkout, JSON.stringify({
+          ...stored, cart_snapshot: undefined, payment_status: result.payment_status, tracking_url: trackingHref,
+        }));
+        if (stored.cart_snapshot === JSON.stringify(commerce.cart())) commerce.clearCart();
+      } catch {
+        // Keep the cart if we cannot mark this receipt as processed.
+      }
+    }
+    render({ type: "success", eyebrow: "Plată confirmată", title: "Comanda ta este confirmată!", copy: "Am înregistrat plata. Păstrează numărul comenzii pentru a-i urmări starea.", orderNumber: order.orderNumber || params.get("comanda") || "", total: Number(order.total || 0), trackingHref });
   } catch (error) {
     render({ type: "pending", eyebrow: "Verificare temporar indisponibilă", title: "Confirmarea plății întârzie", copy: error?.message || "Încearcă din nou peste câteva momente. Coșul nu a fost șters.", orderNumber: params.get("comanda") || "", primaryHref: `${location.pathname}${location.search}`, primaryLabel: "Verifică din nou" });
   }

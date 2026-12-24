@@ -115,7 +115,12 @@ function renderProducts() {
       : icon("package");
     return `<article class="cs-checkout-product">
       <a class="cs-checkout-product__image" href="${escapeHtml(productRoute(product))}">${image}<b>${quantity}</b></a>
-      <div class="cs-checkout-product__copy"><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.categoryName || product.sku || "Produs Cubis Shop")}</small></div>
+      <div class="cs-checkout-product__copy">
+        <strong>${escapeHtml(product.baseName || product.name)}</strong>
+        ${product.variantLabel
+          ? `<small class="cs-checkout-variant">${escapeHtml(product.variantLabel)}</small>`
+          : `<small>${escapeHtml(product.categoryName || product.sku || "Produs Cubis Shop")}</small>`}
+      </div>
       <strong>${money(product.price * quantity, product.currency)}</strong>
     </article>`;
   }).join("");
@@ -343,6 +348,7 @@ elements.couponInput.addEventListener("keydown", event => { if (event.key === "E
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
+  if (elements.submit.disabled) return;
   elements.error.hidden = true;
   if (!form.checkValidity()) {
     form.reportValidity();
@@ -353,17 +359,28 @@ form.addEventListener("submit", async event => {
     showSubmitError("Un produs din coș nu mai este disponibil. Revino în coș și elimină-l înainte de comandă.");
     return;
   }
+  const cartSnapshot = JSON.stringify(state.cart);
+  if (JSON.stringify(commerce.cart()) !== cartSnapshot) {
+    showSubmitError("Coșul s-a modificat. Reîncarcă pagina și verifică produsele înainte de a trimite comanda.");
+    return;
+  }
   elements.submit.disabled = true;
   elements.submit.classList.add("is-loading");
   elements.submitLabel.textContent = form.elements.payment_method.value === "card" ? "Pregătim plata…" : "Înregistrăm comanda…";
   try {
     const order = await checkoutApi.createOrder(orderPayload());
-    sessionStorage.setItem(STORAGE_KEYS.checkout, JSON.stringify({
-      order_number: order?.order_number || "",
-      tracking_token: order?.tracking_token || "",
-      payment_method: order?.payment_method || "",
-      total: order?.total || 0,
-    }));
+    try {
+      sessionStorage.setItem(STORAGE_KEYS.checkout, JSON.stringify({
+        order_number: order?.order_number || "",
+        tracking_token: order?.tracking_token || "",
+        payment_method: order?.payment_method || "",
+        total: order?.total || 0,
+        email_sent: order?.email_notification?.sent === true,
+        cart_snapshot: order?.stripe_checkout_url ? cartSnapshot : undefined,
+      }));
+    } catch {
+      // The order already exists. Storage errors must not prompt a second submission.
+    }
     if (order?.stripe_checkout_url) {
       location.assign(order.stripe_checkout_url);
       return;
@@ -377,7 +394,7 @@ form.addEventListener("submit", async event => {
     resultUrl.searchParams.set("comanda", orderNumber);
     resultUrl.searchParams.set("metoda", "cash_on_delivery");
     resultUrl.searchParams.set("status", "cod");
-    commerce.clearCart();
+    if (JSON.stringify(commerce.cart()) === cartSnapshot) commerce.clearCart();
     location.assign(`${resultUrl.pathname}${resultUrl.search}`);
   } catch (error) {
     showSubmitError(error?.message || "Comanda nu a putut fi trimisă. Verifică datele și încearcă din nou.");
