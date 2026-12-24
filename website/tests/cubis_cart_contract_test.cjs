@@ -19,6 +19,8 @@ assert.match(script, /commerce\.registerProducts\(products\)/, "cart must regist
 assert.match(script, /data\.catalog\(\)/, "cart must resolve products from the current catalog");
 assert.match(script, /product\.apiId/, "saved carts using historical API ids must still resolve current products");
 assert.match(script, /oldSubtotal - subtotal/, "cart must calculate promotional savings");
+assert.doesNotMatch(script, /product\.(short_description|categoryName)/, "cart titles should not repeat descriptions or categories");
+assert.match(script, /SKU: \$\{escapeHtml\(product\.sku\)\}/);
 assert.doesNotMatch(html, /Se calculează la checkout/);
 assert.match(html, /data-cart-delivery/);
 assert.match(script, /shippingAmount\(methods\[0\], subtotal\)/);

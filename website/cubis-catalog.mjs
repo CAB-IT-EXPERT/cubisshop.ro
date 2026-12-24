@@ -1,6 +1,7 @@
 import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261224-9";
 import { searchProducts } from "./cubis-product-search.mjs";
 import { normalize } from "./cubis-search-normalize.mjs";
+import { bindGuarantees } from "./cubis-guarantees.mjs";
 
 const state = {
   products: [],
@@ -460,6 +461,7 @@ function applyUrlState() {
 }
 
 async function initialize() {
+  bindGuarantees();
   document.querySelector("[data-assistance-icon]").innerHTML = icon("user");
   document.querySelector("[data-filter-icon]").innerHTML = icon("filter");
   document.querySelector("[data-brand-search-icon]").innerHTML = icon("search");

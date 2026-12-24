@@ -15,9 +15,13 @@ import {
   previewUrl,
 } from "./cubis-storefront.mjs?v=20261224-9";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
+import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs";
+import { legalWarrantyMonths } from "./cubis-guarantee-data.mjs";
+import { request as readCompliance, withDefaults } from "./cubis-compliance.mjs";
 
 let currentProduct = null;
 let currentConfig = null;
+let complianceDefaults = {};
 let currentImages = [];
 let currentImageIndex = 0;
 let imageTransitionId = 0;
@@ -298,6 +302,11 @@ function renderSummary(product, config, selectionOnly = false) {
     ? `${icon("check")}<strong>În stoc</strong>${product.stockMode === "tracked" ? `<small>${product.stockQuantity} ${product.stockQuantity === 1 ? "bucată disponibilă" : "bucăți disponibile"}</small>` : ""}`
     : "<strong>Stoc epuizat</strong>";
   bindPurchase(product, price);
+  const garan = document.querySelector("[data-product-garan]");
+  if (garan) {
+    garan.innerHTML = garanMarkup(product);
+    garan.hidden = !garan.childElementCount;
+  }
   if (selectionOnly) return;
   const favorite = document.querySelector("[data-main-favorite]");
   const syncFavorite = () => {
@@ -413,7 +422,7 @@ function renderFacts(product) {
     product.manufacturerName && ["factory", "Producător", product.manufacturerName],
     product.product_model && ["check", "Model", product.product_model],
     product.unit_of_measure && ["package", "Unitate", product.unit_of_measure],
-    product.legal_warranty_months && ["shield", "Garanție legală", `${product.legal_warranty_months} luni`],
+    legalWarrantyMonths(product) && ["shield", "Garanție legală", "2 ani"],
   ].filter(Boolean).slice(0, 4);
   const host = document.querySelector("[data-product-facts]");
   host.hidden = rows.length === 0;
@@ -902,6 +911,17 @@ async function loadProduct() {
     const product = identifier ? await data.product(identifier).catch(() => fallback) : fallback;
     if (!product?.id) throw new Error("Catalogul nu conține momentan un produs public care poate fi afișat.");
     currentProduct = product;
+    const rights = document.querySelector(".cs-rights-links");
+    if (rights && !PREVIEW_DEMO) {
+      rights.hidden = true;
+      readCompliance("https://cubisshop.ro/shop-api", null, product.apiId).then(result => {
+        if (currentProduct.apiId !== product.apiId) return;
+        complianceDefaults = result.defaults || {};
+        const notice = rights.querySelector("[data-legal-notice]");
+        if (notice) notice.hidden = result.showLegalNotice === false;
+        rights.hidden = false;
+      });
+    }
     currentConfig = await data.config().catch(() => ({ payments: {}, shipping_methods: [] }));
     commerce.registerProducts([product]);
     currentProduct = renderVariantPicker(product, currentConfig);
@@ -923,6 +943,7 @@ async function loadProduct() {
   }
 }
 
+bindGuarantees(() => ({ product: withDefaults(currentProduct, complianceDefaults), company: currentConfig?.company }));
 bindTabs();
 bindControls();
 initializeNewsletter();

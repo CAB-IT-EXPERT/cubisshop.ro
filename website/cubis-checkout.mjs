@@ -2,6 +2,8 @@ import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
 import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261013-checkout";
 import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261224-9";
 
+import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs";
+
 migrateHistoricalStorage();
 
 const form = document.querySelector("[data-checkout-form]");
@@ -107,11 +109,11 @@ function renderProducts() {
       <a class="cs-checkout-product__image" href="${escapeHtml(productRoute(product))}">${image}<b>${quantity}</b></a>
       <div class="cs-checkout-product__copy">
         <strong>${escapeHtml(product.baseName || product.name)}</strong>
-        ${product.variantLabel
-          ? `<small class="cs-checkout-variant">${escapeHtml(product.variantLabel)}</small>`
-          : `<small>${escapeHtml(product.categoryName || product.sku || "Produs Cubis Shop")}</small>`}
+        ${product.variantLabel ? `<small class="cs-checkout-variant">${escapeHtml(product.variantLabel)}</small>` : ""}
+        ${product.sku ? `<small>SKU: ${escapeHtml(product.sku)}</small>` : ""}
       </div>
       <strong>${money(product.price * quantity, product.currency)}</strong>
+      ${garanMarkup(product)}
     </article>`;
   }).join("");
 }
@@ -429,4 +431,5 @@ async function boot() {
   }
 }
 
+bindGuarantees();
 void boot();

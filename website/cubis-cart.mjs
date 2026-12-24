@@ -69,10 +69,8 @@ function cartItem({ id, quantity, product }) {
       <span class="cs-cart-item__stock${product.inStock ? "" : " is-out"}">${icon(product.inStock ? "check" : "info")} ${product.inStock ? "În stoc" : "Indisponibil"}</span>
     </a>
     <div class="cs-cart-item__body">
-      <span class="cs-cart-item__category">${escapeHtml(product.categoryName || "Produs Cubis Shop")}</span>
       <h3><a href="${productRoute(product)}">${escapeHtml(product.name)}</a></h3>
-      ${product.short_description ? `<p>${escapeHtml(product.short_description)}</p>` : ""}
-      <span class="cs-cart-item__sku">SKU: ${escapeHtml(product.sku || "—")}</span>
+      ${product.sku ? `<span class="cs-cart-item__sku">SKU: ${escapeHtml(product.sku)}</span>` : ""}
     </div>
     <div class="cs-cart-item__price">
       <small>Preț unitar</small><strong>${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}

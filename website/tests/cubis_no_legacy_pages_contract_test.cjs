@@ -68,6 +68,7 @@ assert.deepEqual(assetFiles, [
   "assets/cab-it-original.png",
   "assets/catalog-empty.svg",
   "assets/cubis-about-cover.webp",
+  "assets/cubis-account-parcel.webp",
   "assets/cubis-favicon.png",
   "assets/cubis-hero-icons.svg",
   "assets/cubis-home-hero-background.png",
@@ -81,7 +82,14 @@ assert.deepEqual(assetFiles, [
   "assets/fonts/Manrope-LICENSE.txt",
   "assets/fonts/manrope-latin-ext.woff2",
   "assets/fonts/manrope-latin.woff2",
+  "assets/garantie-legala-ue-ro.pdf",
+  "assets/garantie-legala-ue-ro.png",
   "assets/mufe-si-porturi-de-incarcare.jpg",
+  "assets/payments/apple-pay.svg",
+  "assets/payments/google-pay.svg",
+  "assets/payments/mastercard.svg",
+  "assets/payments/stripe.svg",
+  "assets/payments/visa.svg",
 ]);
 
 const visibleLegacyIdentity = /G-Trots|GTrots|g-trots|assets\/logo\.(?:png|svg)|theme\.(?:css|js)/i;

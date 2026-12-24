@@ -12,8 +12,9 @@
   <link rel="apple-touch-icon" href="/assets/cubis-shop-icon.png?v=20261012">
   <link rel="preload" href="/assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-9">
-  <link rel="stylesheet" href="/cubis-checkout.css?v=20261225-1">
-  <link rel="stylesheet" href="/cubis-order-banner.css?v=20261225-1">
+  <link rel="stylesheet" href="/cubis-checkout.css?v=20261225-3">
+  <link rel="stylesheet" href="/cubis-order-banner.css?v=20261225-2">
+  <link rel="stylesheet" href="/cubis-guarantees.css">
   <title>Finalizare comandă | Cubis Shop</title>
 </head>
 <body class="cs-page cs-checkout-page" data-floating-page="checkout">
@@ -151,6 +152,7 @@
           </dl>
           <div class="cs-checkout-total"><span>Total de plată<small>Preț final, cu taxele incluse</small></span><strong data-checkout-total>0,00 RON</strong></div>
 
+          <a class="cs-rights-link" data-legal-notice href="/garantii-si-reclamatii#garantie-ue">Drepturile tale privind garanția legală</a>
           <div class="cs-checkout-consents">
             <label><input type="checkbox" name="accept_terms" required><span><i></i></span><em>Accept <a href="/termeni-si-conditii" target="_blank">Termenii și condițiile</a> și <a href="/politica-de-retur" target="_blank">Politica de retur</a>.</em></label>
             <label><input type="checkbox" name="newsletter_opt_in"><span><i></i></span><em>Vreau să primesc noutăți și oferte Cubis Shop.</em></label>
@@ -160,8 +162,7 @@
           <button class="cs-checkout-submit" type="submit" data-checkout-submit>
             <span data-submit-icon aria-hidden="true"></span><b data-submit-label>Trimite comanda</b><i data-submit-arrow aria-hidden="true"></i>
           </button>
-          <p class="cs-checkout-submit-note">Comanda este verificată din nou pe server înainte de confirmare.</p>
-          <div class="cs-checkout-assurances">
+          <div class="cs-checkout-assurances cs-order-assurances" aria-label="Avantajele comenzii Cubis Shop">
             <article><span data-assurance-icon="shield"></span><p><strong>Comandă protejată</strong><small>Date transmise în siguranță</small></p></article>
             <article><span data-assurance-icon="truck"></span><p><strong>Livrare rapidă</strong><small>Informații clare despre transport</small></p></article>
             <article><span data-assurance-icon="headset"></span><p><strong>Suport dedicat</strong><small>Ajutor când ai nevoie</small></p></article>
@@ -181,6 +182,6 @@
 
   <div class="cs-checkout-toast" data-checkout-toast hidden role="status" aria-live="polite" aria-atomic="true"></div>
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-checkout.mjs?v=20261225-1"></script>
+  <script type="module" src="/cubis-checkout.mjs?v=20261225-2"></script>
 </body>
 </html>

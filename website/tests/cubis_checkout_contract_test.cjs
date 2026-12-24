@@ -27,10 +27,26 @@ assert.match(script, /elements\.bottomTotal\.textContent = elements\.total\.text
 assert.match(styles, /\.cs-checkout-bottom \{ display: none;[\s\S]*@media \(max-width: 900px\)[\s\S]*\.cs-checkout-bottom \{\s+display: grid/);
 assert.match(checkout, /data-checkout-summary-title|checkout-summary-title/);
 assert.doesNotMatch(checkout, /G-Trots|GTrots|g-trots/i);
-assert.match(styles, /\.cs-checkout-product__copy strong[^}]*font-size:\s*13px/, "checkout product names must remain readable");
-assert.match(styles, /\.cs-checkout-totals > div[^}]*font-size:\s*13px/, "checkout totals must remain readable");
-assert.match(styles, /\.cs-checkout-consents em[^}]*font-size:\s*11px/, "checkout consent copy must remain readable");
-assert.match(styles, /\.cs-checkout-submit-note[^}]*font-size:\s*10px/, "checkout verification note must remain readable");
+assert.doesNotMatch(checkout, /cs-checkout-submit-note|Comanda este verificată din nou pe server/);
+assert.doesNotMatch(styles, /\.cs-checkout-page::before\s*\{/, "the decorative gradient must not limit the Mega Menu backdrop");
+assert.match(styles, /:has\(\.cs-category-flyout:not\(\[hidden\]\)\)::before\s*\{[^}]*backdrop-filter:\s*blur\(/);
+const shared = read("cubis-order-banner.css");
+for (const page of [checkout, read("cos.html")]) {
+  assert.match(page, /cs-order-assurances/);
+  assert.match(page, /cubis-order-banner\.css/);
+}
+for (const [css, selector, min] of [
+  [styles, ".cs-checkout-product__copy strong", 15],
+  [styles, ".cs-checkout-totals > div", 15],
+  [styles, ".cs-checkout-consents em", 14],
+  [shared, ".cs-order-assurances strong", 15],
+  [shared, ".cs-order-assurances small", 14],
+  [read("cubis-cart.css"), ".cs-cart-item__sku", 13],
+]) {
+  const rules = css.split(selector + " {").slice(1).map(s => s.split("}")[0]);
+  const sizes = rules.map(rule => rule.match(/font-size:\s*([\d.]+)px/)?.[1]).filter(Boolean);
+  assert.ok(sizes.length && sizes.every(size => Number(size) >= min), selector + " must remain readable");
+}
 
 assert.match(script, /checkoutApi\.products/);
 assert.match(script, /checkoutApi\.promotionQuote/);

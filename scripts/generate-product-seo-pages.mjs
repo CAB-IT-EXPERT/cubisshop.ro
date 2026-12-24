@@ -5,6 +5,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { legalWarrantyMonths } from "../website/cubis-guarantee-data.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -503,7 +504,7 @@ function renderProductPage(template, product, shippingMethods = []) {
     }];
   });
   if (structuredReviews.length) productSchema.review = structuredReviews;
-  const legalWarranty = Math.max(0, Number(product.legal_warranty_months || 0));
+  const legalWarranty = legalWarrantyMonths(product);
   const commercialWarranty = Math.max(0, Number(product.commercial_warranty_months || 0));
   const additionalProperties = [];
   if (brands.length) additionalProperties.push({ "@type": "PropertyValue", name: "Compatibilitate", value: brands.slice(0, 8).join(", ") });
@@ -888,7 +889,7 @@ function buildAiCatalog(products) {
         name: cleanText(specification.label || specification.name),
         value: cleanText(specification.value)
       })).filter(specification => specification.name && specification.value);
-      const legalWarranty = Math.max(0, Number(product.legal_warranty_months || 0));
+      const legalWarranty = legalWarrantyMonths(product);
       const commercialWarranty = Math.max(0, Number(product.commercial_warranty_months || 0));
       const withConversationEnrichment = conversationEnrichmentEnabled(product);
       return {

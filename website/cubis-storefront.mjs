@@ -210,6 +210,11 @@ export function icon(name, className = "") {
     package: '<path d="m21 8-9 5-9-5 9-5 9 5Z"></path><path d="m3 8 9 5 9-5v9l-9 5-9-5V8Z"></path>',
     star: '<path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2-4.6-4.4 6.3-.9L12 2.8Z"></path>',
     zoom: '<circle cx="10" cy="10" r="6"></circle><path d="m15 15 6 6M10 7v6M7 10h6"></path>',
+    footerPin: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 0a9 9 0 0 0-9 9c0 6 9 15 9 15s9-9 9-15a9 9 0 0 0-9-9m0 6a3 3 0 1 1 0 6 3 3 0 0 1 0-6"/>',
+    footerMail: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M4 3h16q3 0 3 3v12q0 3-3 3H4q-3 0-3-3V6q0-3 3-3m0 3v2l8 6 8-6V6l-8 6z"/>',
+    footerStore: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 1 2 5v6q0 8 10 12 10-4 10-12V5zM12 4l7 3v4q0 6-7 9-7-3-7-9V7zM12 7l1.5 3.2 3.5.5-2.5 2.4.6 3.5-3.1-1.7-3.1 1.7.6-3.5L7 10.7l3.5-.5z"/>',
+    footerShield: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 1 2.5 4v7q0 8 9.5 12 9.5-4 9.5-12V4zM12 3.5l7.5 2.4v1.7L12 5.2 6 7.1V11q0 3 2 5.7Q4.5 15 4.5 11V6zm-4 8.9 1.2-1.2 2.3 2.3 4.7-4.8 1.2 1.2-5.9 5.9z"/>',
+    footerLock: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M6 10V7a6 6 0 0 1 12 0v3q2 0 2 2v8q0 2-2 2H6q-2 0-2-2v-8q0-2 2-2m2 0h8V7a4 4 0 0 0-8 0zm3 8h2v-2a1.8 1.8 0 1 0-2 0z"/>',
     info: '<circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7h.01"></path>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 7 9-7"></path>',
     document: '<rect x="5" y="2" width="14" height="20" rx="2"></rect><path d="M9 7h6M9 12h6M9 17h6"></path>',
@@ -641,7 +646,9 @@ function cleanCompany(raw) {
     tradeName: clean(source.trade_name) || "Cubis Shop",
     email: clean(source.email),
     phone: clean(source.phone),
-    address: [clean(source.address), clean(source.city), clean(source.county)].filter(Boolean).join(", "),
+    cui: clean(source.cui),
+    registration: clean(source.registration_number),
+    address: [...new Set([clean(source.address), clean(source.city), clean(source.county)].filter(Boolean))].join(", "),
   };
 }
 
@@ -851,25 +858,96 @@ function shellHeader(active, filters, config, freeShippingMethods = []) {
 }
 
 function shellFooter(filters, config) {
-  const categories = Array.isArray(filters?.categories) ? filters.categories.filter(category => !category.parent_id).slice(0, 6) : [];
   const company = cleanCompany(config?.company);
-  const designer = `<a class="cs-footer__designer" href="https://cab-it.ro/" target="_blank" rel="noopener noreferrer" aria-label="Designed by cab-it.ro — deschide într-o filă nouă"><span>Designed by <b>cab-it.ro</b></span><img src="/assets/cab-it-original.png" alt="Logo CAB-IT" width="42" height="42" loading="lazy"></a>`;
+  const registry = [company.cui && "CUI: " + company.cui, company.registration && "Reg. Com.: " + company.registration]
+    .filter(Boolean).map(value => `<span>${escapeHtml(value)}</span>`).join("");
+  const identity = [
+    company.legalName && `<span class="cs-footer__company">${escapeHtml(company.legalName)}</span>`,
+    registry && `<span class="cs-footer__registry">${registry}</span>`,
+    company.address && `<span class="cs-footer__address">${icon("footerPin")}${escapeHtml(company.address)}</span>`,
+  ].filter(Boolean).join("");
+  const brand = company.tradeName === "Cubis Shop" ? "<b>Cubis</b> <em>Shop</em>" : escapeHtml(company.tradeName);
+  const paymentMarks = config?.payments?.card_enabled && config.payments.stripe_configured
+    ? `<span class="cs-footer__payments">
+      <img src="/assets/payments/visa.svg" alt="Visa">
+      <img src="/assets/payments/mastercard.svg" alt="Mastercard">
+      <img src="/assets/payments/google-pay.svg" alt="Google Pay">
+      <img src="/assets/payments/apple-pay.svg" alt="Apple Pay">
+      <img src="/assets/payments/stripe.svg" alt="Stripe">
+    </span>` : "";
   return `<footer class="cs-footer">
     <div class="cs-container cs-footer__grid">
       <div class="cs-footer__brand">
-        <a class="cs-brand is-footer" href="/" aria-label="Cubis Shop — Acasă"><img src="/assets/cubis-shop-icon.png" alt="" width="84" height="84" loading="lazy"><span><b>Cubis</b> <em>Shop</em></span></a>
-        ${designer}
-        <p class="cs-footer__description">Produse utile pentru o viață<br>mai simplă, acasă și în mișcare.</p>
-        <a class="cs-footer__anpc" href="https://anpc.ro/sal/" target="_blank" rel="noopener noreferrer" aria-label="ANPC — Soluționarea alternativă a litigiilor, deschide într-o filă nouă"><img src="/assets/anpc-sal.png" alt="ANPC — Soluționarea alternativă a litigiilor — SAL" width="201" height="50" loading="lazy"></a>
-        ${company.legalName || company.address ? `<small class="cs-footer__legal">${escapeHtml(company.legalName)}${company.address ? `<br>${escapeHtml(company.address)}` : ""}</small>` : ""}
+        <a class="cs-brand is-footer" href="/" aria-label="${escapeHtml(company.tradeName)} — Acasă"><img src="/assets/cubis-shop-icon.png" alt="" width="60" height="60" loading="lazy"><span>${brand}</span></a>
+        <p class="cs-footer__tagline">Piese și accesorii <span>pentru tehnologia ta.</span></p>
+        <p class="cs-footer__description">Tot ce ai nevoie pentru dispozitivele tale, <br>într-un singur loc.</p>
+        ${identity ? `<a class="cs-footer__legal" href="/conditii-b2b" title="Condiții B2B">${icon("footerPin")}<span class="sr-only">Condiții B2B · </span><span>${identity}</span></a>` : ""}
+        <nav class="cs-footer__social" aria-label="Rețele sociale" hidden></nav>
+        ${company.phone || company.email ? `<div class="cs-footer__help">
+          <strong>${icon("footerMail")}Ai nevoie de ajutor?</strong>
+          <div>${company.phone ? `<a class="cs-footer__contact" href="tel:${escapeHtml(company.phone.replace(/[^+\d]/g, ""))}">${icon("phone")}${escapeHtml(company.phone)}</a>` : ""}
+          ${company.email ? `<a class="cs-footer__contact" href="mailto:${escapeHtml(company.email)}">${icon("footerMail")}${escapeHtml(company.email)}</a>` : ""}</div>
+        </div>` : ""}
       </div>
-      <details class="cs-footer__section" data-footer-section open><summary>${icon("document")}<h2>Informații</h2>${icon("chevron", "cs-footer__chevron")}</summary><div class="cs-footer__links"><a href="/despre-noi">Despre noi</a><a href="/livrare-si-plata">Livrare și plată</a><a href="/politica-de-retur">Retururi</a><a href="/termeni-si-conditii">Termeni și condiții</a><a href="/politica-de-confidentialitate">Confidențialitate</a><a href="/politica-de-confidentialitate#solicitare-gdpr">Solicitare GDPR</a><a href="/contact">Contact</a></div></details>
-      <details class="cs-footer__section" data-footer-section open><summary>${icon("grid")}<h2>Categorii</h2>${icon("chevron", "cs-footer__chevron")}</summary><div class="cs-footer__links">${categories.map(category => `<a href="/magazin?category=${encodeURIComponent(category.id || category.slug)}">${escapeHtml(category.name)}</a>`).join("") || `<a href="/magazin">Vezi catalogul</a>`}</div></details>
-      <details class="cs-footer__section" data-footer-section open><summary>${icon("headset")}<h2>Suport clienți</h2>${icon("chevron", "cs-footer__chevron")}</summary><div class="cs-footer__links"><a href="/urmarire-comanda">Urmărire comandă</a><a href="/solicita-retur">Solicită retur</a><a href="/garantii-si-reclamatii">Garanții și reclamații</a><a href="/plata-si-facturare">Plată și facturare</a><a href="/siguranta-produselor">Siguranța produselor</a>${company.email ? `<a class="cs-footer__contact" href="mailto:${escapeHtml(company.email)}">${icon("mail")} ${escapeHtml(company.email)}</a>` : ""}${company.phone ? `<a class="cs-footer__contact" href="tel:${escapeHtml(company.phone.replace(/[^+\d]/g, ""))}">${icon("phone")} ${escapeHtml(company.phone)}</a>` : ""}</div></details>
-      <details class="cs-footer__section cs-footer__section--security" data-footer-section open><summary>${icon("shield")}<h2>Magazin online sigur</h2>${icon("chevron", "cs-footer__chevron")}</summary><div class="cs-footer__security"><div class="cs-footer__assurance"><span>${icon("card")}</span><div><h3>Plăți procesate securizat</h3><p>Tranzacții sigure, parteneri de încredere.</p></div></div><div class="cs-footer__assurance"><span>${icon("lock")}</span><div><h3>Date protejate</h3><p>Confidențialitatea ta este prioritatea noastră.</p></div></div><nav class="cs-footer__legal-links" aria-label="Politici și informații legale"><strong>Politici și transparență</strong><a href="/politica-cookies"><span>Politica de cookie-uri</span>${icon("chevron")}</a><a href="/politica-cookies#preferinte" data-cookie-settings><span>Preferințe cookie</span>${icon("chevron")}</a><a href="/solutionarea-litigiilor"><span>Soluționarea litigiilor</span>${icon("chevron")}</a><a href="/conditii-b2b"><span>Condiții B2B</span>${icon("chevron")}</a><a href="/accesibilitate"><span>Accesibilitate</span>${icon("chevron")}</a></nav></div></details>
+      <details class="cs-footer__section" data-footer-section open>
+        <summary>${icon("info")}<h2>Informații &amp; Politici</h2>${icon("chevron", "cs-footer__chevron")}</summary>
+        <div class="cs-footer__links">
+          <a href="/despre-noi">Despre noi</a>
+          <a href="/termeni-si-conditii">Termeni și condiții</a>
+          <a href="/politica-de-retur">Politica de retur</a>
+          <a href="/politica-de-confidentialitate">Confidențialitate</a>
+          <a href="/politica-de-confidentialitate#solicitare-gdpr">Solicitare GDPR</a>
+          <a href="/politica-cookies">Politica de cookie-uri</a>
+          <a href="/politica-cookies#preferinte" data-cookie-settings>Preferințe cookie</a>
+          <a href="/accesibilitate">Accesibilitate</a>
+        </div>
+      </details>
+      <details class="cs-footer__section" data-footer-section open>
+        <summary>${icon("headset")}<h2>Suport clienți</h2>${icon("chevron", "cs-footer__chevron")}</summary>
+        <div class="cs-footer__links">
+          <a href="/urmarire-comanda">Urmărire comandă</a>
+          <a href="/livrare-si-plata">Livrare și plată</a>
+          <a href="/solicita-retur">Formular de retragere din contract</a>
+          <a href="/garantii-si-reclamatii">Garanții și reclamații</a>
+          <a href="/garantii-si-reclamatii#garantie-ue">Drepturile tale privind garanția legală</a>
+          <a href="/solutionarea-litigiilor">Soluționarea litigiilor</a>
+          <a href="/siguranta-produselor">Informații privind siguranța produselor</a>
+          <a href="/contact">Contact</a>
+        </div>
+      </details>
+      <div class="cs-footer__security">
+        <div class="cs-footer__assurance">${icon("footerStore")}<div><h3>Magazin online sigur</h3><p>Cumpărături protejate și verificate.</p></div></div>
+        <a class="cs-footer__assurance" href="/plata-si-facturare">${icon("footerShield")}<div><h3>Plăți procesate securizat</h3><p>Tranzacții sigure, parteneri de încredere.</p></div>${paymentMarks}</a>
+        <a class="cs-footer__assurance" href="/politica-de-confidentialitate">${icon("footerLock")}<div><h3>Date protejate</h3><p>Confidențialitatea ta este prioritatea noastră.</p></div></a>
+        <a class="cs-footer__anpc" href="https://anpc.ro/sal/" target="_blank" rel="noopener noreferrer"><img src="/assets/anpc-sal.png" alt="ANPC — Soluționarea alternativă a litigiilor — SAL" width="135" height="34" loading="lazy"><span>anpc.ro ↗</span></a>
+      </div>
     </div>
-    <div class="cs-footer__bottom"><div class="cs-container"><span>© ${new Date().getFullYear()} Cubis Shop. Toate drepturile rezervate.</span>${designer}</div></div>
+    <div class="cs-container cs-footer__bottom">
+      <span>© ${new Date().getFullYear()} ${escapeHtml(company.tradeName)}. Toate drepturile rezervate.</span>
+      <a class="cs-footer__designer" href="https://cab-it.ro/" target="_blank" rel="noopener noreferrer">
+        <span>Designed by <b>cab-it.ro</b></span><img src="/assets/cab-it-original.png" alt="" width="50" height="47" loading="lazy">
+      </a>
+    </div>
   </footer>`;
+}
+
+async function mountFooterSocial(footer) {
+  const nav = footer.querySelector(".cs-footer__social");
+  if (!nav) return;
+  const { networks, request } = await import("./cubis-social.mjs");
+  const refresh = async () => {
+    const { profiles } = await request("https://cubisshop.ro/shop-api");
+    if (!profiles) return;
+    nav.innerHTML = profiles.map(({ network, url }) => {
+      const item = networks.find(n => n.id === network);
+      return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${item.label}" title="${item.label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${item.path}"/></svg></a>`;
+    }).join("");
+    nav.hidden = !profiles.length;
+  };
+  await refresh();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && nav.isConnected) void refresh();
+  });
 }
 
 function bindFooterSections() {
@@ -877,7 +955,7 @@ function bindFooterSections() {
   if (!sections.length) return;
   const mobile = window.matchMedia("(max-width: 768px)");
   const adaptSections = () => sections.forEach(section => {
-    section.open = !mobile.matches || section.classList.contains("cs-footer__section--security");
+    section.open = !mobile.matches;
     section.querySelector("summary").tabIndex = mobile.matches ? 0 : -1;
   });
   sections.forEach(section => section.querySelector("summary").addEventListener("click", event => {
@@ -1396,7 +1474,10 @@ export async function initShell({ active = "", preview = false } = {}) {
   }, true);
   updateManufacturerLogos(filters.manufacturers);
   if (header) header.innerHTML = shellHeader(active, filters, config, freeShippingMethods);
-  if (footer) footer.innerHTML = shellFooter(filters, config);
+  if (footer) {
+    footer.innerHTML = shellFooter(filters, config);
+    void mountFooterSocial(footer).catch(() => {}); // The footer also works offline.
+  }
   applyBranding();
   void phone.then(settings => {
     const visible = floatingVisibility(settings, document.body.dataset.floatingPage);

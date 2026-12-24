@@ -2,6 +2,34 @@
 @font-face { font-family: Manrope; font-weight: 400 800; font-display: swap; src: url('/assets/fonts/manrope-latin-ext.woff2') format('woff2'); unicode-range: U+0100-024F; }
 
 :is(.cs-cart-main, .cs-checkout-main) > .cs-container { max-width: 1240px; }
+:is(.cs-cart-main, .cs-checkout-main) .cs-breadcrumb { color: #536b8a; font-size: 14px; }
+
+.cs-order-assurances {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #dce7f3;
+}
+.cs-order-assurances article:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.cs-order-assurances article > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border-radius: 13px;
+  color: #006bea;
+  background: #eaf5ff;
+}
+.cs-order-assurances .cs-icon { width: 23px; height: 23px; }
+.cs-order-assurances p { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.cs-order-assurances strong { display: block; color: #0c325d; font-size: 15px; font-weight: 750; }
+.cs-order-assurances small { display: block; margin-top: 3px; color: #48617e; font-size: 14px; }
+.cs-order-assurances a:hover { color: #0656e5; text-decoration: underline; }
 .cs-checkout-main { padding-top: 0; }
 .cs-checkout-breadcrumb { margin-bottom: 0; }
 .cs-order-banner {
