@@ -2,6 +2,15 @@
 const { ipcRenderer } = require('electron');
 const shared = require('fs').existsSync(__dirname + '/shared/hero.js') ? './shared/' : '../shared/';
 window.cubisCatalog = require(shared + 'catalog');
+window.cubisDiscounts = require(shared + 'discounts');
+window.cubisPayments = require(shared + 'payments');
+window.cubisAutomations = require(shared + 'automations');
+window.cubisUsers = require(shared + 'users');
+window.cubisWhatsApp = require(shared + 'whatsapp');
+window.cubisPhone = {
+  ...require(shared + 'phone'),
+  request: (token, draft) => ipcRenderer.invoke('phone:request', token, draft),
+};
 window.cubisHero = {
   model: require(shared + 'hero'),
   request: (token, body) => ipcRenderer.invoke('hero:request', token, body),

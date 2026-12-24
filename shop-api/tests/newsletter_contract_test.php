@@ -57,6 +57,7 @@ $desktopHtml = file_get_contents(__DIR__ . '/../../electron-app/renderer/index.h
 $desktopApi = file_get_contents(__DIR__ . '/../../electron-app/renderer/js/shop-api.js');
 $desktopCommerce = file_get_contents(__DIR__ . '/../../electron-app/renderer/js/shop-commerce.js');
 $desktopStyles = file_get_contents(__DIR__ . '/../../electron-app/renderer/style.css');
+$subscriberStyles = file_get_contents(__DIR__ . '/../../electron-app/renderer/theme/newsletter.css');
 newsletterAssert(is_string($api) && str_contains($api, 'shopNewsletterSubscribeFromOrder'), 'Checkoutul nu salvează abonatul.');
 newsletterAssert(str_contains($api, "if (\$newsletterOptIn)"), 'Abonarea trebuie să depindă de consimțământul explicit.');
 newsletterAssert(str_contains($api, "\$productResponse['newsletter_notification'] = shopNewsletterNotifyNewProduct"), 'Produsul manual nou nu declanșează newsletterul.');
@@ -66,13 +67,17 @@ newsletterAssert($updateStart !== false && $deleteStart !== false && !str_contai
 newsletterAssert(str_contains($api, "if (\$action === 'listNewsletterSubscribers'"), 'Endpointul pentru tabul abonaților lipsește.');
 newsletterAssert(is_string($emails) && str_contains($emails, 'List-Unsubscribe-Post'), 'Headerul standard de dezabonare lipsește.');
 newsletterAssert(is_string($module) && str_contains($module, "'newsletter'"), 'Tabul newsletter nu este în navigarea aplicației.');
-newsletterAssert(is_string($manager) && str_contains($manager, 'Abonați') && str_contains($manager, 'DEZABONAȚI'), 'Managerul nu afișează ambele stări.');
+newsletterAssert(is_string($manager) && str_contains($manager, "subscribed: 'Abonați'") && str_contains($manager, "unsubscribed: 'Dezabonați'"), 'Managerul nu afișează ambele stări.');
 newsletterAssert(is_string($products) && str_contains($products, 'saving ? <ProductSaveProgress'), 'Ecranul de progres la salvare lipsește.');
 newsletterAssert(is_string($desktopHtml) && str_contains($desktopHtml, 'data-tab="shop-newsletter"'), 'Tabul newsletter lipsește din aplicația desktop.');
 newsletterAssert(is_string($desktopApi) && str_contains($desktopApi, 'listNewsletterSubscribers'), 'Clientul API desktop nu poate încărca abonații.');
 newsletterAssert(is_string($desktopCommerce) && str_contains($desktopCommerce, 'loadNewsletterSubscribers') && str_contains($desktopCommerce, 'startProductSaveProgress'), 'Managerul desktop sau progresul salvării lipsește.');
-newsletterAssert(str_contains($desktopCommerce, "startsWith('website_newsletter')") && str_contains($desktopCommerce, 'Newsletter website'), 'Aplicația desktop trebuie să distingă formularul website de checkout.');
-newsletterAssert(str_contains($manager, "startsWith('website_newsletter')") && str_contains($manager, 'Newsletter website'), 'Aplicația mobilă trebuie să distingă formularul website de checkout.');
-newsletterAssert(is_string($desktopStyles) && str_contains($desktopStyles, '.shop-product-save-overlay') && str_contains($desktopStyles, '.shop-newsletter-card'), 'Designul desktop pentru newsletter sau progres lipsește.');
+newsletterAssert(str_contains($desktopCommerce, "startsWith('website_newsletter')") && str_contains($desktopCommerce, 'Formular pe site') && str_contains($desktopCommerce, 'Finalizare comandă'), 'Aplicația desktop trebuie să distingă formularul website de checkout.');
+newsletterAssert(str_contains($manager, "startsWith('website_newsletter')") && str_contains($manager, 'Formular pe site') && str_contains($manager, 'Finalizare comandă'), 'Aplicația mobilă trebuie să distingă formularul website de checkout.');
+newsletterAssert(is_string($desktopStyles) && str_contains($desktopStyles, '.shop-product-save-overlay'), 'Stilurile progresului de salvare lipsesc.');
+newsletterAssert(str_contains($desktopHtml, 'theme/newsletter.css') && is_string($subscriberStyles) && str_contains($subscriberStyles, '.shop-commerce-table.subscribers') && str_contains($subscriberStyles, '.subscriber-dialog'), 'Stilurile listei sau ale fișei abonatului lipsesc.');
+foreach ([$manager, $desktopCommerce] as $screen) {
+    newsletterAssert(str_contains($screen, 'Fișă abonat') && str_contains($screen, 'Eroare la ultima trimitere') && str_contains($screen, 'unsubscribed_at'), 'Fișa trebuie să afișeze erorile și data dezabonării.');
+}
 
 echo "Newsletter contract tests passed.\n";

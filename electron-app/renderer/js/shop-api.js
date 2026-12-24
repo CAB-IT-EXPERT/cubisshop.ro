@@ -29,7 +29,7 @@
           ...(options.headers || {}),
         },
       });
-      const result = await response.json().catch(() => null);
+      const result = await response.json().catch(() => undefined);
       const retryable = !options.method || options.method === 'GET';
       if (retryable && attempt === 0 && [502, 503, 504].includes(response.status)) {
         await new Promise(resolve => setTimeout(resolve, 450));
@@ -41,7 +41,7 @@
         error.payload = result;
         throw error;
       }
-      if (result === null || result === undefined) {
+      if (result === undefined || (result === null && action !== 'getCompanySettings')) {
         throw new Error('Serverul SHOP a trimis un raspuns incomplet. Reincearca actualizarea.');
       }
       return result;

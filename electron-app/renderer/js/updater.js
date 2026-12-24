@@ -18,6 +18,8 @@
   const sidebarUpdateProgressFill = document.getElementById('sidebar-update-progress-fill');
 
   const modal = document.getElementById('app-update-modal');
+  const versionFlow = modal?.querySelector('.app-update-version-flow');
+  const modalHint = document.getElementById('app-update-modal-hint');
   const modalCard = modal?.querySelector('.app-update-modal');
   const modalClose = document.getElementById('app-update-modal-close');
   const modalCancel = document.getElementById('app-update-modal-cancel');
@@ -41,20 +43,20 @@
     currentVersion: '',
     availableVersion: '',
     percent: 0,
-    message: 'Poti verifica daca exista o versiune noua.',
+    message: 'Poți verifica dacă există o versiune nouă.',
   };
   let installTriggered = false;
   let updateWasOffered = false;
   let automaticOfferShown = false;
 
   const statusLabels = {
-    idle: 'Pregatit',
+    idle: 'Neverificat',
     checking: 'Verificare',
-    available: 'Update nou',
-    downloading: 'Descarcare',
-    downloaded: 'Pregatit',
+    available: 'Versiune nouă',
+    downloading: 'Descărcare',
+    downloaded: 'Descărcată',
     current: 'La zi',
-    development: 'Mod dev',
+    development: 'Dezvoltare',
     error: 'Eroare',
     installing: 'Instalare',
   };
@@ -81,27 +83,27 @@
 
     if (status === 'available') {
       if (sidebarUpdateTitle) sidebarUpdateTitle.textContent = `Update ${state.availableVersion ? `v${state.availableVersion}` : 'nou'}`;
-      if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = 'Se pregateste descarcarea...';
+      if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = 'Se pregătește descărcarea…';
       return;
     }
     if (status === 'downloading') {
-      if (sidebarUpdateTitle) sidebarUpdateTitle.textContent = `Se descarca ${state.availableVersion ? `v${state.availableVersion}` : 'update-ul'}`;
-      if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = `${percent.toFixed(0)}% · Poti continua sa lucrezi`;
+      if (sidebarUpdateTitle) sidebarUpdateTitle.textContent = `Se descarcă ${state.availableVersion ? `v${state.availableVersion}` : 'update-ul'}`;
+      if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = `${percent.toFixed(0)}% · Poți continua să lucrezi`;
       return;
     }
     if (status === 'downloaded') {
       if (sidebarUpdateTitle) sidebarUpdateTitle.textContent = 'Actualizarea este gata';
-      if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = 'Apasa pentru repornire';
+      if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = 'Apasă pentru repornire';
       return;
     }
     if (status === 'installing') {
-      if (sidebarUpdateTitle) sidebarUpdateTitle.textContent = 'Se instaleaza actualizarea';
+      if (sidebarUpdateTitle) sidebarUpdateTitle.textContent = 'Se instalează actualizarea';
       if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = 'Cubis Shop va reporni automat...';
       return;
     }
     if (status === 'error') {
-      if (sidebarUpdateTitle) sidebarUpdateTitle.textContent = 'Update intrerupt';
-      if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = 'Verifica din Setari si incearca din nou';
+      if (sidebarUpdateTitle) sidebarUpdateTitle.textContent = 'Actualizare întreruptă';
+      if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = 'Încearcă din „Utilizatori și aplicație”';
     }
   }
 
@@ -112,7 +114,11 @@
     if (sidebarLogoVersionEl && state.currentVersion) sidebarLogoVersionEl.textContent = `v${state.currentVersion}`;
     if (currentVersionEl && state.currentVersion) currentVersionEl.textContent = state.currentVersion;
     if (sidebarVersionEl && state.currentVersion) sidebarVersionEl.textContent = `v${state.currentVersion}`;
-    if (messageEl) messageEl.textContent = state.message || 'Poti verifica daca exista o versiune noua.';
+    if (messageEl) {
+      if (status === 'idle') messageEl.textContent = 'Poți verifica dacă există o versiune nouă.';
+      else if (status === 'development') messageEl.textContent = 'Actualizările sunt disponibile în aplicația instalată.';
+      else messageEl.textContent = state.message || '';
+    }
     if (badgeEl) badgeEl.textContent = statusLabels[status] || 'Update';
 
     const showProgress = status === 'downloading' || status === 'downloaded';
@@ -122,18 +128,18 @@
 
     if (checkBtn) {
       checkBtn.disabled = isBusy(status);
-      checkBtn.textContent = status === 'checking' ? 'Se verifica...' : 'Verifica actualizari';
-      checkBtn.hidden = status === 'downloaded';
+      checkBtn.textContent = status === 'checking' ? 'Se verifică…' : 'Verifică actualizări';
+      checkBtn.hidden = status === 'downloaded' || status === 'available';
     }
     if (downloadBtn) {
       downloadBtn.hidden = status !== 'available';
       downloadBtn.disabled = true;
-      downloadBtn.textContent = 'Descarcare automata...';
+      downloadBtn.textContent = 'Descărcare automată…';
     }
     if (installBtn) {
       installBtn.hidden = status !== 'downloaded';
       installBtn.disabled = status !== 'downloaded';
-      installBtn.textContent = 'Instaleaza si reporneste';
+      installBtn.textContent = 'Instalează și repornește';
     }
     window.refreshSettingsPanelHeights?.();
   }
@@ -141,14 +147,16 @@
   function setModalLoading(title, message, percent = 0) {
     if (confirmView) confirmView.hidden = true;
     if (loadingView) loadingView.hidden = false;
-    if (modalActions) modalActions.hidden = false;
+    if (modalActions) modalActions.hidden = true;
     if (loadingTitle) loadingTitle.textContent = title;
     if (loadingMessage) loadingMessage.textContent = message;
+    const track = modal?.querySelector('.app-update-modal-progress');
+    if (track) track.hidden = currentState.status === 'checking';
     if (modalProgressFill) modalProgressFill.style.width = `${percent}%`;
     if (modalProgressLabel) modalProgressLabel.textContent = `${Math.round(percent)}%`;
     if (modalConfirm) modalConfirm.hidden = true;
     if (modalCancel) {
-      modalCancel.textContent = 'Anuleaza';
+      modalCancel.textContent = 'Închide';
       modalCancel.disabled = true;
     }
     if (modalClose) modalClose.disabled = true;
@@ -160,38 +168,46 @@
     if (confirmView) confirmView.hidden = false;
     if (loadingView) loadingView.hidden = true;
     if (modalActions) modalActions.hidden = false;
+    const hasVersion = status === 'available' || status === 'downloaded';
+    if (versionFlow) versionFlow.hidden = !hasVersion || !state.availableVersion || state.availableVersion === state.currentVersion;
+    if (modalHint) {
+      modalHint.hidden = !hasVersion;
+      modalHint.textContent = status === 'downloaded'
+        ? 'Salvează modificările înainte de repornire.'
+        : 'Descărcarea pornește automat. Vei putea alege când să repornești aplicația.';
+    }
     if (modalCurrent) modalCurrent.textContent = state.currentVersion || '-';
-    if (modalAvailable) modalAvailable.textContent = state.availableVersion || state.currentVersion || '-';
+    if (modalAvailable) modalAvailable.textContent = state.availableVersion || '—';
     if (modalSubtitle) modalSubtitle.textContent = `Cubis Shop Desktop ${state.currentVersion || ''}`.trim();
     if (modalCancel) {
       modalCancel.disabled = false;
-      modalCancel.textContent = status === 'available' || status === 'downloaded' ? 'Anuleaza' : 'Inchide';
+      modalCancel.textContent = hasVersion ? 'Mai târziu' : 'Închide';
     }
     if (modalClose) modalClose.disabled = false;
     modalCard?.classList.remove('is-loading');
 
     if (status === 'available') {
-      if (modalMessage) modalMessage.textContent = `Versiunea ${state.availableVersion} este disponibila.`;
+      if (modalMessage) modalMessage.textContent = `Versiunea ${state.availableVersion} este disponibilă.`;
       if (modalConfirm) {
         modalConfirm.hidden = false;
-        modalConfirm.textContent = 'Actualizeaza';
+        modalConfirm.textContent = 'Actualizează';
       }
       return;
     }
     if (status === 'downloaded') {
-      if (modalMessage) modalMessage.textContent = `Versiunea ${state.availableVersion} este pregatita pentru instalare.`;
+      if (modalMessage) modalMessage.textContent = `Versiunea ${state.availableVersion} este pregătită pentru instalare.`;
       if (modalConfirm) {
         modalConfirm.hidden = false;
-        modalConfirm.textContent = 'Instaleaza si reporneste';
+        modalConfirm.textContent = 'Instalează și repornește';
       }
       return;
     }
     if (status === 'current') {
-      if (modalMessage) modalMessage.textContent = `Ai deja cea mai noua versiune (${state.currentVersion}).`;
+      if (modalMessage) modalMessage.textContent = `Ai deja cea mai recentă versiune (${state.currentVersion}).`;
     } else if (status === 'development') {
-      if (modalMessage) modalMessage.textContent = 'Verificarea update-ului functioneaza in aplicatia instalata.';
+      if (modalMessage) modalMessage.textContent = 'Actualizările se verifică în aplicația instalată.';
     } else {
-      if (modalMessage) modalMessage.textContent = state.message || 'Actualizarea nu a putut fi verificata.';
+      if (modalMessage) modalMessage.textContent = state.message || 'Actualizarea nu a putut fi verificată.';
     }
     if (modalConfirm) modalConfirm.hidden = true;
   }
@@ -201,19 +217,19 @@
     const status = state.status || 'idle';
     const percent = Math.max(0, Math.min(100, Number(state.percent) || 0));
     if (status === 'checking') {
-      setModalLoading('Verific actualizarea...', 'Caut cea mai noua versiune Cubis Shop.', 8);
+      setModalLoading('Se verifică actualizările…', 'Se caută cea mai recentă versiune Cubis Shop.');
       return;
     }
     if (status === 'downloading') {
       setModalLoading(
-        `Se descarca versiunea ${state.availableVersion || ''}...`,
-        'Te rugam sa nu inchizi aplicatia.',
+        `Se descarcă versiunea ${state.availableVersion || ''}...`,
+        'Păstrează aplicația deschisă.',
         percent
       );
       return;
     }
     if (installTriggered) {
-      setModalLoading('Se instaleaza actualizarea...', 'Aplicatia se va inchide si reporni automat.', 100);
+      setModalLoading('Se instalează actualizarea…', 'Aplicația se va închide și va reporni automat.', 100);
       return;
     }
     setModalConfirmation(state);
@@ -241,7 +257,7 @@
     render({
       status: 'installing',
       percent: 100,
-      message: 'Se instaleaza actualizarea. Aplicatia va reporni automat...',
+      message: 'Se instalează actualizarea. Aplicația va reporni automat…',
     });
     try {
       await updater.install();
@@ -249,7 +265,7 @@
       installTriggered = false;
       render({
         status: 'error',
-        message: error?.message || 'Instalarea actualizarii nu a putut fi pornita.',
+        message: error?.message || 'Instalarea actualizării nu a putut fi pornită.',
       });
     }
   }
@@ -267,7 +283,7 @@
     if (!modal || isBusy()) return;
     modal.classList.remove('visible');
     setTimeout(() => {
-      modal.hidden = true;
+      if (!modal.classList.contains('visible')) modal.hidden = true;
     }, 220);
   }
 
@@ -280,7 +296,7 @@
     } catch (error) {
       const failedState = {
         status: 'error',
-        message: error?.message || 'Actiunea de actualizare a esuat.',
+        message: error?.message || 'Actualizarea nu a reușit.',
       };
       render(failedState);
       return failedState;
@@ -288,10 +304,10 @@
   }
 
   async function openModal({ check = false } = {}) {
+    const shouldCheck = check || ['idle', 'current', 'error'].includes(currentState.status);
+    if (shouldCheck) render({ status: 'checking', message: 'Se verifică actualizările…' });
     showModal();
-    if (check || ['idle', 'current', 'error'].includes(currentState.status)) {
-      await runAction('check');
-    }
+    if (shouldCheck) await runAction('check');
   }
 
   async function confirmUpdate() {

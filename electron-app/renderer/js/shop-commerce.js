@@ -8,11 +8,12 @@
   const dashboardPreferences = readDashboardPreferences();
   const state = {
     products: [], orders: [], invoices: [], inventory: [], inventoryMovements: [], sources: [], suppliers: [], categories: [], brands: [], manufacturers: [], shipping: [], customers: [], newsletterSubscribers: [], promotions: [], companies: [], nirs: [], nirPermissions: [], nirWarehouses: [], smartBillSettings: null, smartBillDraft: null, smartBillBusy: '', smartBillSkuLookup: null, smartBillSkuTimer: null, smartBillSkuRequestId: 0, invoiceThemeSettings: null, invoiceAutomationSettings: null, invoiceAutomationSaving: false, selectedInvoiceTheme: 'orange', invoiceSettingsDraft: { invoice_series: '', default_warehouse_id: '', default_warehouse_name: '', due_days: 7, default_notes: '' }, invoiceThemeSaving: false, invoiceQuery: '', invoiceStatusFilter: 'all', invoiceBusy: '',
-    editingProduct: null, editingOrder: null, orderItemDrafts: [], orderProductPickerTimer: null, orderReplacementTransportConfirmed: false, orderReplacementShippingCost: 0, orderReplacementReturnPayer: '', orderReplacementReturnCost: 0, invoiceIssueOrder: null, invoiceDetail: null, editingStock: null, editingSource: null, editingSupplier: null, editingShipping: null, editingPromotion: null, editingCompany: null, customerDetail: null, companyStampBase64: null, companyStampRemove: false, promotionSelectedProductIds: new Set(), promotionAllProductIds: null, promotionSelectingAll: false, promotionProductQuery: '', promotionProductsLoading: false, promotionProductSearchTimer: null, promotionSelectedCustomerIds: new Set(), promotionCustomerQuery: '', promotionCustomersLoading: false,
+    editingProduct: null, editingOrder: null, orderItemDrafts: [], orderProductPickerTimer: null, orderReplacementTransportConfirmed: false, orderReplacementShippingCost: 0, orderReplacementReturnPayer: '', orderReplacementReturnCost: 0, invoiceIssueOrder: null, invoiceDetail: null, editingStock: null, editingSource: null, editingSupplier: null, editingShipping: null, editingPromotion: null, editingCompany: null, customerDetail: null, companyStampBase64: null, companyStampRemove: false,
     productImages: [], productSpecifications: [], productQuestions: [], productDetail: null, productTotal: 0, productSearchTimer: null, productLoadRequestId: 0, slugTouched: false, metaTitleTouched: false, metaDescriptionTouched: false, slugAvailability: { status: 'idle', slug: '', message: 'Adresa se verifică automat.' }, slugCheckTimer: null, slugCheckRequestId: 0, productQuery: '', orderQuery: '', orderSearchTimer: null, orderStatusFilter: 'all', orderPaymentMethodFilter: 'all', orderPaymentStatusFilter: 'all', richRange: null, richImage: null, richDragging: null, richResize: null,
+    promotionQuery: '', promotionFilter: 'all',
     customerQuery: '', customerStatus: 'all', newsletterQuery: '', newsletterStatus: 'all', productSaveProgressTimer: null, inventoryQuery: '', inventoryMovementsLoading: false, supplierProductsBySupplier: {}, supplierProductPages: {}, nirEditor: null, nirCorrectionOriginal: null, nirStornoDocument: null, nirSupplierReturnContext: null, nirSearch: '', nirStatus: '', nirSupplierQuery: '', nirProductQuery: '', nirProductLineIndex: -1, nirSavePromise: null, nirEditRevision: 0, nirRegistryRequestId: 0, nirBootstrapped: false, nirCreateInFlight: false, nirResolveTimers: new Map(), nirResolveRequestIds: new Map(), nirPendingFiles: [], nirStornoPendingFiles: [], nirRateLoading: '', nirReversing: false, nirBundleDownloading: '', nirRegistryDownloadPeriod: 'current_month', nirRegistryDownloadContent: 'complete', nirRegistryDownloading: false, nirExportProgressTimer: null,
-    pages: { products: 1, orders: 1, invoices: 1, inventory: 1, stockFlow: 1, stockMovements: 1, productSales: 1, productReviews: 1, productPurchases: 1, customers: 1, newsletter: 1, customerOrders: 1, nirs: 1 },
-    pageSizes: { products: 10, orders: 10, invoices: 10, inventory: 10, stockFlow: 5, stockMovements: 5, productSales: 5, productReviews: 5, productPurchases: 5, customers: 10, newsletter: 12, customerOrders: 5, nirs: 15 },
+    pages: { products: 1, orders: 1, invoices: 1, inventory: 1, stockFlow: 1, stockMovements: 1, productSales: 1, productReviews: 1, productPurchases: 1, customers: 1, newsletter: 1, discounts: 1, customerOrders: 1, nirs: 1 },
+    pageSizes: { products: 10, orders: 10, invoices: 10, inventory: 10, stockFlow: 5, stockMovements: 5, productSales: 5, productReviews: 5, productPurchases: 5, customers: 10, newsletter: 10, discounts: 10, customerOrders: 5, nirs: 15 },
     dashboardPeriod: dashboardPreferences.period, dashboardStartDate: dashboardPreferences.startDate, dashboardEndDate: dashboardPreferences.endDate, dashboardGranularity: dashboardPreferences.granularity, dashboardRequestId: 0, dashboardSeries: new Set(['revenue', 'returns', 'pending', 'orders']),
   };
   const PAGE_SIZE_OPTIONS = [10, 25, 50];
@@ -199,20 +200,20 @@
     $('tab-shop-products').innerHTML = commercePage('Produse', 'Catalog, prețuri, descrieri, imagini și SEO.', 'shop-products-content', true);
     $('tab-shop-orders').innerHTML = commercePage('Comenzi', 'Urmărește, filtrează și gestionează rapid comenzile magazinului online.', 'shop-orders-content');
     $('tab-shop-inventory').innerHTML = commercePage('Stocuri', 'Cantitati, alerte si istoricul miscarilor.', 'shop-inventory-content');
-    $('tab-shop-invoices').innerHTML = commercePage('Facturi emise', 'Documente SmartBill emise din comenzi, PDF original și trimitere controlată pe e-mail.', 'shop-invoices-content');
+    $('tab-shop-invoices').innerHTML = recordsWorkspace('invoices');
 
     const anchor = $('tab-shop-invoices');
     anchor.insertAdjacentHTML('afterend', `
       <div class="tab-panel shop-tab-panel" id="tab-shop-sources">${commercePage('Surse de aprovizionare', 'Gestionează proveniența produselor și sursa implicită.', 'shop-sources-content', true)}</div>
       <div class="tab-panel shop-tab-panel" id="tab-shop-suppliers">${commercePage('Furnizori', 'Firme partenere, persoane de contact si date comerciale pentru achizitii.', 'shop-suppliers-content', true)}</div>
       <div class="tab-panel shop-tab-panel" id="tab-shop-nirs">${commercePage('NIR-uri', 'Arhivă istorică în regim doar citire. Gestiunea curentă este exclusiv în SmartBill.', 'shop-nirs-content', false)}</div>
-      <div class="tab-panel shop-tab-panel" id="tab-shop-payments">${commercePage('Metode de plata', 'Controleaza optiunile disponibile la finalizarea comenzii.', 'shop-payments-content')}</div>
-      <div class="tab-panel shop-tab-panel" id="tab-shop-automations">${commercePage('Automatizări', 'Emitere și expediere automată a facturilor după plată și starea comenzii.', 'shop-automations-content')}</div>
+      <div class="tab-panel shop-tab-panel" id="tab-shop-payments">${recordsWorkspace('payments')}</div>
+      <div class="tab-panel shop-tab-panel" id="tab-shop-automations">${recordsWorkspace('automations')}</div>
       <div class="tab-panel shop-tab-panel" id="tab-shop-shipping">${commercePage('Livrări', 'Configurează costurile, pragurile gratuite și termenele de livrare.', 'shop-shipping-content', true)}</div>
-      <div class="tab-panel shop-tab-panel" id="tab-shop-customers">${customerWorkspace()}</div>
-      <div class="tab-panel shop-tab-panel" id="tab-shop-newsletter">${commercePage('Abonați newsletter', 'Consimțăminte, dezabonări și livrarea noutăților despre produse.', 'shop-newsletter-content')}</div>
-      <div class="tab-panel shop-tab-panel" id="tab-shop-discounts">${commercePage('Reduceri', 'Campanii detaliate, clienti eligibili si rezultate masurate pentru fiecare reducere.', 'shop-discounts-content', true)}</div>
-      <div class="tab-panel shop-tab-panel" id="tab-shop-company">${commercePage('Datele firmei', 'Societatea, datele bancare si stampila folosite in fluxurile SHOP.', 'shop-company-content', true)}</div>
+      <div class="tab-panel shop-tab-panel" id="tab-shop-customers">${recordsWorkspace('customers')}</div>
+      <div class="tab-panel shop-tab-panel" id="tab-shop-newsletter">${recordsWorkspace('newsletter')}</div>
+      <div class="tab-panel shop-tab-panel" id="tab-shop-discounts">${recordsWorkspace('discounts')}</div>
+      <div class="tab-panel shop-tab-panel" id="tab-shop-company">${recordsWorkspace('company')}</div>
     `);
     document.querySelector('#tab-shop-dashboard .shop-area-grid')?.insertAdjacentHTML('beforeend', `
       ${dashboardCard('shop-payments', 'purple', 'CHECKOUT', 'Metode de plata', 'Card online si ramburs la curier.')}
@@ -230,22 +231,51 @@
     if ($('tab-shop-dashboard')?.classList.contains('active')) void loadShopView('shop-dashboard', { force: true });
   }
 
-  function customerWorkspace() {
+  function recordsWorkspace(key) {
+    const { title, hint, refresh, icon } = {
+      invoices: {
+        title: 'Facturi emise', icon: 'receipt', refresh: 'Actualizează facturile',
+        hint: 'Verifică încasările, descarcă facturile sau trimite-le prin e-mail.',
+      },
+      customers: {
+        title: 'Clienți', icon: 'people', refresh: 'Actualizează clienții',
+        hint: 'Gestionează conturile, accesul și istoricul comenzilor.',
+      },
+      company: {
+        title: 'Datele firmei', icon: 'building', refresh: 'Actualizează datele firmei',
+        hint: 'Gestionează datele folosite în magazin și pe documente.',
+      },
+      automations: {
+        title: 'Automatizări', icon: 'bolt', refresh: 'Actualizează automatizările',
+        hint: 'Alege când se emite factura și dacă o trimiți automat clientului.',
+      },
+      payments: {
+        title: 'Metode de plată', icon: 'card', refresh: 'Actualizează metodele de plată',
+        hint: 'Alege cum pot plăti clienții la finalizarea comenzii.',
+      },
+      discounts: {
+        title: 'Reduceri', icon: 'tag', refresh: 'Actualizează reducerile',
+        hint: 'Configurează ofertele magazinului și urmărește comenzile în care au fost folosite.',
+      },
+      newsletter: {
+        title: 'Abonați newsletter', icon: 'mail', refresh: 'Actualizează lista abonaților',
+        hint: 'Vezi sursa fiecărei abonări și când a fost trimisă ultima notificare.',
+      },
+    }[key];
     return `<div class="shop-commerce-page">
-      <header class="customer-heading">
-        <button type="button" class="customer-nav" data-shop-open="shop-dashboard" aria-label="Înapoi la Panoul SHOP" title="Panou SHOP">
+      <header class="records-heading">
+        <button type="button" class="records-nav" data-shop-open="shop-dashboard" aria-label="Înapoi la Panoul SHOP" title="Panou SHOP">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
         </button>
-        <span class="customer-emblem" aria-hidden="true"><svg viewBox="0 0 24 24">
-          <circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1m.5-15a3.5 3.5 0 0 1 0 6.5m2 3a5 5 0 0 1 3.5 5.5"/>
-        </svg></span>
-        <div class="customer-heading-copy"><h1>Clienți</h1><p>Gestionează conturile, accesul și istoricul comenzilor.</p></div>
-        <div id="shop-privacy-inbox"></div>
-        <button type="button" class="customer-nav" data-commerce-refresh="shop-customers-content" aria-label="Actualizează clienții" title="Actualizează clienții">
+        <span class="records-emblem" aria-hidden="true">${editorIcon(icon)}</span>
+        <div class="records-heading-copy"><h1>${title}</h1><p>${hint}</p></div>
+        ${key === 'customers' ? '<div id="shop-privacy-inbox"></div>' : ''}
+        ${key === 'discounts' ? `<button type="button" class="campaign-add" data-commerce-add="shop-discounts-content" aria-label="Adaugă reducere">${editorIcon('plus')}<span>Adaugă reducere</span></button>` : ''}
+        <button type="button" class="records-nav" data-commerce-refresh="shop-${key}-content" aria-label="${refresh}" title="${refresh}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v5h-5 M4 19v-5h5 M4 10a8 8 0 0 1 15-2l1 2 M20 14a8 8 0 0 1-15 2l-1-2"/></svg>
         </button>
       </header>
-      <main id="shop-customers-content" class="shop-commerce-content"><div class="shop-commerce-loading">Se încarcă…</div></main>
+      <main id="shop-${key}-content" class="shop-commerce-content"><div class="shop-commerce-loading">Se încarcă…</div></main>
     </div>`;
   }
 
@@ -254,14 +284,13 @@
     const productIcon = '<svg viewBox="0 0 24 24"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/></svg>';
     const shippingIcon = '<svg viewBox="0 0 24 24"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M5 10h5M5 13h3"/></svg>';
     const orderIcon = '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/><path d="m14.5 15.5 1.3 1.3 2.7-3"/></svg>';
-    const symbols = { products: productIcon, orders: orderIcon, invoices: '<svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>', inventory: '▦', sources: '◎', suppliers: '⌁', nirs: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h5M9 12h7m-7 4h7"/><path d="m9 8 1.2 1.2L12.7 7"/></svg>', payments: '▣', automations: '<svg viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-13h-7Z"/></svg>', shipping: shippingIcon, newsletter: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m5 8 7 5 7-5"/><path d="m16 17 2 2 4-4"/></svg>', discounts: '%', company: '<svg viewBox="0 0 24 24"><path d="M5 21V5.8c0-.7.4-1.3 1.1-1.6l8-3.1A1.4 1.4 0 0 1 16 2.4V21M3 21h18M9 8h3m-3 4h3m-3 4h3m4-8h2v3h-2m0 3h2v3h-2"/></svg>' };
+    const symbols = { products: productIcon, orders: orderIcon, invoices: '<svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>', inventory: '▦', sources: '◎', suppliers: '⌁', nirs: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h5M9 12h7m-7 4h7"/><path d="m9 8 1.2 1.2L12.7 7"/></svg>', shipping: shippingIcon, newsletter: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m5 8 7 5 7-5"/><path d="m16 17 2 2 4-4"/></svg>', company: '<svg viewBox="0 0 24 24"><path d="M5 21V5.8c0-.7.4-1.3 1.1-1.6l8-3.1A1.4 1.4 0 0 1 16 2.4V21M3 21h18M9 8h3m-3 4h3m-3 4h3m4-8h2v3h-2m0 3h2v3h-2"/></svg>' };
     const titleIcon = ['products', 'orders', 'newsletter', 'shipping'].includes(kind) ? `<i class="shop-commerce-title-icon" aria-hidden="true">${symbols[kind]}</i>` : '';
-    const leadingSymbol = kind === 'discounts' ? '<span class="shop-discount-hero-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5V4h3.5L20 16.5 16.5 20 4 7.5Z"/><circle cx="8.1" cy="8.1" r="1.15"/><path d="m9.5 15 5-5M10.2 10.5h.01M14.7 14.5h.01"/></svg><i></i></span>' : '';
     const addLabel = contentId === 'shop-products-content'
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Adaugă produs</span>'
       : contentId === 'shop-shipping-content' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Adaugă livrare</span>'
       : contentId === 'shop-nirs-content' ? '<span class="shop-nir-add-icon">+</span> NIR nou' : '+ Adaugă';
-    return `<div class="shop-commerce-page"><button type="button" class="shop-back-btn" data-shop-open="shop-dashboard" aria-label="Înapoi la Panoul SHOP" title="Panou SHOP"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><header class="shop-commerce-head shop-commerce-hero" data-commerce-kind="${kind}"><span class="shop-commerce-hero-glow"></span>${leadingSymbol}<div class="shop-commerce-title">${titleIcon}<span>CUBIS SHOP CRM</span><h1>${esc(title)}</h1><p>${esc(description)}</p></div><div class="shop-commerce-hero-symbol" aria-hidden="true">${symbols[kind] || '◇'}</div><div class="shop-commerce-head-actions"><button type="button" class="shop-commerce-refresh" data-commerce-refresh="${contentId}" title="Reîncarcă" aria-label="Reîncarcă datele"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5"/><path d="M20 4v7h-7"/></svg></button>${hasAdd ? `<button type="button" class="shop-commerce-add" data-commerce-add="${contentId}" ${contentId === 'shop-company-content' ? 'hidden' : ''}>${addLabel}</button>` : ''}</div></header><main id="${contentId}" class="shop-commerce-content"><div class="shop-commerce-loading">Se încarcă...</div></main></div>`;
+    return `<div class="shop-commerce-page"><button type="button" class="shop-back-btn" data-shop-open="shop-dashboard" aria-label="Înapoi la Panoul SHOP" title="Panou SHOP"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><header class="shop-commerce-head shop-commerce-hero" data-commerce-kind="${kind}"><span class="shop-commerce-hero-glow"></span><div class="shop-commerce-title">${titleIcon}<span>CUBIS SHOP CRM</span><h1>${esc(title)}</h1><p>${esc(description)}</p></div><div class="shop-commerce-hero-symbol" aria-hidden="true">${symbols[kind] || '◇'}</div><div class="shop-commerce-head-actions"><button type="button" class="shop-commerce-refresh" data-commerce-refresh="${contentId}" title="Reîncarcă" aria-label="Reîncarcă datele"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5"/><path d="M20 4v7h-7"/></svg></button>${hasAdd ? `<button type="button" class="shop-commerce-add" data-commerce-add="${contentId}" ${contentId === 'shop-company-content' ? 'hidden' : ''}>${addLabel}</button>` : ''}</div></header><main id="${contentId}" class="shop-commerce-content"><div class="shop-commerce-loading">Se încarcă...</div></main></div>`;
   }
   function dashboardCard(target, tone, kicker, title, description) {
     return `<button type="button" class="shop-area-card ${tone}" data-shop-open="${target}"><span class="shop-area-icon">${target === 'shop-sources' ? '◎' : target === 'shop-suppliers' ? '⌁' : target === 'shop-payments' ? '▣' : '⇢'}</span><span class="shop-area-copy"><small>${kicker}</small><strong>${title}</strong><em>${description}</em></span><span class="shop-area-arrow">&rarr;</span></button>`;
@@ -309,6 +338,16 @@
   }
 
   const editorSymbols = {
+    building: 'M3 21h18M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17m0-14h3a1 1 0 0 1 1 1v13M9 7h3m-3 4h3m-3 4h3m-2 6v-2',
+    pin: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    bank: 'm2 8 10-5 10 5H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20',
+    stamp: 'M4 21h16M3 17v-2a2 2 0 0 1 2-2h4c1-3-1-4-1-7a4 4 0 1 1 8 0c0 3-2 4-1 7h4a2 2 0 0 1 2 2v2Z',
+    bolt: 'M13 2 3 14h8l-1 8 11-13h-9Z',
+    card: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h4',
+    sync: 'M20 5v5h-5 M4 19v-5h5 M4 10a8 8 0 0 1 15-2l1 2 M20 14a8 8 0 0 1-15 2l-1-2',
+    calendar: 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18',
+    check: 'm5 12 4 4L19 6',
+    chart: 'M4 20V10m8 10V4m8 16v-7',
     box: productSteps[0][1], tag: productSteps[1][1], photo: productSteps[2][1],
     file: productSteps[3][1], globe: productSteps[4][1],
     text: 'M4 7V4h16v3M12 4v16m-4 0h8',
@@ -331,6 +370,17 @@
     search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5 5',
     desktop: 'M3 4h18v13H3zM12 17v4M8 21h8',
     phone: 'M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2M11 18h2',
+    mailOff: 'M13 19H3V5h18v7M3 6l9 7 9-7M16 15l6 6M22 15l-6 6',
+    alert: 'M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v5M12 17h.1',
+    call: 'M7 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a16 16 0 0 1-7-7l2-2z',
+    receipt: 'M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 7h6M9 11h6M9 15h3',
+    pending: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',
+    refund: 'M3 4v6h6M3 10a9 9 0 1 1 1 7M8 13h8',
+    mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
+    sent: 'M21 11V5H3v14h9M3 6l9 7 9-7M15 18l2 2 5-6',
+    people: 'M12.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1m.5-15a3.5 3.5 0 0 1 0 6.5m2 3a5 5 0 0 1 3.5 5.5',
+    bag: 'M5 7h14l1 13H4L5 7ZM9 9V6a3 3 0 0 1 6 0v3',
+    wallet: 'M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 10h18M7 15h3',
     edit: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z',
     trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6',
     left: 'm15 6-6 6 6 6', right: 'm9 6 6 6-6 6',
@@ -549,7 +599,11 @@
     </div>`;
   }
   function invoiceDetailModal() {
-    return `<div class="shop-commerce-overlay shop-invoice-detail-overlay" id="shop-invoice-detail-modal" hidden><section class="shop-commerce-modal shop-invoice-detail-modal" role="dialog" aria-modal="true" aria-labelledby="shop-invoice-detail-title"><header><div><small>DOCUMENT EMIS · FIȘĂ COMPLETĂ</small><h2 id="shop-invoice-detail-title">Factură</h2></div><button type="button" data-commerce-close="shop-invoice-detail-modal" aria-label="Închide fișa facturii">×</button></header><div class="shop-commerce-modal-scroll" id="shop-invoice-detail-content"><div class="shop-commerce-loading">Se pregătește factura...</div></div><footer><span class="shop-invoice-detail-footer-note"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span><small>Document protejat</small><strong>Acțiuni controlate prin SmartBill</strong></span></span><div class="shop-invoice-detail-footer-actions"><button type="button" class="shop-invoice-detail-action link" id="shop-invoice-detail-link"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></svg><span>Obține link</span></button><button type="button" class="shop-invoice-detail-action email" id="shop-invoice-detail-email"><svg viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg><span>Trimite e-mail</span></button><button type="button" class="shop-invoice-detail-action pdf" id="shop-invoice-detail-pdf"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg><span>Descarcă PDF</span></button><button type="button" class="shop-invoice-detail-action delete" id="shop-invoice-detail-delete" hidden><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Șterge</span></button></div></footer></section></div>`;
+    return `<div class="shop-commerce-overlay shop-invoice-detail-overlay" id="shop-invoice-detail-modal" hidden><section class="shop-commerce-modal shop-invoice-detail-modal" role="dialog" aria-modal="true" aria-labelledby="shop-invoice-detail-title"><header>
+          <span class="invoice-mark">${editorIcon('receipt')}</span>
+          <div><small>Fișă factură</small><h2 id="shop-invoice-detail-title">Factură</h2></div>
+          <button type="button" data-commerce-close="shop-invoice-detail-modal" aria-label="Închide fișa facturii">${editorIcon('close')}</button>
+        </header><div class="shop-commerce-modal-scroll" id="shop-invoice-detail-content"><div class="shop-commerce-loading">Se pregătește factura...</div></div><footer><span class="shop-invoice-detail-footer-note"></span><div class="shop-invoice-detail-footer-actions"><button type="button" class="shop-invoice-detail-action link" id="shop-invoice-detail-link"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></svg><span>Obține link</span></button><button type="button" class="shop-invoice-detail-action email" id="shop-invoice-detail-email"><svg viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg><span>Trimite e-mail</span></button><button type="button" class="shop-invoice-detail-action pdf" id="shop-invoice-detail-pdf"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg><span>Descarcă PDF</span></button><button type="button" class="shop-invoice-detail-action delete" id="shop-invoice-detail-delete" hidden><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span>Șterge</span></button></div></footer></section></div>`;
   }
   function stockModal() {
     return `<div class="shop-commerce-overlay shop-stock-sheet-overlay" id="shop-stock-modal" hidden><form class="shop-commerce-modal shop-stock-sheet-modal" id="shop-stock-form"><header><div><small>STOCURI / FISA PRODUSULUI</small><h2 id="shop-stock-title">Produs</h2></div><span class="shop-stock-sheet-live"><i></i>ISTORIC ACTUALIZAT</span><button type="button" data-commerce-close="shop-stock-modal">×</button></header><div class="shop-commerce-modal-scroll" id="shop-stock-details"><div class="shop-commerce-loading">Se pregateste fisa de stoc...</div></div><footer><button type="button" class="btn-ghost" data-commerce-close="shop-stock-modal">Inchide</button><button type="submit" class="btn-primary" id="shop-stock-save">Salveaza ajustarea</button></footer></form></div>`;
@@ -610,62 +664,191 @@
     </div><footer class="shop-shipping-modal-footer"><span><small>CONFIGURARE LIVRARE</small><b>Modificările se aplică imediat în magazin.</b></span><div><button type="button" class="btn-ghost" data-commerce-close="shop-shipping-modal">Renunță</button><button type="submit" class="btn-primary" id="shop-shipping-save">Salvează livrarea</button></div></footer></form></div>`;
   }
   function customerModal() {
-    const profileIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>';
     const shieldIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.7 3.1 8 7.5 9.5 4.4-1.5 7.5-4.8 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>';
     const blockIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg>';
-    return `<div class="shop-commerce-overlay shop-customer-overlay" id="shop-customer-modal" hidden><section class="shop-commerce-modal shop-customer-modal" role="dialog" aria-modal="true" aria-labelledby="shop-customer-title"><header class="shop-customer-modal-head"><span class="shop-customer-modal-icon">${profileIcon}</span><div><small>FIȘĂ CLIENT</small><h2 id="shop-customer-title">Client</h2><p>Date de contact, acces și istoric comercial</p></div><button type="button" data-commerce-close="shop-customer-modal" aria-label="Închide fișa">×</button></header><div class="shop-commerce-modal-scroll" id="shop-customer-details"></div><footer><button type="button" class="btn-ghost" data-commerce-close="shop-customer-modal">Închide</button><button type="button" class="btn-primary shop-customer-status-action" id="shop-customer-status">${blockIcon}<span>Dezactivează contul</span></button></footer></section></div>
+    return `<div class="shop-commerce-overlay shop-customer-overlay" id="shop-customer-modal" hidden>
+      <section class="shop-commerce-modal shop-customer-modal" role="dialog" aria-modal="true" aria-labelledby="shop-customer-title">
+        <header class="client-head">
+          <span id="client-initials" class="client-avatar" aria-hidden="true"></span>
+          <div><small>Fișă client</small><h2 id="shop-customer-title">Client</h2></div>
+          <span id="client-access" class="client-status" hidden></span>
+          <button type="button" class="client-open" data-commerce-close="shop-customer-modal" aria-label="Închide fișa">${editorIcon('close')}</button>
+        </header>
+        <div class="shop-commerce-modal-scroll" id="shop-customer-details"></div>
+        <footer>
+          <button type="button" class="btn-ghost" data-commerce-close="shop-customer-modal">Închide</button>
+          <button type="button" class="shop-customer-status-action" id="shop-customer-status" disabled>${blockIcon}${shieldIcon}<span>Dezactivează contul</span></button>
+        </footer>
+      </section>
+    </div>
     <div class="shop-commerce-overlay shop-customer-confirm-overlay" id="shop-customer-status-dialog" hidden><section class="shop-customer-confirm" role="alertdialog" aria-modal="true" aria-labelledby="shop-customer-confirm-title" aria-describedby="shop-customer-confirm-message"><span class="shop-customer-confirm-icon">${blockIcon}</span><small>CONTROL ACCES</small><h2 id="shop-customer-confirm-title">Dezactivezi contul?</h2><p id="shop-customer-confirm-message">Clientul va fi deconectat imediat, însă istoricul comenzilor rămâne păstrat.</p><aside>${shieldIcon}<span><b>Acțiune reversibilă</b>Poți reactiva contul oricând din aceeași fișă.</span></aside><footer><button type="button" class="btn-ghost" id="shop-customer-status-cancel">Păstrează activ</button><button type="button" class="shop-customer-confirm-button" id="shop-customer-status-confirm">${blockIcon}<span>Dezactivează</span></button></footer></section></div>`;
   }
   function promotionModal() {
-    return `<div class="shop-commerce-overlay shop-promotion-overlay" id="shop-promotion-modal" hidden><form class="shop-commerce-modal shop-promotion-modal" id="shop-promotion-form"><header class="shop-promotion-editor-head"><span class="shop-promotion-editor-orb" aria-hidden="true">%</span><div><small>PROMOȚII CUBIS SHOP</small><h2 id="shop-promotion-title">Reducere nouă</h2><p>Construiește oferta, publicul și perioada într-un singur flux.</p></div><button type="button" data-commerce-close="shop-promotion-modal" aria-label="Închide editorul">×</button></header><div class="shop-commerce-modal-scroll shop-promotion-editor-body">
-      <section class="shop-promotion-editor-section"><header><span>01</span><div><strong>Identitatea campaniei</strong><small>Un cod ușor de recunoscut și un mesaj clar pentru clienți.</small></div></header><div class="shop-commerce-columns"><label>Cod reducere *<input id="shop-promotion-code" maxlength="80" placeholder="CUBIS10" required /></label><label>Titlu *<input id="shop-promotion-name" maxlength="180" placeholder="Reducere de bun venit" required /></label></div><label>Descriere<textarea id="shop-promotion-description" rows="2" maxlength="800" placeholder="Spune pe scurt când și pentru cine este valabilă oferta."></textarea></label></section>
-      <section class="shop-promotion-editor-section"><header><span>02</span><div><strong>Valoare și eligibilitate</strong><small>Alege beneficiul, pragul și persoanele care îl pot folosi.</small></div></header><div class="shop-commerce-columns three"><label>Tip reducere<select id="shop-promotion-type"><option value="percent">Procent (%)</option><option value="fixed">Sumă fixă (lei)</option></select></label><label>Valoare *<input id="shop-promotion-value" type="number" min="0.01" step="0.01" required /></label><label>Comandă minimă<input id="shop-promotion-minimum" type="number" min="0" step="0.01" placeholder="Fără prag" /></label></div>
-      <div class="shop-commerce-columns"><label>Cine beneficiază<select id="shop-promotion-audience"><option value="all">Toți utilizatorii</option><option value="registered">Doar utilizatorii înregistrați</option><option value="selected">Clienți selectați</option></select></label><label>Unde se aplică<select id="shop-promotion-scope"><option value="global">Toată comanda</option><option value="product">Produse selectate</option></select></label></div>
-      <section id="shop-promotion-customer-wrap" class="shop-promotion-product-picker shop-promotion-customer-picker" hidden>
-        <header><div><b>Clienți eligibili</b><small id="shop-promotion-customer-count">0 selectați</small></div><div class="shop-promotion-product-actions"><button type="button" id="shop-promotion-customer-all">Selectează toți clienții</button><button type="button" id="shop-promotion-customer-results-all" hidden>Selectează rezultatele</button></div></header>
-        <label class="shop-promotion-product-search"><span>⌕</span><input id="shop-promotion-customer-search" type="search" placeholder="Caută după nume, e-mail sau telefon" autocomplete="off" /></label>
-        <div id="shop-promotion-customer-selected" class="shop-promotion-product-selected"></div>
-        <div id="shop-promotion-customer-results" class="shop-promotion-product-results"><p class="shop-promotion-product-empty">Caută un client sau selectează toate conturile.</p></div>
-      </section>
-      <button type="button" id="shop-promotion-product-shortcut" class="shop-promotion-product-shortcut"><span>%</span><b>Alege produse din catalog</b><small>Caută instant după nume sau cod. Catalogul nu se încarcă în fundal.</small><i>›</i></button>
-      <label>Limita de utilizare<select id="shop-promotion-usage"><option value="unlimited">Fără limită de aplicări</option><option value="once_per_customer">O singură dată per utilizator</option><option value="once_per_device">O singură dată per dispozitiv</option></select></label>
-      <section id="shop-promotion-product-wrap" class="shop-promotion-product-picker" hidden>
-        <header><div><b>Produse incluse</b><small id="shop-promotion-product-count">0 selectate</small></div><div class="shop-promotion-product-actions"><button type="button" id="shop-promotion-product-all">Selectează toate produsele</button><button type="button" id="shop-promotion-product-results-all" hidden>Selectează rezultatele</button></div></header>
-        <label class="shop-promotion-product-search"><span>⌕</span><input id="shop-promotion-product-search" type="search" placeholder="Caută după nume sau cod produs" autocomplete="off" /></label>
-        <div id="shop-promotion-product-selected" class="shop-promotion-product-selected"></div>
-        <div id="shop-promotion-product-results" class="shop-promotion-product-results"><p class="shop-promotion-product-empty">Scrie numele sau codul produsului. Rezultatele apar pe măsură ce scrii.</p></div>
-      </section></section>
-      <section class="shop-promotion-editor-section"><header><span>03</span><div><strong>Perioadă și vizibilitate</strong><small>Programează campania și decide cum apare în magazin.</small></div></header><div class="shop-commerce-columns"><label>Începe la<input id="shop-promotion-from" type="datetime-local" /></label><label>Se termină la<input id="shop-promotion-until" type="datetime-local" /></label></div><label>Text în bara site-ului<input id="shop-promotion-banner" maxlength="220" placeholder="Ofertă specială Cubis Shop" /></label>
-      <div class="shop-editor-toggles shop-promotion-editor-toggles"><label><span><b>Reducere activă</b><small>Poate fi folosită în perioada configurată.</small></span><input id="shop-promotion-active" type="checkbox" checked /></label><label><span><b>Aplicare automată</b><small>Se aplică fără introducerea codului.</small></span><input id="shop-promotion-auto" type="checkbox" checked /></label><label><span><b>Afișează în bara site-ului</b><small>Anunțul apare deasupra meniului magazinului.</small></span><input id="shop-promotion-show-banner" type="checkbox" checked /></label></div></section>
-    </div><footer class="shop-promotion-editor-footer"><span><small>CAMPANIE CUBIS SHOP</small><b>Setările pot fi modificate oricând</b></span><div><button type="button" class="btn-ghost" data-commerce-close="shop-promotion-modal">Renunță</button><button type="submit" class="btn-primary" id="shop-promotion-save">Salvează reducerea</button></div></footer></form></div>`;
+    const field = (icon, label, input) => `<label><span>${editorIcon(icon)}${label}</span>${input}</label>`;
+    const picker = (key, title, placeholder) => `<div class="campaign-picker" id="shop-promotion-${key}-wrap" hidden>
+      <header><strong>${title} <small id="shop-promotion-${key}-count"></small></strong>
+        <button type="button" id="shop-promotion-${key}-all"></button>
+        <button type="button" id="shop-promotion-${key}-results-all" hidden>Selectează rezultatele</button>
+      </header>
+      <div id="shop-promotion-${key}-selected" class="campaign-selected"></div>
+      <label class="campaign-find">${editorIcon('search')}<input id="shop-promotion-${key}-search" aria-label="${placeholder}" type="search" placeholder="${placeholder}" autocomplete="off"></label>
+      <div id="shop-promotion-${key}-results" class="campaign-options"></div>
+    </div>`;
+    const toggle = (id, icon, title, hint) => `<label class="campaign-switch">${editorIcon(icon)}
+      <span><b>${title}</b><small>${hint}</small></span><input id="shop-promotion-${id}" type="checkbox" role="switch">
+    </label>`;
+    return `<dialog class="campaign-dialog" id="shop-promotion-modal" aria-labelledby="shop-promotion-title">
+    <form id="shop-promotion-form" novalidate>
+      <header><span>${editorIcon('tag')}</span><h2 id="shop-promotion-title">Reducere nouă</h2>
+        <button type="button" data-promo-close aria-label="Închide editorul">${editorIcon('close')}</button>
+      </header>
+      <nav aria-label="Secțiunile reducerii">
+        ${[['tag','Oferta'],['people','Eligibilitate'],['calendar','Publicare']].map(([icon,label],i) =>
+          `<button type="button" data-campaign-step="${i}">${editorIcon(icon)}${label}</button>`).join('')}
+      </nav>
+      <div class="campaign-body">
+        <section data-campaign-panel="0">
+          <div class="campaign-grid identity">
+            ${field('text','Titlul campaniei *','<input id="shop-promotion-name" maxlength="180" placeholder="Reducere de bun venit" required>')}
+            ${field('hash','Cod reducere *','<input id="shop-promotion-code" maxlength="80" placeholder="BUNVENIT10" spellcheck="false" required>')}
+          </div>
+          <div class="campaign-grid amounts">
+            ${field('tag','Tip reducere','<select id="shop-promotion-type"><option value="percent">Procent (%)</option><option value="fixed">Sumă fixă (lei)</option></select>')}
+            ${field('percent','Valoare *','<input id="shop-promotion-value" type="number" min="0.01" step="0.01" required>')}
+            ${field('bag','Comandă minimă (lei)','<input id="shop-promotion-minimum" type="number" min="0" step="0.01" placeholder="Fără prag">')}
+          </div>
+          ${field('lines','Descriere','<textarea id="shop-promotion-description" rows="2" maxlength="500" placeholder="În ce condiții se aplică oferta?"></textarea>')}
+          <div class="campaign-preview" aria-live="polite">${editorIcon('tag')}<div><small>Rezumatul ofertei</small><strong id="campaign-summary"></strong></div></div>
+        </section>
+        <section data-campaign-panel="1" hidden>
+          ${field('people','Cine beneficiază','<select id="shop-promotion-audience"><option value="all">Toți clienții</option><option value="registered">Clienți cu cont</option><option value="selected">Clienți selectați</option></select>')}
+          ${picker('customer','Clienți eligibili','Caută după nume, e-mail sau telefon')}
+          ${field('box','Unde se aplică','<select id="shop-promotion-scope"><option value="global">Toată comanda</option><option value="product">Produse selectate</option></select>')}
+          ${picker('product','Produse incluse','Caută după nume sau cod produs')}
+          ${field('shield','Limita de utilizare','<select id="shop-promotion-usage"><option value="unlimited">Fără limită</option><option value="once_per_customer">O dată per client</option><option value="once_per_device">O dată per dispozitiv</option></select>')}
+        </section>
+        <section data-campaign-panel="2" hidden>
+          <div class="campaign-grid">
+            ${field('calendar','Începe la','<input id="shop-promotion-from" type="datetime-local">')}
+            ${field('calendar','Se termină la','<input id="shop-promotion-until" type="datetime-local">')}
+          </div>
+          <small class="campaign-help">Ora României. Lasă datele libere pentru o ofertă fără limită de timp.</small>
+          <div class="campaign-settings">
+            ${toggle('active','tag','Reducere activă','Disponibilă în perioada aleasă.')}
+            ${toggle('auto','bag','Aplicare automată','Clientul primește reducerea fără să scrie codul.')}
+            ${toggle('show-banner','globe','Afișează în bara site-ului','Anunțul apare deasupra meniului magazinului.')}
+          </div>
+          ${field('text','Textul anunțului','<input id="shop-promotion-banner" maxlength="260" placeholder="Dacă lași liber, se folosește titlul campaniei">')}
+        </section>
+      </div>
+      <p class="campaign-error" id="campaign-error" role="alert" hidden></p>
+      <footer>
+        <button type="button" id="campaign-back">${editorIcon('left')}Înapoi</button>
+        <button type="button" id="campaign-next">Înainte${editorIcon('right')}</button>
+        <button type="submit" class="primary" id="shop-promotion-save">${editorIcon('check')}Salvează</button>
+      </footer>
+    </form></dialog>`;
   }
+
   function promotionStatsModal() {
-    return `<div class="shop-commerce-overlay" id="shop-promotion-stats-modal" hidden><section class="shop-commerce-modal shop-promotion-stats-modal"><header class="shop-promotion-stats-head"><div><small>Rezultate campanie</small><h2 id="shop-promotion-stats-title">Reducere</h2></div><button type="button" data-commerce-close="shop-promotion-stats-modal" aria-label="Închide rezultatele campaniei">×</button></header><div class="shop-commerce-modal-scroll" id="shop-promotion-stats-content"><div class="shop-commerce-loading">Se încarcă statisticile...</div></div><footer class="shop-promotion-stats-footer"><button type="button" class="btn-ghost" data-commerce-close="shop-promotion-stats-modal">Închide</button><button type="button" class="btn-primary" id="shop-promotion-stats-edit">Editează reducerea</button></footer></section></div>`;
+    return `<dialog class="campaign-dialog" id="shop-promotion-stats-modal" aria-labelledby="shop-promotion-stats-title">
+      <header><span>${editorIcon('chart')}</span><div><small>Rezultatele campaniei</small><h2 id="shop-promotion-stats-title" tabindex="-1" autofocus></h2></div>
+        <button type="button" data-promo-close aria-label="Închide rezultatele">${editorIcon('close')}</button>
+      </header>
+      <div class="campaign-body" id="shop-promotion-stats-content"></div>
+      <footer><button type="button" data-promo-close>Închide</button>
+        <button class="primary" type="button" id="shop-promotion-stats-edit">${editorIcon('edit')}Editează reducerea</button>
+      </footer>
+    </dialog>
+    <dialog class="campaign-dialog" id="campaign-delete" aria-labelledby="campaign-delete-title">
+      <header><span>${editorIcon('trash')}</span><h2 id="campaign-delete-title">Ștergi reducerea?</h2>
+        <button type="button" data-promo-close aria-label="Închide">${editorIcon('close')}</button>
+      </header>
+      <div class="campaign-body"><strong id="campaign-delete-name"></strong>
+        <p>Clienții nu vor mai putea folosi oferta. Dacă vrei să o oprești temporar, dezactiveaz-o din „Publicare”.</p>
+        <p class="campaign-error" role="alert" hidden></p>
+      </div>
+      <footer><button type="button" data-promo-close>Renunță</button>
+        <button type="button" class="danger" id="campaign-delete-confirm">${editorIcon('trash')}Șterge</button></footer>
+    </dialog>`;
   }
   function companyModal() {
-    return `<div class="shop-commerce-overlay" id="shop-company-modal" hidden><form class="shop-commerce-modal shop-company-modal" id="shop-company-form"><header><div><small>DATELE FIRMEI</small><h2 id="shop-company-title">Firma noua</h2></div><button type="button" data-commerce-close="shop-company-modal">×</button></header><div class="shop-commerce-modal-scroll">
-      ${section('01', 'Identitate juridica', 'Datele oficiale ale societatii si numele folosit comercial.')}
-      <div class="shop-commerce-columns"><label>Denumire legala *<input id="shop-company-legal-name" required /></label><label>Nume comercial<input id="shop-company-trade-name" placeholder="Cubis Shop Romania" /></label></div>
-      <div class="shop-commerce-columns"><label>CUI / CIF<input id="shop-company-cui" /></label><label>Registrul comertului<input id="shop-company-registration" /></label></div>
-      <div class="shop-editor-toggles"><label><span><b>Firma implicita</b><small>Este folosita automat pe documente si comenzi.</small></span><input id="shop-company-default" type="checkbox" /></label><label><span><b>Platitoare de TVA</b><small>Societate inregistrata in scopuri de TVA.</small></span><input id="shop-company-vat" type="checkbox" /></label></div>
-      <label id="shop-company-vat-rate-wrap" class="shop-company-vat-rate">Cota TVA aplicata (%)<input id="shop-company-vat-rate" type="number" min="0" max="100" step="0.01" value="19" /><small>TVA-ul este inclus in pretul final si va fi evidentiat separat in cos, checkout, comenzi si e-mailuri.</small></label>
-      ${section('02', 'Sediu social si contact', 'Adresa juridica a societatii si datele generale de contact.')}
-      <label>Adresa sediului social<input id="shop-company-address" /></label><div class="shop-commerce-columns three"><label>Localitate<input id="shop-company-city" /></label><label>Judet<input id="shop-company-county" /></label><label>Cod postal<input id="shop-company-postal" /></label></div>
-      <div class="shop-commerce-columns three"><label>Tara<input id="shop-company-country" value="Romania" /></label><label>E-mail<input id="shop-company-email" type="email" /></label><label>Telefon<input id="shop-company-phone" /></label></div>
-      <div class="company-wa" id="company-wa-row">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.198.297-.767.966-.94 1.164-.173.198-.347.223-.644.074-.297-.149-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.009-.371-.011-.57-.011s-.52.074-.792.372c-.272.297-1.04 1.016-1.04 2.479s1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.262.489 1.694.626.712.227 1.36.195 1.871.118.57-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.981.998-3.646-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.894 9.891-9.894 2.641 0 5.124 1.03 6.99 2.898a9.825 9.825 0 0 1 2.9 6.994c-.003 5.45-4.447 9.893-9.897 9.893m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.3-1.654a11.88 11.88 0 0 0 5.69 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.481-8.413Z"/></svg>
-        <div><strong>Buton de WhatsApp</strong><small id="company-wa-info">Pe toate paginile magazinului</small></div>
-        <button type="button" id="company-wa-switch" role="switch" aria-label="Buton de WhatsApp" aria-checked="false" disabled></button>
-        <span role="tooltip" id="company-wa-tip">Completează câmpul Telefon în Detaliile firmei înainte de activare.</span>
-      </div>
-      <label>Website<input id="shop-company-website" placeholder="https://cubisshop.ro" /></label>
-      ${section('03', 'Adresa publica', 'Locatia sau zona afisata clientilor in footer, pagina Contact si harta.')}
-      <label>Adresa fizica / zona deservita<input id="shop-company-physical-address" placeholder="Bucuresti-Ilfov" /><small>Pana cand exista un punct fix, poti afisa doar zona deservita.</small></label>
-      ${section('04', 'Date bancare', 'Informatii folosite in documentele financiare.')}
-      <div class="shop-commerce-columns"><label>Banca<input id="shop-company-bank" /></label><label>IBAN<input id="shop-company-iban" /></label></div><label>Capital social<input id="shop-company-capital" /></label>
-      ${section('05', 'Ștampila firmei', 'Imaginea poate fi folosită pe documentele generate.')}
-      <div class="shop-company-stamp"><div id="shop-company-stamp-preview"><span>Fără ștampilă</span></div><div><input id="shop-company-stamp-input" type="file" accept="image/png,image/jpeg,image/webp" hidden /><button type="button" class="btn-ghost" id="shop-company-stamp-pick">Alege ștampila</button><button type="button" class="btn-ghost danger" id="shop-company-stamp-remove">Șterge ștampila</button></div></div>
-    </div><footer><button type="button" class="btn-ghost" data-commerce-close="shop-company-modal">Renunta</button><button type="submit" class="btn-primary" id="shop-company-save">Salveaza firma</button></footer></form></div>`;
+    const field = (id, label, attrs = '', full = false) => `<label class="firm-field${full ? ' full' : ''}">${label}<input id="shop-company-${id}" ${attrs} /></label>`;
+    const toggle = (id, label, hint) => `<div class="firm-toggle"><div><strong>${label}</strong><small>${hint}</small></div>
+      <label class="settings-toggle"><input id="shop-company-${id}" type="checkbox" role="switch" aria-label="${label}"/><span></span></label></div>`;
+    const tab = (key, icon, title) => `<button type="button" data-firm-tab="${key}" aria-controls="firm-${key}">${editorIcon(icon)}${title}</button>`;
+    return `<dialog class="firm-dialog" id="shop-company-modal" aria-labelledby="shop-company-title">
+      <form id="shop-company-form">
+        <header><span class="firm-emblem">${editorIcon('building')}</span><h2 id="shop-company-title">Configurează firma</h2>
+          <button type="button" class="firm-icon" data-firm-close aria-label="Închide">${editorIcon('close')}</button></header>
+        <div class="firm-tabs" role="group" aria-label="Secțiunile formularului">
+          ${tab('identity', 'building', 'Firmă')}${tab('contact', 'call', 'Contact')}${tab('documents', 'receipt', 'Documente')}
+        </div>
+        <div class="firm-scroll">
+          <section id="firm-identity" data-firm-panel="identity">
+            <div class="firm-fields">
+              ${field('legal-name', 'Denumire legală *', 'required maxlength="180" placeholder="Denumirea din certificatul de înregistrare"')}
+              ${field('trade-name', 'Nume comercial', 'maxlength="180" placeholder="Cubis Shop"')}
+              ${field('cui', 'CUI / CIF', 'maxlength="60"')}${field('registration', 'Registrul comerțului', 'maxlength="80"')}
+            </div>
+            ${toggle('default', 'Firmă implicită', 'Folosită automat pentru comenzi și documente.')}
+            <h3>${editorIcon('pin')}Sediu social</h3>
+            <div class="firm-fields">
+              ${field('address', 'Adresa sediului social', 'maxlength="255"', true)}
+              ${field('city', 'Localitate', 'maxlength="120"')}${field('county', 'Județ', 'maxlength="120"')}
+              ${field('postal', 'Cod poștal', 'maxlength="30"')}${field('country', 'Țară', 'maxlength="80"')}
+            </div>
+          </section>
+          <section id="firm-contact" data-firm-panel="contact" hidden>
+            <div class="firm-fields">
+              ${field('phone', 'Telefon', 'type="tel" maxlength="50" placeholder="+40 7xx xxx xxx"')}
+              ${field('email', 'E-mail', 'type="email" maxlength="180" placeholder="contact@exemplu.ro"')}
+            </div>
+            <div class="company-wa" id="company-wa-row">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="${window.cubisWhatsApp.logoPath}"/></svg>
+              <div><strong>Buton de WhatsApp</strong><small id="company-wa-info"></small></div>
+              <button type="button" id="company-wa-switch" role="switch" aria-label="Buton de WhatsApp" aria-checked="false" disabled></button>
+              <span role="tooltip" id="company-wa-tip">Completează câmpul Telefon în Detaliile firmei înainte de activare.</span>
+            </div>
+            ${field('website', 'Website', 'type="url" maxlength="180" placeholder="https://cubisshop.ro"')}
+            <h3>${editorIcon('pin')}Adresă publică</h3>
+            ${field('physical-address', 'Adresă fizică sau zonă deservită', 'maxlength="255" placeholder="București–Ilfov"')}
+            <p>Dacă nu ai un punct fix, poți completa doar zona deservită.</p>
+          </section>
+          <section id="firm-documents" data-firm-panel="documents" hidden>
+            ${toggle('vat', 'Plătitoare de TVA', 'Activează dacă firma este înregistrată în scopuri de TVA.')}
+            <div id="shop-company-vat-rate-wrap" hidden>
+              ${field('vat-rate', 'Cotă TVA (%)', 'type="number" required step="0.01" min="0" max="100"')}
+              <p>TVA este inclusă în prețul final și apare separat în comandă.</p>
+            </div>
+            <h3>${editorIcon('bank')}Date bancare</h3>
+            <div class="firm-fields">
+              ${field('bank', 'Bancă', 'maxlength="180"')}${field('capital', 'Capital social', 'maxlength="80" placeholder="200 lei"')}
+              ${field('iban', 'IBAN', 'maxlength="80" spellcheck="false"', true)}
+            </div>
+            <h3>${editorIcon('stamp')}Ștampila firmei</h3>
+            <div class="firm-stamp">
+              <div id="shop-company-stamp-preview"></div>
+              <div><input id="shop-company-stamp-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                <div class="firm-actions"><button type="button" id="shop-company-stamp-pick" class="firm-button">${editorIcon('upArrow')}<span>Alege ștampila</span></button>
+                  <button type="button" class="firm-icon danger" id="shop-company-stamp-remove" title="Elimină ștampila" aria-label="Elimină ștampila">${editorIcon('trash')}</button></div>
+                <small>JPG, PNG sau WebP · maximum 6 MB</small>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="firm-error" id="shop-company-error" role="alert" hidden></div>
+        <footer><button type="button" class="firm-button" data-firm-close>Renunță</button>
+          <button type="submit" class="firm-button primary" id="shop-company-save">${editorIcon('check')}<span>Salvează firma</span></button></footer>
+      </form>
+    </dialog>
+    <dialog class="firm-dialog" id="shop-company-confirm" aria-labelledby="firm-delete-title">
+      <header><span class="firm-emblem danger">${editorIcon('trash')}</span><h2 id="firm-delete-title">Ștergi firma?</h2></header>
+      <p>Datele și ștampila firmei <strong id="firm-delete-name"></strong> vor fi șterse definitiv.</p>
+      <div class="firm-error" role="alert" hidden></div>
+      <footer><button type="button" class="firm-button" data-firm-close autofocus>Renunță</button>
+      <button type="button" class="firm-button destructive" id="firm-delete-confirm">${editorIcon('trash')}Șterge firma</button></footer>
+    </dialog>`;
   }
   function section(number, title, text) { return `<div class="shop-editor-section"><b>${number}</b><span><strong>${title}</strong><small>${text}</small></span></div>`; }
 
@@ -800,7 +983,7 @@
       cancelScheduledShopViewRefresh();
       const tabId = event.detail;
       if (!loaders[tabId]) return;
-      if (!shopViewFreshAt.has(tabId)) void loadShopView(tabId, { force: true });
+      if (tabId === 'shop-company' || !shopViewFreshAt.has(tabId)) void loadShopView(tabId, { force: true });
       else scheduleShopViewRefresh(tabId);
     });
     window.addEventListener('auth-change', event => {
@@ -843,7 +1026,7 @@
       const tabId = Object.keys(SHOP_VIEW_CONTENT_IDS).find(key => SHOP_VIEW_CONTENT_IDS[key] === button.dataset.commerceRefresh);
       if (tabId && loaders[tabId]) void loadShopView(tabId, { force: true });
     }));
-    document.querySelectorAll('[data-commerce-add]').forEach(button => button.addEventListener('click', () => ({ 'shop-products-content': openProduct, 'shop-sources-content': openSource, 'shop-suppliers-content': openSupplier, 'shop-nirs-content': createNir, 'shop-shipping-content': openShipping, 'shop-discounts-content': openPromotion, 'shop-company-content': openCompany })[button.dataset.commerceAdd]?.()));
+    document.querySelectorAll('[data-commerce-add]').forEach(button => button.addEventListener('click', () => ({ 'shop-products-content': openProduct, 'shop-sources-content': openSource, 'shop-suppliers-content': openSupplier, 'shop-nirs-content': createNir, 'shop-shipping-content': openShipping, 'shop-discounts-content': openPromotion })[button.dataset.commerceAdd]?.()));
     $('shop-nir-registry-download-confirm')?.addEventListener('click', () => void downloadNirRegistry());
     document.querySelectorAll('[data-nir-registry-content]').forEach(button => button.addEventListener('click', () => {
       state.nirRegistryDownloadContent = button.dataset.nirRegistryContent || 'complete';
@@ -933,33 +1116,15 @@
     $('shop-promotion-form').addEventListener('submit', savePromotion);
     $('shop-company-phone').addEventListener('input', () => syncCompanyWhatsApp());
     $('company-wa-switch').addEventListener('click', () => syncCompanyWhatsApp(!companyWhatsAppChecked()));
+    $('wa-configure')?.addEventListener('click', configureCompanyPhone);
+    $('phone-configure')?.addEventListener('click', configureCompanyPhone);
+    bindCompanyDialogs();
     $('shop-company-form').addEventListener('submit', saveCompany);
     $('shop-company-stamp-pick').addEventListener('click', () => $('shop-company-stamp-input').click());
     $('shop-company-stamp-input').addEventListener('change', readCompanyStamp);
     $('shop-company-stamp-remove').addEventListener('click', removeCompanyStamp);
     $('shop-company-vat').addEventListener('change', updateCompanyVatVisibility);
-    $('shop-promotion-scope').addEventListener('change', updatePromotionProductVisibility);
-    $('shop-promotion-audience').addEventListener('change', updatePromotionCustomerVisibility);
-    $('shop-promotion-product-shortcut').addEventListener('click', () => { $('shop-promotion-scope').value = 'product'; updatePromotionProductVisibility(); setTimeout(() => $('shop-promotion-product-search').focus(), 30); });
-    $('shop-promotion-product-search').addEventListener('input', event => {
-      state.promotionProductQuery = event.target.value;
-      clearTimeout(state.promotionProductSearchTimer);
-      renderPromotionProductPicker();
-      const query = state.promotionProductQuery.trim();
-      if (!query) return;
-      state.promotionProductSearchTimer = setTimeout(() => void ensurePromotionProducts(query, [...state.promotionSelectedProductIds]), 170);
-    });
-    $('shop-promotion-product-results-all').addEventListener('click', () => {
-      const query = state.promotionProductQuery.trim().toLocaleLowerCase('ro');
-      const results = promotionProductsSorted().filter(product => query && (String(product.name || '') + ' ' + String(product.sku || '') + ' ' + String(product.supplier_product_code || '')).toLocaleLowerCase('ro').includes(query));
-      results.forEach(product => state.promotionSelectedProductIds.add(product.id));
-      renderPromotionProductPicker();
-    });
-    $('shop-promotion-product-all').addEventListener('click', toggleAllPromotionProducts);
-    $('shop-promotion-customer-all').addEventListener('click', toggleAllPromotionCustomers);
-    $('shop-promotion-customer-search').addEventListener('input', event => { state.promotionCustomerQuery = event.target.value; renderPromotionCustomerPicker(); });
-    $('shop-promotion-customer-results-all').addEventListener('click', () => { promotionCustomerMatches().forEach(customer => state.promotionSelectedCustomerIds.add(customer.id)); renderPromotionCustomerPicker(); });
-    $('shop-promotion-stats-edit').addEventListener('click', () => { const id = $('shop-promotion-stats-edit').dataset.id; if (!id) return; closeModal('shop-promotion-stats-modal'); setTimeout(() => openPromotion(id), 190); });
+    bindCampaignEditor();
     $('shop-customer-status').addEventListener('click', requestCustomerStatusChange);
     $('shop-customer-status-cancel').addEventListener('click', () => closeModal('shop-customer-status-dialog'));
     $('shop-customer-status-confirm').addEventListener('click', () => void toggleCustomerStatus());
@@ -1410,6 +1575,7 @@
     requestAnimationFrame(() => modal.classList.add('visible'));
   }
   function closeModal(id) {
+    if (id === 'shop-customer-modal') customerRequest++;
     if (id === 'shop-nir-reverse-dialog') {
       if (state.nirReversing) return;
       if ($('shop-nir-reverse-reason')) $('shop-nir-reverse-reason').value = '';
@@ -1444,63 +1610,6 @@
     setTimeout(() => { if (modal && !modal.classList.contains('visible')) { modal.hidden = true; modal.classList.remove('over-order'); modal.style.zIndex = ''; } }, 180);
   }
 
-  function openStripeSyncProgress() {
-    document.getElementById('stripe-sync-progress')?.remove();
-    const startedAt = Date.now();
-    const overlay = document.createElement('div');
-    overlay.id = 'stripe-sync-progress';
-    overlay.className = 'stripe-sync-progress-overlay';
-    overlay.innerHTML = `<section class="stripe-sync-progress-card" role="dialog" aria-modal="true" aria-labelledby="stripe-sync-progress-title">
-      <div class="stripe-sync-progress-orb" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6.1 9a7 7 0 0 1 11.6-2.6L20 9M4 15l2.3 2.6A7 7 0 0 0 17.9 15"/></svg><i></i></div>
-      <span class="stripe-sync-progress-kicker">CATALOG STRIPE</span>
-      <h2 id="stripe-sync-progress-title">Sincronizam catalogul</h2>
-      <p data-sync-status>Pregatim produsele si conexiunea securizata...</p>
-      <div class="stripe-sync-progress-track"><i data-sync-progress-fill></i></div>
-      <div class="stripe-sync-progress-numbers"><span data-sync-count>Se pregateste...</span><strong data-sync-percent>0%</strong></div>
-      <div class="stripe-sync-progress-stats"><span><b data-sync-synced>0</b><small>sincronizate</small></span><span><b data-sync-archived>0</b><small>arhivate</small></span><span><b data-sync-errors>0</b><small>erori</small></span></div>
-      <small class="stripe-sync-progress-elapsed" data-sync-elapsed>Timp scurs 00:00 · lasa aplicatia deschisa</small>
-      <button type="button" data-sync-close hidden>Inchide</button>
-    </section>`;
-    document.body.appendChild(overlay);
-    requestAnimationFrame(() => overlay.classList.add('visible'));
-    const elapsed = overlay.querySelector('[data-sync-elapsed]');
-    const timer = setInterval(() => {
-      const seconds = Math.floor((Date.now() - startedAt) / 1000);
-      elapsed.textContent = `Timp scurs ${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')} · lasa aplicatia deschisa`;
-    }, 1000);
-    const close = () => {
-      clearInterval(timer);
-      overlay.classList.remove('visible');
-      setTimeout(() => overlay.remove(), 220);
-    };
-    overlay.querySelector('[data-sync-close]').addEventListener('click', close);
-    return {
-      update(progress) {
-        const percent = Number(progress.percent || 0);
-        overlay.querySelector('[data-sync-progress-fill]').style.width = `${Math.max(3, percent)}%`;
-        overlay.querySelector('[data-sync-percent]').textContent = `${percent}%`;
-        overlay.querySelector('[data-sync-count]').textContent = progress.total ? `${progress.processed} din ${progress.total} produse` : 'Se pregateste...';
-        overlay.querySelector('[data-sync-synced]').textContent = Number(progress.synced || 0);
-        overlay.querySelector('[data-sync-archived]').textContent = Number(progress.archived || 0);
-        overlay.querySelector('[data-sync-errors]').textContent = Number(progress.errors?.length || 0);
-        overlay.querySelector('[data-sync-status]').textContent = percent < 75 ? 'Actualizam produsele, imaginile si preturile...' : 'Verificam ultimele produse si inchidem sincronizarea...';
-      },
-      complete(summary) {
-        overlay.classList.add('is-complete');
-        overlay.querySelector('[data-sync-status]').textContent = `Gata · ${Number(summary.synced || 0)} produse sincronizate.`;
-        overlay.querySelector('[data-sync-progress-fill]').style.width = '100%';
-        overlay.querySelector('[data-sync-percent]').textContent = '100%';
-        clearInterval(timer);
-      },
-      fail(message) {
-        overlay.classList.add('is-error');
-        overlay.querySelector('[data-sync-status]').textContent = message;
-        overlay.querySelector('[data-sync-close]').hidden = false;
-        clearInterval(timer);
-      },
-      close,
-    };
-  }
   async function metadata() {
     [state.categories, state.brands, state.manufacturers, state.sources] = await Promise.all([window.SHOP_API.listCategories(), window.SHOP_API.listBrands(), window.SHOP_API.listManufacturers(), window.SHOP_API.listProductSources()]);
     state.categories = secondHandCategoryFirst(Array.isArray(state.categories) ? state.categories : []);
@@ -1530,7 +1639,8 @@
     const selectId = `shop-${key}-page-size`;
     const options = pageSizeOptions.map(value => `<option value="${value}" ${value === pageSize ? 'selected' : ''}>${value}</option>`).join('');
     const chevron = direction => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${direction === 'left' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'}"/></svg>`;
-    if (key === 'products' || key === 'orders') {
+    const catalogLabel = { products: 'produse', orders: 'comenzi', customers: 'clienți', invoices: 'facturi', newsletter: 'abonați', discounts: 'reduceri' }[key];
+    if (catalogLabel) {
       const current = Math.min(pageCount, Math.max(1, page));
       const start = Math.max(1, Math.min(current - 2, pageCount - 4));
       const end = Math.min(pageCount, start + 4);
@@ -1542,7 +1652,7 @@
       for (let n = start; n <= end; n++) pages.push(pageLink(n));
       if (end < pageCount - 1) pages.push(gap);
       if (end < pageCount) pages.push(pageLink(pageCount));
-      return `<nav class="catalog-pager" aria-label="Paginare ${key === 'orders' ? 'comenzi' : 'produse'}">
+      return `<nav class="catalog-pager" aria-label="Paginare ${catalogLabel}">
         <label for="${selectId}">${editorIcon('list')}Rânduri pe pagină
           <span><select id="${selectId}" data-page-size-key="${key}">${options}</select>${editorIcon('down')}</span>
         </label>
@@ -2833,7 +2943,7 @@
       : '<svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';
     const fiscal = party.cui ? `CUI ${esc(party.cui)}${party.registration_number ? ` · ${esc(party.registration_number)}` : ''}` : 'Persoană fizică';
     const location = [party.address, party.city, party.county, party.postal_code].filter(Boolean).map(esc).join(', ') || 'Adresă necompletată';
-    return `<article class="shop-invoice-party ${seller ? 'seller' : 'buyer'}"><span>${icon}</span><small>${seller ? 'FURNIZOR' : 'CLIENT'}</small><strong>${esc(party.name || '—')}</strong><em>${fiscal}</em><p>${location}</p>${party.email || party.phone ? `<p>${[party.email, party.phone].filter(Boolean).map(esc).join(' · ')}</p>` : ''}</article>`;
+    return `<article class="shop-invoice-party ${seller ? 'seller' : 'buyer'}"><span>${icon}</span><small>${seller ? 'Furnizor' : 'Client'}</small><strong>${esc(party.name || '—')}</strong><em>${fiscal}</em><p>${location}</p>${party.email || party.phone ? `<p>${[party.email, party.phone].filter(Boolean).map(esc).join(' · ')}</p>` : ''}</article>`;
   }
   function renderInvoiceDetail(invoice) {
     const root = $('shop-invoice-detail-content');
@@ -2865,29 +2975,65 @@
         ? `<button type="button" class="shop-invoice-product interactive" data-invoice-product="${esc(item.product_id)}" title="Deschide fișa completă a produsului">${content}</button>`
         : `<div class="shop-invoice-product service">${content}</div>`;
     }).join('');
-    const discountCallout = discountTotal > 0 ? `<div class="shop-invoice-discount-callout"><span class="shop-invoice-discount-orbit"><b>%</b><i></i></span><span><small>REDUCERE APLICATĂ</small><strong>${esc(discountCode ? `Cod ${discountCode}` : 'Promoție comercială')}</strong><em>Este deja inclusă în prețurile pozițiilor.</em></span><b>−${invoiceMoney(discountTotal, payload.currency)}</b></div>` : '';
     const discountTotalRow = discountTotal > 0 ? `<span class="discount"><small>Reducere${discountCode ? ` · ${esc(discountCode)}` : ''}<em>inclusă în subtotal</em></small><strong>−${invoiceMoney(discountTotal, payload.currency)}</strong></span>` : '';
     const returnReference = invoice.status === 'return' ? `<p><strong>Retur pentru factura fiscală emisă ${esc(`${payload.related_invoice?.series || ''} ${payload.related_invoice?.number || ''}`.trim())}</strong> · comanda ${esc(payload.order_reference || invoice.order_number)}</p>` : '';
-    root.innerHTML = `<section class="shop-invoice-detail-hero" style="--invoice-accent:${accent}"><span class="shop-invoice-detail-document"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg></span><div><small>${invoice.status === 'return' ? 'FACTURĂ DE RETUR' : 'DOCUMENT FISCAL'} · ${invoice.provider === 'smartbill' ? 'SMARTBILL' : 'ISTORIC'}</small><h3>${esc(invoice.display_number)}</h3><p>Comanda ${esc(invoice.order_number)} · emisă ${esc(invoice.issue_date)}</p>${returnReference}</div><span class="shop-invoice-state-stack"><b class="${invoice.status}">${invoice.status === 'return' ? 'RETUR' : invoice.status === 'paid' ? 'PLĂTITĂ' : 'NEPLĂTITĂ'}</b><b class="provider">${invoice.provider === 'smartbill' ? 'SMARTBILL' : 'ISTORIC'}</b></span></section><section class="shop-invoice-parties">${invoicePartyCard('seller', payload.seller)}${invoicePartyCard('buyer', payload.buyer)}</section><section class="shop-invoice-products"><header><div><small>POZIȚII FACTURATE</small><strong>${items.length} ${items.length === 1 ? 'poziție' : 'poziții'}</strong></div><span>${productIcon}</span></header>${rows || '<p class="shop-detail-empty">Factura nu conține poziții.</p>'}</section><section class="shop-invoice-detail-bottom"><article class="shop-invoice-payment"><small>PLATĂ ȘI EMITERE</small><strong>${esc(payload.payment?.method || 'Metodă neprecizată')}</strong><p>Scadență ${esc(payload.due_date || payload.issue_date)} · emisă de ${esc(invoice.issued_by || 'Administrator')}</p>${discountCallout}${payload.notes ? `<em class="shop-invoice-payment-note">${esc(payload.notes)}</em>` : ''}</article><article class="shop-invoice-totals">${discountTotalRow}<span><small>Subtotal fără TVA</small><strong>${invoiceMoney(totals.net, payload.currency)}</strong></span><span><small>TVA</small><strong>${invoiceMoney(totals.vat, payload.currency)}</strong></span><span class="grand" style="--invoice-accent:${accent}"><small>TOTAL FACTURĂ</small><strong>${invoiceMoney(invoice.total, payload.currency)}</strong></span></article></section>`;
+    root.innerHTML = `<section class="shop-invoice-detail-hero">
+        <div><h3>Comanda ${esc(invoice.order_number)}</h3>
+          <p>${invoice.status === 'return' ? 'Factură de retur' : 'Factură fiscală'} emisă pe ${esc(invoiceDate(invoice.issue_date))}</p>
+          ${returnReference}
+        </div>
+        <div class="invoice-origin">${invoiceProvider(invoice)}${invoiceStatus(invoice.status)}</div>
+      </section>
+      <section class="shop-invoice-parties">${invoicePartyCard('seller', payload.seller)}${invoicePartyCard('buyer', payload.buyer)}</section>
+      <section class="shop-invoice-products">
+        <header><strong>Poziții facturate (${items.length})</strong><span>${productIcon}</span></header>
+        ${rows || '<p class="shop-detail-empty">Factura nu conține poziții.</p>'}
+      </section>
+      <section class="shop-invoice-detail-bottom">
+        <article class="shop-invoice-payment">
+          <small>Plată și emitere</small><strong>${esc(payload.payment?.method || 'Metodă neprecizată')}</strong>
+          <p>Scadență ${esc(invoiceDate(payload.due_date || payload.issue_date))} · emisă de ${esc(invoice.issued_by || 'Administrator')}</p>
+          ${payload.notes ? `<em class="shop-invoice-payment-note">${esc(payload.notes)}</em>` : ''}
+        </article>
+        <article class="shop-invoice-totals">
+          ${discountTotalRow}
+          <span><small>Subtotal fără TVA</small><strong>${invoiceMoney(totals.net, payload.currency)}</strong></span>
+          <span><small>TVA</small><strong>${invoiceMoney(totals.vat, payload.currency)}</strong></span>
+          <span class="grand" style="--invoice-accent:${accent}"><small>Total factură</small><strong>${invoiceMoney(invoice.total, payload.currency)}</strong></span>
+        </article>
+      </section>`;
+    renderInvoiceRecipient(invoice);
     root.querySelectorAll('[data-invoice-product]').forEach(button => button.addEventListener('click', () => void openProductDetail(button.dataset.invoiceProduct, { overOrder: true })));
-    $('shop-invoice-detail-email').disabled = !invoice.customer_email;
     $('shop-invoice-detail-delete').hidden = !invoice.can_delete;
   }
+  function renderInvoiceRecipient(invoice) {
+    $('shop-invoice-detail-modal').querySelector('.shop-invoice-detail-footer-note').innerHTML = `${editorIcon(invoice.email_sent_at ? 'sent' : 'mail')}
+      <span><small>${invoice.email_sent_at ? 'Trimisă la' : 'E-mail client'}</small><strong>${esc(invoice.customer_email || 'Adresă indisponibilă')}</strong></span>`;
+    $('shop-invoice-detail-email').disabled = !invoice.customer_email;
+  }
+  let invoiceDetailRequest = 0;
   async function openInvoiceDetail(id) {
     if (!id) return;
+    const request = ++invoiceDetailRequest;
     const summary = state.invoices.find(item => item.id === id) || null;
     state.invoiceDetail = summary ? { ...summary, can_delete: false } : null;
     $('shop-invoice-detail-title').textContent = summary?.display_number || 'Se încarcă...';
     $('shop-invoice-detail-content').innerHTML = '<div class="shop-invoice-detail-loading"><span class="shop-invoice-loading-icon"><i></i></span><strong>Încărcăm fișa facturii</strong><small>Produsele, clientul și documentele vor apărea imediat.</small></div>';
     $('shop-invoice-detail-delete').hidden = true;
+    $('shop-invoice-detail-modal').querySelector('.shop-invoice-detail-footer-note').replaceChildren();
+    $('shop-invoice-detail-email').disabled = !summary?.customer_email;
     openModal('shop-invoice-detail-modal');
     try {
       const invoice = await window.SHOP_API.getInvoice(id);
+      if (request !== invoiceDetailRequest) return;
       if (!invoice?.payload) throw new Error('Serverul nu a trimis datele complete ale facturii. Reîncearcă după actualizare.');
       state.invoiceDetail = invoice;
       $('shop-invoice-detail-title').textContent = invoice.display_number;
       renderInvoiceDetail(invoice);
-    } catch (error) { $('shop-invoice-detail-content').innerHTML = `<div class="shop-commerce-error">${esc(error.message || 'Factura nu a putut fi încărcată.')}</div>`; }
+    } catch (error) {
+      if (request !== invoiceDetailRequest) return;
+      $('shop-invoice-detail-content').innerHTML = `<div class="shop-commerce-error">${esc(error.message || 'Factura nu a putut fi încărcată.')}</div>`;
+    }
   }
   function navigateToIssuedInvoice(id) {
     if (!id) return;
@@ -2914,33 +3060,123 @@
       renderInvoices();
     } catch (error) { failure('shop-invoices-content', error); }
   }
+  function invoiceDate(value) {
+    return String(value || '').replace(/^(\d{4})-(\d{2})-(\d{2}).*/, '$3.$2.$1');
+  }
+  function invoiceStatus(status) {
+    const [key, label] = status === 'return' ? ['return', 'Retur'] : status === 'paid' ? ['paid', 'Plătită'] : ['unpaid', 'Neplătită'];
+    return `<span class="invoice-badge ${key}">${label}</span>`;
+  }
+  function invoiceProvider(invoice) {
+    return invoice.provider === 'smartbill'
+      ? '<span class="invoice-source"><img src="assets/smartbill-logo.png" alt="">SmartBill</span>'
+      : `<span class="invoice-source legacy">${editorIcon('pending')}Istoric</span>`;
+  }
+  function renderInvoiceResults() {
+    const root = $('shop-invoice-results');
+    if (!root) return;
+    const term = normalizeSemanticSearch(state.invoiceQuery);
+    const matching = state.invoices.filter(invoice => !term || normalizeSemanticSearch([
+      invoice.display_number, invoice.order_number, invoice.buyer_name, invoice.buyer_cui, invoice.customer_email,
+      invoice.total, invoice.currency, invoiceDate(invoice.issue_date), invoice.provider === 'smartbill' ? 'SmartBill' : 'Istoric',
+    ].join(' ')).includes(term));
+    const status = state.invoiceStatusFilter;
+    const filtered = status === 'all' ? matching : matching.filter(item => item.status === status);
+    const page = pageData(filtered, 'invoices');
+    $('shop-invoices-search-clear').hidden = !state.invoiceQuery;
+    $('shop-invoice-count').textContent = filtered.length === 1 ? '1 factură' : `${filtered.length} facturi`;
+    $('shop-invoices-content').querySelectorAll('[data-invoice-status]').forEach(button => {
+      const key = button.dataset.invoiceStatus;
+      button.setAttribute('aria-pressed', String(status === key));
+      button.querySelector('b').textContent = key === 'all' ? matching.length : matching.filter(item => item.status === key).length;
+    });
+    if (!page.items.length) {
+      const hasData = state.invoices.length > 0;
+      root.innerHTML = `<section class="records-empty">${editorIcon(hasData ? 'search' : 'receipt')}
+        <strong>${hasData ? 'Nu am găsit facturi' : 'Nu există facturi emise'}</strong>
+        <p>${hasData ? 'Încearcă alt număr de factură sau schimbă filtrul.' : 'Prima factură va apărea aici după emiterea dintr-o comandă.'}</p>
+        ${hasData ? '<button type="button">Resetează filtrele</button>' : ''}
+      </section>`;
+      root.querySelector('button')?.addEventListener('click', () => {
+        state.invoiceStatusFilter = 'all';
+        $('shop-invoices-search-clear').click();
+      });
+      return;
+    }
+    const rows = page.items.map(invoice => {
+      const number = esc(invoice.display_number);
+      const email = esc(invoice.customer_email || 'Fără e-mail');
+      const sent = Boolean(invoice.email_sent_at);
+      const id = esc(invoice.id);
+      const order = esc(invoice.order_number || '—');
+      const buyer = esc(invoice.buyer_name || '—');
+      const date = esc(invoiceDate(invoice.issue_date));
+      return `<tr data-invoice-open="${id}">
+        <td><div class="invoice-identity"><span class="invoice-paper">${editorIcon('receipt')}</span>
+          <div><strong title="${number}">${number}</strong><small>${date}</small></div>
+        </div></td>
+        <td class="invoice-buyer"><strong title="${buyer}">${buyer}</strong>
+          <small class="invoice-email ${sent ? 'sent' : ''}" title="${sent ? 'Trimisă la ' : ''}${email}">${editorIcon(sent ? 'sent' : 'mail')}<span>${email}</span></small>
+        </td>
+        <td class="invoice-order"><span title="${order}">${order}</span>${invoiceProvider(invoice)}</td>
+        <td class="invoice-state">${invoiceStatus(invoice.status)}</td>
+        <td class="invoice-amount"><strong class="catalog-price">${invoiceMoney(invoice.total, invoice.currency)}</strong></td>
+        <td><button class="invoice-open" type="button" data-invoice-detail="${id}" aria-label="Deschide fișa facturii ${number}">${editorIcon('right')}</button></td>
+      </tr>`;
+    }).join('');
+    root.innerHTML = `<div class="shop-commerce-table-wrap"><table class="shop-commerce-table invoices" aria-label="Lista facturilor emise">
+      <thead><tr><th>Factură</th><th>Client</th><th class="invoice-order">Comandă</th><th class="invoice-state">Stare</th><th class="invoice-amount">Total</th><th aria-label="Fișă"></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>${pagination('invoices', filtered.length, page.page, page.pageCount, page.pageSize)}`;
+    root.querySelectorAll('[data-invoice-open]').forEach(row => row.addEventListener('click', event => {
+      if (event.target.closest('button') || !window.getSelection()?.toString()) void openInvoiceDetail(row.dataset.invoiceOpen);
+    }));
+    bindPagination('shop-invoice-results', 'invoices', renderInvoiceResults);
+  }
+
   function renderInvoices() {
     const root = $('shop-invoices-content');
     if (!root) return;
-    const term = normalizeSemanticSearch(state.invoiceQuery);
-    const filtered = state.invoices.filter(invoice => {
-      if (state.invoiceStatusFilter !== 'all' && invoice.status !== state.invoiceStatusFilter) return false;
-      return !term || normalizeSemanticSearch([invoice.display_number, invoice.order_number, invoice.buyer_name, invoice.buyer_cui, invoice.customer_email, invoice.total, invoice.currency].join(' ')).includes(term);
-    });
-    const page = pageData(filtered, 'invoices');
-    const paid = state.invoices.filter(invoice => invoice.status === 'paid').reduce((sum, invoice) => sum + Number(invoice.total || 0), 0);
-    const unpaid = state.invoices.filter(invoice => invoice.status === 'unpaid').reduce((sum, invoice) => sum + Number(invoice.total || 0), 0);
-    const metrics = `<section class="shop-invoice-metrics"><article class="paid"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span><div><small>Încasat</small><strong>${invoiceMoney(paid)}</strong><em>${state.invoices.filter(invoice => invoice.status === 'paid').length} facturi plătite</em></div></article><article class="unpaid"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><small>De încasat</small><strong>${invoiceMoney(unpaid)}</strong><em>${state.invoices.filter(invoice => invoice.status === 'unpaid').length} facturi neplătite</em></div></article><article class="documents"><span><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg></span><div><small>Documente emise</small><strong>${state.invoices.length}</strong><em>Numerotate de SmartBill</em></div></article></section>`;
-    const toolbar = `<section class="shop-invoice-toolbar"><label aria-label="Caută în facturile emise"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="shop-invoices-search" type="search" value="${esc(state.invoiceQuery)}" placeholder="Caută după factură, comandă, client, CUI sau e-mail"></label><div role="group" aria-label="Filtrează după starea plății">${[['all', `Toate · ${state.invoices.length}`], ['paid', 'Plătite'], ['unpaid', 'Neplătite']].map(([value, label]) => `<button type="button" data-invoice-status="${value}" class="${state.invoiceStatusFilter === value ? 'active' : ''}">${label}</button>`).join('')}</div></section>`;
-    const cards = page.items.map(invoice => {
-      const accent = invoiceThemeColors[invoice.theme] || invoiceThemeColors.orange;
-      const sent = Boolean(invoice.email_sent_at);
-      return `<article class="shop-issued-invoice" data-invoice-open="${esc(invoice.id)}" tabindex="0" role="button" aria-label="Deschide fișa facturii ${esc(invoice.display_number)}" style="--invoice-accent:${accent}"><span class="shop-issued-invoice-icon"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg></span><div class="shop-issued-invoice-copy"><header><strong>${esc(invoice.display_number)}</strong><b class="${invoice.status}">${invoice.status === 'return' ? 'RETUR' : invoice.status === 'paid' ? 'PLĂTITĂ' : 'NEPLĂTITĂ'}</b><b class="provider">${invoice.provider === 'smartbill' ? 'SMARTBILL' : 'ISTORIC'}</b></header><h3>${esc(invoice.buyer_name)}</h3><p>${invoice.status === 'return' ? 'Factură de retur pentru ' : 'Comanda '}${esc(invoice.order_number)} · ${esc(invoice.issue_date)} · ${invoice.provider === 'smartbill' ? 'SmartBill' : 'document istoric'}</p><span class="${sent ? 'sent' : ''}"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m5 8 7 5 7-5"/></svg>${sent ? `Trimisă la ${esc(invoice.customer_email)}` : esc(invoice.customer_email || 'Fără e-mail')}</span></div><aside><small>${invoice.status === 'return' ? 'TOTAL RETUR' : 'TOTAL FACTURĂ'}</small><strong>${invoiceMoney(invoice.total, invoice.currency)}</strong><button type="button" class="shop-issued-invoice-open" data-invoice-detail="${esc(invoice.id)}"><span>Deschide fișa</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button></aside></article>`;
-    }).join('');
-    root.innerHTML = `${metrics}${toolbar}${cards ? `<section class="shop-issued-invoice-list">${cards}</section>${pagination('invoices', filtered.length, page.page, page.pageCount, page.pageSize)}` : empty('Nu există facturi emise', state.invoices.length ? 'Schimbă filtrul sau căutarea.' : 'Emite prima factură din pagina unei comenzi.')}`;
-    $('shop-invoices-search')?.addEventListener('input', event => { state.invoiceQuery = event.target.value; state.pages.invoices = 1; renderInvoices(); $('shop-invoices-search')?.focus({ preventScroll: true }); });
-    root.querySelectorAll('[data-invoice-status]').forEach(button => button.addEventListener('click', () => { state.invoiceStatusFilter = button.dataset.invoiceStatus; state.pages.invoices = 1; renderInvoices(); }));
-    root.querySelectorAll('[data-invoice-open]').forEach(card => {
-      card.addEventListener('click', event => { if (!event.target.closest('button')) void openInvoiceDetail(card.dataset.invoiceOpen); });
-      card.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button')) { event.preventDefault(); void openInvoiceDetail(card.dataset.invoiceOpen); } });
-    });
-    root.querySelectorAll('[data-invoice-detail]').forEach(button => button.addEventListener('click', event => { event.stopPropagation(); void openInvoiceDetail(button.dataset.invoiceDetail); }));
-    bindPagination('shop-invoices-content', 'invoices', renderInvoices);
+    const total = status => {
+      const sums = new Map();
+      state.invoices.forEach(invoice => {
+        if (invoice.status !== status) return;
+        const currency = invoice.currency || 'RON';
+        sums.set(currency, (sums.get(currency) || 0) + Number(invoice.total || 0));
+      });
+      return Array.from(sums, ([currency, sum]) => invoiceMoney(sum, currency)).join('<br>') || invoiceMoney(0);
+    };
+    const metric = (key, label, icon) => `<article data-tone="${key}"><span>${editorIcon(icon)}</span>
+      <div><small>${label}</small><strong>${key === 'all' ? state.invoices.length : total(key)}</strong></div></article>`;
+    const filter = (key, label) => `<button type="button" data-invoice-status="${key}">${label}<b></b></button>`;
+    root.innerHTML = `<section class="records-metrics invoice-summary" aria-label="Rezumatul tuturor facturilor">
+        ${metric('all', 'Facturi emise', 'receipt')}
+        ${metric('paid', 'Încasat', 'wallet')}
+        ${metric('unpaid', 'De încasat', 'pending')}
+        ${metric('return', 'Retururi', 'refund')}
+      </section>
+      <section class="records-tools">
+        <span class="records-count" id="shop-invoice-count" aria-live="polite"></span>
+        <div class="records-search">${editorIcon('search')}
+          <input id="shop-invoices-search" type="search" value="${esc(state.invoiceQuery)}" aria-label="Caută în facturile emise" placeholder="Factură, comandă, client, CUI sau e-mail" autocomplete="off">
+          <button type="button" id="shop-invoices-search-clear" aria-label="Șterge căutarea">${editorIcon('close')}</button>
+        </div>
+        <div class="records-filters" role="group" aria-label="Stare factură">
+          ${filter('all', 'Toate')}${filter('paid', 'Plătite')}${filter('unpaid', 'Neplătite')}${filter('return', 'Retururi')}
+        </div>
+      </section><div id="shop-invoice-results"></div>`;
+    const search = $('shop-invoices-search');
+    const update = () => {
+      state.invoiceQuery = search.value;
+      state.pages.invoices = 1;
+      renderInvoiceResults();
+    };
+    search.addEventListener('input', update);
+    $('shop-invoices-search-clear').addEventListener('click', () => { search.value = ''; search.focus(); update(); });
+    root.querySelectorAll('[data-invoice-status]').forEach(button => button.addEventListener('click', () => {
+      state.invoiceStatusFilter = button.dataset.invoiceStatus;
+      update();
+    }));
+    renderInvoiceResults();
   }
   async function downloadIssuedInvoice(id, format = 'pdf') {
     if (!id || state.invoiceBusy) return;
@@ -2985,6 +3221,7 @@
     try {
       const result = await window.SHOP_API.sendInvoiceEmail(id);
       if (!result.sent) throw new Error(result.error || 'E-mailul nu a putut fi trimis.');
+      if (state.invoiceDetail?.id === id) renderInvoiceRecipient({ ...state.invoiceDetail, email_sent_at: new Date().toISOString() });
       toast(`Factura a fost trimisă la ${result.recipient}.`);
       await loadInvoices();
     } catch (error) { toast(error.message || 'Factura nu a putut fi trimisă.', 'error'); }
@@ -4073,205 +4310,100 @@
     } catch (error) { toast(error.message || 'Furnizorul nu a putut fi sters.', 'error'); }
   }
 
-  async function loadPayments() {
-    loading('shop-payments-content', 'Se incarca metodele de plata...');
-    try {
-      const settings = await window.SHOP_API.getPaymentSettings();
-      const stripeState = settings.stripe_configured
-        ? `<span class="shop-payment-status is-connected"><i aria-hidden="true"></i>STRIPE ${settings.stripe_mode === 'live' ? 'LIVE' : settings.stripe_test_mode ? 'TEST' : 'ACTIV'}</span>`
-        : '<span class="shop-payment-status is-offline"><i aria-hidden="true"></i>NECONFIGURAT</span>';
-      $('shop-payments-content').innerHTML = `
-        <form id="shop-payments-form" class="shop-settings-form shop-payment-settings" aria-label="Setari metode de plata">
-          <section class="shop-payment-stripe-card">
-            <div class="shop-payment-stripe-main">
-              <span class="shop-payment-brand-icon" aria-hidden="true">S</span>
-              <div class="shop-payment-copy">
-                <span class="shop-payment-eyebrow">INTEGRARE STRIPE</span>
-                <h2>Catalog conectat la Stripe</h2>
-                <p>CRM-ul ramane catalogul principal pentru produse, preturi si disponibilitate.</p>
-              </div>
-              ${stripeState}
-            </div>
-            <div class="shop-payment-sync-row">
-              <div class="shop-payment-sync-summary">
-                <span class="shop-payment-sync-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6.1 9a7 7 0 0 1 11.6-2.6L20 9M4 15l2.3 2.6A7 7 0 0 0 17.9 15" /></svg>
-                </span>
-                <span>
-                  <strong>${Number(settings.stripe_synced_products || 0)} produse sincronizate</strong>
-                  <small>${Number(settings.stripe_sync_errors || 0) ? `${Number(settings.stripe_sync_errors)} erori necesita atentie` : 'Catalogul este pregatit pentru urmatoarea sincronizare'}</small>
-                </span>
-              </div>
-              <button class="btn-secondary shop-payment-sync-button" type="button" data-stripe-sync ${settings.stripe_configured ? '' : 'disabled'}>Sincronizeaza acum</button>
-            </div>
-          </section>
-
-          <section class="shop-payment-methods-panel">
-            <header class="shop-payment-section-head">
-              <div>
-                <span class="shop-payment-eyebrow">CONFIGURARE CHECKOUT</span>
-                <h2>Cum pot plati clientii</h2>
-                <p>Activeaza metodele dorite si personalizeaza denumirea afisata in magazin.</p>
-              </div>
-              <span class="shop-payment-options-badge">2 OPTIUNI</span>
-            </header>
-
-            <div class="shop-payment-method-grid">
-              <article class="shop-payment-method-card shop-payment-method-card--online">
-                <div class="shop-payment-method-head">
-                  <span class="shop-payment-method-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M3 10h18M7 15h4" /></svg>
-                  </span>
-                  <div class="shop-payment-method-copy">
-                    <h3>Card online</h3>
-                    <p>Plata securizata, procesata prin Stripe.</p>
-                  </div>
-                  <label class="shop-payment-switch" for="shop-payment-card">
-                    <input type="checkbox" id="shop-payment-card" ${settings.card_enabled ? 'checked' : ''} />
-                    <span class="shop-payment-switch-track" aria-hidden="true"></span>
-                    <span class="shop-payment-sr-only">Activeaza plata cu cardul</span>
-                  </label>
-                </div>
-                <label class="shop-payment-field" for="shop-payment-card-label">
-                  <span>Denumire afisata</span>
-                  <input id="shop-payment-card-label" value="${esc(settings.card_label)}" />
-                  <small>Asa va aparea optiunea la finalizarea comenzii.</small>
-                </label>
-              </article>
-
-              <article class="shop-payment-method-card shop-payment-method-card--cash">
-                <div class="shop-payment-method-head">
-                  <span class="shop-payment-method-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M4 9.5 12 4l8 5.5v8.2a2.3 2.3 0 0 1-2.3 2.3H6.3A2.3 2.3 0 0 1 4 17.7Z" /><path d="M8 13h8M9.5 16h5" /></svg>
-                  </span>
-                  <div class="shop-payment-method-copy">
-                    <h3>Ramburs la curier</h3>
-                    <p>Clientul plateste atunci cand primeste coletul.</p>
-                  </div>
-                  <label class="shop-payment-switch" for="shop-payment-cod">
-                    <input type="checkbox" id="shop-payment-cod" ${settings.cash_on_delivery_enabled ? 'checked' : ''} />
-                    <span class="shop-payment-switch-track" aria-hidden="true"></span>
-                    <span class="shop-payment-sr-only">Activeaza plata ramburs</span>
-                  </label>
-                </div>
-                <label class="shop-payment-field" for="shop-payment-cod-label">
-                  <span>Denumire afisata</span>
-                  <input id="shop-payment-cod-label" value="${esc(settings.cash_on_delivery_label)}" />
-                  <small>Asa va aparea optiunea la finalizarea comenzii.</small>
-                </label>
-              </article>
-            </div>
-          </section>
-
-          <footer class="shop-payment-form-actions">
-            <div class="shop-payment-save-note">
-              <span aria-hidden="true">
-                <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
-              </span>
-              <span><strong>Setari protejate</strong><small>Modificarile devin vizibile imediat in checkout.</small></span>
-            </div>
-            <button class="btn-primary shop-payment-save-button" type="submit">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 4 4 8-8" /></svg>
-              Salveaza metodele de plata
-            </button>
-          </footer>
-        </form>`;
-      $('shop-payments-content').querySelector('[data-stripe-sync]')?.addEventListener('click', async event => {
-        const button = event.currentTarget;
-        const progress = openStripeSyncProgress();
-        button.disabled = true;
-        button.textContent = 'Se sincronizeaza...';
-        try {
-          const result = await window.SHOP_API.syncStripeCatalog(next => progress.update(next));
-          progress.complete(result);
-          toast(`${result.synced} produse sincronizate${result.errors.length ? ` · ${result.errors.length} erori` : ''}.`, result.errors.length ? 'error' : 'success');
-          await new Promise(resolve => setTimeout(resolve, 900));
-          progress.close();
-          await loadPayments();
-        } catch (error) {
-          progress.fail(error.message || 'Sincronizarea nu a putut continua.');
-          toast(error.message, 'error');
-          button.disabled = false;
-          button.textContent = 'Sincronizeaza acum catalogul';
-        }
-      });
-      $('shop-payments-form').addEventListener('submit', async event => {
-        event.preventDefault();
-        try {
-          await window.SHOP_API.updatePaymentSettings({ card_enabled: $('shop-payment-card').checked, cash_on_delivery_enabled: $('shop-payment-cod').checked, card_label: $('shop-payment-card-label').value.trim(), cash_on_delivery_label: $('shop-payment-cod-label').value.trim() });
-          toast('Metodele de plata au fost salvate.');
-        } catch (error) { toast(error.message, 'error'); }
-      });
-    } catch (error) { failure('shop-payments-content', error); }
+  function loadPayments() {
+    return window.CubisPayView.load($('shop-payments-content'), editorIcon, esc);
   }
 
-  function automationRule(key, title, description, enabled, disabled = false) {
-    return `<label class="shop-automation-rule ${enabled ? 'is-active' : ''} ${disabled ? 'is-disabled' : ''}" data-automation-rule="${esc(key)}">
-      <span class="shop-automation-rule-icon" aria-hidden="true">${key.includes('email') ? '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 8 8 6 8-6"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>'}</span>
-      <span class="shop-automation-rule-copy"><span><strong>${esc(title)}</strong><em class="${disabled ? 'locked' : ''}">${enabled && !disabled ? 'ACTIVĂ' : disabled ? 'NECESITĂ EMITEREA' : ''}</em></span><small>${esc(disabled ? 'Devine disponibilă după activarea emiterii automate.' : description)}</small></span>
-      <span class="shop-automation-switch"><input type="checkbox" data-automation-setting="${esc(key)}" ${enabled ? 'checked' : ''} ${disabled ? 'disabled' : ''}/><i aria-hidden="true"></i></span>
+  const automation = window.cubisAutomations;
+  let invoiceAutomationLoadRevision = 0;
+  let previewFlow = automation.flows[0];
+
+  function automationRule(flow, rule) {
+    const key = flow[rule];
+    const label = automation.labels[rule];
+    return `<label class="auto-rule" data-automation-rule="${key}">
+      ${editorIcon(rule === 'issue' ? 'receipt' : 'mail')}
+      <span class="auto-label">${label}
+        ${rule === 'email' ? `<small id="hint-${key}">${automation.labels.locked}</small>` : ''}
+      </span>
+      <span class="settings-toggle">
+        <input type="checkbox" role="switch" data-automation-setting="${key}" aria-label="${label} · ${flow.title}">
+        <span aria-hidden="true"></span>
+      </span>
     </label>`;
   }
 
-  function syncAutomationControls(content) {
-    [['card_issue_enabled', 'card_email_enabled'], ['cod_issue_enabled', 'cod_email_enabled']].forEach(([issueKey, emailKey]) => {
-      const issue = content.querySelector(`[data-automation-setting="${issueKey}"]`);
-      const email = content.querySelector(`[data-automation-setting="${emailKey}"]`);
-      if (!issue || !email) return;
-      email.disabled = !issue.checked;
-      if (!issue.checked) email.checked = false;
-      const emailRule = email.closest('.shop-automation-rule');
-      emailRule?.classList.toggle('is-disabled', email.disabled);
-      emailRule?.classList.toggle('is-active', email.checked && !email.disabled);
-    });
-    content.querySelectorAll('[data-automation-setting]').forEach(input => {
-      const rule = input.closest('.shop-automation-rule');
-      rule?.classList.toggle('is-active', input.checked && !input.disabled);
-      const badge = rule?.querySelector('.shop-automation-rule-copy em');
-      if (badge) {
-        badge.textContent = input.disabled ? 'NECESITĂ EMITEREA' : input.checked ? 'ACTIVĂ' : '';
-        badge.classList.toggle('locked', input.disabled);
-      }
-    });
-  }
+  const automationInput = (content, key) => content.querySelector(`[data-automation-setting="${key}"]`);
 
   function automationPayload(content) {
-    const value = key => Boolean(content.querySelector(`[data-automation-setting="${key}"]`)?.checked);
-    return {
-      card_issue_enabled: value('card_issue_enabled'),
-      card_email_enabled: value('card_email_enabled'),
-      cod_issue_enabled: value('cod_issue_enabled'),
-      cod_email_enabled: value('cod_email_enabled'),
-    };
+    const values = {};
+    for (const { issue, email } of automation.flows) {
+      values[issue] = automationInput(content, issue).checked;
+      values[email] = automationInput(content, email).checked;
+    }
+    return automation.settings(values);
   }
 
-  function automationSaveStatus(content, mode) {
+  function showAutomationPreview(content, values) {
+    content.querySelectorAll('[data-preview-flow]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.previewFlow === previewFlow.id));
+    });
+    content.querySelector('[data-automation-steps]').innerHTML = automation.preview(previewFlow, values)
+      .map(step => `<li class="${step.active ? 'on' : ''}">
+        <span class="auto-symbol">${editorIcon(step.icon)}</span>
+        <div><strong>${esc(step.title)}</strong><p>${esc(step.note)}</p></div>
+      </li>`).join('');
+  }
+
+  function syncAutomationControls(content, values) {
+    for (const { issue, email } of automation.flows) {
+      const delivery = automationInput(content, email);
+      automationInput(content, issue).checked = values[issue];
+      delivery.checked = values[email];
+      delivery.disabled = !values[issue];
+      content.querySelector(`#hint-${email}`).hidden = !delivery.disabled;
+      if (delivery.disabled) delivery.setAttribute('aria-describedby', `hint-${email}`);
+      else delivery.removeAttribute('aria-describedby');
+    }
+    const count = Object.values(values).filter(Boolean).length;
+    content.querySelector('[data-rule-count]').textContent = `${count} din 4 reguli active`;
+    showAutomationPreview(content, values);
+  }
+
+  function automationSaveStatus(content, mode, reason = '') {
     const status = content.querySelector('[data-automation-save-status]');
+    const refresh = document.querySelector('[data-commerce-refresh="shop-automations-content"]');
+    refresh.disabled = mode === 'saving';
     if (!status) return;
-    status.classList.toggle('is-saving', mode === 'saving');
-    status.classList.toggle('is-error', mode === 'error');
-    const title = status.querySelector('strong');
-    if (title) title.textContent = mode === 'saving' ? 'Se salvează automat…' : mode === 'error' ? 'Modificarea nu s-a salvat' : 'Setări salvate automat';
+    const updated = state.invoiceAutomationSettings?.updated_at;
+    const title = { ready: 'Salvare automată', saving: 'Se salvează…', saved: 'Modificări salvate', error: 'Modificarea nu s-a salvat' }[mode];
+    const detail = mode === 'error'
+      ? `Am revenit la setările salvate. ${reason}`
+      : updated ? `Ultima actualizare · ${dateTime(updated)}` : 'Modificările se aplică pe server.';
+    status.dataset.state = mode;
+    status.innerHTML = `${editorIcon(mode === 'error' ? 'alert' : mode === 'saving' ? 'sync' : 'check')}
+      <span><strong>${title}</strong><small>${esc(detail)}</small></span>`;
   }
 
   function queueInvoiceAutomationSave(content) {
     const payload = automationPayload(content);
+    syncAutomationControls(content, payload);
     const revision = ++invoiceAutomationSaveRevision;
     state.invoiceAutomationSaving = true;
     automationSaveStatus(content, 'saving');
+    // Keep requests in order, even when two switches change before the first reply.
     invoiceAutomationSaveQueue = invoiceAutomationSaveQueue.catch(() => undefined).then(async () => {
       try {
-        state.invoiceAutomationSettings = await window.SHOP_API.updateInvoiceAutomationSettings(payload);
-        if (revision === invoiceAutomationSaveRevision) automationSaveStatus(content, 'saved');
+        const saved = await window.SHOP_API.updateInvoiceAutomationSettings(payload);
+        state.invoiceAutomationSettings = saved;
+        if (revision === invoiceAutomationSaveRevision) {
+          syncAutomationControls(content, automation.settings(saved));
+          automationSaveStatus(content, 'saved');
+        }
       } catch (error) {
         if (revision === invoiceAutomationSaveRevision) {
-          Object.entries(state.invoiceAutomationSettings || {}).forEach(([key, value]) => {
-            const input = content.querySelector(`[data-automation-setting="${key}"]`);
-            if (input) input.checked = Boolean(value);
-          });
-          syncAutomationControls(content);
-          automationSaveStatus(content, 'error');
-          toast(error.message || 'Modificarea nu s-a putut salva.', 'error');
+          syncAutomationControls(content, automation.settings(state.invoiceAutomationSettings));
+          automationSaveStatus(content, 'error', error.message);
         }
       } finally {
         if (revision === invoiceAutomationSaveRevision) state.invoiceAutomationSaving = false;
@@ -4279,47 +4411,66 @@
     });
   }
 
-  function renderInvoiceAutomations() {
-    const content = $('shop-automations-content');
-    if (!content) return;
-    const settings = { card_issue_enabled: false, card_email_enabled: false, cod_issue_enabled: false, cod_email_enabled: false, ...(state.invoiceAutomationSettings || {}) };
-    const updated = settings.updated_at ? dateTime(settings.updated_at) : 'Configurație nouă';
-    content.innerHTML = `<section class="shop-automation-settings" aria-label="Automatizări emitere facturi">
-      <section class="shop-automation-intro">
-        <span class="shop-automation-intro-glow" aria-hidden="true"></span>
-        <span class="shop-automation-intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-13h-7Z"/></svg></span>
-        <span class="shop-automation-intro-copy"><small>EMITERE FACTURI</small><strong>Reguli executate direct pe server</strong><p>Funcționează și când aplicația de desktop sau telefonul sunt închise.</p></span>
-        <span class="shop-automation-server"><i></i>SERVER ACTIV<small>${esc(updated)}</small></span>
+  function renderInvoiceAutomations(content) {
+    const symbol = flow => editorIcon(flow.id === 'card' ? 'card' : 'truck');
+    content.innerHTML = `<div class="auto-layout">
+      <section class="auto-panel auto-rules" aria-label="Reguli de facturare">
+        <div class="auto-heading"><h2>${editorIcon('receipt')}Facturare</h2><span data-rule-count></span></div>
+        ${automation.flows.map(flow => `<section class="auto-method" data-flow="${flow.id}" aria-label="${flow.title}">
+          <header><span class="auto-symbol">${symbol(flow)}</span><div><h3>${flow.title}</h3><p>${flow.trigger}</p></div></header>
+          ${automationRule(flow, 'issue')}
+          ${automationRule(flow, 'email')}
+        </section>`).join('')}
+        <div data-automation-save-status role="status" aria-live="polite"></div>
       </section>
-      <header class="shop-automation-section-head"><span><small>DECLANȘATOARE DUPĂ PLATĂ</small><strong>Alege când se emite și se trimite factura</strong></span><em>4 REGULI</em></header>
-      <div class="shop-automation-groups">
-        <section class="shop-automation-group card">
-          <header><span class="shop-automation-group-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg></span><span><small>PLATĂ ONLINE</small><strong>Card</strong><p>După plata acceptată și confirmarea comenzii.</p></span></header>
-          ${automationRule('card_issue_enabled', 'Emite factura automat', 'Factura este creată numai după confirmarea plății și a comenzii.', settings.card_issue_enabled)}
-          ${automationRule('card_email_enabled', 'Trimite factura automat pe e-mail', 'Pleacă după e-mailul de confirmare a comenzii, într-o operațiune separată.', settings.card_email_enabled, !settings.card_issue_enabled)}
-        </section>
-        <section class="shop-automation-group cod">
-          <header><span class="shop-automation-group-icon"><svg viewBox="0 0 24 24"><path d="M4 9.5 12 4l8 5.5v8.2a2.3 2.3 0 0 1-2.3 2.3H6.3A2.3 2.3 0 0 1 4 17.7Z"/><path d="M8 13h8M9.5 16h5"/></svg></span><span><small>PLATĂ LA LIVRARE</small><strong>Ramburs</strong><p>Când comanda intră în starea În procesare (Nouă).</p></span></header>
-          ${automationRule('cod_issue_enabled', 'Emite factura automat', 'Factura este creată imediat pentru noua comandă ramburs.', settings.cod_issue_enabled)}
-          ${automationRule('cod_email_enabled', 'Trimite factura automat pe e-mail', 'Pleacă după confirmarea de primire a comenzii, într-o operațiune separată.', settings.cod_email_enabled, !settings.cod_issue_enabled)}
-        </section>
-      </div>
-      <section class="shop-automation-safety"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span><div><strong>Protecție împotriva duplicatelor</strong><p>Confirmarea comenzii și e-mailul facturii sunt operațiuni consecutive și independente. O eroare la una nu o anulează pe cealaltă, iar reluarea nu emite încă o factură.</p></div></section>
-      <footer class="shop-automation-actions"><span data-automation-save-status class="${state.invoiceAutomationSaving ? 'is-saving' : ''}"><i></i><strong>${state.invoiceAutomationSaving ? 'Se salvează automat…' : 'Setări salvate automat'}</strong><small>Orice schimbare se aplică imediat · fără reîncărcarea paginii</small></span></footer>
-    </section>`;
-
-    content.querySelectorAll('[data-automation-setting]').forEach(input => input.addEventListener('change', () => {
-      syncAutomationControls(content);
-      queueInvoiceAutomationSave(content);
-    }));
+      <aside class="auto-panel auto-preview">
+        <h2>${editorIcon('eye')}Previzualizare</h2>
+        <div class="auto-segment" role="group" aria-label="Metodă de plată în previzualizare">
+          ${automation.flows.map(flow => `<button type="button" data-preview-flow="${flow.id}">${symbol(flow)}${flow.short}</button>`).join('')}
+        </div>
+        <ol data-automation-steps aria-live="polite"></ol>
+        <div class="auto-safety">${editorIcon('shield')}<div>
+          <strong>${automation.labels.safety}</strong><p>${automation.labels.explanation}</p>
+        </div></div>
+      </aside>
+    </div>`;
+    for (const flow of automation.flows) {
+      content.querySelector(`[data-preview-flow="${flow.id}"]`).onclick = () => {
+        previewFlow = flow;
+        showAutomationPreview(content, automationPayload(content));
+      };
+      for (const key of [flow.issue, flow.email]) {
+        automationInput(content, key).onchange = () => {
+          previewFlow = flow;
+          queueInvoiceAutomationSave(content);
+        };
+      }
+    }
+    syncAutomationControls(content, automation.settings(state.invoiceAutomationSettings));
+    automationSaveStatus(content, 'ready');
   }
 
   async function loadInvoiceAutomations() {
-    loading('shop-automations-content', 'Se încarcă automatizările...');
+    if (state.invoiceAutomationSaving) return invoiceAutomationSaveQueue;
+    const request = ++invoiceAutomationLoadRevision;
+    const content = $('shop-automations-content');
+    const refresh = document.querySelector('[data-commerce-refresh="shop-automations-content"]');
+    refresh.disabled = true;
+    content.innerHTML = '<div class="shop-commerce-loading" role="status">Se încarcă automatizările…</div>';
     try {
-      state.invoiceAutomationSettings = await window.SHOP_API.getInvoiceAutomationSettings();
-      renderInvoiceAutomations();
-    } catch (error) { failure('shop-automations-content', error); }
+      const settings = await window.SHOP_API.getInvoiceAutomationSettings();
+      if (request !== invoiceAutomationLoadRevision) return;
+      state.invoiceAutomationSettings = settings;
+      renderInvoiceAutomations(content);
+    } catch (error) {
+      if (request !== invoiceAutomationLoadRevision) return;
+      refresh.disabled = false;
+      content.innerHTML = `<div class="auto-panel auto-error" role="alert">
+        ${editorIcon('alert')}<div><strong>Automatizările nu s-au încărcat</strong><p>${esc(error.message)}</p></div>
+        <button type="button">${editorIcon('sync')}Încearcă din nou</button>
+      </div>`;
+      content.querySelector('button').onclick = loadInvoiceAutomations;
+    }
   }
 
   async function loadShippingPage() { loading('shop-shipping-content', 'Se incarca livrarile...'); try { const shipping = await window.SHOP_API.listShippingMethods(); state.shipping = Array.isArray(shipping) ? shipping : []; renderShipping(); } catch (error) { failure('shop-shipping-content', error); } }
@@ -4355,7 +4506,7 @@
   }
 
   async function loadCustomers() {
-    loading('shop-customers-content', 'Se incarca clientii...');
+    loading('shop-customers-content', 'Se încarcă clienții…');
     try {
       const customers = await window.SHOP_API.listCustomers();
       state.customers = Array.isArray(customers) ? customers : [];
@@ -4375,61 +4526,93 @@
     return String(value || 'Client').trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join('') || 'C';
   }
   function filteredCustomers() {
-    const query = String(state.customerQuery || '').trim().toLocaleLowerCase('ro-RO');
+    const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const query = normalize(state.customerQuery);
+    const digits = query.replace(/[+().\s-]/g, '');
     return state.customers.filter(customer => {
-      const matchesStatus = state.customerStatus === 'all' || (state.customerStatus === 'active' ? customer.is_active : !customer.is_active);
-      const matchesQuery = !query || [customer.full_name, customer.email, customer.phone].some(value => String(value || '').toLocaleLowerCase('ro-RO').includes(query));
-      return matchesStatus && matchesQuery;
+      if (state.customerStatus !== 'all' && Boolean(customer.is_active) !== (state.customerStatus === 'active')) return false;
+      return !query || normalize(customer.full_name).includes(query) || normalize(customer.email).includes(query)
+        || (!!digits && String(customer.phone || '').replace(/\D/g, '').includes(digits));
     });
   }
+
   function renderCustomerResults() {
     const host = $('shop-customer-results');
     if (!host) return;
     const filtered = filteredCustomers();
-    const pageSize = state.pageSizes.customers;
-    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-    state.pages.customers = Math.max(1, Math.min(Number(state.pages.customers || 1), totalPages));
-    const start = (state.pages.customers - 1) * pageSize;
-    const visible = filtered.slice(start, start + pageSize);
-    const arrowIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
-    const rows = visible.map((customer, index) => `<button type="button" class="shop-customer-card ${customer.is_active ? '' : 'is-disabled'}" style="--customer-index:${index}" data-customer-open="${esc(customer.id)}">
-      <span class="shop-customer-avatar">${esc(customerInitials(customer.full_name || customer.email))}<i class="${customer.is_active ? '' : 'off'}"></i></span>
-      <span class="shop-customer-copy"><span class="shop-customer-name-line"><strong>${esc(customer.full_name || 'Client fără nume')}</strong><em class="shop-customer-inline-status ${customer.is_active ? 'active' : 'inactive'}">${customer.is_active ? 'Activ' : 'Oprit'}</em></span><small>${esc(customer.email)}</small><em>${customer.phone ? esc(customer.phone) : 'Telefon necompletat'}</em></span>
-      <span class="shop-customer-numbers"><small>COMENZI</small><b>${Number(customer.orders_count || 0)}</b></span>
-      <span class="shop-customer-value"><small>VALOARE</small><strong>${money(customer.orders_total)}</strong><em>Ultima: ${esc(dateTime(customer.last_order_at))}</em></span>
-      <i class="shop-customer-open" aria-hidden="true">${arrowIcon}</i>
-    </button>`).join('');
-    const pageItems = customerPaginationItems(totalPages, state.pages.customers);
-    const pager = filtered.length ? `<nav class="shop-customer-pagination" aria-label="Paginile clientilor"><button type="button" class="direction" data-customer-page="${state.pages.customers - 1}" ${state.pages.customers === 1 ? 'disabled' : ''} aria-label="Pagina anterioara">‹</button>${pageItems.map(item => item === '…' ? '<span>…</span>' : `<button type="button" data-customer-page="${item}" class="${item === state.pages.customers ? 'active' : ''}" ${item === state.pages.customers ? 'aria-current="page"' : ''}>${item}</button>`).join('')}<button type="button" class="direction" data-customer-page="${state.pages.customers + 1}" ${state.pages.customers === totalPages ? 'disabled' : ''} aria-label="Pagina urmatoare">›</button></nav>` : '';
-    const listHeader = rows ? '<div class="shop-customer-list-head"><span>Client și contact</span><span>Comenzi</span><span>Valoare</span><span></span></div>' : '';
-    const emptyState = '<section class="shop-customer-empty"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 19a6.5 6.5 0 0 1 11.2-4.5M17 14v6m-3-3h6"/></svg></span><div><small>LISTĂ CLIENȚI</small><strong>Niciun client găsit</strong><p>Schimbă filtrul sau caută după alt nume, adresă de e-mail ori telefon.</p></div></section>';
-    host.innerHTML = `${listHeader}<div class="shop-customer-list">${rows || emptyState}</div>${pager}`;
-    const counter = $('shop-customer-result-count');
-    if (counter) counter.textContent = `${filtered.length} ${filtered.length === 1 ? 'client' : 'clienti'}${filtered.length ? ` · pagina ${state.pages.customers} din ${totalPages}` : ''}`;
-    const clear = $('shop-customer-search-clear');
-    if (clear) clear.hidden = !state.customerQuery;
-    host.querySelectorAll('[data-customer-open]').forEach(button => button.addEventListener('click', () => openCustomer(button.dataset.customerOpen)));
-    host.querySelectorAll('[data-customer-page]').forEach(button => button.addEventListener('click', () => {
-      const page = Number(button.dataset.customerPage || 1);
-      if (button.disabled || page === state.pages.customers) return;
-      state.pages.customers = page;
-      renderCustomerResults();
-      $('shop-customer-search')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }));
+    const { items, page, pageCount, pageSize } = pageData(filtered, 'customers');
+    const rows = items.map(customer => {
+      const name = customer.full_name || 'Client fără nume';
+      const lastOrder = dateTime(customer.last_order_at).split(', ');
+      return `<tr class="shop-customer-card" data-customer-open="${esc(customer.id)}">
+        <td><div class="client-identity">
+          <span class="client-avatar" aria-hidden="true">${esc(customerInitials(customer.full_name || customer.email))}</span>
+          <div><strong title="${esc(name)}">${esc(name)}</strong>
+            <small title="${esc(customer.email)}">${esc(customer.email)}</small>
+            <small class="client-inline-phone">${esc(customer.phone || 'Fără telefon')}</small>
+          </div>
+        </div></td>
+        <td class="client-phone">${esc(customer.phone || '—')}</td>
+        <td class="client-orders">${Number(customer.orders_count || 0)}<span>${Number(customer.orders_count) === 1 ? ' comandă' : ' comenzi'}</span></td>
+        <td class="client-last">${esc(lastOrder[0])}${lastOrder[1] ? `<small>${esc(lastOrder[1])}</small>` : ''}</td>
+        <td class="client-sum"><strong class="catalog-price">${money(customer.orders_total)}</strong></td>
+        <td><span class="client-status ${customer.is_active ? 'active' : ''}">${customer.is_active ? 'Activ' : 'Dezactivat'}</span></td>
+        <td><button class="client-open" type="button" aria-label="Deschide fișa pentru ${esc(name)}">${editorIcon('right')}</button></td>
+      </tr>`;
+    }).join('');
+    const hasFilters = state.customerQuery || state.customerStatus !== 'all';
+    host.innerHTML = rows ? `<div class="shop-commerce-table-wrap">
+        <table class="shop-commerce-table customers" aria-label="Lista clienților">
+          <thead><tr><th>Client</th><th class="client-phone">Telefon</th><th class="client-orders">Comenzi</th>
+            <th class="client-last">Ultima comandă</th><th class="client-sum">Valoare totală</th><th>Acces</th><th aria-label="Fișă"></th>
+          </tr></thead><tbody>${rows}</tbody>
+        </table>
+      </div>${pagination('customers', filtered.length, page, pageCount, pageSize)}`
+      : `<section class="records-empty">${editorIcon('search')}
+        <strong>${hasFilters ? 'Niciun client găsit' : 'Nu există încă niciun client'}</strong>
+        ${hasFilters ? '<p>Încearcă alt nume, e-mail sau număr de telefon.</p><button type="button" id="client-reset">Resetează filtrele</button>'
+          : '<p>Conturile create în magazin vor apărea aici.</p>'}
+      </section>`;
+    $('shop-customer-result-count').textContent = `${filtered.length} ${filtered.length === 1 ? 'client' : 'clienți'}`;
+    $('shop-customer-search-clear').hidden = !state.customerQuery;
+    document.querySelectorAll('#shop-customers-content [data-customer-status]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.customerStatus === state.customerStatus));
+    });
+    $('client-reset')?.addEventListener('click', () => {
+      state.customerStatus = 'all';
+      $('shop-customer-search-clear').click();
+    });
+    host.querySelectorAll('[data-customer-open]').forEach(row => row.addEventListener('click', () => openCustomer(row.dataset.customerOpen)));
+    bindPagination('shop-customer-results', 'customers', renderCustomerResults);
   }
+
   function renderCustomers() {
     const active = state.customers.filter(item => item.is_active).length;
     const inactive = state.customers.length - active;
     const orders = state.customers.reduce((sum, item) => sum + Number(item.orders_count || 0), 0);
     const value = state.customers.reduce((sum, item) => sum + Number(item.orders_total || 0), 0);
-    const searchIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>';
-    const peopleIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.8M16.5 15a5 5 0 0 1 4.5 5"/></svg>';
-    const activeIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.7 3.1 8 7.5 9.5 4.4-1.5 7.5-4.8 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>';
-    const ordersIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1 13H6L5 7Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>';
-    const valueIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/></svg>';
-    const metric = (label, metricValue, hint, icon, tone) => `<article data-tone="${tone}"><span class="shop-customer-metric-icon">${icon}</span><div><small>${label}</small><strong>${esc(metricValue)}</strong><em>${hint}</em></div></article>`;
-    $('shop-customers-content').innerHTML = `<section class="shop-customer-metrics" aria-label="Rezumat clienți">${metric('Clienți înregistrați', state.customers.length, `${active} conturi active`, peopleIcon, 'people')}${metric('Conturi active', active, inactive ? `${inactive} dezactivate` : 'Toate conturile au acces', activeIcon, 'active')}${metric('Comenzi asociate', orders, 'Istoric comercial complet', ordersIcon, 'orders')}${metric('Valoare comenzi', money(value), 'Total cumulat', valueIcon, 'value')}</section>
-      <section class="shop-customer-toolbar"><div class="shop-customer-search-panel"><span class="shop-customer-search-icon">${searchIcon}</span><label for="shop-customer-search"><small>CAUTĂ UN CLIENT</small><input id="shop-customer-search" type="search" value="${esc(state.customerQuery)}" placeholder="Nume, adresă de e-mail sau telefon" autocomplete="off" /></label><span id="shop-customer-result-count" class="shop-customer-result-count"></span><button type="button" id="shop-customer-search-clear" class="shop-customer-search-clear" aria-label="Șterge căutarea">×</button></div><div class="shop-customer-filters" aria-label="Filtrează clienții"><button type="button" data-customer-status="all" class="${state.customerStatus === 'all' ? 'active' : ''}"><span>Toți</span><b>${state.customers.length}</b></button><button type="button" data-customer-status="active" class="${state.customerStatus === 'active' ? 'active' : ''}"><span>Activi</span><b>${active}</b></button><button type="button" data-customer-status="inactive" class="${state.customerStatus === 'inactive' ? 'active' : ''}"><span>Opriți</span><b>${inactive}</b></button></div></section><div id="shop-customer-results"></div>`;
+    const metric = (label, metricValue, icon, tone) => `<article data-tone="${tone}">
+      <span>${editorIcon(icon)}</span><div><small>${label}</small><strong>${esc(metricValue)}</strong></div>
+    </article>`;
+    const filter = (key, label, count) => `<button type="button" data-customer-status="${key}">${label}<b>${count}</b></button>`;
+    $('shop-customers-content').innerHTML = `<section class="shop-customer-metrics records-metrics" aria-label="Rezumat clienți">
+        ${metric('Clienți înregistrați', state.customers.length, 'people', 'people')}
+        ${metric('Conturi active', active, 'shield', 'active')}
+        ${metric('Comenzi', orders, 'bag', 'orders')}
+        ${metric('Valoare comenzi', money(value), 'wallet', 'value')}
+      </section>
+      <section class="records-tools">
+        <span id="shop-customer-result-count" class="records-count" aria-live="polite"></span>
+        <div class="records-search">${editorIcon('search')}
+          <input id="shop-customer-search" type="search" value="${esc(state.customerQuery)}" aria-label="Caută un client" placeholder="Nume, e-mail sau telefon" autocomplete="off" />
+          <button type="button" id="shop-customer-search-clear" aria-label="Șterge căutarea">${editorIcon('close')}</button>
+        </div>
+        <div class="shop-customer-filters records-filters" role="group" aria-label="Acces la cont">
+          ${filter('all', 'Toți', state.customers.length)}
+          ${filter('active', 'Activi', active)}
+          ${filter('inactive', 'Dezactivați', inactive)}
+        </div>
+      </section><div id="shop-customer-results"></div>`;
     const inbox = $('shop-privacy-inbox');
     inbox.replaceChildren();
     if (window.AUTH?.isAdmin?.()) window.mountPrivacyInbox(inbox, { esc, dateTime, reloadCustomers: loadCustomers });
@@ -4439,7 +4622,7 @@
     $('shop-customers-content').querySelectorAll('[data-customer-status]').forEach(button => button.addEventListener('click', () => {
       state.customerStatus = button.dataset.customerStatus || 'all';
       state.pages.customers = 1;
-      renderCustomers();
+      renderCustomerResults();
     }));
     renderCustomerResults();
   }
@@ -4453,139 +4636,257 @@
     } catch (error) { failure('shop-newsletter-content', error); }
   }
 
-  function filteredNewsletterSubscribers() {
-    const query = String(state.newsletterQuery || '').trim().toLocaleLowerCase('ro-RO');
-    return state.newsletterSubscribers.filter(subscriber => {
-      const matchesStatus = state.newsletterStatus === 'all' || subscriber.status === state.newsletterStatus;
-      const matchesQuery = !query || [subscriber.full_name, subscriber.email, subscriber.phone]
-        .some(value => String(value || '').toLocaleLowerCase('ro-RO').includes(query));
-      return matchesStatus && matchesQuery;
-    });
-  }
-
   function newsletterConsentSourceLabel(source) {
     const value = String(source || '').toLowerCase();
-    if (value.startsWith('website_newsletter')) return 'Newsletter website';
-    if (value === 'checkout_historical') return 'Checkout · istoric';
-    if (value === 'checkout') return 'Checkout';
-    return 'Consimțământ';
+    if (value.startsWith('website_newsletter')) return 'Formular pe site';
+    if (value === 'checkout_historical') return 'Comandă din istoric';
+    if (value === 'checkout') return 'Finalizare comandă';
+    return 'Sursă neprecizată';
+  }
+
+  function subscriberStatus(person) {
+    return person.status === 'subscribed'
+      ? '<span class="client-status active">Abonat</span>'
+      : '<span class="client-status">Dezabonat</span>';
+  }
+
+  function subscriberEmail(email) {
+    if (!email) return 'Fără adresă de e-mail';
+    const target = encodeURIComponent(email).replace(/%40/g, '@');
+    return `<a class="subscriber-email" title="${esc(email)}" href="mailto:${esc(target)}">${esc(email)}</a>`;
+  }
+
+  function openSubscriber(person) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'subscriber-dialog';
+    dialog.setAttribute('aria-labelledby', 'subscriber-title');
+    const fact = (icon, label, value) => `<div class="subscriber-fact">
+      <span>${editorIcon(icon)}</span><div><small>${label}</small><strong>${value}</strong></div>
+    </div>`;
+    dialog.innerHTML = `<div class="subscriber-sheet">
+      <header>
+        <span class="client-avatar">${esc(customerInitials(person.full_name || person.email))}</span>
+        <div><small>Fișă abonat</small><h2 id="subscriber-title">${esc(person.full_name || person.email || 'Abonat')}</h2></div>
+        <button type="button" class="subscriber-open" aria-label="Închide fișa" autofocus>${editorIcon('close')}</button>
+      </header>
+      <div class="subscriber-details">
+        <div class="subscriber-state"><strong>Abonare la newsletter</strong>${subscriberStatus(person)}</div>
+        <section>
+          ${fact('mail', 'E-mail', subscriberEmail(person.email))}
+          ${fact('call', 'Telefon', esc(person.phone || 'Necompletat'))}
+        </section>
+        <h3>Consimțământ și notificări</h3>
+        <section>
+          ${fact('globe', 'Sursa abonării', newsletterConsentSourceLabel(person.consent_source))}
+          ${fact('shield', 'Data consimțământului', esc(dateTime(person.consent_at)))}
+          ${!person.consent_at && person.created_at ? fact('pending', 'Înregistrare', esc(dateTime(person.created_at))) : ''}
+          ${person.status === 'unsubscribed' ? fact('mailOff', 'Dezabonare', esc(dateTime(person.unsubscribed_at))) : ''}
+          ${fact('sent', 'Ultima notificare trimisă', person.last_notified_at ? esc(dateTime(person.last_notified_at)) : 'Nicio notificare trimisă')}
+        </section>
+        ${person.last_error ? `<aside>${editorIcon('alert')}<div><strong>Eroare la ultima trimitere</strong><p>${esc(person.last_error)}</p></div></aside>` : ''}
+      </div>
+    </div>`;
+    dialog.querySelector('button').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) dialog.close();
+      else openSubscriberEmail(event);
+    });
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    $('tab-shop-newsletter').append(dialog);
+    dialog.showModal();
+  }
+
+  function openSubscriberEmail(event) {
+    const link = event.target.closest('a.subscriber-email');
+    if (!link) return;
+    event.preventDefault();
+    void shell.openExternal(link.href).catch(() => toast('Nu am putut deschide aplicația de e-mail.', 'error'));
+  }
+
+  function subscriberRow(person) {
+    const name = person.full_name?.trim();
+    const unsubscribed = person.status === 'unsubscribed';
+    const activity = unsubscribed ? 'Dezabonare' : person.last_error ? 'Eroare la trimitere'
+      : person.last_notified_at ? 'Notificare trimisă' : 'Fără notificări';
+    const lastDate = unsubscribed ? person.unsubscribed_at : person.last_error ? null : person.last_notified_at;
+    const source = newsletterConsentSourceLabel(person.consent_source);
+    return `<tr data-subscriber-id="${esc(person.id)}">
+      <td><div class="subscriber-person">
+        <span class="client-avatar">${esc(customerInitials(name || person.email))}</span>
+        <div>${name ? `<strong title="${esc(name)}">${esc(name)}</strong>` : ''}
+          ${subscriberEmail(person.email)}
+          ${person.phone ? `<small class="subscriber-inline-phone">${esc(person.phone)}</small>` : ''}
+        </div></div></td>
+      <td class="subscriber-phone">${esc(person.phone || '—')}</td>
+      <td class="subscriber-consent"><span>${source}</span>
+        <small>${person.consent_at ? esc(dateTime(person.consent_at)) : 'Dată neprecizată'}</small></td>
+      <td class="subscriber-activity">
+        <span class="${!unsubscribed && person.last_error ? 'failed' : ''}">${activity}</span>
+        ${lastDate ? `<small>${esc(dateTime(lastDate))}</small>` : ''}
+        ${person.last_error ? `<small class="failed" title="${esc(person.last_error)}">${unsubscribed ? 'Eroare la trimitere' : esc(person.last_error)}</small>` : ''}
+      </td>
+      <td class="subscriber-badge">${subscriberStatus(person)}</td>
+      <td><button class="subscriber-open" type="button" aria-label="Deschide fișa pentru ${esc(name || person.email)}">${editorIcon('right')}</button></td>
+    </tr>`;
   }
 
   function renderNewsletterResults() {
     const host = $('shop-newsletter-results');
     if (!host) return;
-    const filtered = filteredNewsletterSubscribers();
-    const isMobile = window.matchMedia('(max-width: 780px)').matches;
-    const pageSize = isMobile ? 4 : state.pageSizes.newsletter;
-    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-    state.pages.newsletter = Math.max(1, Math.min(Number(state.pages.newsletter || 1), totalPages));
-    const start = (state.pages.newsletter - 1) * pageSize;
-    const visible = filtered.slice(start, start + pageSize);
-    const rows = visible.map((subscriber, index) => {
-      const subscribed = subscriber.status === 'subscribed';
-      const initial = String(subscriber.full_name || subscriber.email || '?').trim().charAt(0).toUpperCase();
-      const statusIcon = subscribed
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 12 3 3 7-7"/><circle cx="12" cy="12" r="9"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 9 6 6M15 9l-6 6"/><circle cx="12" cy="12" r="9"/></svg>';
-      const activityLabel = subscriber.last_error
-        ? `Eroare la ultima trimitere: ${subscriber.last_error}`
-        : subscribed && subscriber.last_notified_at
-          ? `Ultima notificare: ${dateTime(subscriber.last_notified_at)}`
-          : subscribed
-            ? `Abonat din ${dateTime(subscriber.consent_at || subscriber.created_at)}`
-            : `Dezabonat la ${dateTime(subscriber.unsubscribed_at)}`;
-      return `<article class="shop-newsletter-card ${subscribed ? 'subscribed' : 'unsubscribed'}" style="--newsletter-index:${index}">
-        <div class="shop-newsletter-person"><span class="shop-newsletter-avatar">${esc(initial)}<i></i></span><div class="shop-newsletter-copy"><strong>${esc(subscriber.full_name || 'Client fără nume')}</strong><a href="mailto:${esc(subscriber.email)}" data-newsletter-link>${esc(subscriber.email)}</a><span>${subscriber.phone ? esc(subscriber.phone) : 'Telefon necompletat'}</span><em class="${subscriber.last_error ? 'error' : ''}">${esc(activityLabel)}</em></div></div>
-        <div class="shop-newsletter-consent"><small>Sursă consimțământ</small><strong>${esc(newsletterConsentSourceLabel(subscriber.consent_source))}</strong><span>${esc(dateTime(subscriber.consent_at || subscriber.created_at))}</span></div>
-        <b class="shop-newsletter-status ${subscribed ? 'subscribed' : 'unsubscribed'}">${statusIcon}<span>${subscribed ? 'Abonat' : 'Dezabonat'}</span></b>
-      </article>`;
-    }).join('');
-    const pageItems = customerPaginationItems(totalPages, state.pages.newsletter);
-    const pageButtons = pageItems.map(item => item === '…' ? '<i class="shop-newsletter-page-ellipsis">…</i>' : `<button type="button" data-newsletter-page="${item}" class="${item === state.pages.newsletter ? 'active' : ''}" ${item === state.pages.newsletter ? 'aria-current="page"' : ''}>${item}</button>`).join('');
-    const pager = filtered.length ? `<nav class="shop-customer-pagination shop-newsletter-pagination" aria-label="Paginile abonaților"><div class="shop-newsletter-page-copy"><small>Pagina</small><strong>${state.pages.newsletter} din ${totalPages}</strong><em>${start + 1}–${Math.min(start + pageSize, filtered.length)} din ${filtered.length}</em></div><div class="shop-newsletter-page-actions"><button type="button" class="direction previous" data-newsletter-page="${state.pages.newsletter - 1}" ${state.pages.newsletter === 1 ? 'disabled' : ''} aria-label="Pagina anterioară"><i aria-hidden="true">‹</i><em>Înapoi</em></button><div class="shop-newsletter-page-numbers">${pageButtons}</div><button type="button" class="direction next" data-newsletter-page="${state.pages.newsletter + 1}" ${state.pages.newsletter === totalPages ? 'disabled' : ''} aria-label="Pagina următoare"><em>Înainte</em><i aria-hidden="true">›</i></button></div></nav>` : '';
-    const listHeader = rows ? '<div class="shop-newsletter-list-head"><span>Persoană și contact</span><span>Consimțământ</span><span>Status</span></div>' : '';
-    const emptyState = '<section class="shop-newsletter-empty"><span aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m5 8 7 5 7-5"/></svg></span><div><small>LISTĂ NEWSLETTER</small><strong>Niciun abonat găsit</strong><p>Schimbă filtrul sau caută după alt nume, adresă de e-mail ori telefon.</p></div></section>';
-    host.innerHTML = `${listHeader}<div class="shop-newsletter-list">${rows || emptyState}</div>${pager}`;
-    const counter = $('shop-newsletter-result-count');
-    if (counter) counter.textContent = `${filtered.length} ${filtered.length === 1 ? 'persoană' : 'persoane'}${filtered.length ? ` · pagina ${state.pages.newsletter} din ${totalPages}` : ''}`;
-    const clear = $('shop-newsletter-search-clear');
-    if (clear) clear.hidden = !state.newsletterQuery;
-    host.querySelectorAll('[data-newsletter-page]').forEach(button => button.addEventListener('click', () => {
-      const page = Number(button.dataset.newsletterPage || 1);
-      if (button.disabled || page === state.pages.newsletter) return;
-      state.pages.newsletter = page;
-      renderNewsletterResults();
-      document.querySelector('#tab-shop-newsletter .shop-newsletter-toolbar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }));
-    host.querySelectorAll('[data-newsletter-link]').forEach(link => link.addEventListener('click', event => {
-      event.preventDefault();
-      void shell.openExternal(link.href);
-    }));
+    const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const query = normalize(state.newsletterQuery);
+    const phone = query.replace(/[+().\s-]/g, '');
+    const matching = state.newsletterSubscribers.filter(item => !query || normalize(item.full_name).includes(query)
+      || normalize(item.email).includes(query) || (!!phone && String(item.phone || '').replace(/\D/g, '').includes(phone)));
+    const matches = (item, key) => key === 'all' || (key === 'error' ? Boolean(item.last_error) : item.status === key);
+    const filtered = matching.filter(item => matches(item, state.newsletterStatus));
+    const { items, page, pageCount, pageSize } = pageData(filtered, 'newsletter');
+    $('shop-newsletter-result-count').textContent = filtered.length === 1 ? '1 persoană' : `${filtered.length} persoane`;
+    $('shop-newsletter-search-clear').hidden = !state.newsletterQuery;
+    $('shop-newsletter-content').querySelectorAll('[data-newsletter-status]').forEach(button => {
+      const key = button.dataset.newsletterStatus;
+      button.setAttribute('aria-pressed', String(key === state.newsletterStatus));
+      button.querySelector('b').textContent = matching.filter(item => matches(item, key)).length;
+    });
+    if (!items.length) {
+      const hasData = state.newsletterSubscribers.length > 0;
+      host.innerHTML = `<section class="records-empty">${editorIcon(hasData ? 'search' : 'mail')}
+        <strong>${hasData ? 'Nu am găsit abonați' : 'Nu există încă abonați'}</strong>
+        <p>${hasData ? 'Încearcă alt nume, e-mail sau telefon ori schimbă filtrul.' : 'Abonările de pe site și din comenzi vor apărea aici.'}</p>
+        ${hasData ? '<button type="button">Resetează filtrele</button>' : ''}
+      </section>`;
+      host.querySelector('button')?.addEventListener('click', () => {
+        state.newsletterStatus = 'all';
+        $('shop-newsletter-search-clear').click();
+      });
+      return;
+    }
+    host.innerHTML = `<div class="shop-commerce-table-wrap"><table class="shop-commerce-table subscribers" aria-label="Lista abonaților">
+      <thead><tr><th>Persoană</th><th class="subscriber-phone">Telefon</th><th class="subscriber-consent">Abonare</th>
+        <th class="subscriber-activity">Ultima activitate</th><th class="subscriber-badge">Stare</th><th aria-label="Fișă"></th>
+      </tr></thead><tbody>${items.map(subscriberRow).join('')}</tbody></table></div>
+      ${pagination('newsletter', filtered.length, page, pageCount, pageSize)}`;
+    host.querySelector('tbody').addEventListener('click', event => {
+      if (event.target.closest('a')) return openSubscriberEmail(event);
+      const row = event.target.closest('[data-subscriber-id]');
+      if (!row || (!event.target.closest('button') && window.getSelection()?.toString())) return;
+      const person = items.find(item => String(item.id) === row.dataset.subscriberId);
+      if (person) openSubscriber(person);
+    });
+    bindPagination('shop-newsletter-results', 'newsletter', renderNewsletterResults);
   }
 
   function renderNewsletterSubscribers() {
-    const subscribed = state.newsletterSubscribers.filter(item => item.status === 'subscribed').length;
-    const unsubscribed = state.newsletterSubscribers.length - subscribed;
-    const notified = state.newsletterSubscribers.filter(item => item.last_notified_at).length;
-    const searchIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>';
-    const activeIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m5 8 7 5 7-5"/><path d="m15.5 17 1.7 1.7L21 15"/></svg>';
-    const inactiveIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 18H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v5"/><path d="m4 7 8 5 8-5M17 16l5 5M22 16l-5 5"/></svg>';
-    const notifiedIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-8-7 18-3-7-8-3Z"/><path d="m11 14 4-4"/></svg>';
-    $('shop-newsletter-content').innerHTML = `<section class="shop-newsletter-metrics" aria-label="Rezumat abonați"><article data-tone="active"><span class="shop-newsletter-metric-icon">${activeIcon}</span><div><small>Abonați activi</small><strong>${subscribed}</strong><em>Primesc produsele noi</em></div></article><article data-tone="inactive"><span class="shop-newsletter-metric-icon">${inactiveIcon}</span><div><small>Dezabonați</small><strong>${unsubscribed}</strong><em>Nu mai primesc mesaje</em></div></article><article data-tone="notified"><span class="shop-newsletter-metric-icon">${notifiedIcon}</span><div><small>Notificați</small><strong>${notified}</strong><em>Au primit cel puțin un produs</em></div></article></section>
-      <section class="shop-newsletter-toolbar"><div class="shop-newsletter-search"><span>${searchIcon}</span><label for="shop-newsletter-search"><small>Caută în listă</small><input id="shop-newsletter-search" type="search" value="${esc(state.newsletterQuery)}" placeholder="Nume, e-mail sau telefon" autocomplete="off" /></label><b id="shop-newsletter-result-count"></b><button type="button" id="shop-newsletter-search-clear" aria-label="Șterge căutarea">×</button></div><div class="shop-newsletter-filters" aria-label="Filtrează abonații"><button type="button" data-newsletter-status="all" class="${state.newsletterStatus === 'all' ? 'active' : ''}"><span>Toți</span><b>${state.newsletterSubscribers.length}</b></button><button type="button" data-newsletter-status="subscribed" class="${state.newsletterStatus === 'subscribed' ? 'active' : ''}"><span>Abonați</span><b>${subscribed}</b></button><button type="button" data-newsletter-status="unsubscribed" class="${state.newsletterStatus === 'unsubscribed' ? 'active' : ''}"><span>Dezabonați</span><b>${unsubscribed}</b></button></div></section><div id="shop-newsletter-results"></div>`;
+    const list = state.newsletterSubscribers;
+    const subscribed = list.filter(item => item.status === 'subscribed').length;
+    const metric = (label, count, icon, tone) => `<article data-tone="${tone}">
+      <span>${editorIcon(icon)}</span><div><small>${label}</small><strong>${count}</strong></div>
+    </article>`;
+    const filter = (key, label) => `<button type="button" data-newsletter-status="${key}">${label}<b></b></button>`;
+    const root = $('shop-newsletter-content');
+    root.innerHTML = `<section class="records-metrics" aria-label="Rezumat abonați">
+        ${metric('Abonați activi', subscribed, 'mail', 'people')}
+        ${metric('Dezabonați', list.length - subscribed, 'mailOff', 'inactive')}
+        ${metric('Notificați', list.filter(item => item.last_notified_at).length, 'sent', 'active')}
+        ${metric('Erori la trimitere', list.filter(item => item.last_error).length, 'alert', 'error')}
+      </section>
+      <section class="records-tools">
+        <span class="records-count" id="shop-newsletter-result-count" aria-live="polite"></span>
+        <div class="records-search">${editorIcon('search')}
+          <input id="shop-newsletter-search" type="search" value="${esc(state.newsletterQuery)}" aria-label="Caută abonați" placeholder="Nume, e-mail sau telefon" autocomplete="off">
+          <button type="button" id="shop-newsletter-search-clear" aria-label="Șterge căutarea">${editorIcon('close')}</button>
+        </div>
+        <div class="records-filters" role="group" aria-label="Filtrează abonații">
+          ${filter('all', 'Toți')}${filter('subscribed', 'Abonați')}${filter('unsubscribed', 'Dezabonați')}${filter('error', 'Erori')}
+        </div>
+      </section><div id="shop-newsletter-results"></div>`;
     const search = $('shop-newsletter-search');
-    search.addEventListener('input', () => { state.newsletterQuery = search.value; state.pages.newsletter = 1; renderNewsletterResults(); });
-    $('shop-newsletter-search-clear').addEventListener('click', () => { state.newsletterQuery = ''; state.pages.newsletter = 1; search.value = ''; search.focus(); renderNewsletterResults(); });
-    $('shop-newsletter-content').querySelectorAll('[data-newsletter-status]').forEach(button => button.addEventListener('click', () => {
-      state.newsletterStatus = button.dataset.newsletterStatus || 'all';
+    const update = () => {
+      state.newsletterQuery = search.value;
       state.pages.newsletter = 1;
-      renderNewsletterSubscribers();
+      renderNewsletterResults();
+    };
+    search.addEventListener('input', update);
+    $('shop-newsletter-search-clear').addEventListener('click', () => { search.value = ''; search.focus(); update(); });
+    root.querySelectorAll('[data-newsletter-status]').forEach(button => button.addEventListener('click', () => {
+      state.newsletterStatus = button.dataset.newsletterStatus;
+      update();
     }));
     renderNewsletterResults();
   }
 
+  let customerRequest = 0;
   async function openCustomer(id) {
-    $('shop-customer-title').textContent = 'Se incarca...';
-    $('shop-customer-details').innerHTML = '<div class="shop-commerce-loading">Se pregateste fisa clientului...</div>';
+    const request = ++customerRequest;
+    state.customerDetail = null;
+    $('shop-customer-title').textContent = 'Se încarcă…';
+    $('client-initials').innerHTML = editorIcon('people');
+    $('client-access').hidden = true;
+    const statusButton = $('shop-customer-status');
+    statusButton.hidden = true;
+    $('shop-customer-details').innerHTML = '<div class="shop-commerce-loading">Se pregătește fișa clientului…</div>';
     openModal('shop-customer-modal');
     try {
       const customer = await window.SHOP_API.getCustomer(id);
+      if (request !== customerRequest) return;
       state.customerDetail = customer;
       state.pages.customerOrders = 1;
-      $('shop-customer-title').textContent = customer.full_name || customer.email;
-      const statusButton = $('shop-customer-status');
+      $('shop-customer-title').textContent = customer.full_name || customer.email || 'Client fără nume';
+      $('client-initials').textContent = customerInitials(customer.full_name || customer.email);
+      const access = $('client-access');
+      access.hidden = false;
+      access.classList.toggle('active', customer.is_active);
+      access.textContent = customer.is_active ? 'Cont activ' : 'Cont dezactivat';
+      statusButton.hidden = false;
+      statusButton.disabled = false;
       statusButton.querySelector('span').textContent = customer.is_active ? 'Dezactivează contul' : 'Reactivează contul';
-      statusButton.classList.toggle('danger', customer.is_active);
       statusButton.classList.toggle('activate', !customer.is_active);
       renderCustomerDetail();
-    } catch (error) { $('shop-customer-details').innerHTML = `<div class="shop-commerce-error">${esc(error.message)}</div>`; }
+      $('shop-customer-details').scrollTop = 0;
+    } catch (error) {
+      if (request !== customerRequest) return;
+      $('shop-customer-title').textContent = 'Fișă indisponibilă';
+      $('shop-customer-details').innerHTML = `<div class="shop-commerce-error">${esc(error.message)}</div>`;
+    }
   }
 
   function renderCustomerDetail() {
     const customer = state.customerDetail;
     if (!customer) return;
     const allOrders = Array.isArray(customer.orders) ? customer.orders : [];
-    const pageSize = state.pageSizes.customerOrders;
-    const totalPages = Math.max(1, Math.ceil(allOrders.length / pageSize));
-    state.pages.customerOrders = Math.max(1, Math.min(Number(state.pages.customerOrders || 1), totalPages));
-    const start = (state.pages.customerOrders - 1) * pageSize;
-    const visibleOrders = allOrders.slice(start, start + pageSize);
-    const orderIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1 13H6L5 7Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>';
-    const arrowIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
-    const orders = visibleOrders.map((order, index) => `<button type="button" class="shop-customer-order" style="--customer-order-index:${index}" data-customer-order="${esc(order.id)}"><span class="shop-customer-order-icon">${orderIcon}</span><span class="shop-customer-order-copy"><strong>${esc(order.order_number)}</strong><small>${esc(dateTime(order.created_at))}</small></span><span class="shop-customer-order-state"><em class="commerce-pill" style="--pill:${statusColors[order.status] || '#6b7f91'}">${esc(statusLabels[order.status] || order.status)}</em><b>${money(order.total)}</b></span><i class="shop-customer-order-open">${arrowIcon}</i></button>`).join('');
-    const pageItems = customerPaginationItems(totalPages, state.pages.customerOrders);
-    const pager = allOrders.length ? `<nav class="shop-customer-pagination compact" aria-label="Paginile comenzilor clientului"><button type="button" class="direction" data-customer-orders-page="${state.pages.customerOrders - 1}" ${state.pages.customerOrders === 1 ? 'disabled' : ''}>‹</button>${pageItems.map(item => item === '…' ? '<span>…</span>' : `<button type="button" data-customer-orders-page="${item}" class="${item === state.pages.customerOrders ? 'active' : ''}">${item}</button>`).join('')}<button type="button" class="direction" data-customer-orders-page="${state.pages.customerOrders + 1}" ${state.pages.customerOrders === totalPages ? 'disabled' : ''}>›</button></nav>` : '';
+    const { items, page, pageCount } = pageData(allOrders, 'customerOrders', [state.pageSizes.customerOrders]);
+    const orderIcon = editorIcon('bag');
+    const orders = items.map(order => `<button type="button" class="shop-customer-order" data-customer-order="${esc(order.id)}">
+      <span class="client-order-icon">${orderIcon}</span>
+      <span class="client-order-id"><strong>${esc(order.order_number)}</strong><small>${esc(dateTime(order.created_at))}</small></span>
+      <em class="commerce-pill" style="--pill:${statusColors[order.status] || '#6b7f91'}">${esc(statusLabels[order.status] || order.status)}</em>
+      <b>${money(order.total)}</b>${editorIcon('right')}
+    </button>`).join('');
+    const pager = pageCount > 1 ? `<nav class="client-order-pager" aria-label="Paginile comenzilor clientului">
+      <button type="button" aria-label="Pagina anterioară" data-customer-orders-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>${editorIcon('left')}</button>
+      <span aria-live="polite">${page} din ${pageCount}</span>
+      <button type="button" aria-label="Pagina următoare" data-customer-orders-page="${page + 1}" ${page === pageCount ? 'disabled' : ''}>${editorIcon('right')}</button>
+    </nav>` : '';
     const mailIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m5 8 7 5 7-5"/></svg>';
     const phoneIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 5.5 5.5c-.8.8.4 4.2 3.5 7.3s6.5 4.3 7.3 3.5L18 14l3 1.5c.5.3.7.9.5 1.4-.7 1.8-2.1 3.2-4 3.1-3.3-.2-7.3-2.6-10.5-5.8S1.4 7 1.2 3.7c-.1-1.9 1.3-3.3 3.1-4 .5-.2 1.1 0 1.4.5L8 4Z"/></svg>';
     const calendarIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg>';
     const loginIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l4 4-4 4m4-4H3"/></svg>';
     const contact = (label, value, icon, tone) => `<article data-tone="${tone}"><span>${icon}</span><div><small>${label}</small><strong title="${esc(value)}">${esc(value)}</strong></div></article>`;
     const activityValue = customer.last_login_at ? dateTime(customer.last_login_at) : 'Fără autentificare recentă';
-    const ordersEmpty = `<section class="shop-customer-orders-empty"><span>${orderIcon}</span><div><small>Istoric comercial</small><strong>Nicio comandă încă</strong><p>Comenzile asociate acestui client vor apărea automat aici.</p></div></section>`;
-    $('shop-customer-details').innerHTML = `<section class="shop-customer-profile ${customer.is_active ? '' : 'is-disabled'}"><span class="shop-customer-avatar large">${esc(customerInitials(customer.full_name || customer.email))}<i class="${customer.is_active ? '' : 'off'}"></i></span><div><small>CLIENT CUBIS SHOP</small><h3>${esc(customer.full_name || 'Client fără nume')}</h3><p>${esc(customer.email)}</p><em>${customer.phone ? esc(customer.phone) : 'Telefon necompletat'}</em></div><span class="shop-customer-profile-status ${customer.is_active ? 'active' : 'inactive'}"><i></i>${customer.is_active ? 'Cont activ' : 'Cont dezactivat'}</span></section>
-      <section class="shop-customer-contact-grid">${contact('E-mail', customer.email, mailIcon, 'mail')}${contact('Telefon', customer.phone || 'Necompletat', phoneIcon, 'phone')}${contact('Client din', dateTime(customer.created_at), calendarIcon, 'calendar')}${contact('Ultima autentificare', activityValue, loginIcon, 'login')}</section>
-      <section class="shop-customer-metrics modal-metrics">${detailMetric('Comenzi', Number(customer.orders_count || 0))}${detailMetric('Valoare totală', money(customer.orders_total), true)}${detailMetric('Ultima comandă', dateTime(customer.orders?.[0]?.created_at))}</section>
-      <div class="shop-customer-orders-head"><div><small>ISTORIC COMERCIAL</small><h3>Comenzile clientului</h3><p>${allOrders.length} ${allOrders.length === 1 ? 'comandă' : 'comenzi'} · pagina ${state.pages.customerOrders} din ${totalPages}</p></div><span>${allOrders.length}</span></div><div class="shop-customer-orders">${orders || ordersEmpty}</div>${pager}`;
+    const ordersEmpty = `<section class="shop-customer-orders-empty">${orderIcon}<strong>Nicio comandă încă</strong></section>`;
+    $('shop-customer-details').innerHTML = `<section class="shop-customer-contact-grid" aria-label="Datele contului">
+        ${contact('E-mail', customer.email, mailIcon, 'mail')}
+        ${contact('Telefon', customer.phone || 'Necompletat', phoneIcon, 'phone')}
+        ${contact('Client din', dateTime(customer.created_at), calendarIcon, 'calendar')}
+        ${contact('Ultima autentificare', activityValue, loginIcon, 'login')}
+      </section>
+      <section class="client-summary">
+        ${detailMetric('Comenzi', Number(customer.orders_count || 0))}
+        ${detailMetric('Valoare totală', money(customer.orders_total), true)}
+        ${detailMetric('Ultima comandă', dateTime(customer.last_order_at || allOrders[0]?.created_at))}
+      </section>
+      <div class="client-history"><h3>Istoric comenzi</h3>${pager}</div>
+      <div class="client-order-list">${orders || ordersEmpty}</div>`;
     $('shop-customer-details').querySelectorAll('[data-customer-order]').forEach(button => button.addEventListener('click', () => void navigateToCustomerOrder(button.dataset.customerOrder)));
     $('shop-customer-details').querySelectorAll('[data-customer-orders-page]').forEach(button => button.addEventListener('click', () => {
       const page = Number(button.dataset.customerOrdersPage || 1);
@@ -4619,6 +4920,7 @@
     const customer = state.customerDetail;
     if (!customer) return;
     const next = !customer.is_active;
+    const request = customerRequest;
     const button = next ? $('shop-customer-status') : $('shop-customer-status-confirm');
     const buttonLabel = button.querySelector('span');
     const originalLabel = buttonLabel?.textContent || '';
@@ -4627,15 +4929,21 @@
     try {
       await window.SHOP_API.updateCustomerStatus(customer.id, next);
       toast(next ? 'Contul clientului a fost reactivat.' : 'Contul clientului a fost dezactivat.');
-      closeModal('shop-customer-status-dialog');
+      if (request === customerRequest) closeModal('shop-customer-status-dialog');
       await loadCustomers();
-      await openCustomer(customer.id);
+      if (request === customerRequest) await openCustomer(customer.id);
     } catch (error) { toast(error.message, 'error'); }
-    finally { button.disabled = false; if (buttonLabel) buttonLabel.textContent = originalLabel; }
+    finally {
+      if (!next || request === customerRequest) {
+        button.disabled = false;
+        if (buttonLabel) buttonLabel.textContent = originalLabel;
+      }
+    }
   }
 
+  let stopCampaignClock;
   async function loadPromotions() {
-    loading('shop-discounts-content', 'Se incarca reducerile...');
+    loading('shop-discounts-content', 'Se încarcă reducerile…');
     try {
       const promotions = await window.SHOP_API.listPromotions();
       state.promotions = Array.isArray(promotions) ? promotions : [];
@@ -4643,190 +4951,365 @@
     } catch (error) { failure('shop-discounts-content', error); }
   }
 
-  async function ensurePromotionProducts(query = '', ids = []) {
-    const cleanQuery = String(query || '').trim();
-    const cleanIds = [...new Set((Array.isArray(ids) ? ids : []).map(String).filter(Boolean))];
-    if (!cleanQuery && !cleanIds.length) {
-      state.products = [];
-      renderPromotionProductPicker();
+  const offers = window.cubisDiscounts;
+  const promotionValue = item => item.discount_type === 'percent'
+    ? Number(item.discount_value).toLocaleString('ro-RO') + '%' : money(item.discount_value);
+  const campaignStatus = key => `<span class="campaign-status ${key}">${offers.labels[key]}</span>`;
+  function campaignPeriod(item, full = false) {
+    const display = value => full ? dateTime(value) : dateTime(value).split(',')[0];
+    if (item.valid_from && item.valid_until) return `${display(item.valid_from)} – ${display(item.valid_until)}`;
+    if (item.valid_until) return 'Până la ' + display(item.valid_until);
+    if (item.valid_from) return 'Din ' + display(item.valid_from);
+    return 'Fără termen';
+  }
+
+  function campaignRow({ item, key }) {
+    const id = esc(item.id);
+    const action = (name, icon, label) => `<button type="button" data-promotion-${name}="${id}" title="${label}" aria-label="${label} · ${esc(item.code)}">${editorIcon(icon)}</button>`;
+    const period = esc(campaignPeriod(item));
+    return `<tr data-promotion-open="${id}">
+      <td><div class="campaign-title"><span>${editorIcon(item.discount_type === 'percent' ? 'percent' : 'money')}</span>
+        <div><strong title="${esc(item.title)}">${esc(item.title)}</strong><small>${esc(item.code)} · ${item.auto_apply ? 'Automată' : 'Cod manual'}</small></div>
+      </div></td>
+      <td><b>${promotionValue(item)}</b><small>${offers.scope(item)}</small></td>
+      <td><strong>${offers.audience(item)}</strong><small title="${esc(campaignPeriod(item, true))}">${period}</small></td>
+      <td><strong>${Number(item.application_count || 0)} ${Number(item.application_count) === 1 ? 'aplicare' : 'aplicări'}</strong><small>${money(item.total_discount_given || 0)}</small></td>
+      <td>${campaignStatus(key)}</td>
+      <td><div class="campaign-actions">${action('edit','edit','Editează')}${action('delete','trash','Șterge')}${action('stats','right','Vezi rezultatele')}</div></td>
+    </tr>`;
+  }
+
+  function renderCampaignResults() {
+    const root = $('shop-discounts-content');
+    const host = $('campaign-results');
+    if (!host) return;
+    const { rows, counts, totals } = offers.list(state.promotions, state.promotionQuery, state.promotionFilter);
+    const { items, page, pageCount, pageSize } = pageData(rows, 'discounts');
+    root.querySelectorAll('[data-campaign-total]').forEach(node => {
+      const field = node.dataset.campaignTotal;
+      node.textContent = field === 'discount' ? money(totals.discount) : totals[field];
+    });
+    $('campaign-count').textContent = rows.length === 1 ? '1 campanie' : `${rows.length} campanii`;
+    $('campaign-clear').hidden = !state.promotionQuery;
+    root.querySelectorAll('[data-campaign-filter]').forEach(button => {
+      const key = button.dataset.campaignFilter;
+      button.setAttribute('aria-pressed', String(state.promotionFilter === key));
+      button.querySelector('b').textContent = counts[key];
+    });
+    if (!items.length) {
+      const any = state.promotions.length > 0;
+      host.innerHTML = `<section class="records-empty">${editorIcon(any ? 'search' : 'tag')}
+        <strong>${any ? 'Nu am găsit reduceri' : 'Nu există încă reduceri'}</strong>
+        <p>${any ? 'Încearcă alt cod sau schimbă filtrul.' : 'Adaugă o campanie pentru toată comanda sau doar pentru anumite produse.'}</p>
+        <button type="button">${any ? 'Resetează filtrele' : 'Adaugă prima reducere'}</button></section>`;
+      host.querySelector('button').onclick = () => {
+        if (!any) return openPromotion();
+        state.promotionFilter = 'all';
+        $('campaign-clear').click();
+      };
       return;
     }
-    state.promotionProductsLoading = true;
-    if (!$('shop-promotion-product-wrap').hidden) renderPromotionProductPicker();
-    try {
-      const products = await window.SHOP_API.listProductOptions({ q: cleanQuery, ids: cleanIds, limit: cleanIds.length ? 250 : 40 });
-      state.products = Array.isArray(products) ? products : [];
-    } catch (error) {
-      if (!$('shop-promotion-product-wrap').hidden) $('shop-promotion-product-results').innerHTML = '<p class="shop-promotion-product-empty">' + esc(error.message || 'Produsele nu s-au putut incarca.') + '</p>';
-    } finally {
-      state.promotionProductsLoading = false;
-      if (!$('shop-promotion-product-wrap').hidden) renderPromotionProductPicker();
-    }
+    host.innerHTML = `<div class="shop-commerce-table-wrap"><table class="shop-commerce-table campaigns" aria-label="Lista reducerilor">
+      <thead><tr><th>Campanie</th><th>Reducere</th><th>Public și perioadă</th><th>Rezultate</th><th>Stare</th><th>Acțiuni</th></tr></thead>
+      <tbody>${items.map(campaignRow).join('')}</tbody></table></div>
+      ${pagination('discounts', rows.length, page, pageCount, pageSize)}`;
+    host.querySelector('tbody').onclick = event => {
+      const row = event.target.closest('[data-promotion-open]');
+      if (!row) return;
+      const id = row.dataset.promotionOpen;
+      if (event.target.closest('[data-promotion-edit]')) return openPromotion(id);
+      if (event.target.closest('[data-promotion-delete]')) return deletePromotion(id);
+      if (event.target.closest('button') || !window.getSelection()?.toString()) void openPromotionStats(id);
+    };
+    bindPagination('campaign-results', 'discounts', renderCampaignResults);
   }
 
-  function promotionValue(item) { return item.discount_type === 'percent' ? `${Number(item.discount_value)}%` : money(item.discount_value); }
-  function promotionAudience(item) { return item.audience === 'selected' ? `${Number(item.customer_count || 0)} clienți selectați` : item.audience === 'registered' ? 'Doar clienți autentificați' : 'Toți clienții'; }
-  function promotionStatus(item) {
-    if (!item?.is_active) return { key: 'off', label: 'OPRITĂ' };
-    const rawUntil = String(item.valid_until || '').trim();
-    const validUntil = rawUntil ? new Date(rawUntil.replace(' ', 'T')) : null;
-    if (validUntil && !Number.isNaN(validUntil.getTime()) && validUntil.getTime() < Date.now()) return { key: 'expired', label: 'EXPIRATĂ' };
-    return { key: 'active', label: 'ACTIVĂ' };
-  }
   function renderPromotions() {
-    const active = state.promotions.filter(item => promotionStatus(item).key === 'active').length;
-    const banners = state.promotions.filter(item => promotionStatus(item).key === 'active' && item.show_banner).length;
-    const applications = state.promotions.reduce((sum, item) => sum + Number(item.application_count || 0), 0);
-    const totalDiscount = state.promotions.reduce((sum, item) => sum + Number(item.total_discount_given || 0), 0);
-    const cards = state.promotions.map(item => {
-      const status = promotionStatus(item);
-      return `<article class="shop-promotion-card ${status.key === 'off' ? 'is-off' : ''} ${status.key === 'expired' ? 'is-expired' : ''}" data-promotion-open="${esc(item.id)}"><span class="shop-promotion-icon">%</span><div class="shop-promotion-copy"><div class="shop-promotion-titleline"><span><small>COD ${esc(item.code)}</small><strong>${esc(item.title)}</strong></span><div class="shop-promotion-value"><b>${esc(promotionValue(item))}</b><span>${item.scope === 'product' ? `${Number(item.product_ids?.length || 0)} produse selectate` : 'Toată comanda'}</span></div></div><div class="shop-promotion-inline-badges"><span><b>PUBLIC</b>${esc(promotionAudience(item))}</span><span><b>PERIOADĂ</b>${esc(dateTime(item.valid_from))} — ${esc(dateTime(item.valid_until))}</span><span>${item.auto_apply ? 'AUTOMATĂ' : 'COD MANUAL'}</span>${item.show_banner ? '<span>BARĂ SITE</span>' : ''}<span class="open-stats">VEZI REZULTATELE</span></div></div><div class="shop-promotion-actions"><span class="commerce-pill ${status.key}">${status.label}</span><button type="button" data-promotion-edit="${esc(item.id)}" aria-label="Editează"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.25-1 10.5-10.5-3.25-3.25L5 15.75Z"></path><path d="m13.75 7 3.25 3.25"></path></svg></button><button type="button" class="danger" data-promotion-delete="${esc(item.id)}" aria-label="Șterge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M8 10v7M12 10v7M16 10v7M7 7l1 13h8l1-13"></path></svg></button><i aria-hidden="true">›</i></div></article>`;
-    }).join('');
-    const overviewTitle = active ? `${active} ${active === 1 ? 'campanie rulează' : 'campanii rulează'} acum` : 'Transformă prima vizită într-o comandă';
-    const overviewText = state.promotions.length ? 'Urmărește performanța ofertelor și ajustează rapid publicul, produsele sau perioada.' : 'Creează o ofertă clară, programeaz-o și afișeaz-o în magazin fără pași inutili.';
-    const emptyState = `<section class="shop-promotion-empty"><span class="shop-promotion-empty-orb">%</span><div><small>START RAPID</small><h2>Prima ta campanie, gata în câteva minute</h2><p>Alegi valoarea, publicul și perioada. Cubis Shop se ocupă de aplicare și îți arată rezultatele.</p><button type="button" data-promotion-empty-add><span>+</span>Creează o reducere</button></div><aside><span><i>01</i><b>Configurezi oferta</b></span><span><i>02</i><b>Alegi clienții</b></span><span><i>03</i><b>Măsori rezultatele</b></span></aside></section>`;
-    $('shop-discounts-content').innerHTML = `<section class="shop-promotions-overview"><span class="shop-promotions-overview-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5V4h3.5L20 16.5 16.5 20 4 7.5Z"/><circle cx="8.2" cy="8.2" r="1.2"/><path d="m9.5 15 5-5M10.5 10.5h.01M14.5 14.5h.01"/></svg></span><div><small>CONTROL PROMOȚII</small><strong>${overviewTitle}</strong><p>${overviewText}</p></div><aside><span><b>${active}</b><small>ACTIVE ACUM</small></span><span><b>${banners}</b><small>ÎN BARA SITE-ULUI</small></span></aside></section><section class="shop-promotion-metrics"><article data-tone="campaigns"><span><svg viewBox="0 0 24 24"><path d="M4 7.5V4h3.5L20 16.5 16.5 20 4 7.5Z"/><circle cx="8.2" cy="8.2" r="1.2"/></svg></span><div><small>Campanii</small><strong>${state.promotions.length}</strong></div><i>Total create</i></article><article data-tone="active"><span><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><small>Active</small><strong>${active}</strong></div><i>Disponibile acum</i></article><article data-tone="uses"><span><svg viewBox="0 0 24 24"><path d="M4 17 9 12l3 3 7-8"/><path d="M14 7h5v5"/></svg></span><div><small>Aplicări valide</small><strong>${applications}</strong></div><i>Comenzi eligibile</i></article><article data-tone="value"><span><svg viewBox="0 0 24 24"><path d="M4 8h16v10H4zM7 5h10v3M8 13h.01M12 13h4"/></svg></span><div><small>Total redus</small><strong>${money(totalDiscount)}</strong></div><i>Valoare acordată</i></article></section><div class="shop-promotion-list">${cards || emptyState}</div>`;
-    $('shop-discounts-content').querySelector('[data-promotion-empty-add]')?.addEventListener('click', () => openPromotion());
-    $('shop-discounts-content').querySelectorAll('[data-promotion-open]').forEach(card => card.addEventListener('click', event => { if (event.target.closest('button')) return; void openPromotionStats(card.dataset.promotionOpen); }));
-    $('shop-discounts-content').querySelectorAll('[data-promotion-edit]').forEach(button => button.addEventListener('click', () => openPromotion(button.dataset.promotionEdit)));
-    $('shop-discounts-content').querySelectorAll('[data-promotion-delete]').forEach(button => button.addEventListener('click', () => deletePromotion(button.dataset.promotionDelete)));
+    stopCampaignClock?.();
+    stopCampaignClock = offers.watchStatus(state.promotions, renderCampaignResults);
+    const metric = (label, key, icon, tone) => `<article data-tone="${tone}">
+      <span>${editorIcon(icon)}</span><div><small>${label}</small><strong data-campaign-total="${key}"></strong></div>
+    </article>`;
+    const root = $('shop-discounts-content');
+    root.innerHTML = `<section class="records-metrics" aria-label="Rezumat reduceri">
+        ${metric('Campanii active','active','tag','active')}
+        ${metric('În bara site-ului','banners','globe','people')}
+        ${metric('Aplicări','applications','bag','orders')}
+        ${metric('Total reduceri','discount','money','value')}
+      </section>
+      <section class="records-tools">
+        <span class="records-count" id="campaign-count" aria-live="polite"></span>
+        <div class="records-search">${editorIcon('search')}
+          <input type="search" id="campaign-search" aria-label="Caută reduceri" placeholder="Titlu, cod sau descriere" value="${esc(state.promotionQuery)}" autocomplete="off">
+          <button type="button" id="campaign-clear" aria-label="Șterge căutarea">${editorIcon('close')}</button>
+        </div>
+        <div class="records-filters" role="group" aria-label="Stare campanie">
+          ${Object.entries(offers.filters).map(([key,label]) => `<button type="button" data-campaign-filter="${key}">${label}<b></b></button>`).join('')}
+        </div>
+      </section><div id="campaign-results"></div>`;
+    const input = $('campaign-search');
+    input.oninput = () => {
+      state.promotionQuery = input.value;
+      state.pages.discounts = 1;
+      renderCampaignResults();
+    };
+    $('campaign-clear').onclick = () => { input.value = ''; input.focus(); input.oninput(); };
+    root.querySelectorAll('[data-campaign-filter]').forEach(button => {
+      button.onclick = () => { state.promotionFilter = button.dataset.campaignFilter; state.pages.discounts = 1; renderCampaignResults(); };
+    });
+    renderCampaignResults();
   }
 
+  function campaignReport(item, detail, failure) {
+    const summary = detail?.summary;
+    const metric = (icon, label, value, tone) => `<div data-tone="${tone}">
+      <small>${editorIcon(icon)}${label}</small>
+      ${summary ? `<strong>${esc(value)}</strong>` : failure ? '<strong>—</strong>' : '<i class="report-placeholder" aria-hidden="true"></i>'}</div>`;
+    const fact = (icon, label, value) => `<div>${editorIcon(icon)}<span><small>${label}</small><strong>${esc(value)}</strong></span></div>`;
+    const entries = detail?.applications || [];
+    const orders = entries.map(order => `<button type="button" data-promotion-order="${esc(order.id)}">
+      <span class="report-order-icon">${editorIcon('receipt')}</span>
+      <span><strong>${esc(order.order_number)}</strong><small>${esc(order.customer_display_name || orderCustomerDisplayName(order) || order.customer_email || 'Client')} · ${esc(dateTime(order.created_at))}</small></span>
+      <span><b${order.is_counted ? '' : ' class="excluded"'}>${order.is_counted ? '−' : ''}${money(order.discount_total)}</b><small>${order.is_counted ? 'Total ' + money(order.total) : 'Exclusă din total'}</small></span>${editorIcon('right')}</button>`).join('');
+    const placeholder = failure ? `<div class="report-message error" role="alert">${editorIcon('alert')}<p>${esc(failure)}</p>
+      <button type="button" data-retry-stats>Încearcă din nou</button></div>`
+      : !summary ? `<div class="report-message" role="status"><i class="report-spinner"></i>Se încarcă rezultatele…</div>`
+      : `<div class="report-message">${editorIcon('bag')}<span><strong>Nicio comandă încă</strong>
+        <small>Comenzile cu această reducere vor apărea aici.</small></span></div>`;
+    return `<div class="report-offer">
+      <div class="report-benefit"><strong>${promotionValue(item)}</strong>${item.min_order_value ? `<small>de la ${money(item.min_order_value)}</small>` : ''}</div>
+      <div class="report-copy"><div><strong>${esc(item.code)}</strong><small>${item.auto_apply ? 'Aplicare automată' : 'Cod manual'}</small></div>
+        ${item.description ? `<p>${esc(item.description)}</p>` : ''}</div>
+      ${campaignStatus(offers.status(item))}
+    </div>
+    <div class="campaign-metrics" aria-label="Indicatori">
+      ${metric('bag', 'Aplicări valide', summary?.application_count, 'blue')}
+      ${metric('tag', 'Total reduceri', summary && money(summary.total_discount_given), 'green')}
+      ${metric('percent', 'Reducere medie', summary && money(summary.average_discount), 'violet')}
+      ${metric('money', 'Valoare comenzi', summary && money(summary.orders_total), 'teal')}
+    </div>
+    <div class="campaign-facts">
+      ${fact('people', 'Public', offers.audience(item))}${fact('box', 'Se aplică la', offers.scope(item))}
+      ${fact('calendar', 'Perioadă', campaignPeriod(item, true))}${fact('shield', 'Utilizare', offers.usage[item.usage_mode] || 'Fără limită')}
+    </div>
+    <div class="report-history"><h3>Aplicări recente</h3>
+      <div class="campaign-orders${Number(item.application_count) >= 3 ? ' has-orders' : ''}">${orders || placeholder}</div>
+    </div>`;
+  }
+
+  let reportRequest = 0;
   async function openPromotionStats(id) {
-    const known = state.promotions.find(item => item.id === id);
-    $('shop-promotion-stats-title').textContent = known?.title || 'Reducere';
-    $('shop-promotion-stats-content').innerHTML = '<div class="shop-commerce-loading">Se încarcă statisticile...</div>';
-    $('shop-promotion-stats-edit').dataset.id = id;
-    openModal('shop-promotion-stats-modal');
+    const item = state.promotions.find(entry => entry.id === id);
+    if (!item) return;
+    const request = ++reportRequest;
+    const modal = $('shop-promotion-stats-modal');
+    const content = $('shop-promotion-stats-content');
+    const title = $('shop-promotion-stats-title');
+    title.textContent = item.title;
+    $('shop-promotion-stats-edit').onclick = () => { modal.close(); openPromotion(id); };
+    content.setAttribute('aria-busy', 'true');
+    // Show the campaign immediately. Only the aggregate amounts and orders depend on the detail request.
+    content.innerHTML = campaignReport(item);
+    content.scrollTop = 0;
+    if (!modal.open) modal.showModal();
+    title.focus({ preventScroll: true });
     try {
       const detail = await window.SHOP_API.getPromotionStats(id);
-      const item = detail.promotion;
-      const status = promotionStatus(item);
-      $('shop-promotion-stats-title').textContent = item.title;
-      const applications = (Array.isArray(detail.applications) ? detail.applications : []).map(order => `<button type="button" class="shop-promotion-application ${order.is_counted ? '' : 'excluded'}" data-promotion-order="${esc(order.id)}"><span class="shop-promotion-application-copy"><strong>${esc(order.order_number)}</strong><small>${esc(order.customer_display_name || orderCustomerDisplayName(order) || order.customer_email || 'Client')} · ${esc(dateTime(order.created_at))}</small></span><span class="shop-promotion-application-value"><b>-${money(order.discount_total)}</b><small>${order.is_counted ? 'Inclusă în rezultate' : 'Anulată / rambursată'} · total ${money(order.total)}</small></span><i aria-hidden="true">›</i></button>`).join('');
-      const audienceIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V19"/><circle cx="9.5" cy="7" r="3.5"/><path d="M17 10a3 3 0 0 0 0-6m1 9.5a4 4 0 0 1 3 3.8V19"/></svg>';
-      const scopeIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5V4h3.5L20 16.5 16.5 20 4 7.5Z"/><circle cx="8.3" cy="8.3" r="1.2"/></svg>';
-      const periodIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg>';
-      const facts = `<section class="shop-promotion-stats-facts"><article data-tone="audience"><span>${audienceIcon}</span><div><small>Public</small><strong>${esc(promotionAudience(item))}</strong></div></article><article data-tone="scope"><span>${scopeIcon}</span><div><small>Aplicare</small><strong>${item.scope === 'global' ? 'Toată comanda' : `${Number(item.product_ids?.length || 0)} produse`}</strong></div></article><article data-tone="period"><span>${periodIcon}</span><div><small>Perioadă</small><strong>${esc(dateTime(item.valid_from))} — ${esc(dateTime(item.valid_until))}</strong></div></article></section>`;
-      $('shop-promotion-stats-content').innerHTML = `<section class="shop-promotion-stats-hero"><span class="shop-promotion-icon large" aria-hidden="true">%</span><div><small>COD ${esc(item.code)} <b class="shop-promotion-status-${status.key}">${status.label}</b></small><strong>${esc(promotionValue(item))}</strong><p>${esc(item.description || 'Campanie fără descriere.')}</p></div></section><section class="shop-customer-metrics modal-metrics shop-promotion-stats-metrics">${detailMetric('Aplicări valide', detail.summary.application_count, true)}${detailMetric('Total redus', money(detail.summary.total_discount_given))}${detailMetric('Medie reducere', money(detail.summary.average_discount))}${detailMetric('Valoare comenzi', money(detail.summary.orders_total))}</section>${facts}${section('01', 'Aplicări recente', 'Comenzile anulate sau rambursate nu intră în totalurile campaniei.')}<div class="shop-promotion-applications">${applications || empty('Nicio aplicare', 'Primele comenzi cu această reducere vor apărea aici.')}</div>`;
-      $('shop-promotion-stats-content').querySelectorAll('[data-promotion-order]').forEach(button => button.addEventListener('click', () => { closeModal('shop-promotion-stats-modal'); setTimeout(() => openOrder(button.dataset.promotionOrder), 190); }));
-    } catch (error) { $('shop-promotion-stats-content').innerHTML = `<div class="shop-commerce-error">${esc(error.message)}</div>`; }
+      if (!modal.open || request !== reportRequest) return;
+      title.textContent = detail.promotion.title;
+      content.innerHTML = campaignReport(detail.promotion, detail);
+      content.querySelectorAll('[data-promotion-order]').forEach(button => {
+        button.onclick = () => { modal.close(); void openOrder(button.dataset.promotionOrder); };
+      });
+    } catch (error) {
+      if (!modal.open || request !== reportRequest) return;
+      content.innerHTML = campaignReport(item, null, error.message || 'Rezultatele nu au putut fi încărcate.');
+      content.querySelector('[data-retry-stats]').onclick = () => openPromotionStats(id);
+    } finally {
+      if (request === reportRequest) content.removeAttribute('aria-busy');
+    }
   }
 
   function promotionDateInput(value) { return value ? String(value).replace(' ', 'T').slice(0, 16) : ''; }
-  function updatePromotionProductVisibility() {
-    const productScope = $('shop-promotion-scope').value === 'product';
-    $('shop-promotion-product-wrap').hidden = !productScope;
-    $('shop-promotion-product-shortcut').hidden = productScope;
-    if (productScope) renderPromotionProductPicker();
-  }
-  async function ensurePromotionCustomers() {
-    if (state.customers.length || state.promotionCustomersLoading) return;
-    state.promotionCustomersLoading = true;
-    renderPromotionCustomerPicker();
-    try {
-      const customers = await window.SHOP_API.listCustomers();
-      state.customers = Array.isArray(customers) ? customers : [];
-    } catch (error) { toast(error.message || 'Clientii nu s-au putut incarca.', 'error'); }
-    finally { state.promotionCustomersLoading = false; renderPromotionCustomerPicker(); }
-  }
-  function updatePromotionCustomerVisibility() {
-    const selectedAudience = $('shop-promotion-audience').value === 'selected';
-    $('shop-promotion-customer-wrap').hidden = !selectedAudience;
-    if (selectedAudience) { renderPromotionCustomerPicker(); void ensurePromotionCustomers(); }
-  }
-  function promotionCustomersSorted() { return [...state.customers].sort((a, b) => String(a.full_name || a.email || '').localeCompare(String(b.full_name || b.email || ''), 'ro', { sensitivity: 'base' })); }
-  function promotionCustomerMatches() {
-    const query = String(state.promotionCustomerQuery || '').trim().toLocaleLowerCase('ro');
-    return query ? promotionCustomersSorted().filter(customer => `${customer.full_name || ''} ${customer.email || ''} ${customer.phone || ''}`.toLocaleLowerCase('ro').includes(query)) : [];
-  }
-  function customerInitial(customer) { return esc(String(customer.full_name || customer.email || '?').trim().charAt(0).toUpperCase()); }
-  function renderPromotionCustomerPicker() {
-    const wrap = $('shop-promotion-customer-wrap');
-    if (!wrap || wrap.hidden) return;
-    const selected = state.promotionSelectedCustomerIds;
-    const all = promotionCustomersSorted();
-    const matches = promotionCustomerMatches();
-    const allSelected = all.length > 0 && all.every(customer => selected.has(customer.id));
-    $('shop-promotion-customer-count').textContent = `${selected.size} selectati${state.promotionCustomerQuery.trim() ? ` · ${matches.length} rezultate` : ''}`;
-    $('shop-promotion-customer-all').disabled = state.promotionCustomersLoading;
-    $('shop-promotion-customer-all').textContent = state.promotionCustomersLoading ? 'Se incarca...' : allSelected ? 'Deselecteaza toti' : 'Selecteaza toti clientii';
-    $('shop-promotion-customer-all').classList.toggle('is-all', allSelected);
-    $('shop-promotion-customer-results-all').hidden = !matches.length;
-    $('shop-promotion-customer-selected').innerHTML = all.filter(customer => selected.has(customer.id)).map(customer => `<button type="button" data-promotion-customer-remove="${esc(customer.id)}"><i class="shop-promotion-customer-avatar">${customerInitial(customer)}</i><span>${esc(customer.full_name || customer.email)}</span><b>×</b></button>`).join('');
-    $('shop-promotion-customer-selected').hidden = selected.size === 0;
-    if (state.promotionCustomersLoading && !all.length) { $('shop-promotion-customer-results').innerHTML = '<div class="shop-commerce-loading">Se incarca clientii...</div>'; return; }
-    if (!state.promotionCustomerQuery.trim()) { $('shop-promotion-customer-results').innerHTML = '<p class="shop-promotion-product-empty">Cauta dupa nume, e-mail sau telefon ori selecteaza toti clientii.</p>'; }
-    else $('shop-promotion-customer-results').innerHTML = matches.slice(0, 150).map(customer => { const isSelected = selected.has(customer.id); return `<button type="button" class="shop-promotion-product-result shop-promotion-customer-result ${isSelected ? 'selected' : ''}" data-promotion-customer-toggle="${esc(customer.id)}"><i class="shop-promotion-customer-avatar large">${customerInitial(customer)}</i><span><strong>${esc(customer.full_name || 'Client fara nume')}</strong><small><b>${esc(customer.email)}</b><em class="${customer.is_active ? 'in' : 'out'}">${customer.is_active ? 'Cont activ' : 'Dezactivat'}</em></small></span><i>${isSelected ? '✓' : ''}</i></button>`; }).join('') || '<p class="shop-promotion-product-empty">Nu am gasit niciun client.</p>';
-    $('shop-promotion-customer-results').querySelectorAll('[data-promotion-customer-toggle]').forEach(button => button.addEventListener('click', () => { const id = button.dataset.promotionCustomerToggle; if (selected.has(id)) selected.delete(id); else selected.add(id); renderPromotionCustomerPicker(); }));
-    $('shop-promotion-customer-selected').querySelectorAll('[data-promotion-customer-remove]').forEach(button => button.addEventListener('click', () => { selected.delete(button.dataset.promotionCustomerRemove); renderPromotionCustomerPicker(); }));
-  }
-  function toggleAllPromotionCustomers() {
-    const all = promotionCustomersSorted();
-    const allSelected = all.length > 0 && all.every(customer => state.promotionSelectedCustomerIds.has(customer.id));
-    state.promotionSelectedCustomerIds = allSelected ? new Set() : new Set(all.map(customer => customer.id));
-    renderPromotionCustomerPicker();
-  }
-  function promotionStockLabel(product) {
-    if (product.stock_mode === 'unlimited') return ['Nelimitat', 'in'];
-    return Number(product.stock_quantity || 0) > 0 ? [String(Number(product.stock_quantity)) + ' in stoc', 'in'] : ['Stoc epuizat', 'out'];
-  }
-  function promotionProductsSorted() {
-    return [...state.products].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ro', { sensitivity: 'base' }));
-  }
-  async function toggleAllPromotionProducts() {
-    if (state.promotionSelectingAll) return;
-    state.promotionSelectingAll = true;
-    renderPromotionProductPicker();
-    try {
-      const ids = Array.isArray(state.promotionAllProductIds) ? state.promotionAllProductIds : await window.SHOP_API.listProductOptionIds();
-      state.promotionAllProductIds = Array.isArray(ids) ? ids.map(String).filter(Boolean) : [];
-      const allSelected = state.promotionAllProductIds.length > 0 && state.promotionAllProductIds.every(id => state.promotionSelectedProductIds.has(id));
-      state.promotionSelectedProductIds = allSelected ? new Set() : new Set(state.promotionAllProductIds);
-    } catch (error) {
-      toast(error.message || 'Produsele nu au putut fi selectate.', 'error');
-    } finally {
-      state.promotionSelectingAll = false;
-      renderPromotionProductPicker();
+  // Keep the search results and selection separate from the product and customer pages.
+  function campaignPicker(kind) {
+    const field = name => $('shop-promotion-' + kind + '-' + name);
+    const products = kind === 'product';
+    const name = item => products ? item.name : item.full_name || item.email;
+    const icon = item => products && item.images?.[0]?.url
+      ? `<img src="${esc(item.images[0].url)}" alt="">`
+      : `<i>${products ? editorIcon('box') : esc(customerInitials(name(item)))}</i>`;
+    const known = new Map();
+    const selected = new Set();
+    let matches = [], all = null, loading = false, problem = '', request = 0, timer;
+    function render() {
+      const query = field('search').value.trim();
+      const every = all?.length && all.every(id => selected.has(id));
+      field('count').textContent = '· ' + selected.size;
+      field('all').disabled = loading;
+      field('all').textContent = every ? 'Deselectează tot' : products ? 'Toate produsele' : 'Toți clienții';
+      field('results-all').hidden = !query || !matches.length || loading;
+      const chips = field('selected');
+      chips.hidden = !selected.size;
+      chips.innerHTML = [...selected].map(id => {
+        const item = known.get(id);
+        const title = item ? name(item) : (loading ? 'Se încarcă…' : (products ? 'Produs' : 'Client') + ' ' + id.slice(0, 8));
+        return `<button type="button" data-remove="${esc(id)}" aria-label="Elimină ${esc(title)}">${item ? icon(item) : ''}<span>${esc(title)}</span>${editorIcon('close')}</button>`;
+      }).join('');
+      const results = field('results');
+      results.hidden = !loading && !problem && !query;
+      if (loading || problem || !matches.length) {
+        results.textContent = loading ? 'Se încarcă…' : problem || 'Nu am găsit rezultate.';
+        return;
+      }
+      results.innerHTML = matches.map(item => {
+        const stock = item.stock_mode === 'unlimited' ? 'Nelimitat' : item.stock_quantity > 0 ? item.stock_quantity + ' în stoc' : 'Stoc epuizat';
+        const info = products ? (item.sku || item.supplier_product_code || 'Fără cod') + ' · ' + stock
+          : item.email + ' · ' + (item.is_active ? 'Cont activ' : 'Cont dezactivat');
+        return `<button type="button" data-choose="${esc(item.id)}" aria-pressed="${selected.has(item.id)}">
+          ${icon(item)}<span><strong>${esc(name(item))}</strong><small>${esc(info)}</small></span>${editorIcon('check')}</button>`;
+      }).join('');
     }
-  }
-  function renderPromotionProductPicker() {
-    const selected = state.promotionSelectedProductIds;
-    const all = promotionProductsSorted();
-    const query = String(state.promotionProductQuery || '').trim().toLocaleLowerCase('ro');
-    const matches = all.filter(product => query && (String(product.name || '') + ' ' + String(product.sku || '') + ' ' + String(product.supplier_product_code || '')).toLocaleLowerCase('ro').includes(query));
-    $('shop-promotion-product-count').textContent = selected.size + ' selectate' + (query ? ' · ' + matches.length + ' rezultate' : '');
-    const knownAllIds = Array.isArray(state.promotionAllProductIds) ? state.promotionAllProductIds : [];
-    const allSelected = knownAllIds.length > 0 && knownAllIds.every(id => selected.has(id));
-    $('shop-promotion-product-all').disabled = state.promotionSelectingAll;
-    $('shop-promotion-product-all').textContent = state.promotionSelectingAll ? 'Se selecteaza...' : allSelected ? 'Deselecteaza toate' : 'Selecteaza toate produsele';
-    $('shop-promotion-product-all').classList.toggle('is-all', allSelected);
-    $('shop-promotion-product-results-all').hidden = !matches.length;
-    $('shop-promotion-product-selected').innerHTML = all.filter(product => selected.has(product.id)).map(product => '<button type="button" data-promotion-product-remove="' + esc(product.id) + '">' + productPicture(product.images?.[0], 'shop-promotion-product-chip-image') + '<span>' + esc(product.name) + '</span><b>×</b></button>').join('');
-    $('shop-promotion-product-selected').hidden = selected.size === 0;
-    if (state.promotionProductsLoading && !all.length) {
-      $('shop-promotion-product-results').innerHTML = '<div class="shop-commerce-loading">Cautam produsele...</div>';
-      return;
+    function search() {
+      const version = ++request;
+      const query = field('search').value.trim();
+      clearTimeout(timer);
+      matches = [];
+      problem = '';
+      const missing = [...selected].filter(id => !known.has(id));
+      loading = products ? !!(query || missing.length) : !all;
+      if (!loading && products) return render();
+      if (loading) render();
+      timer = setTimeout(async () => {
+        try {
+          if (products) {
+            for (let i = 0; i < missing.length; i += 250) {
+              const rows = await window.SHOP_API.listProductOptions({ ids: missing.slice(i, i + 250), limit: 250 });
+              if (version !== request) return;
+              rows.forEach(item => known.set(item.id, item));
+            }
+            if (query) {
+              const rows = await window.SHOP_API.listProductOptions({ q: query, limit: 40 });
+              if (version !== request) return;
+              rows.forEach(item => known.set(item.id, item));
+              matches = rows;
+            }
+          } else {
+            if (!all) {
+              const rows = await window.SHOP_API.listCustomers();
+              if (version !== request) return;
+              rows.forEach(item => known.set(item.id, item));
+              all = rows.map(item => item.id);
+            }
+            matches = query ? [...known.values()].filter(item =>
+              offers.normalize([item.full_name, item.email, item.phone].join(' ')).includes(offers.normalize(query))) : [];
+          }
+        } catch (error) {
+          if (version === request) problem = error.message || 'Căutarea nu a reușit.';
+        } finally {
+          if (version === request) { loading = false; render(); }
+        }
+      }, query ? 180 : 0);
     }
-    if (!query) {
-      $('shop-promotion-product-results').innerHTML = '<p class="shop-promotion-product-empty">Scrie numele sau codul produsului. Catalogul nu este incarcat in fundal.</p>';
-      return;
-    }
-    $('shop-promotion-product-results').innerHTML = matches.slice(0, 100).map(product => {
-      const isSelected = selected.has(product.id);
-      const stock = promotionStockLabel(product);
-      return '<button type="button" class="shop-promotion-product-result ' + (isSelected ? 'selected' : '') + '" data-promotion-product-toggle="' + esc(product.id) + '">' + productPicture(product.images?.[0], 'shop-promotion-product-image') + '<span><strong>' + esc(product.name) + '</strong><small><b>' + esc(product.sku || product.supplier_product_code || 'Fara cod') + '</b><em class="' + stock[1] + '">' + esc(stock[0]) + '</em></small></span><i>' + (isSelected ? '✓' : '') + '</i></button>';
-    }).join('') || '<p class="shop-promotion-product-empty">Nu am gasit niciun produs.</p>';
-    $('shop-promotion-product-results').querySelectorAll('[data-promotion-product-toggle]').forEach(button => button.addEventListener('click', () => {
-      const id = button.dataset.promotionProductToggle;
-      if (selected.has(id)) selected.delete(id); else selected.add(id);
-      renderPromotionProductPicker();
-    }));
-    $('shop-promotion-product-selected').querySelectorAll('[data-promotion-product-remove]').forEach(button => button.addEventListener('click', () => {
-      selected.delete(button.dataset.promotionProductRemove);
-      renderPromotionProductPicker();
-    }));
+    field('search').oninput = search;
+    field('search').onkeydown = event => { if (event.key === 'Enter') event.preventDefault(); };
+    field('selected').onclick = event => {
+      const button = event.target.closest('[data-remove]');
+      if (button) { selected.delete(button.dataset.remove); render(); }
+    };
+    field('results').onclick = event => {
+      const id = event.target.closest('[data-choose]')?.dataset.choose;
+      if (id) { if (selected.has(id)) selected.delete(id); else selected.add(id); render(); }
+    };
+    field('results-all').onclick = () => { matches.forEach(item => selected.add(item.id)); render(); };
+    field('all').onclick = async () => {
+      if (!all && products) {
+        const version = ++request;
+        loading = true;
+        render();
+        try {
+          const ids = await window.SHOP_API.listProductOptionIds();
+          if (request !== version) return;
+          all = ids;
+        } catch (error) {
+          if (version === request) { loading = false; problem = error.message; render(); }
+          return;
+        }
+      }
+      if (!all) return search();
+      const clear = all.every(id => selected.has(id));
+      selected.clear();
+      if (!clear) all.forEach(id => selected.add(id));
+      search();
+    };
+    return {
+      selected,
+      reset(ids) {
+        ++request;
+        clearTimeout(timer);
+        known.clear();
+        selected.clear();
+        ids.forEach(id => selected.add(id));
+        field('search').value = '';
+        all = null;
+      },
+      show(visible) {
+        field('wrap').hidden = !visible;
+        if (visible) search();
+      },
+    };
   }
+
+  let campaignProducts, campaignCustomers;
+  function showCampaignStep(step) {
+    const form = $('shop-promotion-form');
+    form.dataset.step = step;
+    form.querySelectorAll('[data-campaign-step]').forEach(button => {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.campaignStep) === step));
+    });
+    form.querySelectorAll('[data-campaign-panel]').forEach(section => { section.hidden = Number(section.dataset.campaignPanel) !== step; });
+    form.querySelector('.campaign-body').scrollTop = 0;
+    $('campaign-error').hidden = true;
+    $('campaign-back').hidden = step === 0;
+    $('campaign-next').hidden = step === 2;
+    $('campaign-next').classList.toggle('primary', !state.editingPromotion);
+    $('shop-promotion-save').hidden = !state.editingPromotion && step !== 2;
+  }
+
+  function updateCampaignSummary() {
+    const type = $('shop-promotion-type').value;
+    const amount = Number($('shop-promotion-value').value);
+    const minimum = Number($('shop-promotion-minimum').value);
+    $('shop-promotion-value').max = type === 'percent' ? '100' : '';
+    $('shop-promotion-value').parentElement.querySelector('span').innerHTML = editorIcon(type === 'percent' ? 'percent' : 'money') + (type === 'percent' ? 'Valoare (%) *' : 'Valoare (lei) *');
+    $('campaign-summary').textContent = amount > 0
+      ? promotionValue({ discount_type: type, discount_value: amount }) + ' reducere' + (minimum > 0 ? ' de la ' + money(minimum) : ' fără prag minim')
+      : 'Introdu valoarea reducerii.';
+    $('shop-promotion-banner').parentElement.hidden = !$('shop-promotion-show-banner').checked;
+  }
+
+  function bindCampaignEditor() {
+    const form = $('shop-promotion-form');
+    campaignProducts = campaignPicker('product');
+    campaignCustomers = campaignPicker('customer');
+    $('shop-promotion-scope').onchange = event => campaignProducts.show(event.target.value === 'product');
+    $('shop-promotion-audience').onchange = event => campaignCustomers.show(event.target.value === 'selected');
+    form.querySelectorAll('[data-campaign-step]').forEach(button => {
+      button.onclick = () => showCampaignStep(Number(button.dataset.campaignStep));
+    });
+    $('campaign-next').onclick = () => showCampaignStep(Number(form.dataset.step) + 1);
+    $('campaign-back').onclick = () => showCampaignStep(Number(form.dataset.step) - 1);
+    form.oninput = () => { $('campaign-error').hidden = true; updateCampaignSummary(); };
+    $('shop-promotion-code').oninput = event => { event.target.value = event.target.value.toUpperCase(); };
+    document.querySelectorAll('.campaign-dialog').forEach(dialog => {
+      dialog.oncancel = event => { if (dialog.hasAttribute('aria-busy')) event.preventDefault(); };
+      dialog.onclick = event => {
+        if (dialog.hasAttribute('aria-busy')) return;
+        if (event.target.closest('[data-promo-close]') || (event.target === dialog && dialog.id !== 'shop-promotion-modal')) dialog.close();
+      };
+    });
+  }
+
   function openPromotion(id = '') {
     const item = state.promotions.find(entry => entry.id === id) || null;
     state.editingPromotion = item;
@@ -4840,50 +5323,98 @@
     $('shop-promotion-audience').value = item?.audience || 'all';
     $('shop-promotion-scope').value = item?.scope || 'global';
     $('shop-promotion-usage').value = item?.usage_mode || 'unlimited';
-    state.promotionSelectedProductIds = new Set(Array.isArray(item?.product_ids) && item.product_ids.length ? item.product_ids : item?.product_id ? [item.product_id] : []);
-    state.promotionSelectedCustomerIds = new Set(Array.isArray(item?.customer_ids) ? item.customer_ids : []);
-    state.promotionCustomerQuery = '';
-    $('shop-promotion-customer-search').value = '';
-    state.promotionAllProductIds = null;
-    state.promotionSelectingAll = false;
-    state.products = [];
-    state.promotionProductQuery = '';
-    $('shop-promotion-product-search').value = '';
+    campaignProducts.reset(item?.product_ids?.length ? item.product_ids : item?.product_id ? [item.product_id] : []);
+    campaignCustomers.reset(item?.customer_ids || []);
     $('shop-promotion-from').value = promotionDateInput(item?.valid_from);
     $('shop-promotion-until').value = promotionDateInput(item?.valid_until);
     $('shop-promotion-banner').value = item?.banner_text || '';
     $('shop-promotion-active').checked = item?.is_active ?? true;
     $('shop-promotion-auto').checked = item?.auto_apply ?? true;
     $('shop-promotion-show-banner').checked = item?.show_banner ?? true;
-    updatePromotionProductVisibility();
-    updatePromotionCustomerVisibility();
-    openModal('shop-promotion-modal');
-    if (state.promotionSelectedProductIds.size) void ensurePromotionProducts('', [...state.promotionSelectedProductIds]);
+    campaignProducts.show(item?.scope === 'product');
+    campaignCustomers.show(item?.audience === 'selected');
+    showCampaignStep(0);
+    updateCampaignSummary();
+    $('shop-promotion-modal').showModal();
+    $('shop-promotion-name').focus();
   }
 
   async function savePromotion(event) {
     event.preventDefault();
-    const button = $('shop-promotion-save'); button.disabled = true;
+    const modal = $('shop-promotion-modal');
+    const form = $('shop-promotion-form');
+    if (modal.hasAttribute('aria-busy')) return;
+    if (!state.editingPromotion && Number(form.dataset.step) < 2) return $('campaign-next').click();
+    const field = name => $('shop-promotion-' + name);
+    const value = name => field(name).value.trim();
+    const scope = value('scope');
+    const audience = value('audience');
+    const productIds = scope === 'product' ? [...campaignProducts.selected] : [];
+    const payload = {
+      title: value('name'), code: value('code').toUpperCase(), description: value('description'),
+      discount_type: value('type'), discount_value: field('value').valueAsNumber,
+      min_order_value: value('minimum') ? field('minimum').valueAsNumber : null,
+      audience, customer_ids: audience === 'selected' ? [...campaignCustomers.selected] : [],
+      scope, product_ids: productIds, product_id: productIds[0] || null, usage_mode: value('usage'),
+      auto_apply: field('auto').checked, show_banner: field('show-banner').checked,
+      banner_text: value('banner') || value('name'), is_active: field('active').checked,
+      valid_from: value('from') || null, valid_until: value('until') || null,
+    };
+    const error = $('campaign-error');
+    const issue = offers.validate(payload);
+    if (issue) {
+      showCampaignStep(issue.step);
+      error.textContent = issue.message;
+      error.hidden = false;
+      return;
+    }
+    const invalid = form.querySelector(':invalid');
+    if (invalid) {
+      showCampaignStep(Number(invalid.closest('[data-campaign-panel]').dataset.campaignPanel));
+      invalid.reportValidity();
+      return;
+    }
+    modal.setAttribute('aria-busy','true');
+    form.inert = true;
     try {
-      const scope = $('shop-promotion-scope').value;
-      const audience = $('shop-promotion-audience').value;
-      const productIds = scope === 'product' ? [...state.promotionSelectedProductIds] : [];
-      const customerIds = audience === 'selected' ? [...state.promotionSelectedCustomerIds] : [];
-      const payload = { code: $('shop-promotion-code').value.trim().toUpperCase(), title: $('shop-promotion-name').value.trim(), description: $('shop-promotion-description').value.trim(), discount_type: $('shop-promotion-type').value, discount_value: Number($('shop-promotion-value').value || 0), min_order_value: $('shop-promotion-minimum').value === '' ? null : Number($('shop-promotion-minimum').value), audience, customer_ids: customerIds, scope, product_ids: productIds, product_id: productIds[0] || null, usage_mode: $('shop-promotion-usage').value, auto_apply: $('shop-promotion-auto').checked, show_banner: $('shop-promotion-show-banner').checked, banner_text: $('shop-promotion-banner').value.trim() || $('shop-promotion-name').value.trim(), valid_from: $('shop-promotion-from').value || null, valid_until: $('shop-promotion-until').value || null, is_active: $('shop-promotion-active').checked };
-      if (!payload.code || !payload.title || payload.discount_value <= 0) throw new Error('Completeaza codul, titlul si o valoare valida.');
-      if (scope === 'product' && !payload.product_ids.length) throw new Error('Alege cel putin un produs pentru aceasta reducere.');
-      if (audience === 'selected' && !payload.customer_ids.length) throw new Error('Alege cel putin un client pentru aceasta reducere.');
-      if (state.editingPromotion) await window.SHOP_API.updatePromotion(state.editingPromotion.id, payload); else await window.SHOP_API.createPromotion(payload);
-      closeModal('shop-promotion-modal'); toast('Reducerea a fost salvata.'); await loadPromotions();
-    } catch (error) { toast(error.message, 'error'); }
-    finally { button.disabled = false; }
+      if (state.editingPromotion) await window.SHOP_API.updatePromotion(state.editingPromotion.id, payload);
+      else {
+        await window.SHOP_API.createPromotion(payload);
+        state.promotionQuery = '';
+        state.promotionFilter = 'all';
+        state.pages.discounts = 1;
+      }
+      modal.close();
+      toast('Reducerea a fost salvată.');
+      await loadPromotions();
+    } catch (reason) {
+      error.textContent = reason.message || 'Reducerea nu a putut fi salvată.';
+      error.hidden = false;
+    } finally { modal.removeAttribute('aria-busy'); form.inert = false; }
   }
 
-  async function deletePromotion(id) {
+  function deletePromotion(id) {
     const item = state.promotions.find(entry => entry.id === id);
-    if (!item || !confirm(`Stergi reducerea „${item.title}”?`)) return;
-    try { await window.SHOP_API.deletePromotion(id); toast('Reducerea a fost stearsa.'); await loadPromotions(); }
-    catch (error) { toast(error.message, 'error'); }
+    if (!item) return;
+    const modal = $('campaign-delete');
+    const button = $('campaign-delete-confirm');
+    const error = modal.querySelector('.campaign-error');
+    error.hidden = true;
+    $('campaign-delete-name').textContent = item.title + ' · ' + item.code;
+    modal.showModal();
+    button.onclick = async () => {
+      button.disabled = true;
+      modal.setAttribute('aria-busy','true');
+      try {
+        await window.SHOP_API.deletePromotion(id);
+        modal.close();
+        toast('Reducerea a fost ștearsă.');
+        await loadPromotions();
+      } catch (reason) {
+        error.textContent = reason.message || 'Reducerea nu a putut fi ștearsă.';
+        error.hidden = false;
+      } finally { button.disabled = false; modal.removeAttribute('aria-busy'); }
+    };
   }
 
   const invoiceThemeFallback = {
@@ -5081,7 +5612,7 @@
   }
 
   async function loadCompanies() {
-    loading('shop-company-content', 'Se incarca firmele...');
+    loading('shop-company-content', 'Se încarcă datele firmei…');
     try {
       const companies = await window.SHOP_API.listCompanySettings();
       state.companies = Array.isArray(companies) ? companies : [];
@@ -5090,56 +5621,87 @@
   }
 
   function renderCompanies() {
-    const addButton = document.querySelector('[data-commerce-add="shop-company-content"]');
-    if (addButton) {
-      addButton.hidden = false;
-      addButton.innerHTML = '<span aria-hidden="true">+</span> Configurează firma';
-    }
-    const requiredCompanyFields = ['legal_name', 'cui', 'address', 'email', 'phone', 'iban'];
-    const primaryCompany = state.companies.find(company => company.is_default) || state.companies[0] || null;
-    const completedFields = primaryCompany ? requiredCompanyFields.filter(field => primaryCompany[field]).length : 0;
-    const profileCompletion = Math.round((completedFields / requiredCompanyFields.length) * 100);
-    const cards = state.companies.map((company, index) => {
-      const displayName = company.trade_name || company.legal_name || 'Firma fara nume';
-      const registeredLocation = [company.address, company.city, company.county].filter(Boolean).join(', ');
-      const publicLocation = company.physical_address || 'București–Ilfov';
-      const contact = [company.email, company.phone].filter(Boolean).join(' · ');
-      const companyIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V5.8c0-.7.4-1.3 1.1-1.6l8-3.1A1.4 1.4 0 0 1 16 2.4V21M3 21h18M9 8h3m-3 4h3m-3 4h3m4-8h2v3h-2m0 3h2v3h-2"/></svg>';
-      const editIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg>';
-      const deleteIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"></path><path d="M10 11v6M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></svg>';
-      return `<article class="shop-company-card ${company.is_default ? 'is-default' : ''}" style="--company-index:${index}">
-        <span class="shop-company-card-icon">${companyIcon}</span>
-        <div class="shop-company-card-body">
-          <header><span class="shop-company-identity"><span class="shop-company-title-line"><strong>${esc(displayName)}</strong>${company.is_default ? '<span class="shop-company-default-dot"><i></i> Implicită</span>' : '<span class="shop-company-saved-dot"><i></i> Salvată</span>'}</span><em>${esc(company.legal_name || 'Denumirea legală nu este completată')}</em></span></header>
-          <div class="shop-company-badges">${company.cui ? `<span class="identity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 6 21M18 3l-2 18M3 9h18M2 15h18"/></svg><b>CUI</b>${esc(company.cui)}</span>` : '<span class="missing"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg><b>CUI</b> necompletat</span>'}${company.registration_number ? `<span class="registry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5l8-3 8 3v16M8 9h2m4 0h2M8 13h2m4 0h2M8 17h2m4 0h2"/></svg><b>RC</b>${esc(company.registration_number)}</span>` : ''}${company.vat_payer ? `<span class="vat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="m19 5-14 14"/></svg><b>TVA</b>${esc(Number(company.vat_rate || 0).toLocaleString('ro-RO'))}%</span>` : '<span class="no-vat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 8 8 8"/></svg>Neplătitoare TVA</span>'}</div>
-          <div class="shop-company-info-grid">
-            <span class="location" title="${esc(`${publicLocation} · Sediu social: ${registeredLocation || 'necompletat'}`)}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></i><small>Adresa publica</small><strong>${esc(publicLocation)}</strong></span>
-            <span class="contact" title="${esc(contact || 'Date de contact necompletate')}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h3l1.2 4-2 1.5a14 14 0 0 0 5.3 5.3l1.5-2L20 14v3c0 1.1-.9 2-2 2C10.8 19 5 13.2 5 6c0-1.1.9-2 2-2Z"/></svg></i><small>Contact</small><strong>${esc(contact || 'Necompletat')}</strong></span>
-            <span class="bank" title="${esc([company.bank_name, company.iban].filter(Boolean).join(' · ') || 'Date bancare necompletate')}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-5 9 5M5 10v8m5-8v8m4-8v8m5-8v8M3 21h18M2 18h20"/></svg></i><small>Banca</small><strong>${esc(company.bank_name || company.iban || 'Necompletat')}</strong></span>
-            <span class="web" title="${esc(company.website || 'Website necompletat')}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></i><small>Web</small><strong>${esc(company.website || 'Necompletat')}</strong></span>
+    const details = (label, value) => `<div><dt>${label}</dt><dd>${esc(value || 'Necompletat')}</dd></div>`;
+    const cards = state.companies.map(company => {
+      const id = esc(company.id);
+      const name = company.trade_name || company.legal_name || 'Firmă fără nume';
+      const address = [company.address, company.city, company.county !== company.city && company.county, company.postal_code, company.country].filter(Boolean).join(', ');
+      const fields = Object.entries({ legal_name: 'denumire legală', cui: 'CUI', address: 'sediu', email: 'e-mail', phone: 'telefon', iban: 'IBAN' });
+      const missing = fields.filter(([key]) => !String(company[key] || '').trim()).map(([,label]) => label);
+      const completion = Math.round((1 - missing.length / fields.length) * 100);
+      const group = (key, icon, title, content) => `<section>
+        <div class="firm-group-title"><span>${editorIcon(icon)}</span><h3>${title}</h3>
+          <button type="button" class="firm-icon" data-company-open="${id}" data-section="${key}" title="Editează · ${title}" aria-label="Editează · ${title}">${editorIcon('edit')}</button></div>
+        <dl>${content}</dl>
+      </section>`;
+      return `<article class="firm-profile">
+        <header><span class="firm-emblem">${editorIcon('building')}</span>
+          <div class="firm-name"><div><h2>${esc(name)}</h2>${company.is_default ? '<span class="client-status active">Implicită</span>' : ''}</div>
+            ${company.legal_name && company.legal_name !== name ? `<p>${esc(company.legal_name)}</p>` : ''}</div>
+          <div class="firm-actions">
+            <button type="button" class="firm-button primary" data-company-open="${id}">${editorIcon('edit')}Editează firma</button>
+            ${state.companies.length > 1 ? `<button type="button" class="firm-icon danger" data-company-delete="${id}" aria-label="Șterge firma" title="Șterge firma">${editorIcon('trash')}</button>` : ''}
           </div>
+        </header>
+        <div class="firm-groups">
+          ${group('identity', 'building', 'Date juridice',
+            details('CUI / CIF', company.cui) + details('Registrul comerțului', company.registration_number) +
+            details('Sediu social', company.address ? address : ''))}
+          ${group('contact', 'call', 'Contact și site',
+            details('Telefon', company.phone) + details('E-mail', company.email) + details('Website', company.website) +
+            details('Adresă publică', company.physical_address) +
+            `<div class="firm-wa-state ${company.whatsapp_enabled ? 'enabled' : ''}"><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${window.cubisWhatsApp.logoPath}"/></svg> WhatsApp</dt><dd>${company.whatsapp_enabled ? 'Activ' : 'Inactiv'}</dd></div>`)}
+          ${group('documents', 'receipt', 'Documente',
+            details('Regim TVA', company.vat_payer ? `Plătitoare · ${Number(company.vat_rate).toLocaleString('ro-RO')}%` : 'Neplătitoare de TVA') +
+            details('Bancă', company.bank_name) + details('IBAN', company.iban) + details('Capital social', company.share_capital) +
+            `<div class="firm-stamp-state"><dt>Ștampilă</dt><dd>${company.stamp_url ? `<img src="${esc(company.stamp_url)}" alt="Ștampila firmei"/>` : 'Fără ștampilă'}</dd></div>`)}
         </div>
-        <aside class="shop-company-card-side">
-          <span class="shop-company-stamp-state">${company.stamp_url ? `<img src="${esc(company.stamp_url)}" alt="Ștampila ${esc(displayName)}" /><b>Cu ștampilă</b>` : '<i>◇</i><b>Fără ștampilă</b>'}</span>
-          <span class="shop-company-actions"><button type="button" class="shop-company-edit" data-company-open="${esc(company.id)}" aria-label="Editează firma" title="Editează firma">${editIcon}<span>Editează</span></button>${state.companies.length > 1 ? `<button type="button" class="shop-company-delete" data-company-delete="${esc(company.id)}" aria-label="Șterge firma" title="Șterge firma">${deleteIcon}<span>Șterge</span></button>` : ''}</span>
-        </aside>
+        <footer>${editorIcon(missing.length ? 'info' : 'check')}<span>${missing.length ? `De completat · ${missing.join(', ')}` : 'Toate datele esențiale sunt completate'}</span>
+          <progress value="${completion}" max="100" aria-label="Profil completat"></progress><b>${completion}%</b></footer>
       </article>`;
     }).join('');
-    const buildingIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5l8-3 8 3v16M2 21h20M8 8h2m4 0h2M8 12h2m4 0h2M8 16h2m4 0h2"/></svg>';
-    const checkIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
-    const profileIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 21a7 7 0 0 1 14 0M19 8v4m-2-2h4"/></svg>';
-    const vatIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="m19 5-14 14"/></svg>';
-    const metric = (tone, icon, label, value, hint) => `<article class="shop-company-metric ${tone}"><span>${icon}</span><div><small>${esc(label)}</small><strong>${esc(value)}</strong><em>${esc(hint)}</em></div></article>`;
-    const defaultName = primaryCompany?.trade_name || primaryCompany?.legal_name || 'Nicio societate';
-    const companyMetrics = `<section class="shop-company-metrics">${metric('configured', buildingIcon, 'Configurare', state.companies.length ? 'Firmă activă' : 'Necesită configurare', state.companies.length ? `${state.companies.length} ${state.companies.length === 1 ? 'societate salvată' : 'societăți salvate'}` : 'Adaugă prima societate')}${metric('primary', checkIcon, 'Societate implicită', defaultName, 'Folosită automat în fluxurile SHOP')}${metric(profileCompletion >= 83 ? 'complete' : 'attention', profileIcon, 'Completare profil', `${profileCompletion}%`, profileCompletion >= 83 ? 'Date esențiale pregătite' : `${requiredCompanyFields.length - completedFields} câmpuri de completat`)}${metric('vat', vatIcon, 'Regim TVA', state.companies.some(item => item.vat_payer) ? 'Plătitoare de TVA' : 'Neplătitoare de TVA', 'Aplicat documentelor comerciale')}</section>`;
-    $('shop-company-content').innerHTML = `${companyMetrics}<div class="shop-company-list">${cards || empty('Nicio firmă configurată', 'Configurează societatea folosită pentru documentele Cubis Shop.')}</div>`;
-    $('shop-company-content').querySelectorAll('[data-company-open]').forEach(button => button.addEventListener('click', () => openCompany(button.dataset.companyOpen)));
-    $('shop-company-content').querySelectorAll('[data-company-delete]').forEach(button => button.addEventListener('click', () => deleteCompany(button.dataset.companyDelete)));
+    const content = $('shop-company-content');
+    content.innerHTML = `<div class="shop-company-list">${cards || `<div class="firm-empty">
+      <span class="firm-emblem">${editorIcon('building')}</span><h2>Configurează prima firmă</h2>
+      <p>Adaugă denumirea legală și datele de contact ale magazinului.</p>
+      <button type="button" class="firm-button primary" data-company-open="">${editorIcon('plus')}Configurează firma</button>
+    </div>`}</div>`;
+    content.querySelectorAll('[data-company-open]').forEach(button => button.addEventListener('click', () => openCompany(button.dataset.companyOpen, button.dataset.section)));
+    content.querySelectorAll('[data-company-delete]').forEach(button => button.addEventListener('click', () => deleteCompany(button.dataset.companyDelete)));
+  }
+
+  function showCompanyPanel(key) {
+    const dialog = $('shop-company-modal');
+    dialog.querySelectorAll('[data-firm-tab]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.firmTab === key)));
+    dialog.querySelectorAll('[data-firm-panel]').forEach(panel => { panel.hidden = panel.dataset.firmPanel !== key; });
+    dialog.querySelector('.firm-scroll').scrollTop = 0;
+  }
+  function companyError(message = '') {
+    $('shop-company-error').textContent = message;
+    $('shop-company-error').hidden = !message;
+  }
+  function bindCompanyDialogs() {
+    for (const dialog of document.querySelectorAll('.firm-dialog')) {
+      dialog.addEventListener('cancel', event => { if (dialog.hasAttribute('aria-busy')) event.preventDefault(); });
+      dialog.querySelectorAll('[data-firm-close]').forEach(button => button.addEventListener('click', () => {
+        if (!dialog.hasAttribute('aria-busy')) dialog.close();
+      }));
+    }
+    $('shop-company-modal').querySelectorAll('[data-firm-tab]').forEach(button => {
+      button.addEventListener('click', () => showCompanyPanel(button.dataset.firmTab));
+    });
+    const form = $('shop-company-form');
+    form.addEventListener('input', () => companyError());
+    form.addEventListener('invalid', () => {
+      const firstInvalid = form.querySelector('input:invalid');
+      if (firstInvalid) showCompanyPanel(firstInvalid.closest('[data-firm-panel]').dataset.firmPanel);
+    }, true);
   }
 
   function companyValue(id, value = undefined) { const input = $(id); if (value === undefined) return input.value; input.value = value ?? ''; }
   function renderCompanyStamp(url = '') {
     $('shop-company-stamp-preview').innerHTML = url ? `<img src="${esc(url)}" alt="Ștampila firmei" />` : '<span>Fără ștampilă</span>';
+    $('shop-company-stamp-pick').querySelector('span').textContent = url ? 'Schimbă ștampila' : 'Alege ștampila';
     $('shop-company-stamp-remove').hidden = !url;
   }
   function companyWhatsAppChecked() {
@@ -5148,57 +5710,160 @@
   function syncCompanyWhatsApp(enabled = companyWhatsAppChecked()) {
     const button = $('company-wa-switch');
     const row = $('company-wa-row');
-    button.disabled = !/[0-9]/.test($('shop-company-phone').value);
+    button.disabled = !window.cubisWhatsApp.validPhone($('shop-company-phone').value);
     button.setAttribute('aria-checked', String(!button.disabled && enabled));
     row.tabIndex = button.disabled ? 0 : -1;
     row.classList.toggle('needs-phone', button.disabled);
     const info = $('company-wa-info');
-    if (info) info.textContent = button.disabled ? 'Adaugă un număr de telefon pentru activare.' :
+    if (info) info.textContent = button.disabled ? 'Introdu un număr valid pentru activare.' :
       companyWhatsAppChecked() ? 'Pe toate paginile · ' + $('shop-company-phone').value.trim() : 'Permite contactul direct pe toate paginile magazinului.';
     if (button.disabled) row.setAttribute('aria-describedby', 'company-wa-tip');
     else row.removeAttribute('aria-describedby');
   }
-  function openCompany(id = '') {
+  function openCompany(id = '', section = 'identity') {
     const company = state.companies.find(item => String(item.id) === String(id)) || null;
     state.editingCompany = company;
     state.companyStampBase64 = null;
     state.companyStampRemove = false;
-    $('shop-company-title').textContent = company ? 'Editeaza firma' : 'Firma noua';
-    companyValue('shop-company-legal-name', company?.legal_name || ''); companyValue('shop-company-trade-name', company?.trade_name || 'Cubis Shop Romania');
+    companyError();
+    $('shop-company-title').textContent = company ? 'Editează firma' : 'Configurează firma';
+    companyValue('shop-company-legal-name', company?.legal_name || ''); companyValue('shop-company-trade-name', company?.trade_name ?? 'Cubis Shop');
     companyValue('shop-company-cui', company?.cui || ''); companyValue('shop-company-registration', company?.registration_number || '');
     companyValue('shop-company-address', company?.address || ''); companyValue('shop-company-city', company?.city || ''); companyValue('shop-company-county', company?.county || ''); companyValue('shop-company-postal', company?.postal_code || '');
     companyValue('shop-company-physical-address', company?.physical_address || 'București–Ilfov');
-    companyValue('shop-company-country', company?.country || 'Romania'); companyValue('shop-company-email', company?.email || ''); companyValue('shop-company-phone', company?.phone || ''); companyValue('shop-company-website', company?.website || 'https://cubisshop.ro');
+    companyValue('shop-company-country', company?.country ?? 'România'); companyValue('shop-company-email', company?.email || ''); companyValue('shop-company-phone', company?.phone || ''); companyValue('shop-company-website', company?.website ?? 'https://cubisshop.ro');
     companyValue('shop-company-bank', company?.bank_name || ''); companyValue('shop-company-iban', company?.iban || ''); companyValue('shop-company-capital', company?.share_capital || '');
-    $('shop-company-default').checked = company?.is_default ?? state.companies.length === 0; $('shop-company-vat').checked = company?.vat_payer ?? false; companyValue('shop-company-vat-rate', company?.vat_rate ?? 19); updateCompanyVatVisibility();
+    $('shop-company-default').checked = state.companies.length <= 1 || !!company?.is_default;
+    $('shop-company-vat').checked = company?.vat_payer ?? false;
+    companyValue('shop-company-vat-rate', company?.vat_rate ?? 19);
+    updateCompanyVatVisibility();
     syncCompanyWhatsApp(!!company?.whatsapp_enabled);
     renderCompanyStamp(company?.stamp_url || '');
-    openModal('shop-company-modal');
+    $('shop-company-default').closest('.firm-toggle').hidden = state.companies.length <= 1;
+    showCompanyPanel(section);
+    $('shop-company-modal').showModal();
+  }
+  async function configureCompanyPhone() {
+    const fromPhone = isShopViewActive('shop-phone');
+    if (!window.AUTH?.isAdmin?.() || (!fromPhone && !isShopViewActive('shop-whatsapp'))) return;
+    const generation = shopViewLoadGeneration;
+    window.switchTab('shop-company');
+    // Join the same request as the company tab, including on the very first visit.
+    await loadShopView('shop-company', { force: true });
+    if (generation !== shopViewLoadGeneration || !isShopViewActive('shop-company') ||
+        !$('shop-company-content').querySelector('.shop-company-list')) return;
+    const company = state.companies.find(item => item.is_default) || state.companies[0];
+    openCompany(company?.id, 'contact');
+    requestAnimationFrame(() => {
+      const input = $('shop-company-phone');
+      if (!$('shop-company-modal').open) return;
+      input.classList.add(fromPhone ? 'phone-highlight' : 'wa-highlight');
+      input.addEventListener('blur', () => input.classList.remove('wa-highlight', 'phone-highlight'), { once: true });
+      input.focus({ preventScroll: true });
+      input.select();
+      input.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
   }
   function readCompanyStamp(event) {
-    const file = event.target.files?.[0]; if (!file) return;
+    const file = event.target.files?.[0];
+    if (!file) return;
+    event.target.value = '';
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 6 * 1024 * 1024) {
+      companyError('Alege o imagine JPG, PNG sau WebP de cel mult 6 MB.');
+      return;
+    }
     const reader = new FileReader();
-    reader.onload = () => { state.companyStampBase64 = String(reader.result || ''); state.companyStampRemove = false; renderCompanyStamp(state.companyStampBase64); };
-    reader.readAsDataURL(file); event.target.value = '';
+    const dialog = $('shop-company-modal');
+    $('shop-company-save').disabled = true;
+    const abort = () => reader.abort();
+    dialog.addEventListener('close', abort, { once: true });
+    reader.onloadend = () => {
+      dialog.removeEventListener('close', abort);
+      $('shop-company-save').disabled = false;
+      if (!dialog.open) return;
+      if (!reader.result) return companyError('Imaginea nu a putut fi citită.');
+      companyError();
+      state.companyStampBase64 = String(reader.result);
+      state.companyStampRemove = false;
+      renderCompanyStamp(state.companyStampBase64);
+    };
+    reader.readAsDataURL(file);
   }
   function removeCompanyStamp() { state.companyStampBase64 = null; state.companyStampRemove = true; renderCompanyStamp(''); }
-  function updateCompanyVatVisibility() { $('shop-company-vat-rate-wrap').hidden = !$('shop-company-vat').checked; }
+  function updateCompanyVatVisibility() {
+    const inactive = !$('shop-company-vat').checked;
+    $('shop-company-vat-rate-wrap').hidden = inactive;
+    $('shop-company-vat-rate').disabled = inactive;
+  }
   async function saveCompany(event) {
     event.preventDefault();
-    const button = $('shop-company-save'); button.disabled = true;
+    const button = $('shop-company-save');
+    const dialog = $('shop-company-modal');
+    if (button.disabled) return;
+    button.disabled = true;
+    dialog.setAttribute('aria-busy', 'true');
+    button.querySelector('span').textContent = 'Se salvează…';
+    companyError();
     try {
-      const payload = { legal_name: companyValue('shop-company-legal-name').trim(), trade_name: companyValue('shop-company-trade-name').trim(), cui: companyValue('shop-company-cui').trim(), registration_number: companyValue('shop-company-registration').trim(), address: companyValue('shop-company-address').trim(), city: companyValue('shop-company-city').trim(), county: companyValue('shop-company-county').trim(), postal_code: companyValue('shop-company-postal').trim(), country: companyValue('shop-company-country').trim(), physical_address: companyValue('shop-company-physical-address').trim() || 'București–Ilfov', email: companyValue('shop-company-email').trim(), phone: companyValue('shop-company-phone').trim(), whatsapp_enabled: companyWhatsAppChecked(), website: companyValue('shop-company-website').trim(), bank_name: companyValue('shop-company-bank').trim(), iban: companyValue('shop-company-iban').trim().replace(/\s/g, '').toUpperCase(), share_capital: companyValue('shop-company-capital').trim(), is_default: $('shop-company-default').checked, vat_payer: $('shop-company-vat').checked, vat_rate: Number(companyValue('shop-company-vat-rate') || 19), ...(state.companyStampBase64 ? { stamp_base64: state.companyStampBase64 } : {}), ...(state.companyStampRemove ? { remove_stamp: true } : {}) };
-      if (!payload.legal_name) throw new Error('Completeaza denumirea legala a firmei.');
-      if (state.editingCompany) await window.SHOP_API.updateCompanySettings(state.editingCompany.id, payload); else await window.SHOP_API.createCompanySettings(payload);
-      closeModal('shop-company-modal'); toast('Datele firmei au fost salvate.'); await loadCompanies();
-    } catch (error) { toast(error.message || 'Firma nu a putut fi salvata.', 'error'); }
-    finally { button.disabled = false; }
+      const value = key => companyValue('shop-company-' + key).trim();
+      const vatPayer = $('shop-company-vat').checked;
+      const payload = {
+        legal_name: value('legal-name'), trade_name: value('trade-name'),
+        cui: value('cui'), registration_number: value('registration'),
+        address: value('address'), city: value('city'), county: value('county'),
+        postal_code: value('postal'), country: value('country'),
+        physical_address: value('physical-address') || 'București–Ilfov',
+        email: value('email'), phone: value('phone'), website: value('website'),
+        whatsapp_enabled: companyWhatsAppChecked(),
+        bank_name: value('bank'), iban: value('iban').replace(/\s/g, '').toUpperCase(),
+        share_capital: value('capital'), is_default: $('shop-company-default').checked,
+        vat_payer: vatPayer, vat_rate: vatPayer ? Number(value('vat-rate')) : (state.editingCompany?.vat_rate ?? 19),
+        ...(state.companyStampBase64 ? { stamp_base64: state.companyStampBase64 } : {}),
+        ...(state.companyStampRemove ? { remove_stamp: true } : {}),
+      };
+      if (!payload.legal_name) {
+        showCompanyPanel('identity');
+        $('shop-company-legal-name').focus();
+        throw new Error('Completează denumirea legală a firmei.');
+      }
+      if (state.editingCompany?.whatsapp_enabled === payload.whatsapp_enabled) delete payload.whatsapp_enabled;
+      if (state.editingCompany) await window.SHOP_API.updateCompanySettings(state.editingCompany.id, payload);
+      else await window.SHOP_API.createCompanySettings(payload);
+      dialog.close();
+      toast('Datele firmei au fost salvate.');
+      await loadCompanies();
+    } catch (error) { companyError(error.message || 'Firma nu a putut fi salvată.'); }
+    finally {
+      button.disabled = false;
+      dialog.removeAttribute('aria-busy');
+      button.querySelector('span').textContent = 'Salvează firma';
+    }
   }
-  async function deleteCompany(id) {
+  function deleteCompany(id) {
     const company = state.companies.find(item => String(item.id) === String(id));
-    if (!company || !confirm(`Stergi firma „${company.trade_name || company.legal_name}”?`)) return;
-    try { await window.SHOP_API.deleteCompanySettings(company.id); toast('Firma a fost stearsa.'); await loadCompanies(); }
-    catch (error) { toast(error.message || 'Firma nu a putut fi stearsa.', 'error'); }
+    if (!company || state.companies.length <= 1) return;
+    const dialog = $('shop-company-confirm');
+    const error = dialog.querySelector('.firm-error');
+    const button = $('firm-delete-confirm');
+    $('firm-delete-name').textContent = company.legal_name || company.trade_name;
+    error.hidden = true;
+    button.onclick = async () => {
+      button.disabled = true;
+      dialog.setAttribute('aria-busy', 'true');
+      try {
+        await window.SHOP_API.deleteCompanySettings(company.id);
+        dialog.close();
+        toast('Firma a fost ștearsă.');
+        await loadCompanies();
+      } catch (reason) {
+        error.textContent = reason.message || 'Firma nu a putut fi ștearsă.';
+        error.hidden = false;
+      } finally {
+        dialog.removeAttribute('aria-busy');
+        button.disabled = false;
+      }
+    };
+    dialog.showModal();
   }
 
   const nirToday = () => new Date().toISOString().slice(0, 10);
@@ -6704,18 +7369,5 @@
     button.setAttribute('aria-label', 'Exportă în XLSX'); button.innerHTML = `${productExportIcon()}<span>Exportă XLSX</span>`;
     button.onclick = () => openRegistryExport(kind, button); group.appendChild(button);
   }
-  let newsletterMobileViewport = window.matchMedia('(max-width: 780px)').matches;
-  let newsletterResizeFrame = 0;
-  window.addEventListener('resize', () => {
-    cancelAnimationFrame(newsletterResizeFrame);
-    newsletterResizeFrame = requestAnimationFrame(() => {
-      const mobileViewport = window.matchMedia('(max-width: 780px)').matches;
-      if (mobileViewport === newsletterMobileViewport) return;
-      newsletterMobileViewport = mobileViewport;
-      if (!$('shop-newsletter-results') || !state.newsletterSubscribers.length) return;
-      state.pages.newsletter = 1;
-      renderNewsletterResults();
-    });
-  });
   mount();
 })();

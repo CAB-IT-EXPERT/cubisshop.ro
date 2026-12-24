@@ -1,190 +1,233 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Easing, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { Check, FileCheck2, Mail, ShieldCheck } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
-import { Colors, Theme } from '@/constants/colors';
+import { ActivityIndicator, Platform, StyleSheet, Switch, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import {
+  AlertCircle, Check, CreditCard, Eye, Mail, MailMinus, Pencil, ReceiptText, RefreshCw, ShieldCheck, ShoppingBag, Truck,
+} from 'lucide-react-native';
+import { Action, blue, border, green, ink, muted, panel, red, Sheet, styles as s } from '@/components/ShopRecordUI';
 import { useAuth } from '@/contexts/AuthContext';
-import { shopApi, ShopInvoiceAutomationSettings } from '@/services/shopApi';
+import { shopApi, type ShopInvoiceAutomationSettings } from '@/services/shopApi';
+import * as automation from '@/shared/automations';
 
-const emptySettings: ShopInvoiceAutomationSettings = {
-  card_issue_enabled: false,
-  card_email_enabled: false,
-  cod_issue_enabled: false,
-  cod_email_enabled: false,
-};
+type Settings = ShopInvoiceAutomationSettings;
+type SaveState = 'ready' | 'saving' | 'saved' | 'error';
+const methods = { card: CreditCard, cod: Truck };
+const steps = { bag: ShoppingBag, receipt: ReceiptText, mail: Mail, mailOff: MailMinus, edit: Pencil };
+const { labels, flows } = automation;
 
-type BooleanSettingKey = 'card_issue_enabled' | 'card_email_enabled' | 'cod_issue_enabled' | 'cod_email_enabled';
+function Preview({ flow, select, settings }: {
+  flow: automation.Flow; select: (flow: automation.Flow) => void; settings: Settings;
+}) {
+  return <View style={styles.stack}>
+    <View style={styles.segment}>
+      {flows.map(item => {
+        const selected = item.id === flow.id;
+        const Icon = methods[item.id];
+        return <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{ selected }}
+          accessibilityLabel={item.short} style={[styles.tab, selected && s.chosen]} onPress={() => select(item)}>
+          <Icon size={17} color={selected ? blue : muted} />
+          <Text style={[s.label, { color: selected ? blue : muted }]}>{item.short}</Text>
+        </TouchableOpacity>;
+      })}
+    </View>
+    <View accessibilityLiveRegion="polite">
+      {automation.preview(flow, settings).map((step, index) => {
+        const Icon = steps[step.icon];
+        const last = index === 2;
+        return <View key={step.icon} style={[styles.step, !last && styles.continues]}>
+          {!last && <View style={styles.connector} />}
+          <View style={[s.avatar, last && styles.mint, !step.active && styles.muted]}>
+            <Icon size={19} color={!step.active ? muted : last ? green : blue} />
+          </View>
+          <View style={s.grow}>
+            <Text style={s.name}>{step.title}</Text>
+            <Text style={s.caption}>{step.note}</Text>
+          </View>
+        </View>;
+      })}
+    </View>
+    <View style={styles.notice}>
+      <ShieldCheck size={18} color={green} />
+      <View style={s.grow}>
+        <Text style={s.label}>{labels.safety}</Text>
+        <Text style={s.caption}>{labels.explanation}</Text>
+      </View>
+    </View>
+  </View>;
+}
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
-type DrawIconKind = 'bolt' | 'card' | 'cash';
+function Method({ flow, settings, change }: {
+  flow: automation.Flow; settings: Settings; change: (key: automation.Rule) => void;
+}) {
+  const Icon = methods[flow.id];
+  const cod = flow.id === 'cod';
+  return <View style={styles.method}>
+    <View style={[styles.head, cod && styles.codHead]}>
+      <View style={[s.avatar, cod && styles.mint]}><Icon size={21} color={cod ? green : blue} /></View>
+      <View style={s.grow}>
+        <Text style={s.name}>{flow.title}</Text>
+        <Text style={s.caption}>{flow.trigger}</Text>
+      </View>
+    </View>
+    {(['issue', 'email'] as const).map(rule => {
+      const key = flow[rule];
+      const checked = settings[key];
+      const disabled = rule === 'email' && !settings[flow.issue];
+      const Symbol = rule === 'email' ? Mail : ReceiptText;
+      return <TouchableOpacity key={key} accessibilityRole="switch" accessibilityState={{ checked, disabled }}
+        accessibilityLabel={labels[rule] + ' · ' + flow.title} accessibilityHint={disabled ? labels.locked : undefined}
+        activeOpacity={0.75} disabled={disabled} onPress={() => change(key)}
+        style={[styles.rule, rule === 'email' && styles.borderTop]}>
+        <Symbol color={checked ? blue : muted} size={17} />
+        <View style={s.grow}>
+          <Text style={[styles.ruleName, disabled && { color: muted }]}>{labels[rule]}</Text>
+          {disabled && <Text style={s.caption}>{labels.locked}</Text>}
+        </View>
+        <View style={disabled && styles.disabled} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Switch {...(Platform.OS === 'web' ? { activeThumbColor: '#fff', tabIndex: -1 } : {})}
+            value={checked} disabled={disabled} accessible={false} thumbColor="#fff"
+            trackColor={{ true: blue, false: '#a7b9cc' }} ios_backgroundColor="#a7b9cc" />
+        </View>
+      </TouchableOpacity>;
+    })}
+  </View>;
+}
 
-const iconPaths: Record<DrawIconKind, string> = {
-  bolt: 'M13 2 4 14h7l-1 8 10-13h-7V2Z',
-  card: 'M5 5h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM2 10h20M6 15h4',
-  cash: 'M4 7.5 12 3l8 4.5v9A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9ZM8 12h8M9.5 15h5',
-};
-
-function DrawingIcon({ kind, size, color, floating = false }: { kind: DrawIconKind; size: number; color: string; floating?: boolean }) {
-  const [draw] = useState(() => new Animated.Value(0));
-  const [hover] = useState(() => new Animated.Value(0));
-
-  useEffect(() => {
-    const drawing = Animated.loop(Animated.sequence([
-      Animated.timing(draw, { toValue: 1, duration: 850, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
-      Animated.delay(620),
-      Animated.timing(draw, { toValue: 2, duration: 620, easing: Easing.in(Easing.cubic), useNativeDriver: false }),
-      Animated.delay(180),
-      Animated.timing(draw, { toValue: 0, duration: 0, useNativeDriver: false }),
-    ]));
-    const hovering = floating ? Animated.loop(Animated.sequence([
-      Animated.timing(hover, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      Animated.timing(hover, { toValue: 0, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-    ])) : null;
-    drawing.start();
-    hovering?.start();
-    return () => { drawing.stop(); hovering?.stop(); };
-  }, [draw, floating, hover]);
-
-  const strokeDashoffset = draw.interpolate({ inputRange: [0, 1, 2], outputRange: [76, 0, -76] });
-  const opacity = draw.interpolate({ inputRange: [0, 0.15, 1, 1.85, 2], outputRange: [0.25, 0.85, 1, 0.8, 0.2] });
-  const animatedStyle = floating ? {
-    transform: [
-      { translateY: hover.interpolate({ inputRange: [0, 1], outputRange: [2, -4] }) },
-      { rotate: hover.interpolate({ inputRange: [0, 1], outputRange: ['-5deg', '2deg'] }) },
-    ],
-  } : undefined;
-
-  return <Animated.View style={animatedStyle}>
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <AnimatedPath
-        d={iconPaths[kind]}
-        fill="none"
-        stroke={color}
-        strokeWidth={1.9}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="76 76"
-        strokeDashoffset={strokeDashoffset as never}
-        opacity={opacity as never}
-      />
-    </Svg>
-  </Animated.View>;
+function SaveNotice({ mode, updated, error }: { mode: SaveState; updated?: string | null; error: string }) {
+  const failed = mode === 'error';
+  const date = updated ? new Date(updated.replace(' ', 'T')) : null;
+  const time = date && !Number.isNaN(date.getTime()) ? date.toLocaleString('ro-RO', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  return <View style={s.row} accessibilityLiveRegion="polite">
+    {mode === 'saving' ? <ActivityIndicator size="small" color={blue} /> :
+      failed ? <AlertCircle size={20} color={red} /> : <View style={styles.check}><Check size={15} color={green} /></View>}
+    <View style={s.grow}>
+      <Text style={[s.label, { color: failed ? red : mode === 'saving' ? blue : green }]}>
+        {{ ready: 'Salvare automată', saving: 'Se salvează…', saved: 'Modificări salvate', error: 'Modificarea nu s-a salvat' }[mode]}
+      </Text>
+      <Text style={s.caption}>
+        {failed ? 'Am revenit la setările salvate. ' + error : time ? 'Ultima actualizare · ' + time : 'Modificările se aplică pe server.'}
+      </Text>
+    </View>
+  </View>;
 }
 
 export default function ShopAutomationsManager() {
   const { token } = useAuth();
-  const [settings, setSettings] = useState<ShopInvoiceAutomationSettings>(emptySettings);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const lastSaved = useRef<ShopInvoiceAutomationSettings>(emptySettings);
-  const saveQueue = useRef<Promise<void>>(Promise.resolve());
-  const saveVersion = useRef(0);
+  const { width } = useWindowDimensions();
+  const wide = width >= 720;
+  const [settings, setSettings] = useState<Settings>();
+  const [flow, select] = useState(flows[0]);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [mode, setMode] = useState<SaveState>('ready');
+  const [error, setError] = useState('');
+  const saves = useRef<{ version: number; queue: Promise<void>; draft?: Settings; confirmed?: Settings }>({
+    version: 0, queue: Promise.resolve(),
+  });
 
   useEffect(() => {
     if (!token) return;
     let active = true;
-    shopApi.getInvoiceAutomationSettings(token).then((result) => {
+    const session = saves.current;
+    setSettings(undefined);
+    setError('');
+    setMode('ready');
+    shopApi.getInvoiceAutomationSettings(token).then(result => {
       if (!active) return;
+      session.confirmed = session.draft = result;
       setSettings(result);
-      lastSaved.current = result;
-    }).catch((error: unknown) => {
-      if (active) Alert.alert('Automatizările nu s-au încărcat', error instanceof Error ? error.message : 'Încearcă din nou.');
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [token]);
+    }).catch(reason => {
+      if (active) setError(reason instanceof Error ? reason.message : 'Încearcă din nou.');
+    });
+    return () => { active = false; session.version++; };
+  }, [token, revision]);
 
-  const persist = (next: ShopInvoiceAutomationSettings) => {
+  const persist = (next: Settings) => {
     if (!token) return;
-    const version = ++saveVersion.current;
-    setSaving(true);
-    saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
+    const session = saves.current;
+    const version = ++session.version;
+    setMode('saving');
+    setError('');
+    session.queue = session.queue.then(async () => {
       try {
-        const saved = await shopApi.updateInvoiceAutomationSettings(token, next);
-        lastSaved.current = saved;
-        if (version === saveVersion.current) setSettings(saved);
-      } catch (error) {
-        if (version === saveVersion.current) {
-          setSettings(lastSaved.current);
-          Alert.alert('Modificarea nu s-a salvat', error instanceof Error ? error.message : 'Starea a revenit la ultima variantă salvată.');
-        }
-      } finally {
-        if (version === saveVersion.current) setSaving(false);
+        const result = await shopApi.updateInvoiceAutomationSettings(token, automation.settings(next));
+        session.confirmed = result;
+        if (version !== session.version) return;
+        session.draft = result;
+        setSettings(result);
+        setMode('saved');
+      } catch (reason) {
+        if (version !== session.version) return;
+        session.draft = session.confirmed;
+        setSettings(session.confirmed);
+        setError(reason instanceof Error ? reason.message : 'Încearcă din nou.');
+        setMode('error');
       }
     });
   };
 
-  const patch = (key: BooleanSettingKey, value: boolean) => {
-    const next = { ...settings, [key]: value };
-    if (key === 'card_issue_enabled' && !value) next.card_email_enabled = false;
-    if (key === 'cod_issue_enabled' && !value) next.cod_email_enabled = false;
+  function toggle(method: automation.Flow, key: automation.Rule) {
+    const previous = saves.current.draft;
+    if (!previous || (key === method.email && !previous[method.issue])) return;
+    const next = { ...previous, ...automation.settings({ ...previous, [key]: !previous[key] }) };
+    saves.current.draft = next;
+    select(method);
     setSettings(next);
     persist(next);
-  };
+  }
 
-  if (loading) return <View style={styles.loading}><ActivityIndicator size="large" color={Colors.orange} /><Text style={styles.loadingTitle}>Încărcăm automatizările</Text><Text style={styles.loadingText}>Verificăm regulile active pe server.</Text></View>;
-
-  return <View style={styles.page}>
-    <View style={styles.hero}>
-      <View style={styles.heroGlow} />
-      <View style={styles.heroIcon}><View style={styles.heroIconRing} /><DrawingIcon kind="bolt" size={31} color="#087FF5" floating /></View>
-      <View style={styles.heroCopy}><Text style={styles.kicker}>FLUXURI AUTOMATE</Text><Text style={styles.heroTitle}>Automatizări</Text><Text style={styles.heroText}>Facturile sunt emise de server la momentul corect, inclusiv când telefonul sau calculatorul sunt închise.</Text></View>
-      <View style={styles.liveBadge}><View style={styles.liveDot} /><Text style={styles.liveText}>SERVER</Text></View>
-    </View>
-
-    <View style={styles.sectionHead}><View style={styles.sectionIcon}><FileCheck2 size={20} color="#087FF5" /></View><View><Text style={styles.sectionKicker}>EMITERE FACTURI</Text><Text style={styles.sectionTitle}>Reguli după plată</Text></View></View>
-
-    <AutomationGroup
-      color="#087FF5"
-      icon={<DrawingIcon kind="card" size={25} color="#2B6FAF" />}
-      title="Plată cu cardul"
-      text="Se execută după acceptarea plății și confirmarea comenzii."
-      issue={{ value: settings.card_issue_enabled, onChange: (value) => patch('card_issue_enabled', value), title: 'Emite factura automat', text: 'Factura este creată după plata acceptată și comanda confirmată.' }}
-      email={{ value: settings.card_email_enabled, onChange: (value) => patch('card_email_enabled', value), title: 'Trimite factura automat pe e-mail', text: 'E-mailul facturii pleacă după e-mailul de confirmare a comenzii.', disabled: !settings.card_issue_enabled }}
-    />
-
-    <AutomationGroup
-      color="#34D399"
-      icon={<DrawingIcon kind="cash" size={25} color="#168457" />}
-      title="Plată ramburs"
-      text="Se execută imediat ce o comandă ramburs intră în starea Nouă."
-      issue={{ value: settings.cod_issue_enabled, onChange: (value) => patch('cod_issue_enabled', value), title: 'Emite factura automat', text: 'Factura este creată automat pentru comanda ramburs nouă.' }}
-      email={{ value: settings.cod_email_enabled, onChange: (value) => patch('cod_email_enabled', value), title: 'Trimite factura automat pe e-mail', text: 'E-mailul facturii pleacă după confirmarea de primire a comenzii.', disabled: !settings.cod_issue_enabled }}
-    />
-
-    <View style={styles.safety}><ShieldCheck size={21} color="#168457" /><View style={styles.safetyCopy}><Text style={styles.safetyTitle}>Fără facturi sau e-mailuri duplicate</Text><Text style={styles.safetyText}>Fiecare comandă este procesată idempotent. Dacă un e-mail eșuează, factura rămâne emisă și trimiterea poate fi reluată fără o factură nouă.</Text></View></View>
-
-    <View style={[styles.autosave, saving && styles.autosaveBusy]}>
-      {saving ? <ActivityIndicator size="small" color="#087FF5" /> : <View style={styles.autosaveCheck}><Check size={14} color="#071D15" strokeWidth={3} /></View>}
-      <View style={styles.autosaveCopy}><Text style={styles.autosaveTitle}>{saving ? 'Se salvează automat…' : 'Setări salvate automat'}</Text><Text style={styles.autosaveText}>Orice schimbare este aplicată imediat pe telefon, desktop și magazin.</Text></View>
-    </View>
+  const reload = () => setRevision(value => value + 1);
+  if (!token || !settings) return <View style={s.content}>
+    <View style={s.state}>{error ? <>
+      <AlertCircle size={22} color={red} />
+      <Text style={s.name}>Automatizările nu s-au încărcat</Text>
+      <Text style={s.error}>{error}</Text>
+      <Action label="Încearcă din nou" Icon={RefreshCw} onPress={reload} />
+    </> : <><ActivityIndicator color={blue} /><Text style={s.caption}>Se încarcă automatizările…</Text></>}</View>
   </View>;
-}
 
-type Rule = { value: boolean; onChange: (value: boolean) => void; title: string; text: string; disabled?: boolean };
-
-function AutomationGroup({ color, icon, title, text, issue, email }: { color: string; icon: React.ReactNode; title: string; text: string; issue: Rule; email: Rule }) {
-  return <View style={[styles.group, { borderColor: `${color}38` }]}>
-    <View style={styles.groupHead}><View style={[styles.groupIcon, { backgroundColor: `${color}18` }]}>{icon}</View><View style={styles.groupCopy}><Text style={styles.groupTitle}>{title}</Text><Text style={styles.groupText}>{text}</Text></View></View>
-    <RuleSwitch icon={<FileCheck2 size={19} color={issue.value ? color : Theme.colors.text.muted} />} {...issue} color={color} />
-    <RuleSwitch icon={<Mail size={19} color={email.value ? color : Theme.colors.text.muted} />} {...email} color={color} />
+  const count = Object.values(automation.settings(settings)).filter(Boolean).length;
+  return <View style={[s.content, wide && styles.wide]}>
+    <View style={[styles.stack, wide && styles.column]}>
+      <View style={s.row}>
+        <ReceiptText size={20} color={blue} />
+        <View style={s.grow}>
+          <Text style={s.heading}>Facturare</Text>
+          <Text style={s.caption}>{count} din 4 reguli active</Text>
+        </View>
+        {!wide && <Action Icon={Eye} label="Previzualizare" onPress={() => setPreviewOpen(true)} compact={width < 380} />}
+        <Action Icon={RefreshCw} label="Actualizează automatizările" onPress={reload} compact disabled={mode === 'saving'} />
+      </View>
+      {flows.map(method => <Method key={method.id} flow={method} settings={settings} change={key => toggle(method, key)} />)}
+      <SaveNotice mode={mode} updated={settings.updated_at} error={error} />
+    </View>
+    {wide ? <View style={[styles.column, styles.preview]}>
+      <View style={s.row}><Eye size={18} color={blue} /><Text style={s.heading}>Previzualizare</Text></View>
+      <Preview flow={flow} select={select} settings={settings} />
+    </View> : previewOpen && <Sheet Icon={Eye} title="Previzualizare" onClose={() => setPreviewOpen(false)}>
+      <Preview flow={flow} select={select} settings={settings} />
+    </Sheet>}
   </View>;
-}
-
-function RuleSwitch({ icon, title, text, value, onChange, disabled = false, color }: Rule & { icon: React.ReactNode; color: string }) {
-  return <TouchableOpacity activeOpacity={disabled ? 1 : 0.78} disabled={disabled} onPress={() => onChange(!value)} style={[styles.rule, value && { borderColor: `${color}55`, backgroundColor: `${color}0D` }, disabled && styles.ruleDisabled]}>
-    <View style={[styles.ruleIcon, value && { backgroundColor: `${color}18` }]}>{icon}</View>
-    <View style={styles.ruleCopy}><View style={styles.ruleTitleRow}><Text style={styles.ruleTitle}>{title}</Text>{disabled ? <Text style={styles.requiredBadge}>ACTIVEAZĂ EMITEREA</Text> : value ? <Text style={[styles.activeBadge, { color, backgroundColor: `${color}18` }]}>ACTIVĂ</Text> : null}</View><Text style={styles.ruleText}>{disabled ? 'Disponibilă numai după activarea emiterii automate.' : text}</Text></View>
-    <View pointerEvents="none"><Switch value={value} disabled={disabled} trackColor={{ false: '#47434A', true: `${color}99` }} thumbColor={value ? '#FFFFFF' : '#A49DA6'} ios_backgroundColor="#47434A" /></View>
-  </TouchableOpacity>;
 }
 
 const styles = StyleSheet.create({
-  page: { gap: 13, padding: 14 },
-  loading: { minHeight: 360, alignItems: 'center', justifyContent: 'center', gap: 9 }, loadingTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 17 }, loadingText: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 10 },
-  hero: { minHeight: 178, position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 13, overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 27, padding: 18, backgroundColor: Theme.colors.surface.base }, heroGlow: { position: 'absolute', width: 180, height: 180, right: -75, top: -100, borderRadius: 90, backgroundColor: Theme.colors.surface.brandSoft }, heroIcon: { width: 60, height: 60, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 20, backgroundColor: Theme.colors.surface.brandSoft, shadowColor: Theme.colors.brand.primary, shadowOpacity: 0.22, shadowRadius: 15, shadowOffset: { width: 0, height: 7 }, elevation: 3 }, heroIconRing: { position: 'absolute', width: 48, height: 48, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 17, transform: [{ rotate: '12deg' }] }, heroCopy: { flex: 1, minWidth: 0 }, kicker: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 1 }, heroTitle: { marginTop: 5, color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 23 }, heroText: { marginTop: 7, color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 10, lineHeight: 16 }, liveBadge: { position: 'absolute', top: 13, right: 13, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 5, backgroundColor: Theme.colors.state.successSoft }, liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Theme.colors.state.successBright }, liveText: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.7 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 5, paddingHorizontal: 3 }, sectionIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: Theme.colors.surface.brandSoft }, sectionKicker: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: 0.9 }, sectionTitle: { marginTop: 3, color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 16 },
-  group: { overflow: 'hidden', borderWidth: 1, borderRadius: 24, padding: 13, backgroundColor: Theme.colors.surface.base }, groupHead: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 4, paddingBottom: 13 }, groupIcon: { width: 47, height: 47, alignItems: 'center', justifyContent: 'center', borderRadius: 16 }, groupCopy: { flex: 1, minWidth: 0 }, groupTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 14 }, groupText: { marginTop: 4, color: '#9E969E', fontFamily: 'Inter-Regular', fontSize: 9, lineHeight: 14 },
-  rule: { minHeight: 94, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderColor: Theme.colors.border.default, paddingVertical: 12, paddingHorizontal: 4 }, ruleDisabled: { opacity: 0.46 }, ruleIcon: { width: 41, height: 41, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: Theme.colors.surface.muted }, ruleCopy: { flex: 1, minWidth: 0 }, ruleTitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }, ruleTitle: { flexShrink: 1, color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 11, lineHeight: 15 }, ruleText: { marginTop: 5, color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 8.5, lineHeight: 13 }, activeBadge: { overflow: 'hidden', borderRadius: 99, paddingHorizontal: 6, paddingVertical: 3, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.6 }, requiredBadge: { overflow: 'hidden', borderRadius: 99, paddingHorizontal: 6, paddingVertical: 3, color: Theme.colors.text.secondary, backgroundColor: Theme.colors.surface.muted, fontFamily: 'Inter-Bold', fontSize: 5.8, letterSpacing: 0.45 },
-  safety: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, borderWidth: 1, borderColor: '#34D3992E', borderRadius: 20, padding: 15, backgroundColor: Theme.colors.state.successSoft }, safetyCopy: { flex: 1 }, safetyTitle: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 11.5 }, safetyText: { marginTop: 5, color: '#8EB6A7', fontFamily: 'Inter-Regular', fontSize: 8.5, lineHeight: 14 },
-  autosave: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 11, borderWidth: 1, borderColor: '#34D3992C', borderRadius: 18, paddingHorizontal: 15, backgroundColor: Theme.colors.state.successSoft }, autosaveBusy: { borderColor: Theme.colors.border.brandSoft, backgroundColor: Theme.colors.surface.brandSoft }, autosaveCheck: { width: 25, height: 25, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: Theme.colors.state.success }, autosaveCopy: { flex: 1 }, autosaveTitle: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 10.5 }, autosaveText: { marginTop: 3, color: '#86A99B', fontFamily: 'Inter-Regular', fontSize: 7.8, lineHeight: 12 },
+  stack: { gap: 12 },
+  wide: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
+  column: { flex: 1, minWidth: 0 },
+  method: { ...panel, overflow: 'hidden' },
+  head: { ...s.row, backgroundColor: '#f7fbff', padding: 13 },
+  codHead: { backgroundColor: '#f6fcfb' },
+  mint: { backgroundColor: '#e2f7f1' },
+  muted: { backgroundColor: '#f1f4f8' },
+  disabled: { opacity: 0.52 },
+  rule: { ...s.row, marginHorizontal: 13, paddingLeft: 5, paddingVertical: 9, minHeight: 52 },
+  ruleName: { ...s.label, color: ink, fontSize: 13, lineHeight: 18 },
+  borderTop: { borderTopWidth: 1, borderTopColor: '#e4ecf5' },
+  check: { ...s.avatar, width: 26, height: 26, borderRadius: 13, backgroundColor: '#e2f7f1' },
+  preview: { ...panel, padding: 15, gap: 14 },
+  segment: { ...s.row, gap: 4, padding: 4, borderRadius: 13, backgroundColor: '#f0f5fb' },
+  tab: { ...s.row, flex: 1, minHeight: 40, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: 'transparent' },
+  step: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
+  continues: { paddingBottom: 19 },
+  connector: { position: 'absolute', top: 41, bottom: 3, left: 18, width: 2, backgroundColor: border },
+  notice: { flexDirection: 'row', gap: 9, paddingTop: 14, borderTopWidth: 1, borderTopColor: border },
 });

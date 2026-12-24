@@ -1,20 +1,84 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useAndroidSearchBack from '@/hooks/useAndroidSearchBack';
-import { ActivityIndicator, Alert, Animated, Easing, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
-import { LinearGradient } from 'expo-linear-gradient';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { ArrowLeft, BadgeCheck, Building2, ChevronRight, Clock3, Download, FileCheck2, Link2, Mail, MapPin, Package, Percent, RefreshCw, Search, Send, ShoppingBag, Trash2, Truck, X } from 'lucide-react-native';
+import { ArrowLeft, Building2, ChevronRight, Clock3, Download, FileText, Link2, Mail, MailCheck, MapPin, Package, RefreshCw, RotateCcw, Search, Send, ShoppingBag, Trash2, Truck, WalletCards, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Theme } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
-import { shopApi, ShopInvoiceItem, ShopIssuedInvoice, ShopProduct } from '@/services/shopApi';
+import { shopApi, ShopInvoiceItem, ShopInvoiceParty, ShopIssuedInvoice, ShopProduct } from '@/services/shopApi';
 import ShopPagination from '@/components/ShopPagination';
 import SwipeDownSheet, { type SwipeDownSheetHandle } from '@/components/SwipeDownSheet';
 
-const themeColors: Record<string, string> = { smartbill: '#06B6D4', orange: '#087FF5', green: '#19A86B', red: '#EF4056', purple: '#087FF5' };
+const smartBillLogo = require('../assets/images/smartbill-logo.png');
+const blue = '#0965cf';
+const ink = '#14324e';
+const muted = '#58708a';
+const border = '#d7e4f0';
+const filters = { all: 'Toate', paid: 'Plătite', unpaid: 'Neplătite', return: 'Retururi' };
+type Filter = keyof typeof filters;
+const states = {
+  paid: { title: 'Plătită', color: '#087650', bg: '#e8f8f0' },
+  unpaid: { title: 'Neplătită', color: '#995506', bg: '#fff4dc' },
+  return: { title: 'Retur', color: '#ab3861', bg: '#ffedf4' },
+};
+
+function InvoiceStatus({ status }: { status: ShopIssuedInvoice['status'] }) {
+  const { title, color, bg } = states[status] || states.unpaid;
+  return <View style={[styles.status, { backgroundColor: bg }]}>
+    <View style={[styles.dot, { backgroundColor: color }]} />
+    <Text style={[styles.statusLabel, { color }]}>{title}</Text>
+  </View>;
+}
+
+function InvoiceSource({ provider }: { provider: ShopIssuedInvoice['provider'] }) {
+  return <View style={styles.source}>
+    {provider === 'smartbill' ? <Image source={smartBillLogo} style={styles.sourceIcon} resizeMode="contain" /> : <Clock3 size={15} color={muted} />}
+    <Text style={styles.sourceText}>{provider === 'smartbill' ? 'SmartBill' : 'Istoric'}</Text>
+  </View>;
+}
+
+function Party({ buyer = false, party }: { buyer?: boolean; party: ShopInvoiceParty }) {
+  const Icon = buyer ? MapPin : Building2;
+  const address = [party.address, party.city, party.county, party.postal_code].filter(Boolean).join(', ');
+  const contact = [party.email, party.phone].filter(Boolean).join(' · ');
+  return <View style={styles.party}>
+    <View style={[styles.partyIcon, buyer && styles.buyerIcon]}><Icon size={18} color={buyer ? '#087c91' : blue} /></View>
+    <View style={styles.grow}>
+      <Text style={styles.caption}>{buyer ? 'Client' : 'Furnizor'}</Text>
+      <Text style={styles.name}>{party.name || '—'}</Text>
+      <Text style={styles.caption}>{party.cui ? `CUI ${party.cui}` : buyer ? 'Persoană fizică' : 'CUI —'}
+        {party.registration_number ? ` · ${party.registration_number}` : ''}</Text>
+      <Text style={styles.caption}>{address || 'Adresă necompletată'}</Text>
+      {!!contact && <Text style={styles.caption}>{contact}</Text>}
+    </View>
+  </View>;
+}
+
+function Metric({ Icon, label, value, color }: { Icon: typeof FileText; label: string; value: string; color: string }) {
+  return <View style={styles.metric}>
+    <View style={styles.metricHeading}><Icon size={15} color={color} /><Text style={styles.caption}>{label}</Text></View>
+    <Text style={styles.metricValue}>{value}</Text>
+  </View>;
+}
+
+function normalize(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function totalFor(invoices: ShopIssuedInvoice[], status: ShopIssuedInvoice['status']) {
+  const sums = new Map<string, number>();
+  for (const invoice of invoices) {
+    if (invoice.status !== status) continue;
+    const currency = invoice.currency || 'RON';
+    sums.set(currency, (sums.get(currency) || 0) + Number(invoice.total || 0));
+  }
+  return Array.from(sums, ([currency, sum]) => money(sum, currency)).join('\n') || money(0, 'RON');
+}
+
 const shopApiBase = (process.env.EXPO_PUBLIC_SHOP_API_URL || 'https://cubisshop.ro/shop-api').replace(/\/$/, '');
 
 function money(value: number, currency: string) {
@@ -50,8 +114,11 @@ export default function ShopInvoicesManager({ initialInvoiceId = null, onInitial
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  useAndroidSearchBack(query, useCallback(() => setQuery(''), []));
-  const [status, setStatus] = useState<'all' | 'paid' | 'unpaid' | 'return'>('all');
+  const [status, setStatus] = useState<Filter>('all');
+  const [focused, setFocused] = useState(false);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const toolbarY = useRef(0);
+  const { width } = useWindowDimensions();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedInvoice, setSelectedInvoice] = useState<ShopIssuedInvoice | null>(null);
@@ -60,9 +127,12 @@ export default function ShopInvoicesManager({ initialInvoiceId = null, onInitial
   const [selectedProduct, setSelectedProduct] = useState<ShopProduct | null>(null);
   const [productLoading, setProductLoading] = useState(false);
   const [productError, setProductError] = useState('');
+  const detailRequest = useRef(0);
   const initialOpenedInvoiceId = useRef<string | null>(null);
   const invoiceSheetRef = useRef<SwipeDownSheetHandle>(null);
-  const [discountPulse] = useState(() => new Animated.Value(0));
+  const search = useCallback((value: string) => { setQuery(value); setPage(1); }, []);
+  useAndroidSearchBack(query, useCallback(() => search(''), [search]));
+  const showResults = () => scroll.current?.scrollTo({ y: Math.max(0, toolbarY.current - 10), animated: true });
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -75,27 +145,21 @@ export default function ShopInvoicesManager({ initialInvoiceId = null, onInitial
 
   useEffect(() => { void load(); }, [load]);
 
-  useEffect(() => {
-    const animation = Animated.loop(Animated.sequence([
-      Animated.timing(discountPulse, { toValue: 1, duration: 820, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(discountPulse, { toValue: 0, duration: 1050, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-    ]));
-    animation.start();
-    return () => animation.stop();
-  }, [discountPulse]);
-
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase('ro-RO');
-    return invoices.filter((invoice) => {
-      if (status !== 'all' && invoice.status !== status) return false;
-      if (!needle) return true;
-      return [invoice.display_number, invoice.order_number, invoice.buyer_name, invoice.buyer_cui, invoice.customer_email, invoice.total, invoice.currency].join(' ').toLocaleLowerCase('ro-RO').includes(needle);
-    });
-  }, [invoices, query, status]);
-  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const totalsByStatus = useMemo(() => ({
+    paid: totalFor(invoices, 'paid'), unpaid: totalFor(invoices, 'unpaid'), return: totalFor(invoices, 'return'),
+  }), [invoices]);
+  const matching = useMemo(() => {
+    const term = normalize(query);
+    if (!term) return invoices;
+    return invoices.filter(invoice => normalize([
+      invoice.display_number, invoice.order_number, invoice.buyer_name, invoice.buyer_cui, invoice.customer_email,
+      invoice.total, invoice.currency, dateLabel(invoice.issue_date), invoice.provider === 'smartbill' ? 'SmartBill' : 'Istoric',
+    ].join(' ')).includes(term));
+  }, [invoices, query]);
+  const filtered = status === 'all' ? matching : matching.filter(invoice => invoice.status === status);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, pageCount);
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const paidTotal = invoices.filter((item) => item.status === 'paid').reduce((sum, item) => sum + Number(item.total || 0), 0);
-  const unpaidTotal = invoices.filter((item) => item.status === 'unpaid').reduce((sum, item) => sum + Number(item.total || 0), 0);
 
   const download = async (invoice: ShopIssuedInvoice) => {
     if (!token || busy) return;
@@ -157,7 +221,9 @@ export default function ShopInvoicesManager({ initialInvoiceId = null, onInitial
         try {
           const result = await shopApi.sendInvoiceEmail(token, invoice.id);
           if (!result.sent) throw new Error(result.error || 'E-mailul nu a putut fi trimis.');
-          setInvoices((current) => current.map((item) => item.id === invoice.id ? { ...item, email_sent_at: new Date().toISOString(), email_last_error: null } : item));
+          const sent = { email_sent_at: new Date().toISOString(), email_last_error: null };
+          setInvoices((current) => current.map((item) => item.id === invoice.id ? { ...item, ...sent } : item));
+          setSelectedInvoice(current => current?.id === invoice.id ? { ...current, ...sent } : current);
           Alert.alert('Factura a fost trimisă', `Clientul a primit PDF-ul la ${result.recipient}.`);
         } catch (emailError) { Alert.alert('E-mail netrimis', emailError instanceof Error ? emailError.message : 'Încearcă din nou.'); }
         finally { setBusy(null); }
@@ -178,17 +244,22 @@ export default function ShopInvoicesManager({ initialInvoiceId = null, onInitial
 
   const openInvoice = useCallback(async (invoice: ShopIssuedInvoice) => {
     if (!token) return;
+    const request = ++detailRequest.current;
     setSelectedInvoice({ ...invoice, can_delete: false });
     setSelectedProduct(null);
     setDetailError('');
     setDetailLoading(true);
     try {
       const detail = await shopApi.getInvoice(token, invoice.id);
+      if (request !== detailRequest.current) return;
       if (!detail?.payload) throw new Error('Serverul nu a trimis datele complete ale facturii. Reîncearcă după actualizare.');
       setSelectedInvoice(detail);
     }
-    catch (openError) { setDetailError(openError instanceof Error ? openError.message : 'Fișa facturii nu a putut fi încărcată.'); }
-    finally { setDetailLoading(false); }
+    catch (openError) {
+      if (request === detailRequest.current) setDetailError(openError instanceof Error ? openError.message : 'Fișa facturii nu a putut fi încărcată.');
+    } finally {
+      if (request === detailRequest.current) setDetailLoading(false);
+    }
   }, [token]);
 
   useEffect(() => {
@@ -215,6 +286,8 @@ export default function ShopInvoicesManager({ initialInvoiceId = null, onInitial
   };
 
   const closeInvoice = () => {
+    ++detailRequest.current;
+    setDetailLoading(false);
     setSelectedInvoice(null);
     setSelectedProduct(null);
     setDetailError('');
@@ -235,47 +308,115 @@ export default function ShopInvoicesManager({ initialInvoiceId = null, onInitial
   const calculatedDiscount = invoiceItems.reduce((sum, item) => sum + invoiceLine(item).discountGross, 0);
   const discountTotal = Math.max(0, Number(payload?.discount_total || calculatedDiscount));
   const discountCode = String(payload?.discount_code || '').trim();
-  const discountScale = discountPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.09] });
-  const discountRotation = discountPulse.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '5deg'] });
-  const invoiceGlowScale = discountPulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.1] });
-  const invoiceGlowOpacity = discountPulse.interpolate({ inputRange: [0, 1], outputRange: [0.16, 0.34] });
-  const invoiceMarkOffset = discountPulse.interpolate({ inputRange: [0, 1], outputRange: [2, -2] });
-  const invoiceAccent = selectedInvoice ? (themeColors[selectedInvoice.theme] || Colors.orange) : Colors.orange;
   const productImage = selectedProduct?.images?.[0]?.url || '';
   const showingProduct = Boolean(productLoading || productError || selectedProduct);
-  const sheetHeader = showingProduct
-    ? <View style={styles.detailHeader}><TouchableOpacity style={styles.detailHeaderButton} onPress={() => { setSelectedProduct(null); setProductError(''); setProductLoading(false); }}><ArrowLeft size={20} color={Colors.textPrimary} /></TouchableOpacity><View style={styles.detailHeaderCopy}><Text style={styles.detailEyebrow}>FIȘA PRODUSULUI</Text><Text style={styles.detailTitle} numberOfLines={1}>{selectedProduct?.name || 'Se încarcă produsul...'}</Text></View><TouchableOpacity style={styles.detailHeaderButton} onPress={dismissInvoice}><X size={20} color={Colors.textPrimary} /></TouchableOpacity></View>
-    : <View style={styles.detailHeader}><View style={[styles.detailHeaderIcon, { backgroundColor: `${invoiceAccent}20` }]}><FileCheck2 size={22} color={invoiceAccent} /></View><View style={styles.detailHeaderCopy}><Text style={[styles.detailEyebrow, { color: invoiceAccent }]}>FIȘA FACTURII EMISE</Text><Text style={styles.detailTitle}>{selectedInvoice?.display_number || 'Factură'}</Text></View><TouchableOpacity style={styles.detailHeaderButton} onPress={dismissInvoice}><X size={20} color={Colors.textPrimary} /></TouchableOpacity></View>;
+  const sheetHeader = <View style={styles.detailHeader}>
+    {showingProduct
+      ? <TouchableOpacity style={styles.detailHeaderButton} accessibilityRole="button" accessibilityLabel="Înapoi la factură"
+          onPress={() => { setSelectedProduct(null); setProductError(''); setProductLoading(false); }}>
+          <ArrowLeft size={20} color={ink} />
+        </TouchableOpacity>
+      : <View style={styles.detailHeaderIcon}><FileText size={22} color="white" /></View>}
+    <View style={styles.detailHeaderCopy}>
+      <Text style={styles.detailEyebrow}>{showingProduct ? 'Fișă produs' : 'Fișă factură'}</Text>
+      <Text style={styles.detailTitle} numberOfLines={1}>
+        {showingProduct ? selectedProduct?.name || 'Se încarcă produsul…' : selectedInvoice?.display_number || 'Factură'}
+      </Text>
+    </View>
+    <TouchableOpacity style={styles.detailHeaderButton} onPress={dismissInvoice} accessibilityRole="button" accessibilityLabel="Închide fișa">
+      <X size={19} color={ink} />
+    </TouchableOpacity>
+  </View>;
 
-  return <><ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingBottom: 105 + insets.bottom }]} showsVerticalScrollIndicator={false}>
-    <View style={styles.hero}><View style={styles.heroIcon}><FileCheck2 size={27} color="#087FF5" /></View><View style={styles.heroCopy}><Text style={styles.eyebrow}>DOCUMENTE SMARTBILL</Text><Text style={styles.title}>Facturi emise</Text><Text style={styles.subtitle}>Facturi SmartBill legate de comenzile Cubis, cu PDF-ul original și starea plății.</Text></View><TouchableOpacity style={styles.refresh} onPress={() => void load()}><RefreshCw size={18} color="#087FF5" /></TouchableOpacity></View>
-    <View style={styles.metrics}><View style={[styles.metric, styles.metricPaid]}><BadgeCheck size={19} color="#34D399" /><View><Text style={styles.metricLabel}>ACHITATE</Text><Text style={styles.metricValue}>{money(paidTotal, 'RON')}</Text></View></View><View style={[styles.metric, styles.metricUnpaid]}><Clock3 size={19} color="#FBBF24" /><View><Text style={styles.metricLabel}>DE ÎNCASAT</Text><Text style={styles.metricValue}>{money(unpaidTotal, 'RON')}</Text></View></View></View>
-    <View style={[styles.toolbar, { flexDirection: 'row', alignItems: 'center', gap: 9 }]}><View style={[styles.search, { flex: 1 }]}><Search size={17} color={Colors.textMuted} /><TextInput value={query} onChangeText={(value) => { setQuery(value); setPage(1); }} placeholder="Număr, comandă, client, CUI sau e-mail" placeholderTextColor={Colors.textMuted} style={styles.searchInput} /></View></View>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{(['all', 'paid', 'unpaid', 'return'] as const).map((value) => <TouchableOpacity key={value} style={[styles.filter, status === value && styles.filterActive]} onPress={() => { setStatus(value); setPage(1); }}><Text style={[styles.filterText, status === value && styles.filterTextActive]}>{value === 'all' ? `Toate · ${invoices.length}` : value === 'paid' ? 'Plătite' : value === 'return' ? 'Retururi' : 'Neplătite'}</Text></TouchableOpacity>)}</ScrollView>
-    {loading ? <View style={styles.state}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se încarcă facturile emise...</Text></View> : error ? <View style={styles.state}><Text style={styles.error}>{error}</Text><TouchableOpacity style={styles.retry} onPress={() => void load()}><Text style={styles.retryText}>Încearcă din nou</Text></TouchableOpacity></View> : paged.length ? paged.map((invoice) => {
-      const accent = themeColors[invoice.theme] || Colors.orange;
-      return <LinearGradient key={invoice.id} colors={[`${accent}18`, Theme.colors.surface.subtle, Theme.colors.surface.base]} locations={[0, 0.38, 1]} style={[styles.card, { borderColor: `${accent}66` }]}>
-        <View style={[styles.cardBar, { backgroundColor: accent }]} />
-        <TouchableOpacity activeOpacity={0.78} style={styles.cardMain} onPress={() => void openInvoice(invoice)}>
-          <View style={[styles.cardIcon, { backgroundColor: `${accent}19` }]}><FileCheck2 size={21} color={accent} /></View>
-          <View style={styles.cardCopy}>
-            <View style={styles.cardTop}>
-              <Text style={styles.invoiceNumber}>{invoice.display_number}</Text>
-              <View style={[styles.status, { backgroundColor: invoice.status === 'return' ? '#FB718518' : invoice.status === 'paid' ? '#34D39918' : '#FBBF2418' }]}><Text style={[styles.statusText, { color: invoice.status === 'return' ? '#FB7185' : invoice.status === 'paid' ? '#34D399' : '#FBBF24' }]}>{invoice.status === 'return' ? 'RETUR' : invoice.status === 'paid' ? 'PLĂTITĂ' : 'NEPLĂTITĂ'}</Text></View>
-            </View>
-            <Text style={styles.buyer} numberOfLines={1}>{invoice.buyer_name}</Text>
-            <Text style={styles.meta}>{invoice.order_number} · {dateLabel(invoice.issue_date)} · SmartBill</Text>
-            <View style={styles.emailMeta}><Mail size={12} color={invoice.email_sent_at ? '#34D399' : Colors.textMuted} /><Text style={[styles.emailText, invoice.email_sent_at && styles.emailSent]} numberOfLines={1}>{invoice.email_sent_at ? `Trimisă la ${invoice.customer_email}` : invoice.customer_email || 'Fără e-mail'}</Text></View>
+  return <><ScrollView ref={scroll} style={styles.screen} contentContainerStyle={[styles.content, { paddingBottom: 105 + insets.bottom }]}
+    keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+    {loading ? <View style={styles.state}><ActivityIndicator color={blue} /><Text style={styles.stateText}>Se încarcă facturile emise…</Text></View>
+      : error ? <View style={styles.state}><Text style={styles.error}>{error}</Text>
+          <TouchableOpacity style={styles.retry} onPress={() => void load()}><Text style={styles.retryText}>Încearcă din nou</Text></TouchableOpacity>
+        </View> : <>
+      <View style={[styles.metrics, width >= 720 && styles.wide]}>
+        <View style={styles.metricRow}>
+          <Metric Icon={FileText} label="Facturi emise" value={String(invoices.length)} color={blue} />
+          <Metric Icon={WalletCards} label="Încasat" value={totalsByStatus.paid} color={states.paid.color} />
+        </View>
+        <View style={styles.metricRow}>
+          <Metric Icon={Clock3} label="De încasat" value={totalsByStatus.unpaid} color={states.unpaid.color} />
+          <Metric Icon={RotateCcw} label="Retururi" value={totalsByStatus.return} color={states.return.color} />
+        </View>
+      </View>
+      <View style={styles.toolbar} onLayout={e => { toolbarY.current = e.nativeEvent.layout.y; }}>
+        <View style={styles.searchRow}>
+          <View style={[styles.search, focused && styles.focused]}>
+            <Search size={17} color={blue} />
+            <TextInput value={query} onChangeText={search} onFocus={() => { setFocused(true); showResults(); }}
+              onBlur={() => setFocused(false)} autoCapitalize="none" autoCorrect={false} returnKeyType="search"
+              placeholder={width < 360 ? 'Factură, client, CUI…' : 'Factură, comandă, client, CUI…'} placeholderTextColor={muted} style={styles.input}
+              accessibilityLabel="Caută în facturile emise" />
+            {!!query && <TouchableOpacity style={styles.clear} accessibilityRole="button"
+              accessibilityLabel="Șterge căutarea" onPress={() => search('')}><X size={17} color={muted} /></TouchableOpacity>}
           </View>
-          <View style={[styles.openCircle, { borderColor: `${accent}77` }]}><ChevronRight size={18} color={accent} /></View>
-        </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.78} style={[styles.cardSummary, { borderTopColor: `${accent}42` }]} onPress={() => void openInvoice(invoice)}>
-          <Text style={styles.totalLabel}>TOTAL FACTURĂ</Text>
-          <Text style={[styles.total, { color: accent }]}>{money(invoice.total, invoice.currency)}</Text>
-        </TouchableOpacity>
-      </LinearGradient>;
-    }) : <View style={styles.state}><FileCheck2 size={34} color="#087FF5" /><Text style={styles.emptyTitle}>Nu există facturi emise</Text><Text style={styles.stateText}>Emite prima factură din pagina unei comenzi.</Text></View>}
-    {!loading && !error ? <ShopPagination page={page} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={setPageSize} /> : null}
+          <TouchableOpacity style={styles.refresh} accessibilityRole="button"
+            accessibilityLabel="Actualizează facturile" onPress={() => void load()}><RefreshCw size={18} color={blue} /></TouchableOpacity>
+        </View>
+        <View style={styles.filters}>
+          {(Object.keys(filters) as Filter[]).map(key => {
+            const count = key === 'all' ? matching.length : matching.filter(item => item.status === key).length;
+            return <TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{ selected: status === key }}
+              accessibilityLabel={`${filters[key]}, ${count}`} style={[styles.filter, status === key && styles.chosen]}
+              onPress={() => { setStatus(key); setPage(1); }}>
+              <Text style={[styles.filterLabel, status === key && styles.blue]}>{filters[key]}</Text>
+              {width >= 420 && <Text style={[styles.caption, status === key && styles.blue]}>{count}</Text>}
+            </TouchableOpacity>;
+          })}
+        </View>
+      </View>
+      {paged.length ? <>
+        <View style={styles.results}>
+          <Text style={styles.heading}>{filtered.length === 1 ? '1 factură' : `${filtered.length} facturi`}</Text>
+          <Text style={styles.caption}>Pagina {safePage} din {pageCount}</Text>
+        </View>
+        {paged.map(invoice => {
+          const EmailIcon = invoice.email_sent_at ? MailCheck : Mail;
+          return <TouchableOpacity key={invoice.id} activeOpacity={0.78} style={styles.card} accessibilityRole="button"
+            accessibilityLabel={`Factura ${invoice.display_number}, ${invoice.buyer_name}, ${states[invoice.status]?.title}, ${money(invoice.total, invoice.currency)}`}
+            onPress={() => void openInvoice(invoice)}>
+            <View style={styles.row}>
+              <View style={styles.cardIcon}><FileText size={20} color={blue} /></View>
+              <View style={styles.grow}>
+                <Text style={styles.heading} numberOfLines={1}>{invoice.display_number}</Text>
+                <Text style={styles.caption}>{dateLabel(invoice.issue_date)}</Text>
+              </View>
+              <InvoiceStatus status={invoice.status} />
+            </View>
+            <View style={styles.contact}>
+              <Text style={styles.name} numberOfLines={2}>{invoice.buyer_name || '—'}</Text>
+              <View style={styles.source}>
+                <EmailIcon size={14} color={invoice.email_sent_at ? states.paid.color : muted} />
+                <Text style={[styles.caption, styles.grow]} numberOfLines={1}>{invoice.customer_email || 'Fără e-mail'}</Text>
+              </View>
+            </View>
+            <View style={[styles.row, styles.cardBottom]}>
+              <View style={styles.grow}>
+                <Text style={styles.order} numberOfLines={1}>{invoice.order_number}</Text>
+                <InvoiceSource provider={invoice.provider} />
+              </View>
+              <Text style={styles.amount}>{money(invoice.total, invoice.currency)}</Text>
+              <View style={styles.open}><ChevronRight size={17} color={blue} /></View>
+            </View>
+          </TouchableOpacity>;
+        })}
+        <ShopPagination numbered page={safePage} pageSize={pageSize} total={filtered.length}
+          onPageChange={value => { setPage(value); showResults(); }}
+          onPageSizeChange={value => { setPageSize(value); setPage(1); showResults(); }} />
+      </> : <View style={styles.state}>
+        <FileText size={28} color={blue} />
+        <Text style={styles.heading}>{invoices.length ? 'Nu am găsit facturi' : 'Nu există facturi emise'}</Text>
+        <Text style={styles.stateText}>{invoices.length ? 'Încearcă alt număr de factură sau schimbă filtrul.' : 'Prima factură va apărea aici după emiterea dintr-o comandă.'}</Text>
+        {invoices.length > 0 && <TouchableOpacity style={styles.retry} accessibilityRole="button" onPress={() => { search(''); setStatus('all'); }}>
+          <Text style={styles.retryText}>Resetează filtrele</Text>
+        </TouchableOpacity>}
+      </View>}
+    </>}
   </ScrollView><Modal visible={Boolean(selectedInvoice)} transparent animationType="fade" statusBarTranslucent onRequestClose={dismissInvoice}><GestureHandlerRootView style={styles.modalGestureRoot}><View style={styles.modalBackdrop}><SwipeDownSheet ref={invoiceSheetRef} visible={Boolean(selectedInvoice)} onClose={closeInvoice} disabled={Boolean(busy)} header={sheetHeader} style={[styles.detailSheet, { paddingTop: Math.max(insets.top, 12), paddingBottom: Math.max(insets.bottom, 12) }]}>
     {showingProduct ? <>
       {productLoading ? <View style={styles.detailLoading}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se pregătește fișa produsului...</Text></View> : productError ? <View style={styles.detailLoading}><Text style={styles.error}>{productError}</Text><TouchableOpacity style={styles.retry} onPress={() => setProductError('')}><Text style={styles.retryText}>Înapoi la factură</Text></TouchableOpacity></View> : selectedProduct ? <ScrollView contentContainerStyle={styles.detailScroll} showsVerticalScrollIndicator={false}>
@@ -285,41 +426,183 @@ export default function ShopInvoicesManager({ initialInvoiceId = null, onInitial
         {selectedProduct.specifications?.length ? <View style={styles.detailBlock}><Text style={styles.detailBlockTitle}>Specificații</Text>{selectedProduct.specifications.map((specification, index) => <View key={`${specification.group}-${specification.label}-${index}`} style={styles.specRow}><View><Text style={styles.specGroup}>{specification.group}</Text><Text style={styles.specLabel}>{specification.label}</Text></View><Text style={styles.specValue}>{specification.value}</Text></View>)}</View> : null}
       </ScrollView> : null}
     </> : <>
-      {detailLoading ? <View style={styles.detailLoading}><View style={[styles.detailLoadingIcon, { backgroundColor: `${invoiceAccent}18` }]}><ActivityIndicator size="large" color={invoiceAccent} /></View><Text style={styles.detailLoadingTitle}>Încărcăm fișa facturii</Text><Text style={styles.stateText}>Produsele, clientul și documentele vor apărea imediat.</Text></View> : detailError ? <View style={styles.detailLoading}><Text style={styles.error}>{detailError}</Text><TouchableOpacity style={styles.retry} onPress={() => selectedInvoice && void openInvoice(selectedInvoice)}><Text style={styles.retryText}>Reîncearcă</Text></TouchableOpacity></View> : selectedInvoice && payload ? <>
+      {detailLoading ? <View style={styles.detailLoading}><View style={[styles.detailLoadingIcon, { backgroundColor: `${blue}18` }]}><ActivityIndicator size="large" color={blue} /></View><Text style={styles.detailLoadingTitle}>Încărcăm fișa facturii</Text><Text style={styles.stateText}>Produsele, clientul și documentele vor apărea imediat.</Text></View> : detailError ? <View style={styles.detailLoading}><Text style={styles.error}>{detailError}</Text><TouchableOpacity style={styles.retry} onPress={() => selectedInvoice && void openInvoice(selectedInvoice)}><Text style={styles.retryText}>Reîncearcă</Text></TouchableOpacity></View> : selectedInvoice && payload ? <>
         <ScrollView contentContainerStyle={styles.detailScroll} showsVerticalScrollIndicator={false}>
-           <View style={[styles.invoiceHero, { borderColor: `${invoiceAccent}66`, backgroundColor: `${invoiceAccent}12` }]}>
-             <Animated.View pointerEvents="none" style={[styles.invoiceHeroGlow, { backgroundColor: invoiceAccent, opacity: invoiceGlowOpacity, transform: [{ scale: invoiceGlowScale }] }]} />
-             <View style={styles.invoiceHeroTop}><Animated.View style={[styles.invoiceHeroMark, { backgroundColor: `${invoiceAccent}20`, transform: [{ translateY: invoiceMarkOffset }] }]}><FileCheck2 size={24} color={invoiceAccent} /></Animated.View><View style={styles.invoiceHeroCopy}><Text style={styles.detailLabel}>{selectedInvoice.status === 'return' ? 'FACTURĂ DE RETUR' : 'DOCUMENT FISCAL'}</Text><Text style={styles.invoiceHeroNumber}>{selectedInvoice.display_number}</Text><Text style={styles.invoiceHeroMeta}>Comanda {selectedInvoice.order_number} · emisă {dateLabel(payload.issue_date)}</Text>{selectedInvoice.status === 'return' ? <Text style={styles.invoiceHeroMeta}>Retur pentru factura fiscală emisă {[payload.related_invoice?.series, payload.related_invoice?.number].filter(Boolean).join(' ')} · comanda {payload.order_reference || selectedInvoice.order_number}</Text> : null}</View></View>
-             <View style={styles.invoiceHeroBadges}><View style={[styles.invoiceHeroStatus, { backgroundColor: selectedInvoice.status === 'return' ? '#FB71851D' : selectedInvoice.status === 'paid' ? '#34D3991D' : '#FBBF241D' }]}><Text style={{ color: selectedInvoice.status === 'return' ? '#C43650' : selectedInvoice.status === 'paid' ? '#168457' : '#FCD34D', fontFamily: 'Inter-Bold', fontSize: 9 }}>{selectedInvoice.status === 'return' ? 'RETUR' : selectedInvoice.status === 'paid' ? 'PLĂTITĂ' : 'NEPLĂTITĂ'}</Text></View><View style={[styles.invoiceHeroStatus, { backgroundColor: '#0891B21D' }]}><Text style={{ color: Theme.colors.brand.cyanStrong, fontFamily: 'Inter-Bold', fontSize: 9 }}>SMARTBILL</Text></View></View>
-           </View>
-          <View style={styles.partyGrid}>
-            <View style={styles.partyCard}><View style={[styles.partyIcon, styles.partyIconSeller]}><Building2 size={23} color="#087FF5" /></View><Text style={styles.detailLabel}>FURNIZOR</Text><Text style={styles.partyName}>{payload.seller.name}</Text><Text style={styles.partyMeta}>CUI {payload.seller.cui || '—'}{payload.seller.registration_number ? ` · ${payload.seller.registration_number}` : ''}</Text><Text style={styles.partyMeta}>{payload.seller.address || 'Adresă necompletată'}</Text>{payload.seller.email || payload.seller.phone ? <Text style={styles.partyContact}>{[payload.seller.email, payload.seller.phone].filter(Boolean).join(' · ')}</Text> : null}</View>
-            <View style={styles.partyCard}><View style={[styles.partyIcon, styles.partyIconBuyer]}><MapPin size={23} color="#079DBD" /></View><Text style={styles.detailLabel}>CLIENT</Text><Text style={styles.partyName}>{payload.buyer.name}</Text><Text style={styles.partyMeta}>{payload.buyer.cui ? `CUI ${payload.buyer.cui}` : 'Persoană fizică'}</Text><Text style={styles.partyMeta}>{payload.buyer.address || 'Adresă necompletată'}</Text>{payload.buyer.email || payload.buyer.phone ? <Text style={styles.partyContact}>{[payload.buyer.email, payload.buyer.phone].filter(Boolean).join(' · ')}</Text> : null}</View>
+          <View style={styles.detailBlock}>
+            <View style={styles.blockHeader}>
+              <InvoiceSource provider={selectedInvoice.provider} /><InvoiceStatus status={selectedInvoice.status} />
+            </View>
+            <Text style={styles.name}>Comanda {selectedInvoice.order_number}</Text>
+            <Text style={styles.caption}>{selectedInvoice.status === 'return' ? 'Factură de retur' : 'Factură fiscală'} emisă pe {dateLabel(payload.issue_date)}</Text>
+            {selectedInvoice.status === 'return' && <Text style={styles.returnRef}>
+              Retur pentru factura fiscală emisă {[payload.related_invoice?.series, payload.related_invoice?.number].filter(Boolean).join(' ')} · comanda {payload.order_reference || selectedInvoice.order_number}
+            </Text>}
           </View>
-          <View style={styles.detailBlock}><View style={styles.blockHeader}><View><Text style={styles.detailLabel}>POZIȚII FACTURATE</Text><Text style={styles.detailBlockTitle}>{invoiceItems.length} {invoiceItems.length === 1 ? 'poziție' : 'poziții'}</Text></View><ShoppingBag size={22} color={invoiceAccent} /></View>{invoiceItems.map((item, index) => {
+          <View style={[styles.partyGrid, width >= 600 && styles.wide]}>
+            <Party party={payload.seller} />
+            <Party buyer party={payload.buyer} />
+          </View>
+          <View style={styles.detailBlock}>
+            <View style={styles.blockHeader}>
+              <Text style={styles.detailBlockTitle}>Poziții facturate ({invoiceItems.length})</Text>
+              <ShoppingBag size={18} color={blue} />
+            </View>
+            {invoiceItems.map((item, index) => {
             const line = invoiceLine(item);
             const image = assetUrl(item.image_path);
             const isDelivery = String(item.sku || '').trim().toUpperCase() === 'TRANSPORT';
             const hasDiscount = Number(item.discount_percent || 0) > 0 || line.discountGross > 0;
-            const content = <><View style={[styles.invoiceProductImage, isDelivery && styles.invoiceDeliveryImage]}>{image && !isDelivery ? <Image source={{ uri: image }} style={styles.invoiceProductPhoto} resizeMode="contain" /> : isDelivery ? <Truck size={27} color="#087FF5" /> : <Package size={25} color={item.product_id ? invoiceAccent : Colors.textMuted} />}</View><View style={styles.invoiceProductCopy}><Text style={styles.invoiceProductName}>{item.name}</Text><Text style={styles.invoiceProductMeta}>{item.sku || 'Fără cod'} · {item.quantity} {item.unit} × {money(line.gross / Math.max(1, item.quantity), payload.currency)}</Text><Text style={styles.invoiceProductVat}>TVA {Number(item.vat_rate || 0).toLocaleString('ro-RO')}%</Text>{hasDiscount ? <View style={styles.lineDiscount}><Text style={styles.lineDiscountPercent}>−{Number(item.discount_percent || 0).toLocaleString('ro-RO', { maximumFractionDigits: 2 })}%</Text><Text style={styles.lineDiscountText}>Reducere {money(line.discountGross, payload.currency)}</Text></View> : null}</View><Text style={styles.invoiceProductTotal}>{money(line.gross, payload.currency)}</Text>{item.product_id ? <ChevronRight size={19} color={invoiceAccent} /> : null}</>;
+            const content = <>
+              <View style={styles.invoiceProductImage}>
+                {image && !isDelivery ? <Image source={{ uri: image }} style={styles.invoiceProductPhoto} resizeMode="contain" />
+                  : isDelivery ? <Truck size={20} color={blue} /> : <Package size={20} color={blue} />}
+              </View>
+              <View style={styles.grow}>
+                <Text style={styles.name}>{item.name}</Text>
+                <Text style={styles.caption}>{item.sku || 'Fără cod'} · {item.quantity} {item.unit} × {money(line.gross / Math.max(1, item.quantity), payload.currency)}</Text>
+                <Text style={styles.caption}>TVA {Number(item.vat_rate || 0).toLocaleString('ro-RO')}%</Text>
+                {hasDiscount && <Text style={styles.discountLabel}>
+                  Reducere {Number(item.discount_percent || 0).toLocaleString('ro-RO', { maximumFractionDigits: 2 })}% · {money(line.discountGross, payload.currency)}
+                </Text>}
+                <Text style={styles.name}>{money(line.gross, payload.currency)}</Text>
+              </View>
+              {!!item.product_id && <View style={styles.open}><ChevronRight size={17} color={blue} /></View>}
+            </>;
             return item.product_id ? <TouchableOpacity key={`${item.sku}-${index}`} style={styles.invoiceProduct} activeOpacity={0.76} onPress={() => void openProduct(item.product_id)}>{content}</TouchableOpacity> : <View key={`${item.sku}-${index}`} style={styles.invoiceProduct}>{content}</View>;
           })}</View>
-          <View style={styles.totalsCard}>{discountTotal > 0 ? <View style={styles.discountTotalRow}><View><Text style={styles.discountTotalLabel}>REDUCERE{discountCode ? ` · ${discountCode}` : ''}</Text><Text style={styles.discountTotalHint}>inclusă deja în subtotal</Text></View><Text style={styles.discountTotalValue}>−{money(discountTotal, payload.currency)}</Text></View> : null}<View><Text style={styles.totalsLabel}>Subtotal fără TVA</Text><Text style={styles.totalsValue}>{money(totals.net, payload.currency)}</Text></View><View><Text style={styles.totalsLabel}>TVA</Text><Text style={styles.totalsValue}>{money(totals.vat, payload.currency)}</Text></View><View style={[styles.grandTotal, { borderTopColor: `${invoiceAccent}55` }]}><Text style={styles.grandTotalLabel}>TOTAL FACTURĂ</Text><Text style={[styles.grandTotalValue, { color: invoiceAccent }]}>{money(selectedInvoice.total, payload.currency)}</Text></View></View>
-          <View style={styles.detailBlock}><Text style={styles.detailBlockTitle}>Plată și emitere</Text><Text style={styles.detailParagraph}>{payload.payment?.method || 'Metodă neprecizată'} · scadență {dateLabel(payload.due_date || payload.issue_date)}</Text><Text style={styles.detailParagraph}>Emisă de {selectedInvoice.issued_by || 'Administrator'}{selectedInvoice.customer_email ? ` · ${selectedInvoice.customer_email}` : ''}</Text>{discountTotal > 0 ? <View style={styles.discountCallout}><Animated.View style={[styles.discountBadge, { transform: [{ scale: discountScale }, { rotate: discountRotation }] }]}><Percent size={24} color="#FFFFFF" strokeWidth={2.7} /></Animated.View><View style={styles.discountCopy}><Text style={styles.discountEyebrow}>REDUCERE APLICATĂ</Text><Text style={styles.discountTitle}>{discountCode ? `Cod ${discountCode}` : 'Promoție comercială'}</Text><Text style={styles.discountHint}>Reducerea este inclusă în prețurile pozițiilor.</Text></View><Text style={styles.discountAmount}>−{money(discountTotal, payload.currency)}</Text></View> : null}{payload.notes ? <Text style={styles.note}>{payload.notes}</Text> : null}</View>
-        </ScrollView><View style={styles.detailActions}><TouchableOpacity style={styles.detailActionSecondary} disabled={Boolean(busy)} onPress={() => void sendEmail(selectedInvoice)}><Send size={17} color="#087FF5" /><Text style={styles.detailActionSecondaryText}>E-mail</Text></TouchableOpacity><TouchableOpacity style={styles.detailActionLink} disabled={Boolean(busy)} onPress={() => void copyPublicLink(selectedInvoice)}><Link2 size={17} color="#2B6FAF" /><Text style={styles.detailActionLinkText}>Obține link</Text></TouchableOpacity><TouchableOpacity style={[styles.detailActionPrimary, { backgroundColor: invoiceAccent }]} disabled={Boolean(busy)} onPress={() => void download(selectedInvoice)}><Download size={17} color="#FFFFFF" /><Text style={styles.detailActionPrimaryText}>PDF SmartBill</Text></TouchableOpacity>{selectedInvoice.can_delete ? <TouchableOpacity style={styles.detailActionDelete} disabled={Boolean(busy)} onPress={() => void deleteInvoice(selectedInvoice)}><Trash2 size={17} color="#C43650" /><Text style={styles.detailActionDeleteText}>Șterge</Text></TouchableOpacity> : null}</View>
+          <View style={styles.detailBlock}>
+            {discountTotal > 0 && <View style={[styles.blockHeader, styles.discount]}>
+              <View style={styles.grow}>
+                <Text style={styles.discountLabel}>Reducere{discountCode ? ` · ${discountCode}` : ''}</Text>
+                <Text style={styles.caption}>Inclusă în subtotal</Text>
+              </View>
+              <Text style={styles.discountLabel}>−{money(discountTotal, payload.currency)}</Text>
+            </View>}
+            <View style={styles.blockHeader}><Text style={styles.caption}>Subtotal fără TVA</Text>
+              <Text style={styles.name}>{money(totals.net, payload.currency)}</Text></View>
+            <View style={styles.blockHeader}><Text style={styles.caption}>TVA</Text>
+              <Text style={styles.name}>{money(totals.vat, payload.currency)}</Text></View>
+            <View style={[styles.blockHeader, styles.cardBottom]}>
+              <Text style={styles.heading}>Total factură</Text>
+              <Text style={[styles.heading, styles.blue]}>{money(selectedInvoice.total, payload.currency)}</Text>
+            </View>
+          </View>
+          <View style={styles.detailBlock}>
+            <Text style={styles.detailBlockTitle}>Plată și emitere</Text>
+            <Text style={styles.detailParagraph}>{payload.payment?.method || 'Metodă neprecizată'} · scadență {dateLabel(payload.due_date || payload.issue_date)}</Text>
+            <Text style={styles.detailParagraph}>Emisă de {selectedInvoice.issued_by || 'Administrator'}</Text>
+            <Text style={styles.detailParagraph}>{selectedInvoice.email_sent_at ? 'Trimisă la' : 'E-mail client'} · {selectedInvoice.customer_email || 'Adresă indisponibilă'}</Text>
+            {!!payload.notes && <Text style={styles.detailParagraph}>{payload.notes}</Text>}
+          </View>
+        </ScrollView>
+        <View style={styles.detailActions}>
+          <TouchableOpacity style={[styles.action, !selectedInvoice.customer_email && styles.disabled]} accessibilityRole="button"
+            disabled={Boolean(busy) || !selectedInvoice.customer_email} onPress={() => void sendEmail(selectedInvoice)}>
+            <Send size={17} color={blue} /><Text style={styles.actionLabel}>E-mail</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.action} accessibilityRole="button" disabled={Boolean(busy)} onPress={() => void copyPublicLink(selectedInvoice)}>
+            <Link2 size={17} color={blue} /><Text style={styles.actionLabel}>Obține link</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.action, styles.primary]} accessibilityRole="button" accessibilityLabel="Descarcă PDF"
+            disabled={Boolean(busy)} onPress={() => void download(selectedInvoice)}>
+            <Download size={17} color="white" /><Text style={[styles.actionLabel, styles.white]}>PDF</Text>
+          </TouchableOpacity>
+          {selectedInvoice.can_delete && <TouchableOpacity style={[styles.action, styles.remove]} accessibilityRole="button"
+            accessibilityLabel="Șterge factura" disabled={Boolean(busy)} onPress={() => void deleteInvoice(selectedInvoice)}>
+            <Trash2 size={17} color="#b63651" /><Text style={styles.deleteLabel}>Șterge</Text>
+          </TouchableOpacity>}
+        </View>
       </> : null}
     </>}
   </SwipeDownSheet></View></GestureHandlerRootView></Modal></>;
 }
 
+const panel = { backgroundColor: '#fff', borderColor: border, borderWidth: 1, borderRadius: 16 } as const;
+const centered = { alignItems: 'center', justifyContent: 'center' } as const;
+const caption = { fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, color: muted } as const;
+const heading = { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20, color: ink } as const;
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Colors.bg }, content: { width: '100%', maxWidth: 920, alignSelf: 'center', padding: 14 },
-  hero: { minHeight: 148, flexDirection: 'row', alignItems: 'center', gap: 13, overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 28, padding: 18, backgroundColor: Theme.colors.surface.base }, heroIcon: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: Theme.colors.surface.brandSoft }, heroCopy: { flex: 1, minWidth: 0 }, eyebrow: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 1 }, title: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 25, marginTop: 7 }, subtitle: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 10, lineHeight: 16, marginTop: 6 }, refresh: { width: 43, height: 43, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: Theme.colors.surface.muted },
-  metrics: { flexDirection: 'row', gap: 9, marginTop: 10 }, metric: { flex: 1, minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 20, padding: 13 }, metricPaid: { borderColor: Theme.colors.state.success, backgroundColor: Theme.colors.surface.muted }, metricUnpaid: { borderColor: Theme.colors.state.success, backgroundColor: Theme.colors.surface.muted }, metricLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.7 }, metricValue: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 3 },
-  toolbar: { marginTop: 12 }, search: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 17, paddingHorizontal: 14, backgroundColor: Theme.colors.surface.base }, searchInput: { flex: 1, color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 10 }, filters: { gap: 7, paddingVertical: 10 }, filter: { minHeight: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 99, paddingHorizontal: 14, backgroundColor: Theme.colors.surface.base }, filterActive: { borderColor: Colors.orange, backgroundColor: Colors.orangeDim }, filterText: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 9 }, filterTextActive: { color: Theme.colors.brand.primaryText },
-  card: { minHeight: 160, gap: 10, overflow: 'hidden', borderWidth: 1, borderRadius: 27, padding: 15, backgroundColor: Theme.colors.surface.base, marginBottom: 10, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.24, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 5 }, cardBar: { position: 'absolute', left: 0, top: 18, bottom: 18, width: 5, borderTopRightRadius: 9, borderBottomRightRadius: 9 }, cardMain: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12 }, cardIcon: { width: 54, height: 54, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 18 }, cardCopy: { flex: 1, minWidth: 0 }, cardTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 }, invoiceNumber: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 16 }, status: { minHeight: 25, justifyContent: 'center', borderRadius: 99, paddingHorizontal: 8, paddingVertical: 4 }, statusText: { fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: 0.6 }, spvBadge: { minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 99, paddingHorizontal: 8 }, spvSent: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.state.successSoft }, spvPending: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.state.errorSoft }, spvText: { fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: 0.45 }, buyer: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 12.5, marginTop: 7 }, meta: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 9, lineHeight: 13, marginTop: 4 }, emailMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }, emailText: { flex: 1, color: Colors.textMuted, fontFamily: 'Inter-Medium', fontSize: 8.5 }, emailSent: { color: Theme.colors.state.success }, openCircle: { width: 41, height: 41, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 21, backgroundColor: Theme.colors.surface.muted }, cardSummary: { width: '100%', minHeight: 45, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, paddingTop: 11, paddingHorizontal: 4 }, totalLabel: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 0.9 }, total: { fontFamily: 'Inter-Bold', fontSize: 20 },
-  state: { minHeight: 210, alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 24, padding: 25, backgroundColor: Theme.colors.surface.base }, stateText: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 10, textAlign: 'center' }, error: { color: Theme.colors.state.error, fontFamily: 'Inter-SemiBold', fontSize: 10, textAlign: 'center' }, retry: { minHeight: 40, justifyContent: 'center', borderRadius: 13, paddingHorizontal: 15, backgroundColor: Colors.orange }, retryText: { color: Theme.colors.text.onBrand, fontFamily: 'Inter-Bold', fontSize: 9 }, emptyTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 15 },
-  modalGestureRoot: { flex: 1 }, modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: Theme.colors.overlay.scrim }, detailSheet: { width: '100%', maxWidth: 820, maxHeight: '96%', alignSelf: 'center', overflow: 'hidden', borderTopLeftRadius: 30, borderTopRightRadius: 30, borderWidth: 1, borderBottomWidth: 0, borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.base }, detailHeader: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: '#DEE8F0', paddingHorizontal: 15, backgroundColor: Theme.colors.surface.subtle }, detailHeaderIcon: { width: 43, height: 43, alignItems: 'center', justifyContent: 'center', borderRadius: 14 }, detailHeaderButton: { width: 43, height: 43, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: Theme.colors.surface.muted }, detailHeaderCopy: { flex: 1, minWidth: 0 }, detailEyebrow: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 9, letterSpacing: 0.9 }, detailTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 20, marginTop: 3 }, detailLoading: { minHeight: 360, alignItems: 'center', justifyContent: 'center', gap: 11, padding: 25 }, detailLoadingIcon: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center', borderRadius: 24, marginBottom: 5 }, detailLoadingTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 17 }, detailScroll: { gap: 12, padding: 14, paddingBottom: 24 }, invoiceHero: { minHeight: 166, alignItems: 'stretch', justifyContent: 'flex-start', gap: 13, overflow: 'hidden', borderWidth: 1, borderRadius: 23, padding: 17 }, invoiceHeroGlow: { width: 150, height: 150, position: 'absolute', right: -68, top: -76, borderRadius: 75 }, invoiceHeroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 }, invoiceHeroMark: { width: 48, height: 48, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 16 }, invoiceHeroCopy: { flex: 1, minWidth: 0 }, detailLabel: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Bold', fontSize: 9, letterSpacing: 0.9 }, invoiceHeroNumber: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 24, marginTop: 5 }, invoiceHeroMeta: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Medium', fontSize: 10.5, lineHeight: 16, marginTop: 6 }, invoiceHeroBadges: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 }, invoiceHeroStatus: { borderRadius: 99, paddingHorizontal: 10, paddingVertical: 7 }, invoiceSpvButton: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 17, paddingHorizontal: 11, backgroundColor: Theme.colors.surface.brandSoft }, invoiceSpvButtonIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Theme.colors.surface.brandSoft }, invoiceSpvButtonCopy: { flex: 1, minWidth: 0 }, invoiceSpvButtonTitle: { color: '#1D4F82', fontFamily: 'Inter-Bold', fontSize: 12 }, invoiceSpvButtonHint: { color: '#8DA9C8', fontFamily: 'Inter-Medium', fontSize: 8.5, marginTop: 3 }, partyGrid: { gap: 10 }, partyCard: { gap: 7, minHeight: 172, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, padding: 18, backgroundColor: Theme.colors.surface.base }, partyIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 15 }, partyIconSeller: { backgroundColor: '#09BFD918' }, partyIconBuyer: { backgroundColor: '#079DBD14' }, partyName: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 17, lineHeight: 22 }, partyMeta: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 11, lineHeight: 17 }, partyContact: { color: '#9A929A', fontFamily: 'Inter-Medium', fontSize: 10.5, lineHeight: 16 }, detailBlock: { gap: 11, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, padding: 17, backgroundColor: Theme.colors.surface.base }, blockHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, detailBlockTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 17, marginTop: 4 }, detailParagraph: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 18 }, note: { color: '#9A6818', fontFamily: 'Inter-Medium', fontSize: 10.5, lineHeight: 17, borderLeftWidth: 3, borderLeftColor: '#D8E5EF', paddingLeft: 11 }, invoiceProduct: { minHeight: 92, flexDirection: 'row', alignItems: 'center', gap: 11, borderTopWidth: 1, borderTopColor: '#E0E9F0', paddingVertical: 12 }, invoiceProductImage: { width: 60, height: 60, flexShrink: 0, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 17, backgroundColor: Theme.colors.surface.muted }, invoiceDeliveryImage: { borderColor: '#09BFD92E', backgroundColor: '#09BFD912' }, invoiceProductPhoto: { width: '100%', height: '100%', backgroundColor: Theme.colors.surface.base }, invoiceProductCopy: { flex: 1, minWidth: 0 }, invoiceProductName: { color: Theme.colors.text.primary, fontFamily: 'Inter-SemiBold', fontSize: 13, lineHeight: 18 }, invoiceProductMeta: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 10, lineHeight: 15, marginTop: 4 }, invoiceProductVat: { color: Theme.colors.text.muted, fontFamily: 'Inter-Medium', fontSize: 9, marginTop: 3 }, invoiceProductTotal: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 12, textAlign: 'right' }, lineDiscount: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7 }, lineDiscountPercent: { overflow: 'hidden', borderRadius: 99, paddingHorizontal: 7, paddingVertical: 4, color: Theme.colors.text.onBrand, backgroundColor: Theme.colors.brand.primaryAction, fontFamily: 'Inter-Bold', fontSize: 9 }, lineDiscountText: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-SemiBold', fontSize: 9.5 }, totalsCard: { gap: 12, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, padding: 18, backgroundColor: Theme.colors.background.canvas }, totalsLabel: { color: '#B4AAA6', fontFamily: 'Inter-Medium', fontSize: 11 }, totalsValue: { color: Theme.colors.text.primary, fontFamily: 'Inter-SemiBold', fontSize: 14, marginTop: 4 }, discountTotalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 14, padding: 11, backgroundColor: Theme.colors.surface.brandSoft }, discountTotalLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 10, letterSpacing: 0.55 }, discountTotalHint: { color: '#9F9288', fontFamily: 'Inter-Medium', fontSize: 8.5, marginTop: 3 }, discountTotalValue: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 14 }, grandTotal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, paddingTop: 14 }, grandTotalLabel: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 12 }, grandTotalValue: { fontFamily: 'Inter-Bold', fontSize: 22 }, discountCallout: { minHeight: 86, flexDirection: 'row', alignItems: 'center', gap: 12, overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: 19, padding: 13, backgroundColor: '#09BFD910' }, discountBadge: { width: 50, height: 50, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: Theme.colors.brand.primaryAction, shadowColor: Theme.colors.brand.primary, shadowOpacity: 0.42, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 7 }, discountCopy: { flex: 1, minWidth: 0 }, discountEyebrow: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 0.8 }, discountTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 3 }, discountHint: { color: '#BAADA3', fontFamily: 'Inter-Regular', fontSize: 9, lineHeight: 13, marginTop: 3 }, discountAmount: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 13, textAlign: 'right' }, detailActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, borderTopWidth: 1, borderTopColor: '#DEE8F0', padding: 12, backgroundColor: Theme.colors.surface.subtle }, detailActionSecondary: { height: 48, minWidth: 84, flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, backgroundColor: Theme.colors.surface.brandSoft }, detailActionSecondaryText: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 8 }, detailActionLink: { height: 48, minWidth: 100, flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, backgroundColor: Theme.colors.surface.brandSoft }, detailActionLinkText: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 8 }, detailActionPrimary: { height: 48, minWidth: 74, flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 15 }, detailActionPrimaryText: { color: Theme.colors.text.onBrand, fontFamily: 'Inter-Bold', fontSize: 9 }, detailActionXlsx: { height: 48, minWidth: 74, flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, backgroundColor: Theme.colors.state.successSoft }, detailActionXlsxText: { color: '#166534', fontFamily: 'Inter-Bold', fontSize: 8 }, detailActionXml: { height: 48, minWidth: 96, flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, backgroundColor: Theme.colors.surface.brandSoft }, detailActionXmlText: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 8 }, detailActionDelete: { height: 48, minWidth: 84, flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderColor: Theme.colors.state.error, borderRadius: 15, backgroundColor: Theme.colors.state.errorSoft }, detailActionDeleteText: { color: Theme.colors.state.error, fontFamily: 'Inter-Bold', fontSize: 8 }, productHero: { flexDirection: 'row', gap: 13, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 23, padding: 14, backgroundColor: Theme.colors.surface.base }, productImage: { width: 114, height: 114, flexShrink: 0, borderRadius: 18, backgroundColor: Theme.colors.surface.base }, productImageEmpty: { width: 114, height: 114, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: Theme.colors.surface.brandSoft }, productHeroCopy: { flex: 1, justifyContent: 'center', minWidth: 0 }, productName: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 16, lineHeight: 21 }, productSku: { color: Colors.textSecondary, fontFamily: 'Inter-Medium', fontSize: 9, marginTop: 7 }, productStock: { alignSelf: 'flex-start', borderRadius: 99, paddingHorizontal: 9, paddingVertical: 6, marginTop: 10 }, productMetrics: { flexDirection: 'row', gap: 9 }, productMetric: { flex: 1, gap: 6, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 19, padding: 14, backgroundColor: Theme.colors.surface.base }, productPrice: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 15 }, detailValue: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 11 }, specRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: '#DEE8F0', paddingVertical: 8 }, specGroup: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7 }, specLabel: { color: Colors.textSecondary, fontFamily: 'Inter-Medium', fontSize: 9, marginTop: 3 }, specValue: { maxWidth: '48%', color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 10, textAlign: 'right' },
+  screen: { flex: 1, backgroundColor: '#f5f9fd' },
+  content: { width: '100%', maxWidth: 920, alignSelf: 'center', padding: 12, gap: 10 },
+  metrics: { ...panel, gap: 10, paddingVertical: 11 },
+  wide: { flexDirection: 'row' },
+  metricRow: { flexDirection: 'row', flexGrow: 1, gap: 4, paddingHorizontal: 10 },
+  metric: { flex: 1, gap: 3, alignItems: 'center' },
+  metricHeading: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metricValue: { ...heading, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  caption, heading,
+  blue: { color: blue },
+  white: { color: 'white' },
+  toolbar: { ...panel, gap: 8, padding: 9 },
+  searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  search: { ...panel, flexDirection: 'row', flex: 1, alignItems: 'center', gap: 7, minHeight: 46, borderRadius: 12, backgroundColor: '#f7fafd', paddingHorizontal: 10 },
+  focused: { borderColor: '#2581e6', backgroundColor: 'white' },
+  input: { flex: 1, minWidth: 0, color: ink, fontFamily: 'Inter-Regular', fontSize: 13, paddingVertical: 9, paddingHorizontal: 0 },
+  clear: { ...centered, width: 30, height: 40, marginRight: -6 },
+  refresh: { ...centered, width: 44, height: 44, borderRadius: 12, backgroundColor: '#edf5ff' },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', padding: 3, gap: 2, backgroundColor: '#f2f6fb', borderRadius: 12 },
+  filter: { ...centered, flexDirection: 'row', flexGrow: 1, minHeight: 38, gap: 4, paddingHorizontal: 3, borderRadius: 9, borderWidth: 1, borderColor: 'transparent' },
+  filterLabel: { ...caption, fontFamily: 'Inter-SemiBold', color: '#49627c' },
+  chosen: { borderColor: '#c4daf3', backgroundColor: 'white' },
+  results: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 3, marginTop: 2 },
+  card: { ...panel, paddingVertical: 10, paddingHorizontal: 12, gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  cardIcon: { ...centered, backgroundColor: '#edf5ff', width: 39, height: 40, borderRadius: 12 },
+  grow: { flex: 1, minWidth: 0, gap: 2 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 9 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  statusLabel: { ...caption, fontFamily: 'Inter-SemiBold', fontSize: 11 },
+  contact: { gap: 3 },
+  name: { ...heading, fontSize: 14, lineHeight: 19 },
+  source: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  sourceIcon: { width: 17, height: 17 },
+  sourceText: { ...caption, fontFamily: 'Inter-Medium' },
+  order: { ...caption, color: ink, fontFamily: 'Inter-Medium' },
+  cardBottom: { paddingTop: 8, borderTopColor: '#e6edf5', borderTopWidth: 1 },
+  amount: { ...heading, maxWidth: '46%', textAlign: 'right', fontVariant: ['tabular-nums'] },
+  open: { ...centered, width: 34, height: 36, borderRadius: 10, backgroundColor: '#edf5ff' },
+  state: { ...panel, ...centered, minHeight: 180, padding: 20, gap: 10 },
+  stateText: { ...caption, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  error: { ...caption, color: '#ae273e', textAlign: 'center' },
+  retry: { ...centered, minHeight: 42, borderRadius: 11, backgroundColor: '#edf5ff', paddingHorizontal: 16 },
+  retryText: { ...heading, fontSize: 13, color: blue },
+
+  modalGestureRoot: { flex: 1 },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: Theme.colors.overlay.scrim },
+  detailSheet: { width: '100%', maxWidth: 820, maxHeight: '96%', alignSelf: 'center', overflow: 'hidden', borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#f5f9fd' },
+  detailHeader: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: 1, borderBottomColor: border, paddingHorizontal: 15, paddingBottom: 10 },
+  detailHeaderIcon: { ...centered, width: 42, height: 42, borderRadius: 13, backgroundColor: blue },
+  detailHeaderButton: { ...panel, ...centered, width: 41, height: 41, borderRadius: 12 },
+  detailHeaderCopy: { flex: 1, minWidth: 0 },
+  detailEyebrow: { ...caption, fontFamily: 'Inter-Medium', color: blue, fontSize: 13 },
+  detailTitle: { ...heading, fontSize: 18, lineHeight: 23, marginTop: 2 },
+  detailLoading: { ...centered, minHeight: 270, gap: 11, padding: 22 },
+  detailLoadingIcon: { ...centered, width: 58, height: 58, borderRadius: 17 },
+  detailLoadingTitle: heading,
+  detailScroll: { gap: 10, padding: 12, paddingBottom: 18 },
+  detailBlock: { ...panel, padding: 12, gap: 6 },
+  blockHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  detailBlockTitle: heading,
+  detailParagraph: { ...caption, fontSize: 13, lineHeight: 19 },
+  detailLabel: caption,
+  returnRef: { ...caption, color: states.return.color, backgroundColor: states.return.bg, borderRadius: 9, padding: 8 },
+  partyGrid: { ...panel, padding: 12, gap: 12 },
+  party: { flexDirection: 'row', gap: 10, flexGrow: 1, flexShrink: 1 },
+  partyIcon: { ...centered, width: 36, height: 36, borderRadius: 10, backgroundColor: '#edf5ff' },
+  buyerIcon: { backgroundColor: '#e7f8fb' },
+  invoiceProduct: { flexDirection: 'row', alignItems: 'center', gap: 9, borderTopWidth: 1, borderColor: '#e6edf5', paddingTop: 9, marginTop: 3 },
+  invoiceProductImage: { ...centered, width: 40, height: 42, overflow: 'hidden', borderWidth: 1, borderColor: border, borderRadius: 10, backgroundColor: '#f7fafd' },
+  invoiceProductPhoto: { width: '100%', height: '100%' },
+  discountLabel: { ...caption, fontFamily: 'Inter-Medium', color: '#087650' },
+  discount: { backgroundColor: '#f0faf6', padding: 8, borderRadius: 10 },
+  detailActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, padding: 10, backgroundColor: 'white', borderTopWidth: 1, borderColor: border },
+  action: { ...centered, minWidth: 62, minHeight: 52, flexGrow: 1, borderRadius: 11, gap: 3, backgroundColor: '#edf5ff' },
+  primary: { backgroundColor: blue },
+  remove: { backgroundColor: '#fff0f2' },
+  actionLabel: { ...caption, fontFamily: 'Inter-SemiBold', color: blue },
+  deleteLabel: { ...caption, fontFamily: 'Inter-SemiBold', color: '#b63651' },
+  disabled: { opacity: 0.45 },
+  productHero: { flexDirection: 'row', gap: 13, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 23, padding: 14, backgroundColor: Theme.colors.surface.base }, productImage: { width: 114, height: 114, flexShrink: 0, borderRadius: 18, backgroundColor: Theme.colors.surface.base }, productImageEmpty: { width: 114, height: 114, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: Theme.colors.surface.brandSoft }, productHeroCopy: { flex: 1, justifyContent: 'center', minWidth: 0 }, productName: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 16, lineHeight: 21 }, productSku: { color: Colors.textSecondary, fontFamily: 'Inter-Medium', fontSize: 9, marginTop: 7 }, productStock: { alignSelf: 'flex-start', borderRadius: 99, paddingHorizontal: 9, paddingVertical: 6, marginTop: 10 }, productMetrics: { flexDirection: 'row', gap: 9 }, productMetric: { flex: 1, gap: 6, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 19, padding: 14, backgroundColor: Theme.colors.surface.base }, productPrice: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 15 }, detailValue: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 11 }, specRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: '#DEE8F0', paddingVertical: 8 }, specGroup: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7 }, specLabel: { color: Colors.textSecondary, fontFamily: 'Inter-Medium', fontSize: 9, marginTop: 3 }, specValue: { maxWidth: '48%', color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 10, textAlign: 'right' },
   spvScheduledBadge: { minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: '#3B82F680', borderRadius: 99, paddingHorizontal: 8, backgroundColor: '#2563EB24' },
   spvScheduledText: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: 0.4 },
   spvReferenceBadge: { minHeight: 26, justifyContent: 'center', borderWidth: 1, borderColor: '#087FF580', borderRadius: 99, paddingHorizontal: 9, backgroundColor: Theme.colors.surface.brandSoft },

@@ -213,7 +213,7 @@
     }
   });
   window.addEventListener('tab-change', e => {
-    if (e.detail === 'shop-hero') return expandMenu(true);
+    if (e.detail === 'shop-hero' || e.detail === 'shop-whatsapp' || e.detail === 'shop-phone') return expandMenu(true);
     if (e.detail !== 'shop-branding' && e.detail !== 'shop-logos') return;
     expandMenu(true);
     refresh();

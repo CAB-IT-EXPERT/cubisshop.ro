@@ -3,10 +3,11 @@
   const LAST_TAB_KEY = 'cubisshop.lastShopTab.v1';
   const allowedTabs = new Set(Array.from(document.querySelectorAll('.nav-btn[data-tab]')).map(button => button.dataset.tab));
   const defaultTab = 'shop-dashboard';
+  const adminTabs = new Set(['settings', 'shop-branding', 'shop-logos', 'shop-hero', 'shop-whatsapp', 'shop-phone']);
 
   function switchTab(tabId) {
     const next = allowedTabs.has(tabId) ? tabId : defaultTab;
-    if (['settings', 'shop-branding', 'shop-logos', 'shop-hero'].includes(next) && !window.AUTH?.isAdmin?.()) return switchTab(defaultTab);
+    if (adminTabs.has(next) && !window.AUTH?.isAdmin?.()) return switchTab(defaultTab);
     document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.toggle('active', panel.id === `tab-${next}`));
     document.querySelectorAll('.nav-btn[data-tab]').forEach(button => button.classList.toggle('active', button.dataset.tab === next));
     localStorage.setItem(LAST_TAB_KEY, next);
@@ -30,7 +31,7 @@
 
   window.addEventListener('auth-change', () => {
     const current = document.querySelector('.nav-btn.active[data-tab]')?.dataset.tab;
-    if (['settings', 'shop-branding', 'shop-logos', 'shop-hero'].includes(current) && !window.AUTH?.isAdmin?.()) switchTab(defaultTab);
+    if (adminTabs.has(current) && !window.AUTH?.isAdmin?.()) switchTab(defaultTab);
   });
   window.addEventListener('cubis-open-order', event => {
     switchTab('shop-orders');

@@ -1,0 +1,107 @@
+/* Invoice rules and the read-only example for the selected payment method. */
+#shop-automations-content {
+  color: var(--ink);
+  color-scheme: light;
+  font-size: 14px;
+  line-height: 1.4;
+
+  h2, h3, p { margin: 0; color: inherit; letter-spacing: normal; text-transform: none; }
+  p, small { color: var(--muted); line-height: 1.45; font-size: 13px; font-weight: 400; }
+  p { margin-top: 3px; }
+  svg {
+    width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
+    stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8;
+  }
+  .auto-layout {
+    display: grid; align-items: start; gap: 14px;
+    grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  }
+  .auto-panel { padding: 20px; border: 1px solid var(--edge); border-radius: 17px; background: white; min-width: 0; }
+  .auto-rules, .auto-preview { display: grid; gap: 14px; }
+  .auto-heading, h2, .auto-method header, .auto-rule, .auto-error, .auto-error button, .auto-segment button {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .auto-heading { justify-content: space-between; flex-wrap: wrap; }
+  h2, h3 { font-weight: 680; font-size: 16px; }
+  h2 svg { color: var(--blue); }
+  [data-rule-count] { padding: 5px 9px; color: var(--blue); background: #eaf4ff; border-radius: 8px; font-size: 12px; font-weight: 650; }
+  .auto-method { border: 1px solid #dce6f1; border-radius: 14px; min-width: 0; }
+  .auto-method header { padding: 13px 15px; gap: 12px; background: #f7fbff; border-radius: 14px 14px 0 0; }
+  .auto-symbol {
+    width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+    background: #e5f1ff; color: var(--blue); flex: none;
+  }
+  .auto-method header svg { width: 22px; height: 22px; }
+  [data-flow=cod] header { background: #f6fcfb; }
+  [data-flow=cod] .auto-symbol { background: #e2f7f1; color: #087565; }
+  .auto-rule {
+    margin: 0 14px; padding: 4px 0 4px 10px; min-height: 52px;
+    color: var(--ink); font-size: 14px; font-weight: 550; text-transform: none; letter-spacing: normal;
+    cursor: pointer;
+  }
+  .auto-rule + .auto-rule { border-top: 1px solid #e4ecf5; }
+  .auto-rule > svg { color: #67839e; margin-right: 3px; }
+  .auto-rule:has(input:checked) > svg, .auto-rule:has(input:enabled):hover { color: var(--blue); }
+  .auto-rule:has(input:disabled) { color: #63778b; cursor: default; }
+  .auto-label { flex: 1; min-width: 0; }
+  .auto-label small:not([hidden]) { display: block; margin-top: 1px; font-size: 12px; }
+  [data-automation-save-status] {
+    display: flex; align-items: center; gap: 9px; color: #087650;
+    & svg { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: #e7f7f0; stroke-width: 2.2; }
+    & span { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere; }
+    & strong { font-size: 13px; font-weight: 650; }
+    & small { font-size: 12px; }
+    &[data-state=saving] { color: var(--blue); }
+    &[data-state=saving] svg { background: #e5f1ff; }
+    &[data-state=error] { color: #ac344e; }
+    &[data-state=error] svg { background: #ffeef2; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-state=saving] svg { animation: auto-progress .9s linear infinite; }
+  }
+  .auto-segment {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+    border-radius: 13px; background: #f0f5fb;
+  }
+  .auto-segment button, .auto-error button {
+    justify-content: center; gap: 7px; padding: 7px 10px; min-height: 38px; border-radius: 10px;
+    color: var(--muted); background: transparent; border: 1px solid transparent;
+    font: inherit; font-size: 13px; font-weight: 620;
+    &:hover { color: var(--blue); }
+    &[aria-pressed=true] { border-color: #c4daf3; color: var(--blue); background: white; }
+  }
+  [data-automation-steps] {
+    list-style: none; padding: 5px 0; margin: 0;
+    & li { position: relative; display: flex; align-items: start; gap: 12px; }
+    & li:not(:last-child) { padding-bottom: 22px; }
+    & li:not(:last-child)::after {
+      content: ''; position: absolute; top: 43px; bottom: 5px; left: 18px;
+      border-left: 2px dotted #c6d9eb;
+    }
+    .auto-symbol { width: 38px; height: 38px; background: #f1f4f8; color: var(--muted); }
+    .on .auto-symbol { color: var(--blue); background: #eaf4ff; }
+    .on:last-child .auto-symbol { color: #087565; background: #e2f7f1; }
+  }
+  .auto-safety {
+    display: flex; align-items: flex-start; gap: 10px; border-top: 1px solid #e5edf5;
+    padding-top: 15px;
+    & svg { color: #087565; margin-top: 1px; }
+    & strong { font-size: 13px; }
+  }
+  .auto-error {
+    flex-wrap: wrap; gap: 14px;
+    & > svg { color: #b13651; }
+    & > div { flex: 1; min-width: 180px; }
+    & button { background: #edf5ff; color: var(--blue); }
+  }
+  @media (max-width: 1050px) {
+    .auto-layout { grid-template-columns: minmax(0,1fr); }
+    .auto-panel { padding: 15px; }
+  }
+  @media (max-width: 600px) {
+    .auto-rule { margin-inline: 9px; padding-left: 3px; }
+    .auto-method header { padding: 12px; }
+    .auto-rule > svg { display: none; }
+  }
+}
+@keyframes auto-progress { to { transform: rotate(360deg); } }

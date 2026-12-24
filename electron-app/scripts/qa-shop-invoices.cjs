@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -15,20 +15,23 @@ async function waitForSelector(win, selector, timeout = 5000) {
 }
 
 app.whenReady().then(async () => {
+  ipcMain.handle('app-update:get-state', () => ({}));
+  ipcMain.handle('branding:read', () => ({}));
   const rendererErrors = [];
   const win = new BrowserWindow({
     show: false,
     width: 1440,
     height: 920,
-    webPreferences: { nodeIntegration: true, contextIsolation: false, offscreen: true, backgroundThrottling: false },
+    webPreferences: { partition: 'qa-invoices', preload: path.join(__dirname, '..', 'preload.js'), nodeIntegration: true, contextIsolation: false, offscreen: true, backgroundThrottling: false },
   });
 
-  win.webContents.on('console-message', (_event, level, message) => {
-    if (level >= 2 && !message.includes('Electron Security Warning') && !message.includes('Failed to fetch') && !message.includes('getSmartBillSettings is not a function')) rendererErrors.push(message);
+  win.webContents.session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (_, done) => done({ cancel: true }));
+  win.webContents.on('console-message', ({ level, message }) => {
+    if (level === 'error' || (level === 'warning' && !message.includes('Security Warning'))) rendererErrors.push(message);
   });
 
   await win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
-  win.webContents.setZoomFactor(0.5);
+  win.webContents.setZoomFactor(1.08);
   await win.webContents.executeJavaScript(`(() => {
     document.getElementById('startup-loader').style.display = 'none';
     document.getElementById('auth-overlay').style.display = 'none';
@@ -52,9 +55,15 @@ app.whenReady().then(async () => {
         ],
       },
     };
+    const documents = [summary, {
+      ...summary, id:'ret-qa', display_number:'CSH 1043', status:'return', total:-100, buyer_name:'Ștefan Test',
+    }, ...Array.from({ length: 10 }, (_, i) => ({
+      ...summary, id:'inv-paid-' + i, status:'paid', provider:i === 0 ? 'legacy' : 'smartbill',
+      display_number:'CSH ' + (1041 - i), total:49, customer_email:'client' + i + '@example.test',
+    }))];
     window.SHOP_API = {
-      listInvoices: async () => [summary],
-      getInvoice: async () => detail,
+      listInvoices: async () => documents,
+      getInvoice: async id => ({ ...detail, ...documents.find(document => document.id === id) }),
       getInvoicePublicLink: async () => ({ url:'https://example.invalid/invoice.pdf' }),
       getDashboardStats: async () => ({ revenue:0, orders_count:0, new_orders_count:0, acquisitions:0, profit:0, products_count:0, recent_orders:[] }),
       getSmartBillSettings: async () => ({ read_enabled:true, issuing_enabled:true, issuing_ready:true, warehouses:[], series:[], capabilities:[] }),
@@ -63,9 +72,7 @@ app.whenReady().then(async () => {
       listShippingMethods: async () => [], listCustomers: async () => [], listNewsletterSubscribers: async () => [], listDiscounts: async () => [],
       getPaymentSettings: async () => ({ card_enabled:true, cash_on_delivery_enabled:true }),
     };
-    window.AUTH = { ...(window.AUTH || {}), isLoggedIn:() => true, getToken:() => 'qa-local' };
-    window.selectAppModule('shop');
-    window.dispatchEvent(new CustomEvent('auth-change', { detail:{ token:'qa-local', user:{ id:'qa-admin', username:'admin', role:'admin' } } }));
+    window.AUTH = { ...(window.AUTH || {}), isAdmin: () => true, isLoggedIn:() => true, getToken:() => 'qa-local' };
   })()`);
 
   await sleep(450);
@@ -73,12 +80,36 @@ app.whenReady().then(async () => {
   await waitForSelector(win, '#shop-invoices-content [data-invoice-open]');
   await win.webContents.executeJavaScript(`document.getElementById('business-toast-stack').replaceChildren()`);
 
-  const outputDir = path.join(__dirname, '..', '..', 'tmp', 'qa-shop-invoices');
+  const outputDir = process.env.CUBIS_QA_OUTPUT || path.join(__dirname, '..', '..', 'tmp', 'qa-shop-invoices');
   fs.mkdirSync(outputDir, { recursive: true });
   const listPath = path.join(outputDir, 'invoice-list.png');
   fs.writeFileSync(listPath, (await win.webContents.capturePage()).toPNG());
 
-  await win.webContents.executeJavaScript(`document.querySelector('#shop-invoices-content [data-invoice-open]').click()`);
+  await win.webContents.executeJavaScript(`(() => {
+    const root = document.getElementById('shop-invoices-content');
+    const search = root.querySelector('#shop-invoices-search');
+    const rows = () => root.querySelectorAll('[data-invoice-open]');
+    const filter = status => root.querySelector('[data-invoice-status="' + status + '"]').click();
+    const type = value => {
+      search.value = value;
+      search.dispatchEvent(new Event('input'));
+      if (root.querySelector('#shop-invoices-search') !== search) throw new Error('Căutarea a pierdut câmpul activ.');
+    };
+    if (rows().length !== 10 || !root.querySelector('.invoice-source.legacy')) throw new Error('Pagina inițială nu afișează facturile așteptate.');
+    root.querySelector('[aria-label="Pagina 2"]').click();
+    if (rows().length !== 2) throw new Error('Paginarea nu afișează ultimele facturi.');
+    filter('return');
+    type('stefan');
+    if (rows().length !== 1 || rows()[0].dataset.invoiceOpen !== 'ret-qa') throw new Error('Filtrarea retururilor sau căutarea a eșuat.');
+    type('fara-rezultate');
+    root.querySelector('.records-empty button').click();
+    if (rows().length !== 10 || search.value) throw new Error('Resetarea filtrelor a eșuat.');
+    filter('paid');
+    if (rows().length !== 10) throw new Error('Filtrul Plătite a eșuat.');
+    filter('unpaid');
+    if (rows().length !== 1) throw new Error('Filtrul Neplătite a eșuat.');
+    rows()[0].querySelector('button').click();
+  })()`);
   await waitForSelector(win, '#shop-invoice-detail-modal:not([hidden]) .shop-invoice-detail-hero');
   await sleep(220);
   await win.webContents.executeJavaScript(`document.getElementById('business-toast-stack').replaceChildren()`);

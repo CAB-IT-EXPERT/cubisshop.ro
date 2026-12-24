@@ -192,8 +192,8 @@
 }
 
 /* Compact catalog */
-/* Shared list, table and pagination styles for the catalog and orders. */
-:is(#tab-shop-products #shop-products-content, #tab-shop-orders #shop-orders-content) {
+/* Shared list, table and pagination styles for the catalog, orders, customers, invoices and newsletter. */
+:is(#tab-shop-products #shop-products-content, #tab-shop-orders #shop-orders-content, #tab-shop-customers #shop-customers-content, #tab-shop-invoices #shop-invoices-content, #tab-shop-newsletter #shop-newsletter-content, #tab-shop-discounts #shop-discounts-content) {
   --catalog-border: #d7e4f0;
   --catalog-ink: #14324e;
   --catalog-muted: #58708a;
@@ -203,7 +203,7 @@
     overflow: auto; border: 1px solid var(--catalog-border); border-radius: 16px;
     background: white; box-shadow: none; scrollbar-width: thin;
   }
-  .shop-commerce-table:is(.products, .orders) {
+  .shop-commerce-table:is(.products, .orders, .customers, .invoices, .subscribers, .campaigns) {
     width: 100%; min-width: 790px; table-layout: fixed; font-variant-numeric: tabular-nums;
     & th, & td {
       padding: 10px 12px; min-width: 0; width: auto; vertical-align: middle;

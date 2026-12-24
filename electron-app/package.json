@@ -56,7 +56,13 @@
         "filter": [
           "hero.js",
           "hero-icons.json",
-          "catalog.js"
+          "catalog.js",
+          "whatsapp.js",
+          "phone.js",
+          "discounts.js",
+          "payments.js",
+          "automations.js",
+          "users.js"
         ]
       },
       "preload.js",

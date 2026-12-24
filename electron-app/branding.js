@@ -1,5 +1,6 @@
 const { ipcMain, nativeImage } = require('electron');
 const path = require('path');
+const phone = require(require('fs').existsSync(path.join(__dirname, 'shared/phone.js')) ? './shared/phone' : '../shared/phone');
 
 const endpoint = 'https://cubisshop.ro/shop-api/branding-api.php';
 
@@ -38,6 +39,11 @@ exports.registerBranding = getWindow => {
     applyIcon(data.favicon).catch(() => { lastIcon = undefined; });
     return data;
   }
+
+  ipcMain.handle('phone:request', (event, token, body) => {
+    if (event.sender !== getWindow()?.webContents) throw new Error('Fereastră necunoscută.');
+    return phone.request('https://cubisshop.ro/shop-api', token, body);
+  });
 
   ipcMain.handle('hero:request', async (event, token, body) => {
     if (event.sender !== getWindow()?.webContents || (body && !token)) throw new Error('Cerere invalidă.');

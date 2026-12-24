@@ -1,315 +1,109 @@
-/* Material 3 invoice workspace. Kept isolated from fiscal behavior and SmartBill flows. */
-:root[data-theme="cubis-light"] #tab-shop-invoices {
-  --invoice-blue: #0b6bcf;
-  --invoice-blue-soft: #eaf3ff;
-  --invoice-cyan: #079dbd;
-  --invoice-green: #168457;
-  --invoice-green-soft: #eaf8f1;
-  --invoice-amber: #a65f00;
-  --invoice-amber-soft: #fff5e1;
+/* Issued invoices share the records header, filters and catalog table. */
+:is(#shop-invoices-content, #shop-invoice-detail-modal) {
+  .invoice-badge, .invoice-source {
+    display: inline-flex; gap: 6px; align-items: center; white-space: nowrap;
+    font-size: 12px; line-height: 16px; font-weight: 600;
+  }
+  .invoice-badge {
+    padding: 5px 9px; border-radius: 9px;
+    &::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    &.paid { color: #087650; background: #e8f8f0; }
+    &.unpaid { color: #995506; background: #fff4dc; }
+    &.return { color: #ab3861; background: #ffedf4; }
+  }
+  .invoice-source {
+    color: #425f7b; gap: 5px; font-weight: 500;
+    & img, & svg { width: 17px; height: 17px; object-fit: contain; }
+  }
 }
-
-:root[data-theme="cubis-light"] #tab-shop-invoices .shop-commerce-page {
-  background:
-    radial-gradient(circle at 91% 16%, rgba(9, 201, 229, 0.1), transparent 28%),
-    linear-gradient(180deg, #f8fbff 0%, var(--color-canvas-alt) 100%);
-}
-
-:root[data-theme="cubis-light"] #tab-shop-invoices .shop-commerce-hero[data-commerce-kind="invoices"] {
-  min-height: 184px;
-  border-color: #d3e4f2;
-  background:
-    radial-gradient(circle at 86% 40%, rgba(9, 201, 229, 0.23), transparent 25%),
-    radial-gradient(circle at 68% 110%, rgba(8, 127, 245, 0.12), transparent 32%),
-    linear-gradient(135deg, #ffffff 0%, #f4f9ff 62%, #edfafd 100%);
-  box-shadow: 0 18px 48px rgba(31, 82, 126, 0.1);
-}
-
-:root[data-theme="cubis-light"] #tab-shop-invoices .shop-commerce-hero[data-commerce-kind="invoices"] .shop-commerce-title > span {
-  color: var(--invoice-blue);
-  text-transform: none;
-  letter-spacing: 0.09em;
-}
-
-:root[data-theme="cubis-light"] #tab-shop-invoices .shop-commerce-hero[data-commerce-kind="invoices"] .shop-commerce-hero-symbol {
-  color: var(--invoice-blue);
-  background: linear-gradient(145deg, #ffffff, #edf6ff);
-  box-shadow: 0 18px 42px rgba(11, 107, 207, 0.13);
-  animation: invoiceHeroFloat 4.8s ease-in-out infinite;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics {
-  gap: 14px;
-  margin-bottom: 16px;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics article {
-  min-height: 116px;
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: 24px;
-  padding: 20px;
-  background: var(--color-surface);
-  box-shadow: 0 12px 32px rgba(31, 82, 126, 0.08);
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics article::after {
-  content: "";
-  position: absolute;
-  right: -30px;
-  bottom: -48px;
-  width: 112px;
-  height: 112px;
-  border: 18px solid rgba(11, 107, 207, 0.04);
-  border-radius: 50%;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics article:hover {
-  transform: translateY(-2px);
-  border-color: var(--color-border-brand);
-  box-shadow: 0 18px 38px rgba(31, 82, 126, 0.12);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics article.paid {
-  border-color: #b8e4cd;
-  background: linear-gradient(135deg, var(--invoice-green-soft), #ffffff 72%);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics article.unpaid {
-  border-color: #ead3ad;
-  background: linear-gradient(135deg, var(--invoice-amber-soft), #ffffff 72%);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics article.documents {
-  background: linear-gradient(135deg, var(--invoice-blue-soft), #ffffff 72%);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics article > span {
-  width: 50px;
-  height: 50px;
-  border-radius: 17px;
-  color: var(--invoice-blue);
-  background: var(--invoice-blue-soft);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics article.paid > span {
-  color: var(--invoice-green);
-  background: #dff4e9;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics article.unpaid > span {
-  color: var(--invoice-amber);
-  background: #ffebc5;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics article > span svg {
-  width: 23px;
-  height: 23px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics small {
-  color: var(--color-text-secondary);
-  font-size: 10px;
-  font-weight: 780;
-  letter-spacing: 0.02em;
-  text-transform: none;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics strong {
-  margin-top: 7px;
-  color: var(--color-text-primary);
-  font-size: 22px;
-  letter-spacing: -0.02em;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-metrics em {
-  margin-top: 5px;
-  color: var(--color-text-muted);
-  font-size: 10px;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-toolbar {
-  gap: 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 24px;
-  padding: 12px;
-  margin-bottom: 14px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 12px 30px rgba(31, 82, 126, 0.075);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-toolbar > label {
-  height: 52px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 17px;
-  padding: 0 17px;
-  background: var(--color-surface-subtle);
-  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-toolbar > label:focus-within {
-  border-color: rgba(8, 127, 245, 0.58);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-focus);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-toolbar > label svg {
-  color: var(--color-brand-text);
-  stroke: currentColor;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-toolbar input {
-  font-size: 12px;
-  font-weight: 560;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-toolbar > div {
-  gap: 4px;
-  border-radius: 17px;
-  padding: 4px;
-  background: var(--color-surface-muted);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-toolbar button {
-  min-width: 82px;
-  height: 44px;
-  border: 0;
-  border-radius: 14px;
-  padding: 0 15px;
-  color: var(--color-text-secondary);
-  background: transparent;
-  font-size: 10px;
-  transition: color 160ms ease, background 160ms ease, transform 160ms ease;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-toolbar button:hover:not(.active) {
-  color: var(--color-brand-text);
-  background: var(--color-surface);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-toolbar button.active {
-  border: 0;
-  color: var(--color-text-on-brand);
-  background: var(--color-brand-action);
-  box-shadow: 0 7px 16px rgba(6, 103, 200, 0.16);
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice-list {
-  gap: 12px;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice {
-  min-height: 150px;
-  gap: 18px;
-  border: 1px solid var(--color-border);
-  border-radius: 26px;
-  padding: 20px 22px;
-  background:
-    radial-gradient(circle at 96% 50%, color-mix(in srgb, var(--invoice-accent) 9%, transparent), transparent 28%),
-    var(--color-surface);
-  box-shadow: 0 12px 34px rgba(31, 82, 126, 0.08);
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice::before {
-  top: 22px;
-  bottom: 22px;
-  width: 5px;
-  border-radius: 0 99px 99px 0;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice[data-invoice-open]:hover,
-:root[data-theme="cubis-light"] .shop-issued-invoice[data-invoice-open]:focus-visible {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--invoice-accent) 40%, var(--color-border));
-  box-shadow: 0 20px 44px rgba(31, 82, 126, 0.13);
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice-icon {
-  width: 60px;
-  height: 60px;
-  border: 1px solid color-mix(in srgb, var(--invoice-accent) 28%, transparent);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--invoice-accent) 10%, #ffffff);
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice-copy header strong {
-  color: var(--color-text-primary);
-  font-size: 17px;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice-copy header b {
-  border: 1px solid #eed6a7;
-  color: #8b5b00;
-  background: #fff6df;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice-copy header b.paid {
-  border-color: #b4e1c7;
-  color: var(--invoice-green);
-  background: var(--invoice-green-soft);
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice-copy header b.provider {
-  border-color: var(--color-border-brand);
-  color: var(--color-brand-text);
-  background: var(--color-surface-brand);
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice-copy h3 {
-  margin-top: 10px;
-  color: var(--color-text-primary);
-  font-size: 14px;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice-copy p,
-:root[data-theme="cubis-light"] .shop-issued-invoice-copy > span {
-  color: var(--color-text-secondary);
-  font-size: 10px;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice-copy > span.sent {
-  color: var(--invoice-green);
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice > aside {
-  min-width: 210px;
-  border-left: 1px solid var(--color-border-subtle);
-  padding-left: 26px;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice > aside > small {
-  color: var(--color-text-muted);
-  font-size: 8px;
-  letter-spacing: 0.08em;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice > aside > strong {
-  color: color-mix(in srgb, var(--invoice-accent) 72%, #5a3d00);
-  font-size: 21px;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice button.shop-issued-invoice-open {
-  height: 44px;
-  border: 0;
-  border-radius: 15px;
-  color: #ffffff;
-  background: var(--color-brand-action);
-  box-shadow: none;
-  transition: transform 160ms ease, background 160ms ease;
-}
-
-:root[data-theme="cubis-light"] .shop-issued-invoice button.shop-issued-invoice-open:hover {
-  filter: none;
-  transform: translateX(2px);
-  background: #075ead;
+#tab-shop-invoices #shop-invoices-content {
+  .invoice-summary {
+    & article[data-tone="paid"] { --tone: #0a855d; }
+    & article[data-tone="unpaid"] { --tone: #b56500; }
+    & article[data-tone="return"] { --tone: #b23f72; }
+    & strong { font-size: clamp(16px,1.8cqi,21px); }
+  }
+  #shop-invoice-results { scroll-margin-top: 80px; }
+  .shop-commerce-table.invoices {
+    min-width: 0;
+    & td, & th { padding-inline: 9px; }
+    & th:first-child { width: 22%; }
+    & th.invoice-order { width: 20%; }
+    & th.invoice-state { width: 114px; }
+    & th.invoice-amount { width: 16%; }
+    & th:last-child { width: 61px; }
+    & td { height: 71px; }
+    & tbody tr { cursor: pointer; }
+    & tr:hover .invoice-identity strong { color: var(--blue); }
+    & strong, & small, .invoice-order > span:first-child, .invoice-email span {
+      display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    }
+    & strong { font-size: 14px; font-weight: 600; line-height: 20px; }
+    & small { color: var(--muted); line-height: 18px; font-size: 12px; font-weight: 400; margin-top: 2px; }
+    .invoice-identity { display: flex; align-items: center; gap: 11px; }
+    .invoice-identity > div { min-width: 0; }
+    .invoice-paper {
+      flex: none; display: grid; place-items: center; width: 39px; height: 42px;
+      border-radius: 12px; color: var(--blue); background: #edf5ff;
+    }
+    .invoice-paper svg { width: 22px; height: 22px; }
+    .invoice-email { display: flex; gap: 5px; align-items: center; }
+    .invoice-email svg { width: 15px; height: 15px; flex: none; }
+    .invoice-email.sent svg { color: #087650; }
+    .invoice-order > span:first-child { font-weight: 500; line-height: 20px; }
+    .invoice-source { display: flex; margin-top: 3px; }
+    .invoice-amount { text-align: right; padding-right: 17px; }
+    .catalog-price { white-space: normal; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+  }
+  @container (max-width: 960px) {
+    .invoice-summary.records-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .invoice-summary article { padding: 9px 13px; }
+    .shop-commerce-table.invoices {
+      & th:first-child { width: 17%; }
+      & th.invoice-order { width: 21%; }
+      & th.invoice-state { width: 104px; }
+      & th:last-child { width: 52px; }
+      .invoice-paper { display: none; }
+      .invoice-amount { padding-right: 7px; }
+      & td, & th { padding-inline: 6px; }
+    }
+  }
+  @container (max-width: 835px) {
+    .records-tools { flex-wrap: wrap; gap: 9px; }
+    .records-search { order: -1; flex-basis: 100%; }
+    .records-filters { margin-left: auto; }
+  }
+  @container (max-width: 725px) {
+    .shop-commerce-table.invoices {
+      &, & tbody { display: block; }
+      & thead { display: none; }
+      & tr {
+        display: grid; grid-template-columns: minmax(0,1fr) auto auto;
+        padding: 12px 14px; align-items: center; gap: 8px 10px;
+      }
+      & tr + tr { border-top: 1px solid var(--edge); }
+      & td, & td:first-child { border: 0; padding: 0; height: auto; }
+      & td:last-child { grid-column: 3; grid-row: 1; }
+      .invoice-state { grid-row: 1; grid-column: 2; justify-self: end; }
+      .invoice-amount { grid-column: 2 / 4; grid-row: 2; padding: 0; }
+      .invoice-identity > div { display: flex; gap: 7px; flex-wrap: wrap; }
+      .invoice-order { grid-column: 1 / 4; display: flex; align-items: center; gap: 7px; justify-content: space-between; }
+      .invoice-order > span:first-child { color: var(--muted); font-size: 12px; }
+      .invoice-source { margin-top: 0; }
+      & tbody tr:is(:hover,:focus-within) td { background: transparent; box-shadow: none; }
+      & tbody tr:is(:hover,:focus-within) { background: #f6faff; }
+    }
+  }
+  @container (max-width: 395px) {
+    .records-filters b { display: none; }
+    .records-filters button { padding: 0 3px; }
+    .shop-commerce-table.invoices {
+      .invoice-buyer { grid-column: 1 / 4; }
+      .invoice-order { grid-column: 1; align-items: start; flex-direction: column; gap: 2px; }
+      .invoice-order > span:first-child { max-width: 100%; }
+      .invoice-amount { grid-row: 3; }
+    }
+  }
 }
 
 /* Invoice detail dialog */
@@ -318,36 +112,121 @@
   background: rgba(15, 39, 63, 0.48);
   backdrop-filter: blur(14px);
 }
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-modal {
-  width: min(1120px, calc(100vw - 42px));
-  max-height: calc(100vh - 32px);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 30px;
-  background: #f6f9fc;
-  box-shadow: 0 32px 90px rgba(12, 45, 73, 0.25);
+:root[data-theme="cubis-light"] #shop-invoice-detail-modal {
+  --ink: #14324e;
+  --muted: #58708a;
+  --edge: #d7e4f0;
+  --blue: #0864ca;
+  .shop-invoice-detail-modal {
+    width: min(990px, calc(100vw - 42px)); max-height: calc(100vh - 32px);
+    border: 1px solid var(--edge); border-radius: 21px; background: #f6f9fc;
+    box-shadow: 0 15px 48px #0f304532;
+    & > header {
+      display: flex; padding: 14px 18px; gap: 12px; align-items: center; min-height: 0;
+      border-bottom: 1px solid var(--edge); background: linear-gradient(110deg,white 42%,#e8f7ff);
+      & small { font-size: 13px; font-weight: 500; color: var(--muted); line-height: 18px; letter-spacing: 0; }
+      & h2 { margin: 2px 0 0; color: var(--ink); font-size: 21px; line-height: 25px; }
+      & > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      & button, .invoice-mark {
+        display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0;
+        border: 1px solid var(--edge); border-radius: 11px; color: var(--ink); background: white;
+      }
+      & button:hover { color: var(--blue); background: #edf6ff; }
+      .invoice-mark { width: 44px; height: 44px; background: #e7f2ff; border: 0; color: var(--blue); }
+      .invoice-mark svg { width: 24px; height: 24px; }
+    }
+    & > footer { display: flex; align-items: center; gap: 12px; justify-content: space-between;
+      background: white; border-top: 1px solid var(--edge); padding: 12px 16px; }
+  }
+  & svg.pe-icon { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .shop-invoice-detail-footer-note {
+    display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--blue); background: transparent;
+    & svg { flex: none; }
+    & > span { display: grid; min-width: 0; gap: 3px; }
+    & small { font-weight: 500; font-size: 12px; color: var(--muted); }
+    & strong { font-weight: 600; font-size: 13px; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  }
+  .shop-invoice-detail-footer-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  .shop-invoice-detail-action { font-size: 13px; font-weight: 600; gap: 8px; white-space: nowrap; }
+  @media(max-width: 860px) {
+    .shop-invoice-detail-footer-note { display: none; }
+    .shop-invoice-detail-footer-actions { flex: 1; }
+  }
 }
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-modal > header {
-  min-height: 76px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  padding: 15px 22px;
-  background: rgba(255, 255, 255, 0.96);
+:root[data-theme="cubis-light"] #shop-invoice-detail-modal #shop-invoice-detail-content {
+  gap: 12px; padding: 14px 16px; background: #f5f8fc; color: var(--ink); font-variant-numeric: tabular-nums;
+  .shop-invoice-parties, .shop-invoice-detail-bottom { gap: 12px; }
+  :is(.shop-invoice-detail-hero, .shop-invoice-party, .shop-invoice-products, .shop-invoice-payment, .shop-invoice-totals) {
+    background: white; color: var(--ink); border: 1px solid var(--edge); border-radius: 15px; padding: 14px 16px;
+    box-shadow: none; min-height: 0; overflow-wrap: anywhere;
+  }
+  .shop-invoice-detail-hero {
+    display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    &::before, &::after { display: none; }
+    & h3 { margin: 0; color: var(--ink); font-size: 16px; line-height: 21px; font-weight: 650; letter-spacing: 0; }
+    .invoice-origin { flex: 0 0 auto; display: flex; margin-left: auto; align-items: center; flex-wrap: wrap; gap: 14px; }
+  }
+  & p, .shop-invoice-party > em {
+    margin: 3px 0 0; color: var(--muted); line-height: 18px; font-size: 13px; font-weight: 400;
+  }
+  .shop-invoice-party {
+    display: grid; grid-template-columns: auto minmax(0,1fr); align-content: start; gap: 2px 12px;
+    & > span { grid-row: 1/3; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; color: var(--blue); background: #edf5ff; }
+    &.buyer > span { color: #087c91; background: #e7f8fb; }
+    & svg { width: 20px; height: 20px; }
+    & > :not(span) { grid-column: 2; margin: 0; }
+  }
+  .shop-invoice-party > small, .shop-invoice-payment > small {
+    color: var(--muted); letter-spacing: 0; font-size: 12px; line-height: 17px; font-weight: 500;
+  }
+  .shop-invoice-party > strong, .shop-invoice-products header strong, .shop-invoice-payment > strong {
+    color: var(--ink); font-size: 15px; line-height: 20px; font-weight: 650;
+  }
+  .shop-invoice-products {
+    padding: 0;
+    & > header { min-height: 0; padding: 10px 16px; border-bottom: 1px solid var(--edge); background: #f9fbfe; }
+    & > header > span { height: 23px; width: 23px; color: var(--blue); background: transparent; }
+  }
+  .shop-invoice-product {
+    min-height: 0; padding: 11px 16px; border-top-color: #e5edf6; gap: 12px; color: var(--ink);
+    &:is(button):hover { background: #f5faff; box-shadow: inset 3px 0 #2080e4; }
+    & > b { color: var(--ink); font-size: 14px; font-weight: 650; text-align: right; }
+    .shop-invoice-product-arrow { background: #edf5ff; color: var(--blue); border-radius: 10px; width: 30px; height: 30px; }
+    .shop-invoice-product-icon { width: 46px; height: 46px; border-radius: 11px; background: #f2f7fc; color: var(--blue); border: 1px solid #e5edf6; }
+    .shop-invoice-product-copy {
+      gap: 2px;
+      & strong { color: var(--ink); font-weight: 600; font-size: 14px; }
+      & small, & em { color: var(--muted); font-size: 12px; line-height: 17px; margin: 0; }
+      .shop-invoice-line-discount {
+        & span { color: #087650; }
+        color: #09744d; font-weight: 500;
+        & b { background: #e7f8ef; box-shadow: none; border-radius: 6px; color: inherit; padding: 1px 5px; font-weight: 600; }
+      }
+    }
+  }
+  .shop-invoice-payment-note { background: #eff6ff; color: var(--ink); border-left-color: var(--blue); }
+  .shop-invoice-totals {
+    gap: 7px;
+    & span { gap: 10px; }
+    & span strong { color: var(--ink); font-size: 14px; font-weight: 600; }
+    & span small { font-size: 13px; color: var(--muted); font-weight: 500; }
+    .grand { border-top-color: var(--edge); margin-top: 2px; padding-top: 9px; }
+    .grand strong { font-size: 19px; color: var(--blue); letter-spacing: -.3px; }
+    .grand small { color: var(--ink); font-weight: 650; letter-spacing: 0; }
+    .discount { background: #f0faf6; border-color: #ceeada; border-radius: 10px; padding: 8px 10px; }
+    .discount :is(small, strong) { color: #087650; }
+    .discount small em { color: var(--muted); }
+  }
+  @media (max-width: 700px) {
+    & { padding: 10px; gap: 9px; }
+    .shop-invoice-detail-hero > div:first-child { flex-basis: 100%; }
+    .shop-invoice-detail-hero .invoice-origin { width: 100%; justify-content: space-between; }
+    .shop-invoice-detail-bottom, .shop-invoice-parties { grid-template-columns: minmax(0,1fr); }
+    .shop-invoice-product { gap: 8px; flex-wrap: wrap; padding: 10px; }
+    .shop-invoice-product-copy { min-width: 105px; }
+    .shop-invoice-product > b { margin-left: auto; }
+  }
 }
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-modal > header small {
-  color: var(--color-brand-text);
-  font-size: 8px;
-  letter-spacing: 0.1em;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-modal > header h2 {
-  margin-top: 5px;
-  color: var(--color-text-primary);
-  font-size: 21px;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-modal > header > button,
 :root[data-theme="cubis-light"] .shop-invoice-issue-modal > header > button {
   width: 42px;
   height: 42px;
@@ -357,259 +236,16 @@
   transition: color 160ms ease, background 160ms ease, transform 160ms ease;
 }
 
-:root[data-theme="cubis-light"] .shop-invoice-detail-modal > header > button:hover,
 :root[data-theme="cubis-light"] .shop-invoice-issue-modal > header > button:hover {
   color: var(--color-brand-text);
   background: var(--color-surface-brand);
   transform: rotate(4deg);
 }
 
-:root[data-theme="cubis-light"] .shop-invoice-detail-modal > .shop-commerce-modal-scroll {
-  gap: 14px;
-  padding: 18px 20px 24px;
-  background: #f6f9fc;
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-detail-hero {
-  min-height: 142px;
-  border: 1px solid color-mix(in srgb, var(--invoice-accent) 30%, var(--color-border));
-  border-radius: 26px;
-  padding: 22px 24px;
-  background:
-    radial-gradient(circle at 89% 24%, color-mix(in srgb, var(--invoice-accent) 16%, transparent), transparent 25%),
-    linear-gradient(135deg, #ffffff, color-mix(in srgb, var(--invoice-accent) 6%, #f5f9fd));
-  box-shadow: 0 12px 30px rgba(31, 82, 126, 0.07);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-detail-hero::before {
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-detail-hero::after {
-  border-color: color-mix(in srgb, var(--invoice-accent) 8%, transparent);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-detail-document {
-  width: 64px;
-  height: 64px;
-  border: 1px solid color-mix(in srgb, var(--invoice-accent) 24%, transparent);
-  border-radius: 21px;
-  background: color-mix(in srgb, var(--invoice-accent) 10%, #ffffff);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-detail-hero small {
-  color: color-mix(in srgb, var(--invoice-accent) 68%, #3c5368);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-detail-hero h3 {
-  color: var(--color-text-primary);
-  font-size: 29px;
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-detail-hero p {
-  color: var(--color-text-secondary);
-  font-size: 10px;
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-state-stack > b {
-  border: 1px solid #ecd5a8;
-  color: #875800;
-  background: #fff6df;
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-state-stack > b.paid {
-  border-color: #b4e1c7;
-  color: var(--invoice-green);
-  background: var(--invoice-green-soft);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-state-stack > b.provider {
-  border-color: var(--color-border-brand);
-  color: var(--color-brand-text);
-  background: var(--color-surface-brand);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-party {
-  min-height: 174px;
-  border: 1px solid var(--color-border);
-  border-radius: 23px;
-  padding: 20px 22px;
-  background: var(--color-surface);
-  box-shadow: 0 8px 24px rgba(31, 82, 126, 0.055);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-party > span {
-  color: #ad6500;
-  background: #fff4e4;
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-party.buyer > span {
-  color: var(--invoice-cyan);
-  background: #e8f9fc;
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-party > small {
-  color: var(--color-text-muted);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-party > strong {
-  color: var(--color-text-primary);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-party > em,
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-party > p {
-  color: var(--color-text-secondary);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-products {
-  border: 1px solid var(--color-border);
-  border-radius: 23px;
-  background: var(--color-surface);
-  box-shadow: 0 8px 24px rgba(31, 82, 126, 0.055);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-products > header {
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-subtle);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-products header small {
-  color: var(--color-text-muted);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-products header strong,
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-product-copy strong,
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-product > b {
-  color: var(--color-text-primary);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-products header > span,
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-product-icon {
-  color: var(--invoice-blue);
-  background: var(--invoice-blue-soft);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-product {
-  border-top-color: var(--color-border-subtle);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-product:is(button):hover {
-  background: var(--color-surface-brand);
-  box-shadow: inset 4px 0 0 var(--color-brand-primary);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-product-copy small,
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-product-copy > em:not(.shop-invoice-line-discount) {
-  color: var(--color-text-secondary);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-product-arrow {
-  color: var(--invoice-blue);
-  background: var(--invoice-blue-soft);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-payment,
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-totals {
-  min-height: 186px;
-  border: 1px solid var(--color-border);
-  border-radius: 23px;
-  padding: 22px;
-  background: var(--color-surface);
-  box-shadow: 0 8px 24px rgba(31, 82, 126, 0.055);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-payment > small {
-  color: var(--color-text-muted);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-payment > strong,
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-totals > span strong {
-  color: var(--color-text-primary);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-payment > p,
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-payment > .shop-invoice-payment-note,
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-totals > span small {
-  color: var(--color-text-secondary);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-payment > .shop-invoice-payment-note {
-  border-left-color: var(--color-brand-primary);
-  border-radius: 0 10px 10px 0;
-  padding: 8px 10px;
-  background: var(--color-surface-brand);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-totals {
-  border-color: #d6e4ef;
-  background: linear-gradient(145deg, #ffffff, #f2f8ff);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-totals .grand {
-  border-top-color: var(--color-border-brand);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-totals .grand small {
-  color: var(--color-text-primary);
-}
-
-:root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-totals .grand strong {
-  color: var(--color-brand-action);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-modal > footer {
-  justify-content: space-between;
-  gap: 16px;
-  border-top: 1px solid var(--color-border-subtle);
-  padding: 13px 18px;
-  background: rgba(255, 255, 255, 0.97);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-footer-note {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--invoice-green);
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-footer-note > svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-footer-note > span {
-  display: grid;
-  gap: 2px;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-footer-note small {
-  color: var(--invoice-green);
-  font-size: 8px;
-  font-weight: 850;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-footer-note strong {
-  color: var(--color-text-secondary);
-  font-size: 9px;
-}
-
-:root[data-theme="cubis-light"] .shop-invoice-detail-footer-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 :root[data-theme="cubis-light"] .shop-invoice-detail-action {
   min-height: 44px !important;
   border: 1px solid var(--color-border-strong);
-  border-radius: 14px !important;
+  border-radius: 11px !important;
   color: var(--color-brand-text);
   background: var(--color-surface-muted);
   box-shadow: none;
@@ -646,6 +282,7 @@
 }
 
 /* SmartBill issue dialog */
+:root[data-theme="cubis-light"] .shop-invoice-issue-overlay { --invoice-green: #168457; }
 :root[data-theme="cubis-light"] .shop-invoice-issue-modal {
   width: min(600px, calc(100vw - 38px));
   border: 1px solid var(--color-border-strong);
@@ -765,93 +402,13 @@
   box-shadow: none;
 }
 
-@keyframes invoiceHeroFloat {
-  0%, 100% { transform: translateY(-50%) rotate(-8deg); }
-  50% { transform: translateY(calc(-50% - 5px)) rotate(-5deg); }
-}
-
-@media (max-width: 900px) {
-  :root[data-theme="cubis-light"] .shop-invoice-metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  :root[data-theme="cubis-light"] .shop-invoice-metrics article {
-    min-height: 110px;
-    padding: 16px;
-  }
-
-  :root[data-theme="cubis-light"] .shop-invoice-metrics article > span {
-    width: 43px;
-    height: 43px;
-  }
-
-  :root[data-theme="cubis-light"] .shop-invoice-metrics strong {
-    font-size: 18px;
-  }
-
-  :root[data-theme="cubis-light"] .shop-issued-invoice > aside {
-    width: 100%;
-    min-width: 0;
-    flex-direction: row;
-    align-items: center;
-    border-top: 1px solid var(--color-border-subtle);
-    border-left: 0;
-    padding: 14px 0 0 78px;
-  }
-
-  :root[data-theme="cubis-light"] .shop-issued-invoice > aside > strong {
-    margin-left: auto;
-  }
-}
-
 @media (max-width: 700px) {
-  :root[data-theme="cubis-light"] .shop-invoice-metrics {
-    grid-template-columns: 1fr;
-  }
-
-  :root[data-theme="cubis-light"] .shop-invoice-toolbar {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  :root[data-theme="cubis-light"] .shop-invoice-toolbar > div {
-    overflow-x: auto;
-  }
-
-  :root[data-theme="cubis-light"] .shop-invoice-detail-overlay {
-    padding: 8px;
-  }
-
-  :root[data-theme="cubis-light"] .shop-invoice-detail-modal {
+  :root[data-theme="cubis-light"] .shop-invoice-detail-overlay { padding: 8px; }
+  :root[data-theme="cubis-light"] #shop-invoice-detail-modal .shop-invoice-detail-modal {
     width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
-    border-radius: 24px;
-  }
-
-  :root[data-theme="cubis-light"] .shop-invoice-detail-modal > footer {
-    display: block;
-  }
-
-  :root[data-theme="cubis-light"] .shop-invoice-detail-footer-note {
-    display: none;
-  }
-
-  :root[data-theme="cubis-light"] .shop-invoice-detail-footer-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  :root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-detail-hero {
-    padding: 18px;
-  }
-
-  :root[data-theme="cubis-light"] #shop-invoice-detail-content .shop-invoice-detail-hero h3 {
-    font-size: 23px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root[data-theme="cubis-light"] #tab-shop-invoices .shop-commerce-hero[data-commerce-kind="invoices"] .shop-commerce-hero-symbol {
-    animation: none;
+    & > footer { display: block; }
+    .shop-invoice-detail-action { padding-inline: 5px; gap: 4px; white-space: normal; }
+    .shop-invoice-detail-footer-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
   }
 }

@@ -1,253 +1,311 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { CheckCircle2, KeyRound, MonitorSmartphone, Pencil, Plus, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react-native';
-import { Colors, Theme } from '@/constants/colors';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import Constants from 'expo-constants';
+import {
+  ArrowDownAZ, AtSign, BriefcaseBusiness, Check, ChevronLeft, ChevronRight, Eye, EyeOff, KeyRound, type LucideIcon,
+  Monitor, MonitorSmartphone, Pencil, Plus, RefreshCw, Search, ShieldCheck, Smartphone, Trash2, UserRound, X,
+} from 'lucide-react-native';
 import { useAuth } from '@/contexts/AuthContext';
+import { BrandImage } from '@/contexts/BrandingContext';
 import { createAppUser, deleteAppUser, getAppUsers, updateAppUser, type AppUserPayload } from '@/services/api';
 import type { AppUser, PlatformAccess, UserRole } from '@/types';
+import { canRemove, draftFor, initials, isPrimary, platforms, prepareUser, roles, statuses, userList, type UserStatus } from '@/shared/users';
+import { Action, blue, centered, green, ink, muted, panel, Sheet, styles as s, ui } from '@/components/ShopRecordUI';
 
-const emptyForm: AppUserPayload = {
-  username: '',
-  display_name: '',
-  password: '',
-  role: 'user',
-  platform_access: 'both',
-  is_active: true,
+const roleIcons: Record<UserRole, LucideIcon> = { admin: ShieldCheck, manager: BriefcaseBusiness, user: UserRound };
+const deviceIcons: Record<PlatformAccess, LucideIcon> = { desktop: Monitor, mobile: Smartphone, both: MonitorSmartphone };
+const version = Constants.expoConfig?.version;
+const device = Platform.select({ android: 'Android', ios: 'iOS', web: 'Web', default: 'Mobil' });
+
+function Identity({ row, self }: { row: AppUser; self: boolean }) {
+  return <>
+    <View style={s.avatar}><Text style={s.initials}>{initials(row)}</Text></View>
+    <View style={s.grow}>
+      <Text style={s.name}>{row.display_name}</Text>
+      <Text style={s.caption}>{'@'}{row.username}{self && <Text style={s.blue}> · Tu</Text>}</Text>
+    </View>
+  </>;
+}
+
+type ChoicesProps<T extends string> = {
+  title: string; value: T; labels: Record<T, string>; icons: Record<T, LucideIcon>;
+  disabled: (key: T) => boolean; select: (key: T) => void;
 };
 
-const roleLabels: Record<UserRole, string> = { admin: 'Administrator', manager: 'Manager', user: 'Utilizator' };
-const platformLabels: Record<PlatformAccess, string> = { desktop: 'Desktop', mobile: 'Mobil', both: 'Desktop + Mobil' };
+function Choices<T extends string>({ title, value, labels, icons, disabled, select }: ChoicesProps<T>) {
+  return <View style={ui.block}>
+    <Text style={s.label}>{title}</Text>
+    <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={title}>
+      {(Object.keys(labels) as T[]).map(key => {
+        const Icon: LucideIcon = icons[key];
+        const selected = value === key;
+        return <TouchableOpacity key={key} accessibilityRole="radio" accessibilityLabel={labels[key]}
+          aria-checked={selected} accessibilityState={{ checked: selected, disabled: disabled(key) }}
+          disabled={disabled(key)} onPress={() => select(key)}
+          style={[styles.choice, selected && styles.selected, disabled(key) && !selected && styles.disabled]}>
+          <Icon size={17} color={selected ? blue : muted} />
+          <Text style={[s.filterLabel, styles.choiceLabel, selected && s.blue]}>{labels[key]}</Text>
+        </TouchableOpacity>;
+      })}
+    </View>
+  </View>;
+}
 
-export default function ShopUsersManager() {
+function UserFields({ form, editing, change }: {
+  form: AppUserPayload; editing: AppUser | null; change: (patch: Partial<AppUserPayload>) => void;
+}) {
+  const [visible, setVisible] = useState(false);
+  const [focus, setFocus] = useState('');
+  const primary = isPrimary(editing);
+  const admin = form.role === 'admin';
+  const Reveal = visible ? EyeOff : Eye;
+  const field = (key: 'display_name' | 'username' | 'password', title: string, placeholder: string, Icon: LucideIcon) => {
+    const password = key === 'password';
+    const locked = primary && key === 'username';
+    return <View style={ui.block}>
+      <Text style={s.label}>{title}</Text>
+      <View style={[styles.input, locked && styles.locked, focus === key && s.focused]}>
+        <Icon size={17} color={focus === key ? blue : muted} />
+        <TextInput style={s.input} accessibilityLabel={title} editable={!locked} value={form[key]}
+          onChangeText={value => change({ [key]: value })} placeholder={placeholder} placeholderTextColor={muted}
+          secureTextEntry={password && !visible} autoCapitalize={key === 'display_name' ? 'words' : 'none'} autoCorrect={false}
+          autoComplete={password ? 'new-password' : 'off'} maxLength={key === 'username' ? 80 : undefined}
+          onFocus={() => setFocus(key)} onBlur={() => setFocus('')} />
+        {password && <TouchableOpacity style={styles.reveal} accessibilityRole="button"
+          accessibilityLabel={visible ? 'Ascunde parola' : 'Arată parola'} onPress={() => setVisible(!visible)}>
+          <Reveal size={18} color={muted} />
+        </TouchableOpacity>}
+      </View>
+    </View>;
+  };
+  return <>
+    {field('display_name', 'Nume afișat', 'Ex. Ana Ionescu', UserRound)}
+    {field('username', 'Nume de utilizator', 'Ex. ana.ionescu', AtSign)}
+    {field('password', editing ? 'Parolă nouă (opțional)' : 'Parolă', editing ? 'Lasă gol pentru a păstra parola' : 'Cel puțin 6 caractere', KeyRound)}
+    <Choices title="Rol în echipă" value={form.role} labels={roles} icons={roleIcons}
+      disabled={() => primary} select={role => change({
+        role, platform_access: role === 'admin' && form.platform_access === 'mobile' ? 'both' : form.platform_access,
+      })} />
+    <Choices title="Acces la aplicație" value={form.platform_access} labels={{ ...platforms, both: 'Ambele' }} icons={deviceIcons}
+      disabled={key => primary || (admin && key === 'mobile')} select={platform_access => change({ platform_access })} />
+    {admin && <Text style={s.caption}>{primary
+      ? 'Contul principal rămâne activ pe ambele dispozitive. Poți modifica numele afișat și parola.'
+      : 'Administratorii au nevoie de acces pe desktop.'}</Text>}
+    <View style={s.stateRow}>
+      <View style={s.grow}>
+        <Text style={s.name}>Cont activ</Text>
+        <Text style={s.caption}>{form.is_active ? 'Autentificare permisă' : 'Autentificare blocată'}</Text>
+      </View>
+      <Switch accessibilityLabel="Cont activ" value={form.is_active} disabled={primary} onValueChange={is_active => change({ is_active })}
+        trackColor={{ true: blue, false: '#a7b9cc' }} thumbColor="#fff" {...(Platform.OS === 'web' ? { activeThumbColor: '#fff' } : {})} />
+    </View>
+  </>;
+}
+
+type Editor = { deleting: false; row: AppUser | null } | { deleting: true; row: AppUser };
+
+export default function ShopUsersManager({ onPage }: { onPage?: () => void }) {
   const { token, user } = useAuth();
   const [rows, setRows] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [editing, setEditing] = useState<AppUser | null>(null);
-  const [form, setForm] = useState<AppUserPayload>(emptyForm);
-  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [status, setStatus] = useState<UserStatus>('all');
+  const [alphabetical, setAlphabetical] = useState(false);
+  const [page, setPage] = useState(1);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [form, setForm] = useState<AppUserPayload>(() => draftFor());
+  const [issue, setIssue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const request = useRef(0);
+  const saving = useRef(false);
+  const admin = user?.role === 'admin';
 
   const load = useCallback(async () => {
-    if (!token || user?.role !== 'admin') return;
+    if (!token || !admin) return;
+    const seq = ++request.current;
+    setLoading(true);
+    setError('');
     try {
-      setLoading(true);
-      setError('');
-      setRows(await getAppUsers(token));
-    } catch (cause: any) {
-      setError(cause.message || 'Utilizatorii nu au putut fi încărcați.');
+      const result = await getAppUsers(token);
+      if (request.current === seq) {
+        setRows(result);
+        setPage(old => Math.min(old, Math.max(1, Math.ceil(result.length / 5))));
+      }
+    } catch (e) {
+      if (seq === request.current) setError(e instanceof Error ? e.message : 'Lista nu a putut fi încărcată.');
     } finally {
-      setLoading(false);
+      if (seq === request.current) setLoading(false);
     }
-  }, [token, user?.role]);
+  }, [admin, token]);
 
   useEffect(() => {
-    const task = setTimeout(() => { void load(); }, 0);
-    return () => clearTimeout(task);
+    void load();
+    return () => { request.current += 1; };
   }, [load]);
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(''), 3000);
+    return () => clearTimeout(id);
+  }, [notice]);
 
-  if (user?.role !== 'admin') {
-    return <View style={styles.state}><ShieldCheck size={28} color={Colors.textMuted} /><Text style={styles.stateText}>Administrarea utilizatorilor este disponibilă doar administratorilor.</Text></View>;
+  function open(next: Editor) {
+    if (next.deleting && !canRemove(next.row, user?.id)) return;
+    setForm(draftFor(next.row));
+    setIssue('');
+    setNotice('');
+    setEditor(next);
   }
-
-  const startCreate = () => {
-    setEditing(null);
-    setForm(emptyForm);
-    setOpen(true);
-  };
-
-  const startEdit = (row: AppUser) => {
-    setEditing(row);
-    setForm({
-      username: row.username,
-      display_name: row.display_name,
-      password: '',
-      role: row.role,
-      platform_access: row.platform_access,
-      is_active: row.is_active,
-    });
-    setOpen(true);
-  };
-
-  const save = async () => {
-    if (!form.username.trim() || !form.display_name.trim()) return Alert.alert('Date incomplete', 'Completează utilizatorul și numele afișat.');
-    if (!editing && (!form.password || form.password.length < 6)) return Alert.alert('Parolă prea scurtă', 'Parola trebuie să aibă minimum 6 caractere.');
-    if (editing && form.password && form.password.length < 6) return Alert.alert('Parolă prea scurtă', 'Parola trebuie să aibă minimum 6 caractere.');
+  function close() {
+    setEditor(null);
+    setForm(draftFor());
+    setIssue('');
+  }
+  function reset() {
+    setPage(1);
+    setSearch('');
+    setStatus('all');
+  }
+  async function save() {
+    if (!token || !admin || !editor || saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    setIssue('');
     try {
-      setSaving(true);
-      if (editing) await updateAppUser(token, editing.id, form);
-      else await createAppUser(token, form);
-      setOpen(false);
-      await load();
-    } catch (cause: any) {
-      Alert.alert('Eroare', cause.message || 'Utilizatorul nu a putut fi salvat.');
+      if (editor.deleting) {
+        if (!canRemove(editor.row, user.id)) return;
+        await deleteAppUser(token, editor.row.id);
+      } else {
+        const data = prepareUser(form, Boolean(editor.row));
+        if (editor.row) await updateAppUser(token, editor.row.id, data);
+        else {
+          await createAppUser(token, data);
+          reset();
+        }
+      }
+      close();
+      setNotice(editor.deleting ? 'Contul a fost șters.' : editor.row ? 'Modificările au fost salvate.' : 'Contul a fost creat.');
+      void load();
+    } catch (e) {
+      setIssue(e instanceof Error ? e.message : 'Operația nu a reușit. Încearcă din nou.');
     } finally {
-      setSaving(false);
+      saving.current = false;
+      setBusy(false);
     }
-  };
-
-  const remove = (row: AppUser) => Alert.alert('Ștergi utilizatorul?', `Contul ${row.username} va fi eliminat.`, [
-    { text: 'Renunță', style: 'cancel' },
-    { text: 'Șterge', style: 'destructive', onPress: async () => {
-      try { await deleteAppUser(token, row.id); await load(); }
-      catch (cause: any) { Alert.alert('Eroare', cause.message || 'Utilizatorul nu a putut fi șters.'); }
-    } },
-  ]);
-
-  return (
-    <View style={styles.container}>
-      <LinearGradient colors={Theme.gradients.action} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-        <View style={styles.heroTop}>
-          <View style={styles.heroIcon}><UsersRound size={24} color={Theme.colors.brand.primaryAction} /></View>
-          <View style={styles.heroBadge}><View style={styles.onlineDot} /><Text style={styles.heroBadgeText}>ACCES SECURIZAT</Text></View>
+  }
+  if (!token || !admin) return null;
+  const result = userList(rows, search, status, alphabetical, page, 5);
+  const filters = Object.keys(statuses) as UserStatus[];
+  const move = (value: number) => { setPage(value); onPage?.(); };
+  return <View style={s.content}>
+    <View style={s.toolbar}>
+      <View style={s.searchRow}>
+        <View style={[s.search, focused && s.focused]}>
+          <Search size={17} color={blue} />
+          <TextInput style={s.input} placeholder="Caută utilizatori…" placeholderTextColor={muted} accessibilityLabel="Caută utilizatori"
+            value={search} onChangeText={value => { setSearch(value); setPage(1); }} onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)} autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
+          {!!search && <TouchableOpacity style={s.clear} accessibilityRole="button" accessibilityLabel="Șterge căutarea"
+            onPress={() => { setSearch(''); setPage(1); }}><X size={17} color={muted} /></TouchableOpacity>}
         </View>
-        <Text style={styles.heroTitle}>Echipa ta</Text>
-        <Text style={styles.heroSubtitle}>Creează conturi și controlează simplu accesul în aplicațiile Cubis Shop.</Text>
-      </LinearGradient>
-
-      <View style={styles.summaryRow}>
-        <View style={styles.summaryCard}><Text style={styles.summaryValue}>{rows.length}</Text><Text style={styles.summaryLabel}>CONTURI</Text></View>
-        <View style={styles.summaryCard}><Text style={[styles.summaryValue, styles.summaryValueSuccess]}>{rows.filter((row) => row.is_active).length}</Text><Text style={styles.summaryLabel}>ACTIVE</Text></View>
-        <View style={styles.summaryCard}><Text style={styles.summaryValue}>{rows.filter((row) => row.role === 'admin').length}</Text><Text style={styles.summaryLabel}>ADMIN</Text></View>
+        <Action compact label="Reîncarcă utilizatorii" Icon={RefreshCw} onPress={load} busy={loading} />
       </View>
-
-      <View style={styles.heading}>
-        <View><Text style={styles.kicker}>UTILIZATORI CREAȚI</Text><Text style={styles.title}>Conturi și acces</Text></View>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Adaugă utilizator" style={styles.add} onPress={startCreate}><Plus size={18} color={Colors.white} /><Text style={styles.addText}>Adaugă</Text></TouchableOpacity>
+      <View style={s.filters}>
+        {filters.map(key => <TouchableOpacity accessibilityRole="button" key={key} accessibilityLabel={statuses[key]}
+          aria-selected={key === status} accessibilityState={{ selected: key === status }} style={[s.filter, status === key && s.chosen]}
+          onPress={() => { setStatus(key); setPage(1); }}>
+          <Text style={[s.filterLabel, status === key && s.blue]}>{statuses[key]} · {result.totals[key]}</Text>
+        </TouchableOpacity>)}
       </View>
-
-      {loading ? <View style={styles.state}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se încarcă utilizatorii…</Text></View> : error ? <View style={styles.state}><ShieldCheck size={28} color={Colors.error} /><Text style={styles.error}>{error}</Text><TouchableOpacity style={styles.retryButton} onPress={() => void load()}><Text style={styles.retry}>Reîncearcă</Text></TouchableOpacity></View> : rows.length === 0 ? <View style={styles.state}><UserRound size={30} color={Colors.textMuted} /><Text style={styles.stateTitle}>Niciun utilizator încă</Text><Text style={styles.stateText}>Adaugă primul cont pentru echipa ta.</Text></View> : rows.map((row) => {
-        const removeDisabled = row.username.toLowerCase() === 'admin' || row.id === user.id;
-        return (
-          <View key={row.id} style={styles.row}>
-            <View style={styles.rowHead}>
-              <View style={styles.avatar}><Text style={styles.avatarText}>{(row.display_name || row.username).slice(0, 2).toUpperCase()}</Text></View>
-              <View style={styles.copy}>
-                <View style={styles.nameLine}><Text numberOfLines={1} style={styles.name}>{row.display_name}</Text><View style={[styles.statusPill, !row.is_active && styles.statusPillInactive]}><View style={[styles.statusDot, !row.is_active && styles.statusDotInactive]} /><Text style={[styles.statusText, !row.is_active && styles.statusTextInactive]}>{row.is_active ? 'Activ' : 'Inactiv'}</Text></View></View>
-                <Text numberOfLines={1} style={styles.meta}>@{row.username}</Text>
+    </View>
+    <View style={s.results}>
+      <TouchableOpacity accessibilityRole="button" aria-selected={alphabetical} accessibilityState={{ selected: alphabetical }} accessibilityLabel="Sortează alfabetic"
+        style={[styles.sort, alphabetical && styles.selected]} onPress={() => { setAlphabetical(!alphabetical); setPage(1); }}>
+        <ArrowDownAZ size={18} color={alphabetical ? blue : muted} />
+        <Text style={[s.filterLabel, alphabetical && s.blue]}>A–Z</Text>
+      </TouchableOpacity>
+      <Action label="Adaugă utilizator" Icon={Plus} primary onPress={() => open({ row: null, deleting: false })} />
+    </View>
+    {!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
+    {error ? <View style={s.state}>
+      <Text style={s.error}>{error}</Text>
+      <Action label="Încearcă din nou" Icon={RefreshCw} onPress={load} />
+    </View> : loading && !rows.length ? <View style={s.state}><ActivityIndicator color={blue} /><Text style={s.caption}>Se încarcă utilizatorii…</Text></View>
+      : result.items.length === 0 ? <View style={s.state}>
+        <UserRound color={blue} size={26} />
+        <Text style={s.name}>{rows.length ? 'Nu am găsit utilizatori.' : 'Nu există încă utilizatori.'}</Text>
+        {!!rows.length && <Action label="Șterge filtrele" onPress={reset} />}
+      </View> : <>
+        {result.items.map(row => {
+          const Role = roleIcons[row.role];
+          const Device = deviceIcons[row.platform_access];
+          const color = row.is_active ? green : '#815961';
+          return <View key={row.id} style={s.card}>
+            <View style={s.row}>
+              <Identity row={row} self={row.id === user.id} />
+              <View style={[s.status, { backgroundColor: row.is_active ? '#eaf8f1' : '#f8f2f4' }]}>
+                <View style={[s.dot, { backgroundColor: color }]} />
+                <Text style={[s.statusLabel, { color }]}>{row.is_active ? 'Activ' : 'Inactiv'}</Text>
               </View>
             </View>
-            <View style={styles.rowDetails}>
-              <View style={styles.detailChip}><ShieldCheck size={13} color={Theme.colors.brand.primaryText} /><Text style={styles.detailText}>{roleLabels[row.role]}</Text></View>
-              <View style={styles.detailChip}><MonitorSmartphone size={13} color={Theme.colors.brand.cyanStrong} /><Text style={styles.detailText}>{platformLabels[row.platform_access]}</Text></View>
+            <View style={[s.row, s.cardBottom]}>
+              <View style={s.grow}>
+                <View style={styles.detail}><Role size={15} color={muted} /><Text style={s.label}>{roles[row.role]}</Text></View>
+                <View style={styles.detail}><Device size={15} color={muted} /><Text style={s.caption}>{platforms[row.platform_access]}</Text></View>
+              </View>
+              <Action compact Icon={Pencil} label={`Editează ${row.display_name}`} onPress={() => open({ row, deleting: false })} />
+              <Action compact danger Icon={Trash2} label={`Șterge ${row.display_name}`} disabled={!canRemove(row, user.id)}
+                onPress={() => open({ row, deleting: true })} />
             </View>
-            <View style={styles.rowActions}>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Editează ${row.display_name}`} style={styles.editButton} onPress={() => startEdit(row)}><Pencil size={15} color={Theme.colors.brand.primaryText} /><Text style={styles.editButtonText}>Editează</Text></TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Șterge ${row.display_name}`} style={[styles.deleteButton, removeDisabled && styles.buttonDisabled]} disabled={removeDisabled} onPress={() => remove(row)}><Trash2 size={15} color={removeDisabled ? Theme.colors.text.disabled : Theme.colors.state.error} /></TouchableOpacity>
-            </View>
-          </View>
-        );
-      })}
-
-      <Modal visible={open} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setOpen(false)}>
-        <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.modal}>
-            <View style={styles.sheetHandle} />
-            <View style={styles.modalHead}>
-              <View style={styles.modalTitleWrap}><View style={styles.modalIcon}>{editing ? <Pencil size={18} color={Theme.colors.brand.primaryText} /> : <UserRound size={19} color={Theme.colors.brand.primaryText} />}</View><View><Text style={styles.modalTitle}>{editing ? 'Editează utilizatorul' : 'Utilizator nou'}</Text><Text style={styles.modalSubtitle}>Date de acces și permisiuni</Text></View></View>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Închide" style={styles.closeButton} onPress={() => setOpen(false)}><X size={20} color={Colors.textSecondary} /></TouchableOpacity>
-            </View>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <View style={styles.fieldGroup}><Text style={styles.label}>NUME AFIȘAT</Text><View style={styles.inputShell}><UserRound size={17} color={Colors.textMuted} /><TextInput style={styles.input} value={form.display_name} placeholder="Ex. Maria Popescu" placeholderTextColor={Theme.colors.text.disabled} returnKeyType="next" onChangeText={(display_name) => setForm({ ...form, display_name })} /></View></View>
-              <View style={styles.fieldGroup}><Text style={styles.label}>UTILIZATOR</Text><View style={styles.inputShell}><UserRound size={17} color={Colors.textMuted} /><TextInput style={styles.input} value={form.username} editable={!editing || editing.username.toLowerCase() !== 'admin'} autoCapitalize="none" autoCorrect={false} placeholder="nume.utilizator" placeholderTextColor={Theme.colors.text.disabled} returnKeyType="next" onChangeText={(username) => setForm({ ...form, username })} /></View></View>
-              <View style={styles.fieldGroup}><Text style={styles.label}>{editing ? 'PAROLĂ NOUĂ (OPȚIONAL)' : 'PAROLĂ'}</Text><View style={styles.inputShell}><KeyRound size={17} color={Colors.textMuted} /><TextInput style={styles.input} value={form.password} secureTextEntry autoCapitalize="none" placeholder="Minimum 6 caractere" placeholderTextColor={Theme.colors.text.disabled} returnKeyType="done" onChangeText={(password) => setForm({ ...form, password })} /></View></View>
-
-              <Text style={styles.label}>ROL</Text>
-              <View style={styles.choices}>{(['admin', 'manager', 'user'] as UserRole[]).map((role) => <TouchableOpacity key={role} style={[styles.choice, form.role === role && styles.choiceActive]} onPress={() => setForm({ ...form, role })}><Text style={[styles.choiceText, form.role === role && styles.choiceTextActive]}>{roleLabels[role]}</Text>{form.role === role ? <CheckCircle2 size={14} color={Theme.colors.brand.primaryText} /> : null}</TouchableOpacity>)}</View>
-
-              <Text style={styles.label}>ACCES PLATFORMĂ</Text>
-              <View style={styles.choices}>{(['desktop', 'mobile', 'both'] as PlatformAccess[]).map((platform_access) => <TouchableOpacity key={platform_access} style={[styles.choice, form.platform_access === platform_access && styles.choiceActive]} onPress={() => setForm({ ...form, platform_access })}><Text style={[styles.choiceText, form.platform_access === platform_access && styles.choiceTextActive]}>{platformLabels[platform_access]}</Text>{form.platform_access === platform_access ? <CheckCircle2 size={14} color={Theme.colors.brand.primaryText} /> : null}</TouchableOpacity>)}</View>
-
-              <View style={styles.switchRow}><View style={styles.switchCopy}><Text style={styles.switchText}>Cont activ</Text><Text style={styles.switchHint}>Utilizatorul se poate autentifica imediat.</Text></View><Switch value={form.is_active} onValueChange={(is_active) => setForm({ ...form, is_active })} disabled={editing?.username.toLowerCase() === 'admin'} trackColor={{ false: Theme.colors.border.strong, true: Theme.colors.brand.secondary }} thumbColor={Theme.colors.surface.base} /></View>
-            </ScrollView>
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelButton} onPress={() => setOpen(false)}><Text style={styles.cancelText}>Renunță</Text></TouchableOpacity>
-              <TouchableOpacity style={[styles.save, saving && styles.disabled]} disabled={saving} onPress={() => void save()}>{saving ? <ActivityIndicator color={Colors.white} /> : <Text style={styles.saveText}>Salvează utilizatorul</Text>}</TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+          </View>;
+        })}
+        {result.pages > 1 && <View style={[s.results, styles.pagination]}>
+          <Action compact label="Pagina anterioară" Icon={ChevronLeft} disabled={result.current <= 1} onPress={() => move(result.current - 1)} />
+          <Text style={s.label}>Pagina {result.current} din {result.pages}</Text>
+          <Action compact label="Pagina următoare" Icon={ChevronRight} disabled={result.current >= result.pages} onPress={() => move(result.current + 1)} />
+        </View>}
+      </>}
+    <View style={[s.card, s.row]}>
+      <BrandImage style={styles.brand} />
+      <View style={s.grow}>
+        <Text style={s.name}>Cubis Shop CRM</Text>
+        <Text style={s.caption}>{device}{version ? ` · Versiunea ${version}` : ''}{__DEV__ ? ' · Test local' : ''}</Text>
+      </View>
     </View>
-  );
+    {editor && <Sheet Icon={editor.deleting ? Trash2 : editor.row ? Pencil : UserRound} danger={editor.deleting}
+      title={editor.deleting ? 'Ștergi acest cont?' : editor.row ? 'Editează utilizatorul' : 'Adaugă utilizator'}
+      onClose={close} busy={busy} editing error={issue}
+      footer={<View style={styles.footer}>
+        <View style={styles.cancel}><Action label="Renunță" disabled={busy} onPress={close} /></View>
+        <View style={styles.submit}><Action primary label={editor.deleting ? 'Șterge contul' : editor.row ? 'Salvează' : 'Creează contul'}
+          danger={editor.deleting} busy={busy} Icon={editor.deleting ? Trash2 : Check} onPress={save} /></View>
+      </View>}>
+      {editor.deleting ? <>
+        <View style={s.row}><Identity row={editor.row} self={false} /></View>
+        <Text style={styles.confirm}>Contul va fi șters definitiv. Pentru a opri accesul temporar, dezactivează contul din „Editează”.</Text>
+      </> : <UserFields form={form} editing={editor.row} change={patch => { setIssue(''); setForm(old => ({ ...old, ...patch })); }} />}
+    </Sheet>}
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  container: { padding: Theme.spacing.md, gap: Theme.spacing.sm },
-  hero: { minHeight: 194, justifyContent: 'flex-end', overflow: 'hidden', borderRadius: Theme.radius.xl, padding: Theme.spacing.lg, ...Theme.shadow.card },
-  heroTop: { position: 'absolute', top: Theme.spacing.lg, left: Theme.spacing.lg, right: Theme.spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: Theme.radius.md, backgroundColor: Theme.colors.surface.base },
-  heroBadge: { flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.xs, borderRadius: Theme.radius.round, paddingHorizontal: Theme.spacing.sm, paddingVertical: 7, backgroundColor: Theme.colors.overlay.softScrim },
-  onlineDot: { width: 7, height: 7, borderRadius: Theme.radius.round, backgroundColor: Theme.colors.state.successBright },
-  heroBadgeText: { color: Theme.colors.text.onBrand, fontSize: 9, fontFamily: Theme.typography.bold, letterSpacing: 0.7 },
-  heroTitle: { color: Theme.colors.text.onBrand, fontSize: 31, fontFamily: Theme.typography.bold, letterSpacing: -0.8 },
-  heroSubtitle: { maxWidth: 320, marginTop: 7, color: Theme.colors.surface.cyanSoft, fontSize: 13, lineHeight: 19, fontFamily: Theme.typography.regular },
-  summaryRow: { flexDirection: 'row', gap: Theme.spacing.xs },
-  summaryCard: { flex: 1, minHeight: 68, justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: Theme.radius.md, paddingHorizontal: Theme.spacing.sm, backgroundColor: Theme.colors.surface.base },
-  summaryValue: { color: Theme.colors.text.primary, fontSize: 21, fontFamily: Theme.typography.bold },
-  summaryValueSuccess: { color: Theme.colors.state.success },
-  summaryLabel: { marginTop: 2, color: Theme.colors.text.muted, fontSize: 8, fontFamily: Theme.typography.bold, letterSpacing: 0.8 },
-  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Theme.spacing.xs, marginBottom: Theme.spacing.xs },
-  kicker: { color: Theme.colors.brand.primaryText, fontSize: 9, fontFamily: Theme.typography.bold, letterSpacing: 1 },
-  title: { marginTop: 4, color: Theme.colors.text.primary, fontSize: 22, fontFamily: Theme.typography.bold, letterSpacing: -0.35 },
-  add: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: Theme.radius.md, paddingHorizontal: Theme.spacing.md, backgroundColor: Theme.colors.brand.primaryAction },
-  addText: { color: Theme.colors.text.onBrand, fontFamily: Theme.typography.bold, fontSize: 12 },
-  row: { gap: Theme.spacing.sm, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: Theme.radius.lg, padding: Theme.spacing.md, backgroundColor: Theme.colors.surface.base, ...Theme.shadow.card },
-  rowHead: { flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm },
-  avatar: { width: 48, height: 48, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: Theme.radius.md, backgroundColor: Theme.colors.surface.brandSoft },
-  avatarText: { color: Theme.colors.brand.primaryText, fontSize: 14, fontFamily: Theme.typography.bold },
-  copy: { minWidth: 0, flex: 1 },
-  nameLine: { flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.xs },
-  name: { minWidth: 0, flex: 1, color: Theme.colors.text.primary, fontFamily: Theme.typography.semibold, fontSize: 15 },
-  meta: { marginTop: 4, color: Theme.colors.text.muted, fontFamily: Theme.typography.regular, fontSize: 11 },
-  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: Theme.radius.round, paddingHorizontal: 8, paddingVertical: 5, backgroundColor: Theme.colors.state.successSoft },
-  statusPillInactive: { backgroundColor: Theme.colors.state.errorSoft },
-  statusDot: { width: 6, height: 6, borderRadius: Theme.radius.round, backgroundColor: Theme.colors.state.successBright },
-  statusDotInactive: { backgroundColor: Theme.colors.state.errorBright },
-  statusText: { color: Theme.colors.state.success, fontSize: 9, fontFamily: Theme.typography.bold },
-  statusTextInactive: { color: Theme.colors.state.error },
-  rowDetails: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  detailChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: Theme.radius.round, paddingHorizontal: 9, paddingVertical: 6, backgroundColor: Theme.colors.surface.muted },
-  detailText: { color: Theme.colors.text.secondary, fontSize: 10, fontFamily: Theme.typography.semibold },
-  rowActions: { flexDirection: 'row', gap: Theme.spacing.xs },
-  editButton: { minHeight: 38, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderColor: Theme.colors.border.brandSoft, borderRadius: Theme.radius.sm, backgroundColor: Theme.colors.surface.brandSoft },
-  editButtonText: { color: Theme.colors.brand.primaryText, fontSize: 11, fontFamily: Theme.typography.semibold },
-  deleteButton: { width: 42, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.state.errorSoft, borderRadius: Theme.radius.sm, backgroundColor: Theme.colors.state.errorSoft },
-  buttonDisabled: { borderColor: Theme.colors.border.subtle, backgroundColor: Theme.colors.surface.muted, opacity: 0.55 },
-  state: { minHeight: 170, alignItems: 'center', justifyContent: 'center', gap: Theme.spacing.sm, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: Theme.radius.lg, padding: Theme.spacing.lg, backgroundColor: Theme.colors.surface.base },
-  stateTitle: { color: Theme.colors.text.primary, textAlign: 'center', fontFamily: Theme.typography.semibold },
-  stateText: { color: Theme.colors.text.muted, textAlign: 'center', fontFamily: Theme.typography.regular },
-  error: { color: Theme.colors.state.error, textAlign: 'center', fontFamily: Theme.typography.regular },
-  retryButton: { borderRadius: Theme.radius.sm, paddingHorizontal: Theme.spacing.md, paddingVertical: 9, backgroundColor: Theme.colors.surface.brandSoft },
-  retry: { color: Theme.colors.brand.primaryText, fontFamily: Theme.typography.bold },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: Theme.colors.overlay.scrim },
-  modal: { maxHeight: '92%', overflow: 'hidden', borderTopLeftRadius: Theme.radius.xxl, borderTopRightRadius: Theme.radius.xxl, backgroundColor: Theme.colors.surface.base, ...Theme.shadow.modal },
-  sheetHandle: { width: 42, height: 4, alignSelf: 'center', marginTop: 9, borderRadius: Theme.radius.round, backgroundColor: Theme.colors.border.strong },
-  modalHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: Theme.colors.border.subtle, paddingHorizontal: Theme.spacing.lg, paddingTop: Theme.spacing.sm, paddingBottom: Theme.spacing.md },
-  modalTitleWrap: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm },
-  modalIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: Theme.radius.sm, backgroundColor: Theme.colors.surface.brandSoft },
-  modalTitle: { color: Theme.colors.text.primary, fontSize: 17, fontFamily: Theme.typography.bold },
-  modalSubtitle: { marginTop: 2, color: Theme.colors.text.muted, fontSize: 10, fontFamily: Theme.typography.regular },
-  closeButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: Theme.radius.sm, backgroundColor: Theme.colors.surface.muted },
-  modalScroll: { flexGrow: 0 },
-  modalContent: { padding: Theme.spacing.lg, paddingBottom: Theme.spacing.xl },
-  fieldGroup: { marginBottom: Theme.spacing.sm },
-  label: { marginTop: Theme.spacing.sm, marginBottom: 7, color: Theme.colors.text.muted, fontSize: 9, fontFamily: Theme.typography.bold, letterSpacing: 0.75 },
-  inputShell: { height: 50, flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.xs, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: Theme.radius.md, paddingHorizontal: Theme.spacing.sm, backgroundColor: Theme.colors.surface.subtle },
-  input: { minWidth: 0, height: '100%', flex: 1, paddingVertical: 0, color: Theme.colors.text.primary, fontSize: 13, fontFamily: Theme.typography.regular },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  choice: { minHeight: 39, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: Theme.radius.sm, paddingHorizontal: Theme.spacing.sm, backgroundColor: Theme.colors.surface.muted },
-  choiceActive: { borderColor: Theme.colors.border.brandSoft, backgroundColor: Theme.colors.surface.brandSoft },
-  choiceText: { color: Theme.colors.text.muted, fontSize: 10, fontFamily: Theme.typography.semibold },
-  choiceTextActive: { color: Theme.colors.brand.primaryText },
-  switchRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Theme.spacing.md, marginTop: Theme.spacing.lg, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: Theme.radius.md, paddingHorizontal: Theme.spacing.md, backgroundColor: Theme.colors.surface.subtle },
-  switchCopy: { minWidth: 0, flex: 1 },
-  switchText: { color: Theme.colors.text.primary, fontFamily: Theme.typography.semibold },
-  switchHint: { marginTop: 3, color: Theme.colors.text.muted, fontSize: 10, lineHeight: 14, fontFamily: Theme.typography.regular },
-  modalActions: { flexDirection: 'row', gap: Theme.spacing.xs, borderTopWidth: 1, borderTopColor: Theme.colors.border.subtle, paddingHorizontal: Theme.spacing.lg, paddingTop: Theme.spacing.sm, paddingBottom: Theme.spacing.lg, backgroundColor: Theme.colors.surface.base },
-  cancelButton: { height: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: Theme.radius.md, paddingHorizontal: Theme.spacing.md, backgroundColor: Theme.colors.surface.base },
-  cancelText: { color: Theme.colors.text.secondary, fontSize: 12, fontFamily: Theme.typography.semibold },
-  save: { height: 50, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: Theme.radius.md, backgroundColor: Theme.colors.brand.primaryAction },
-  saveText: { color: Theme.colors.text.onBrand, fontFamily: Theme.typography.bold, fontSize: 12 },
-  disabled: { opacity: 0.55 },
+  brand: { width: 37, height: 37 },
+  sort: { ...centered, ...panel, flexDirection: 'row', borderRadius: 12, minHeight: 44, paddingHorizontal: 13, gap: 7 },
+  detail: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  notice: { ...s.label, color: green, textAlign: 'center', paddingVertical: 5 },
+  pagination: { ...panel, padding: 8 },
+  choices: { flexDirection: 'row', gap: 6 },
+  choice: { ...panel, ...centered, flex: 1, minHeight: 58, gap: 4, paddingVertical: 7, borderRadius: 12 },
+  choiceLabel: { textAlign: 'center', fontSize: 11 },
+  selected: { backgroundColor: '#edf6ff', borderColor: '#73b5ff' },
+  disabled: { opacity: 0.46 },
+  input: { ...panel, flexDirection: 'row', alignItems: 'center', borderRadius: 12, minHeight: 46, paddingHorizontal: 11, gap: 8 },
+  locked: { backgroundColor: '#f4f8fc' },
+  reveal: { ...centered, width: 42, height: 42, marginRight: -8 },
+  confirm: { ...s.caption, fontSize: 14, lineHeight: 21, color: ink },
+  footer: { width: '100%', flexDirection: 'row', gap: 8 },
+  cancel: { flex: 1 },
+  submit: { flex: 1.65 },
 });

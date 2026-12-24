@@ -1435,7 +1435,7 @@ export type ShopProductManagerBootstrap = {
   sources: ShopProductSource[];
 };
 
-const SHOP_API_BASE = (process.env.EXPO_PUBLIC_SHOP_API_URL || 'https://cubisshop.ro/shop-api').replace(/\/$/, '');
+export const SHOP_API_BASE = (process.env.EXPO_PUBLIC_SHOP_API_URL || 'https://cubisshop.ro/shop-api').replace(/\/$/, '');
 
 export function isUnknownShopAction(error: unknown): boolean {
   return error instanceof Error && /actiune\s+shop\s+necunoscuta/i.test(error.message.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
@@ -1544,14 +1544,14 @@ async function shopCall<T>(action: string, token: string, init?: RequestInit, id
         ...(init?.headers || {}),
       },
     });
-    const result = await response.json().catch(() => null);
+    const result = await response.json().catch(() => undefined);
     const retryable = !init?.method || init.method === 'GET';
     if (retryable && attempt === 0 && [502, 503, 504].includes(response.status)) {
       await new Promise((resolve) => setTimeout(resolve, 450));
       return shopCall<T>(action, token, init, id, attempt + 1, query);
     }
     if (!response.ok) throw new Error(result?.error || `Eroare SHOP (${response.status})`);
-    if (result === null || result === undefined) {
+    if (result === undefined || (result === null && action !== 'getCompanySettings')) {
       throw new Error('Serverul SHOP a trimis un raspuns incomplet. Reincearca actualizarea.');
     }
     return result as T;
@@ -1853,15 +1853,15 @@ export const shopApi = {
   updatePromotion: (token: string, id: string, payload: ShopPromotionPayload) => shopCall<ShopPromotion>('updatePromotion', token, { method: 'PATCH', body: JSON.stringify(payload) }, id),
   deletePromotion: (token: string, id: string) => shopCall<{ success: true }>('deletePromotion', token, { method: 'DELETE' }, id),
   getPaymentSettings: (token: string) => shopCall<ShopPaymentSettings>('getPaymentSettings', token),
-  updatePaymentSettings: (token: string, payload: ShopPaymentSettings) => shopCall<ShopPaymentSettings>('updatePaymentSettings', token, { method: 'PUT', body: JSON.stringify(payload) }),
+  updatePaymentSettings: (token: string, payload: Pick<ShopPaymentSettings, 'card_enabled' | 'cash_on_delivery_enabled' | 'card_label' | 'cash_on_delivery_label'>) => shopCall<ShopPaymentSettings>('updatePaymentSettings', token, { method: 'PUT', body: JSON.stringify(payload) }),
   getInvoiceAutomationSettings: (token: string) => shopCall<ShopInvoiceAutomationSettings>('getInvoiceAutomationSettings', token),
   updateInvoiceAutomationSettings: (token: string, payload: ShopInvoiceAutomationSettings) => shopCall<ShopInvoiceAutomationSettings>('updateInvoiceAutomationSettings', token, { method: 'PUT', body: JSON.stringify(payload) }),
   getInvoiceThemeSettings: (token: string) => shopCall<ShopInvoiceThemeSettings>('getInvoiceThemeSettings', token),
   updateInvoiceThemeSettings: (token: string, payload: { theme: ShopInvoiceTheme; invoice_series: string; next_number: number; due_days: number; default_notes: string }) => shopCall<ShopInvoiceThemeSettings>('updateInvoiceThemeSettings', token, { method: 'PUT', body: JSON.stringify(payload) }),
   listCompanySettings: (token: string) => shopCall<ShopCompanySettings[]>('listCompanySettings', token),
-  getCompanySettings: (token: string) => shopCall<ShopCompanySettings>('getCompanySettings', token),
+  getCompanySettings: (token: string) => shopCall<ShopCompanySettings | null>('getCompanySettings', token),
   createCompanySettings: (token: string, payload: ShopCompanySettings) => shopCall<ShopCompanySettings>('createCompanySettings', token, { method: 'POST', body: JSON.stringify(payload) }),
-  updateCompanySettings: (token: string, id: number, payload: ShopCompanySettings) => shopCall<ShopCompanySettings>('updateCompanySettings', token, { method: 'PUT', body: JSON.stringify(payload) }, String(id)),
+  updateCompanySettings: (token: string, id: number, payload: Omit<ShopCompanySettings, 'whatsapp_enabled'> & { whatsapp_enabled?: boolean }) => shopCall<ShopCompanySettings>('updateCompanySettings', token, { method: 'PUT', body: JSON.stringify(payload) }, String(id)),
   deleteCompanySettings: (token: string, id: number) => shopCall<{ success: true }>('deleteCompanySettings', token, { method: 'DELETE' }, String(id)),
   listReceiptLocations: (token: string, companyId?: number) => shopCall<ShopReceiptLocation[]>('listReceiptLocations', token, undefined, undefined, 0, companyId ? { company_id: companyId } : {}),
   createReceiptLocation: (token: string, payload: Omit<ShopReceiptLocation, 'id'>) => shopCall<ShopReceiptLocation>('createReceiptLocation', token, { method: 'POST', body: JSON.stringify(payload) }),
