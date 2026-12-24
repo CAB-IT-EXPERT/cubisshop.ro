@@ -15,6 +15,22 @@ for (const page of fs.readdirSync(website).filter(name => name.endsWith('.html')
 }
 assert.doesNotMatch(script, /data-category-tab|data-catalog-categories|data-catalog-compatibility|data-compatibility-|bindCategoryCarousel|bindCompatibility/);
 assert.match(html, /class="cs-catalog-results"[^>]*>\s*<div class="cs-catalog-toolbar">/, 'the toolbar should lead the result list');
+const mobileCatalog = css.slice(css.indexOf('@media (max-width: 768px)'));
+assert.match(mobileCatalog, /#catalog-results-title,[^{]*\.cs-active-filters:empty\s*\{ display: none;/, 'phones hide the count, preserving active filters');
+assert.match(mobileCatalog, /\.cs-catalog-toolbar > div \{ display: contents;/, 'the mobile count should not leave a blank card');
+assert.match(css, /\.cs-catalog-empty \{[^}]*flex: 1 0 100%;/, 'empty catalog spans the whole product row');
+assert.ok(fs.existsSync(path.join(website, 'assets/catalog-empty.svg')));
+const emptyState = { products: [{}], categories: new Set(['empty']), brands: new Set(), manufacturers: new Set(), availability: new Set(), query: '', min: 0, max: 10, priceCeiling: 10 };
+const renderEmpty = vm.runInNewContext(
+  script.slice(script.indexOf('function activeFilterCount()'), script.indexOf('function renderChips()'))
+    + script.slice(script.indexOf('function emptyCatalog()'), script.indexOf('let lastCategory;')) + '\nemptyCatalog',
+  { state: emptyState, icon: () => '', previewUrl: url => url },
+);
+assert.match(renderEmpty(), /data-reset-filters>Vezi toate produsele/);
+emptyState.query = 'x';
+assert.match(renderEmpty(), /data-reset-filters>\s*Resetează filtrele/);
+emptyState.products = [];
+assert.match(renderEmpty(), /href="\/contact"/, 'resetting filters cannot help if the shop itself is empty');
 
 for (const marker of [
   'cubis-catalog.css',

@@ -113,6 +113,53 @@
   .cs-catalog-page .cs-active-filters button:hover { border-color: #75b9ee; background: #e8f5ff; box-shadow: 0 5px 12px rgba(8, 111, 216, .1); transform: translateY(-1px); }
 }
 .cs-catalog-page .cs-product-grid--catalog { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+.cs-catalog-empty {
+  display: flex;
+  flex: 1 0 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: clamp(32px, 4vw, 58px) 20px;
+  border: 1px solid #dceafa;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 0, #edf8ff, transparent 62%), #fff;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.cs-catalog-empty img { width: clamp(120px, 12vw, 160px); height: auto; }
+.cs-catalog-empty > .cs-icon { width: 52px; height: 52px; color: #0678e6; }
+.cs-catalog-empty h2 {
+  margin: 14px 0 8px;
+  font-size: clamp(21px, 1.85vw, 28px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  color: #092959;
+}
+.cs-catalog-empty p { max-width: 52ch; margin: 0; color: #536e8c; font-size: 14px; line-height: 1.6; text-wrap: pretty; }
+.cs-catalog-empty :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  margin-top: 24px;
+  padding: 11px 22px;
+  gap: 10px;
+  border: 0;
+  border-radius: 13px;
+  background: linear-gradient(110deg, #0061d4, #0074de);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.cs-catalog-empty :is(button, a):is(:hover, :focus-visible) { background: #005fc4; }
+.cs-catalog-empty :is(button, a) .cs-icon { width: 19px; height: 19px; flex: none; }
+.cs-catalog-results:has(.cs-catalog-empty) .cs-pagination-row,
+.cs-catalog-results:has(.cs-catalog-empty) .cs-active-filters .is-reset { display: none; }
 .cs-catalog-page .cs-product-grid--catalog[data-visible-count="1"] { grid-template-columns: minmax(0, 1fr); }
 .cs-catalog-page .cs-product-grid--catalog[data-visible-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cs-catalog-page .cs-product-grid--catalog[data-visible-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -299,9 +346,12 @@
   .cs-catalog-page .cs-filter-apply { min-height: 52px; margin: 12px 3px 0; width: calc(100% - 6px); border-radius: 11px; font-size: 14px; }
   .cs-catalog-page .cs-filter-scrim { cursor: pointer; touch-action: manipulation; background: rgba(2, 18, 38, .42); opacity: 0; backdrop-filter: blur(14px) saturate(.72); -webkit-backdrop-filter: blur(14px) saturate(.72); transition: opacity .22s ease; }
   .cs-catalog-page .cs-filter-scrim.is-open { opacity: 1; }
-  .cs-catalog-page .cs-catalog-toolbar { min-height: 58px; margin: 5px 0 10px; padding: 8px 10px; }
-  .cs-catalog-page .cs-catalog-toolbar > label { display: none; }
-  .cs-catalog-page .cs-catalog-toolbar p { font-size: 13px; white-space: normal; }
+  .cs-catalog-page .cs-catalog-toolbar,
+  .cs-catalog-page .cs-catalog-toolbar > div { display: contents; }
+  .cs-catalog-page .cs-catalog-toolbar > label,
+  .cs-catalog-page #catalog-results-title,
+  .cs-catalog-page .cs-active-filters:empty { display: none; }
+  .cs-catalog-page .cs-active-filters { max-width: 100%; margin: 0 0 10px; }
   .cs-catalog-page .cs-active-filters button { min-height: 44px; gap: 8px; padding: 9px 13px; font-size: 13px; }
   .cs-catalog-page .cs-active-filters button .cs-icon { width: 16px; height: 16px; flex-basis: 16px; }
   .cs-catalog-page .cs-product-grid--catalog { gap: 9px; }
@@ -340,11 +390,6 @@
 
 @media (max-width: 520px) {
   .cs-catalog-page .cs-assistance-card { grid-template-columns: 40px minmax(0, 1fr) 34px; }
-  .cs-catalog-page .cs-catalog-toolbar { display: grid; gap: 8px; padding-block: 8px; }
-  .cs-catalog-page .cs-catalog-toolbar > div { display: block; }
-  .cs-catalog-page .cs-catalog-toolbar label { justify-self: stretch; justify-content: space-between; }
-  .cs-catalog-page .cs-catalog-toolbar select { width: 160px; }
-  .cs-catalog-page .cs-active-filters { max-width: calc(100vw - 38px); margin-top: 6px; }
   .cs-catalog-page .cs-product-grid--catalog .cs-product-card { min-height: 0; }
   .cs-catalog-page .cs-product-grid--catalog .cs-product-card__media { height: auto; aspect-ratio: 1 / 1; flex-basis: auto; }
   .cs-catalog-page .cs-product-grid--catalog .cs-product-card__media .cs-product-card__image { padding: 0; transform: none; }

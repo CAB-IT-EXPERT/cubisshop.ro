@@ -240,6 +240,25 @@ function paginationSequence(pageCount) {
   return output;
 }
 
+function emptyCatalog() {
+  const emptyShop = !state.products.length;
+  const emptyCategory = state.categories.size === 1 && activeFilterCount() === 1;
+  const title = emptyShop ? "Momentan nu avem produse" : emptyCategory ? "Nu sunt produse în această categorie" : "Nu am găsit produse";
+  const hint = emptyShop ? "Spune-ne ce cauți și te ajutăm să găsești produsul potrivit."
+    : emptyCategory ? "Încearcă o altă categorie sau explorează întregul magazin."
+    : state.query ? "Verifică denumirea produsului sau încearcă o căutare mai scurtă."
+    : "Elimină un filtru sau resetează selecția pentru a vedea toate produsele.";
+  const action = emptyShop
+    ? `<a href="${previewUrl("/contact")}">${icon("headset")} Contactează-ne</a>`
+    : emptyCategory
+      ? `<button type="button" data-reset-filters>Vezi toate produsele ${icon("arrow")}</button>`
+      : `<button type="button" data-reset-filters>${icon("rotate")} Resetează filtrele</button>`;
+  return `<div class="cs-catalog-empty">
+    <img src="/assets/catalog-empty.svg" width="160" height="116" alt="">
+    <h2>${title}</h2><p>${hint}</p>${action}
+  </div>`;
+}
+
 let lastCategory;
 function renderCatalog({ scroll = false } = {}) {
   const category = [...state.categories][0] || "";
@@ -258,7 +277,7 @@ function renderCatalog({ scroll = false } = {}) {
   grid.dataset.lastRowCount = String(lastRowCount);
   grid.innerHTML = visible.length
     ? visible.map(product => productCard(product, { showDescription: true })).join("")
-    : `<div class="cs-empty-state">${icon("search")}<strong>Nu am găsit produse</strong><p>Elimină unul dintre filtre sau încearcă o căutare mai generală.</p><button type="button" data-reset-filters>Resetează filtrele</button></div>`;
+    : emptyCatalog();
   if (visible.length > 5 && lastRowCount <= 2) {
     [...grid.querySelectorAll(".cs-product-card")].slice(-lastRowCount).forEach(card => card.classList.add("is-wide-card"));
   }
@@ -509,7 +528,7 @@ async function initialize() {
     panel.querySelectorAll("input[type='checkbox']").forEach(input => { input.checked = filterSet(input.name)?.has(input.value) || false; });
     renderCatalog();
   } catch (error) {
-    document.querySelector("[data-catalog-grid]").innerHTML = `<div class="cs-empty-state">${icon("info")}<strong>Catalogul nu a putut fi încărcat</strong><p>${escapeHtml(error.message)}</p><button type="button" onclick="location.reload()">Încearcă din nou</button></div>`;
+    document.querySelector("[data-catalog-grid]").innerHTML = `<div class="cs-catalog-empty">${icon("info")}<h2>Catalogul nu a putut fi încărcat</h2><p>${escapeHtml(error.message)}</p><button type="button" onclick="location.reload()">${icon("rotate")} Încearcă din nou</button></div>`;
   }
 }
 

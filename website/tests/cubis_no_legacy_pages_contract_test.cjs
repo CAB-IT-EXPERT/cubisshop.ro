@@ -66,6 +66,7 @@ assert.deepEqual(assetFiles, [
   "assets/brands/ugreen.png",
   "assets/brands/xiaomi.svg",
   "assets/cab-it-original.png",
+  "assets/catalog-empty.svg",
   "assets/cubis-favicon.png",
   "assets/cubis-hero-icons.svg",
   "assets/cubis-home-hero-background.png",
