@@ -7,12 +7,16 @@ require_once __DIR__ . '/../nir-pdf.php';
 
 $imageDirectory = dirname(__DIR__) . '/uploads/products';
 if (!is_dir($imageDirectory)) mkdir($imageDirectory, 0775, true);
-$imagePath = $imageDirectory . '/nir-strict-contract-thumbnail.png';
+$run = bin2hex(random_bytes(8));
+$imagePath = $imageDirectory . "/nir-$run-thumbnail.png";
 $imageBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAC0lEQVR42u3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAAAAAfg0wQAABzFhnAAAAAElFTkSuQmCC', true);
 if (is_string($imageBytes)) file_put_contents($imagePath, $imageBytes);
 $companyImageDirectory = dirname(__DIR__) . '/uploads/company';
 if (!is_dir($companyImageDirectory)) mkdir($companyImageDirectory, 0775, true);
-$stampPath = $companyImageDirectory . '/nir-strict-contract-stamp.png';
+$stampPath = $companyImageDirectory . "/nir-$run-stamp.png";
+register_shutdown_function(static function () use ($imagePath, $stampPath): void {
+    foreach ([$imagePath, $stampPath] as $path) if (is_file($path)) unlink($path);
+});
 if (is_string($imageBytes)) file_put_contents($stampPath, $imageBytes);
 
 $document = [
@@ -26,10 +30,10 @@ $document = [
         'product_name' => 'Produs intern cu miniatură', 'product_sku' => 'SKU-ABC-1', 'purchase_unit' => 'buc',
         'invoiced_quantity' => '2', 'received_quantity' => '2', 'accepted_quantity' => '2',
         'unit_price' => '10.00', 'discount_percent' => '0', 'vat_rate' => '21.00',
-        'product_image_url' => 'uploads/products/nir-strict-contract-thumbnail.png',
+        'product_image_url' => 'uploads/products/' . basename($imagePath),
     ]],
     'pdf_context' => [
-        'company' => ['legal_name' => 'CAB IT EXPERT SRL', 'trade_name' => 'G-Trots România', 'cui' => '49972605', 'registration_number' => 'J2024008303400', 'stamp_path' => 'uploads/company/nir-strict-contract-stamp.png'],
+        'company' => ['legal_name' => 'CAB IT EXPERT SRL', 'trade_name' => 'G-Trots România', 'cui' => '49972605', 'registration_number' => 'J2024008303400', 'stamp_path' => 'uploads/company/' . basename($stampPath)],
         'supplier' => ['name' => 'Furnizor test', 'cui' => 'RO1234567'],
         'warehouse' => ['name' => 'Gestiune principală', 'address' => 'Str. Exemplu 1', 'city' => 'București'],
         'relationship' => ['original_invoice' => null, 'reason' => null],
@@ -105,7 +109,5 @@ $multiPageHtml = shopNirStrictPdfHtml($multiPage);
 $expect(substr_count($multiPageHtml, 'NOTĂ DE RECEPȚIE ȘI') === 1, 'PDF multipagină nu trebuie să repete antetul mare al documentului.');
 $expect(substr_count($multiPageHtml, '<table class="items">') === 1, 'PDF multipagină trebuie să continue într-un singur tabel.');
 
-if (is_file($imagePath)) unlink($imagePath);
-if (is_file($stampPath)) unlink($stampPath);
 if ($failures) { fwrite(STDERR, "NIR strict: " . count($failures) . " verificări eșuate:\n- " . implode("\n- ", $failures) . "\n"); exit(1); }
 echo "NIR strict validat: aceleași rubrici și 13 coloane în PDF/XLSX, inclusiv STORNO, iconițe, ștampilă și miniaturi.\n";
