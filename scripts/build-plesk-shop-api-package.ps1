@@ -22,7 +22,7 @@ if (Test-Path -LiteralPath $outputRoot) {
 New-Item -ItemType Directory -Path $package -Force | Out-Null
 Copy-Item -Path (Join-Path $source '*') -Destination $package -Recurse -Force
 
-foreach ($relative in @('tests', 'examples', 'uploads/branding', 'uploads/hero', 'config.local.php', 'gomag.local.php', 'gomag.local.example.php', 'register-stripe-webhook.php')) {
+foreach ($relative in @('tests', 'examples', 'uploads/branding', 'uploads/hero', 'uploads/phone', 'config.local.php', 'gomag.local.php', 'gomag.local.example.php', 'register-stripe-webhook.php')) {
     $target = Join-Path $package $relative
     if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
 }
