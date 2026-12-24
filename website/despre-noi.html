@@ -4,45 +4,43 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#073a69">
   <meta name="description" content="Descoperă produsele Cubis Shop, cum verifici compatibilitatea și cum poți contacta firma care operează magazinul.">
   <link rel="canonical" href="https://cubisshop.ro/despre-noi"><link rel="icon" href="/assets/cubis-shop-icon.png?v=20261012" type="image/png"><link rel="apple-touch-icon" href="/assets/cubis-shop-icon.png?v=20261012">
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-9"><link rel="stylesheet" href="/cubis-legal.css?v=20261221-1">
+  <link rel="preload" href="/assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/cubis-storefront.css?v=20261224-9"><link rel="stylesheet" href="/cubis-about.css?v=20261224-3">
   <title>Despre noi | Cubis Shop</title>
 </head>
-<body class="cs-page cs-legal-page">
+<body class="cs-page">
   <div data-site-header class="cs-shell-placeholder"></div>
-  <main id="main" class="cs-legal-main"><div class="cs-container">
-    <nav class="cs-legal-breadcrumb" aria-label="Breadcrumb"><a href="/">Acasă</a><span>›</span><span aria-current="page">Despre noi</span></nav>
-    <section class="cs-legal-hero" aria-labelledby="legal-title">
-      <div><p class="cs-legal-hero__eyebrow">CUBIS SHOP</p><h1 id="legal-title">Despre <em>noi</em></h1>
-        <p class="cs-legal-hero__lead">La Cubis Shop găsești piese pentru trotinete electrice și accesorii pentru camere foto și video, ceasuri, console de jocuri, PC-uri și laptopuri.</p>
-        <a class="cs-legal-action" href="/magazin">Explorează magazinul →</a>
-      </div>
-      <div class="cs-legal-hero__mark"><img src="/assets/cubis-shop-icon.png" alt="" width="128" height="128"></div>
-    </section>
-    <div class="cs-legal-shell">
-      <nav class="cs-legal-nav" aria-label="Cuprins"><strong>DESPRE CUBIS SHOP</strong><a href="#alegere">Alegerea produsului</a><a href="#firma">Firma noastră</a><a href="#ajutor">Ajutor pentru comenzi</a></nav>
-      <div class="cs-legal-content">
-        <article class="cs-legal-card" id="alegere"><h2>Cum alegi piesa potrivită</h2>
-          <p>Începe cu modelul exact al dispozitivului. De exemplu, pentru un acumulator foto, caută codul de pe bateria veche și verifică modelele din fila „Compatibilitate” a produsului.</p>
-          <p>Dacă ai dubii, <a href="/contact">scrie-ne</a> înainte de comandă. Include modelul dispozitivului și un link către produsul care te interesează.</p>
-        </article>
-        <article class="cs-legal-card" id="firma"><h2>Cine operează magazinul</h2>
-          <p>Cubis Shop este magazinul online al companiei <strong data-company="legal_name">Cubis Smart Solutions SRL</strong>, cu sediul în <span data-company="city">București</span>.</p>
-          <dl class="cs-legal-profile__grid">
-            <div><dt>CUI</dt><dd data-company="cui">RO38384413</dd></div>
-            <div><dt>Registrul Comerțului</dt><dd data-company="registration_number"></dd></div>
-            <div><dt>Sediu social</dt><dd data-company="full_address"></dd></div>
-            <div><dt>Telefon</dt><dd><a data-company="phone"></a></dd></div>
-            <div><dt>E-mail</dt><dd><a data-company="email"></a></dd></div>
-          </dl>
-        </article>
-        <article class="cs-legal-card" id="ajutor"><h2>După ce ai comandat</h2>
-          <p>Poți <a href="/urmarire-comanda">urmări comanda</a> folosind numărul ei și adresa de e-mail de la plasarea comenzii. Pentru detalii, consultă paginile de <a href="/livrare-si-plata">livrare și plată</a>, <a href="/garantii-si-reclamatii">garanții</a> și <a href="/politica-de-retur">retur</a>.</p>
-          <a class="cs-legal-action" href="/contact">Contactează echipa</a>
-        </article>
+  <main id="main" class="about-main">
+    <div class="cs-container">
+      <nav class="about-crumb" aria-label="Navigare"><a href="/">Acasă</a><span aria-hidden="true">›</span><span aria-current="page">Despre noi</span></nav>
+      <div id="about" aria-busy="true">
+        <noscript><h1>Despre noi</h1><p>Cubis Shop oferă piese pentru trotinete electrice și accesorii pentru camere, ceasuri, console și calculatoare.</p><a href="/magazin">Explorează magazinul</a> · <a href="/contact">Contactează echipa</a></noscript>
       </div>
     </div>
-  </div></main>
+  </main>
+  <section class="cs-newsletter" aria-labelledby="about-newsletter-title">
+    <div class="cs-container cs-newsletter__inner">
+      <img class="cs-newsletter__icon" alt="" src="/assets/cubis-newsletter-mail.svg" width="188" height="84" loading="lazy">
+      <div class="cs-newsletter__intro">
+        <h2 id="about-newsletter-title">Abonează-te la newsletter</h2>
+        <ul>
+          <li><span data-icon="package" aria-hidden="true"></span><span>Lansări de produse</span></li>
+          <li><span data-icon="tag" aria-hidden="true"></span><span>Oferte exclusive</span></li>
+          <li><span data-icon="shield" aria-hidden="true"></span><span>Poți renunța oricând</span></li>
+        </ul>
+      </div>
+      <div class="cs-newsletter__signup">
+        <form data-newsletter-form>
+          <label class="cs-newsletter__field" for="about-newsletter-email"><span data-icon="mail" aria-hidden="true"></span><span class="sr-only">Adresa de email</span><input id="about-newsletter-email" name="email" type="email" autocomplete="email" maxlength="180" aria-describedby="about-newsletter-consent" placeholder="Adresa ta de email…" required></label>
+          <label class="cs-newsletter__trap" aria-hidden="true">Website<input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+          <button type="submit"><span data-newsletter-label>Mă abonez</span><span data-icon="arrow" aria-hidden="true"></span></button>
+        </form>
+        <p id="about-newsletter-consent" class="cs-newsletter__consent">Prin apăsarea „Mă abonez”, accepți să primești noutăți și oferte prin email. Te poți dezabona oricând. <a href="/politica-de-confidentialitate">Confidențialitate</a></p>
+      </div>
+      <p class="cs-newsletter__message" data-newsletter-message role="status" aria-live="polite" aria-atomic="true" hidden tabindex="-1"></p>
+    </div>
+  </section>
+
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-legal.mjs?v=20261224-9"></script>
+  <script type="module" src="/cubis-about.mjs?v=20261224-11"></script>
 </body></html>

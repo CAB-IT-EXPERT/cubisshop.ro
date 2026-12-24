@@ -9,7 +9,8 @@ expo-env.d.ts
 # Desktop, website and backend artifacts are not part of the mobile bundle
 electron-app/
 desktop-update-server/
-website/
+website/*
+!website/cubis-product-search.mjs
 website_downloads/
 server/
 supabase/

@@ -101,58 +101,6 @@
   }
   const slugify = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 200);
   const normalizeSemanticSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
-  function searchEditDistance(left, right) {
-    if (left === right) return 0;
-    if (!left.length) return right.length;
-    if (!right.length) return left.length;
-    let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
-    for (let leftIndex = 1; leftIndex <= left.length; leftIndex++) {
-      const current = [leftIndex];
-      for (let rightIndex = 1; rightIndex <= right.length; rightIndex++) current[rightIndex] = Math.min(current[rightIndex - 1] + 1, previous[rightIndex] + 1, previous[rightIndex - 1] + (left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1));
-      previous = current;
-    }
-    return previous[right.length];
-  }
-  function inventorySearchScore(product, rawQuery) {
-    const query = normalizeSemanticSearch(rawQuery);
-    if (!query) return 1;
-    const brandNames = Array.isArray(product.brands) ? product.brands.map(brand => brand.name).join(' ') : '';
-    const specifications = Array.isArray(product.specifications) ? product.specifications.map(item => `${item.group || ''} ${item.label || ''} ${item.value || ''}`).join(' ') : '';
-    const fields = [
-      [product.name, 180], [product.sku, 230], [product.supplier_product_code, 230], [product.ean, 240],
-      [product.category_name, 110], [product.manufacturer_name, 110], [brandNames, 110],
-      [product.source_name, 95], [product.source_domain, 90], [product.inventory_search_terms, 125],
-      [product.slug, 80], [product.description_title, 65], [product.short_description, 55],
-      [product.meta_title, 45], [product.meta_description, 35], [specifications, 60],
-    ].map(([value, weight]) => ({ text: normalizeSemanticSearch(value), weight })).filter(field => field.text);
-    const compactQuery = query.replaceAll(' ', '');
-    let score = 0;
-    for (const field of fields) {
-      const compactField = field.text.replaceAll(' ', '');
-      if (field.text === query || compactField === compactQuery) score = Math.max(score, field.weight * 5);
-      else if (field.text.startsWith(query) || compactField.startsWith(compactQuery)) score = Math.max(score, field.weight * 3.5);
-      else if (field.text.includes(query) || (compactQuery.length >= 3 && compactField.includes(compactQuery))) score = Math.max(score, field.weight * 2.5);
-    }
-    const tokens = [...new Set(query.split(' ').filter(Boolean))];
-    for (const token of tokens) {
-      let tokenScore = 0;
-      for (const field of fields) {
-        const words = field.text.split(' ');
-        for (const word of words) {
-          if (word === token) tokenScore = Math.max(tokenScore, field.weight);
-          else if (word.startsWith(token) || token.startsWith(word)) tokenScore = Math.max(tokenScore, field.weight * 0.88);
-          else if (token.length >= 3 && word.includes(token)) tokenScore = Math.max(tokenScore, field.weight * 0.72);
-          else if (token.length >= 4 && word.length >= 4) {
-            const tolerance = Math.max(1, Math.floor(Math.max(token.length, word.length) * 0.25));
-            if (Math.abs(token.length - word.length) <= tolerance && searchEditDistance(token, word) <= tolerance) tokenScore = Math.max(tokenScore, field.weight * 0.56);
-          }
-        }
-      }
-      if (!tokenScore) return -1;
-      score += tokenScore;
-    }
-    return score;
-  }
   const toast = (message, type = 'success') => window.BUSINESS_UI?.showToast?.(message, type);
   const statusLabels = { new: 'În procesare (Nouă)', confirmed: 'Confirmată', processing: 'În pregătire', shipped: 'Predată curierului', completed: 'Livrată', return_requested: 'Retur solicitat', return_refused: 'Retur refuzat', return_confirmed: 'Retur confirmat', refunded: 'Rambursată', cancelled: 'Comandă anulată' };
   const statusShortLabels = { new: 'Nouă', confirmed: 'Confirmată', processing: 'În pregătire', shipped: 'Predată curierului', completed: 'Livrată', return_requested: 'Retur solicitat', return_refused: 'Retur refuzat', return_confirmed: 'Retur confirmat', refunded: 'Rambursată', cancelled: 'Anulată' };
@@ -4068,7 +4016,7 @@
   function renderInventory() {
     const root = $('shop-inventory-content');
     if (!$('shop-inventory-search')) {
-      root.innerHTML = `<section class="shop-inventory-searchbar"><span class="shop-inventory-search-icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></span><label for="shop-inventory-search"><small>CAUTARE INTELIGENTA IN STOCURI</small><input id="shop-inventory-search" type="search" value="${esc(state.inventoryQuery)}" placeholder="Nume, cod, furnizor, marca, categorie sau chiar cu o greseala" autocomplete="off" /></label><button type="button" id="shop-inventory-search-clear" aria-label="Sterge cautarea" title="Sterge cautarea" ${state.inventoryQuery ? '' : 'hidden'}><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button><button type="button" id="shop-inventory-export-trigger" class="shop-inventory-export-trigger" aria-label="Exportă registrul de stoc în Excel" title="Exportă registrul de stoc">${productExportIcon()}<span>Exportă</span></button><em id="shop-inventory-search-count"></em></section><div id="shop-inventory-results"></div>`;
+      root.innerHTML = `<section class="shop-inventory-searchbar"><span class="shop-inventory-search-icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></span><label for="shop-inventory-search"><small>CAUTARE INTELIGENTA IN STOCURI</small><input id="shop-inventory-search" type="search" value="${esc(state.inventoryQuery)}" placeholder="Nume, SKU, model, compatibilitate sau link" autocomplete="off" /></label><button type="button" id="shop-inventory-search-clear" aria-label="Sterge cautarea" title="Sterge cautarea" ${state.inventoryQuery ? '' : 'hidden'}><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button><button type="button" id="shop-inventory-export-trigger" class="shop-inventory-export-trigger" aria-label="Exportă registrul de stoc în Excel" title="Exportă registrul de stoc">${productExportIcon()}<span>Exportă</span></button><em id="shop-inventory-search-count"></em></section><div id="shop-inventory-results"></div>`;
       const search = $('shop-inventory-search');
       const clear = $('shop-inventory-search-clear');
       search.addEventListener('input', () => {
@@ -4090,8 +4038,7 @@
     renderInventoryResults();
   }
   function renderInventoryResults() {
-    const query = normalizeSemanticSearch(state.inventoryQuery);
-    const filtered = query ? state.inventory.map(product => ({ product, score: inventorySearchScore(product, query) })).filter(item => item.score >= 0).sort((left, right) => right.score - left.score || String(left.product.name || '').localeCompare(String(right.product.name || ''), 'ro')).map(item => item.product) : state.inventory;
+    const filtered = window.searchProducts(state.inventory, state.inventoryQuery, true);
     const page = pageData(filtered, 'inventory');
     const rows = page.items.map(product => { const supplierManaged = String(product.source_domain || '').toLowerCase() === 'boomag.ro'; return `<tr data-stock-open="${esc(product.id)}"><td>${productPicture(product.images?.[0])}</td><td><strong>${esc(product.name)}</strong><small>${esc(product.sku || 'Fara SKU')}</small></td><td>${supplierManaged ? `<strong class="commerce-supplier-stock">${Number(product.supplier_stock_quantity || 0)} BUC.</strong><small>Sincronizat Boomag</small>` : '<strong>—</strong><small>Fara furnizor conectat</small>'}</td><td>${stockBadge(product)}</td><td><strong class="commerce-accounting-stock">${Number(product.accounting_stock_quantity || 0)} BUC.</strong><small>Doar citire</small></td><td>${product.stock_mode === 'tracked' ? product.low_stock_threshold : '—'}</td><td><span class="shop-stock-open-label">${product.stock_mode === 'tracked' && !supplierManaged ? 'Fisa / ajustare' : 'Vezi fisa'} <i>›</i></span></td></tr>`; }).join('');
     const low = state.inventory.filter(item => item.stock_mode === 'tracked' && item.stock_quantity <= item.low_stock_threshold).length;

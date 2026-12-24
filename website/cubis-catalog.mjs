@@ -1,5 +1,6 @@
 import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261224-9";
-import { normalize, trigrams } from "./cubis-search-normalize.mjs";
+import { searchProducts } from "./cubis-product-search.mjs";
+import { normalize } from "./cubis-search-normalize.mjs";
 
 const state = {
   products: [],
@@ -108,33 +109,6 @@ function renderFilterGroups() {
   document.querySelector("[data-count-out-stock]").textContent = String(products.length - inStock);
 }
 
-function trigramSimilarity(left, right) {
-  const first = new Set(trigrams(left));
-  const second = new Set(trigrams(right));
-  if (!first.size || !second.size) return 0;
-  let overlap = 0;
-  first.forEach(value => { if (second.has(value)) overlap += 1; });
-  return overlap / Math.sqrt(first.size * second.size);
-}
-
-function searchScore(product, rawQuery) {
-  const query = normalize(rawQuery);
-  if (!query) return 1;
-  const name = normalize(product.name);
-  const sku = normalize(product.sku);
-  const text = normalize([product.name, product.sku, product.categoryName, product.manufacturerName, product.brandNames.join(" "), product.short_description].join(" "));
-  let score = 0;
-  if (sku === query) score += 1000;
-  if (name === query) score += 900;
-  if (name.startsWith(query)) score += 420;
-  if (name.includes(query)) score += 260;
-  if (text.includes(query)) score += 160;
-  const tokens = query.split(" ").filter(token => token.length > 1);
-  score += tokens.reduce((total, token) => total + (text.includes(token) ? 30 : 0), 0);
-  score += trigramSimilarity(query, text) * 120;
-  return score;
-}
-
 function matchesSet(set, values) {
   if (!set.size) return true;
   return values.some(value => set.has(String(value || "")));
@@ -168,8 +142,8 @@ function expandedCategorySelection(selection = state.categories) {
 
 function filteredRows() {
   const categorySelection = expandedCategorySelection();
-  const rows = state.products.map(product => ({ product, search: searchScore(product, state.query) })).filter(({ product, search }) => {
-    if (state.query && search <= 0) return false;
+  const candidates = state.query ? searchProducts(state.products, state.query) : state.products;
+  const rows = candidates.map(product => ({ product })).filter(({ product }) => {
     if (!matchesCategory(product, categorySelection)) return false;
     if (!matchesSet(state.brands, (product.brands || []).flatMap(brand => [brand.id, brand.slug, brand.name]))) return false;
     if (!matchesSet(state.manufacturers, [product.manufacturer_id, product.manufacturer_slug, product.manufacturerName])) return false;
@@ -182,7 +156,7 @@ function filteredRows() {
     if (state.sort === "price_desc") return second.product.price - first.product.price;
     if (state.sort === "name_asc") return first.product.name.localeCompare(second.product.name, "ro");
     if (state.sort === "rating_desc") return (second.product.rating || 0) - (first.product.rating || 0);
-    if (state.query) return second.search - first.search;
+    if (state.query) return 0; // Stable sort preserves relevance.
     return Number(second.product.inStock) - Number(first.product.inStock)
       || Number(second.product.featured) - Number(first.product.featured)
       || Number(first.product.featured_rank ?? Number.MAX_SAFE_INTEGER) - Number(second.product.featured_rank ?? Number.MAX_SAFE_INTEGER);

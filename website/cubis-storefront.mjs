@@ -1,3 +1,4 @@
+import { searchProducts } from "./cubis-product-search.mjs";
 import { normalize } from "./cubis-search-normalize.mjs";
 import { floatingVisibility, mountPhone, phonePreferences } from "./cubis-phone.mjs?v=20261224-9";
 import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
@@ -85,7 +86,7 @@ const PRODUCT_FIELDS = Object.freeze([
   "price_before_promotion", "promotion_discount_percent", "active_promotion",
   "meta_title", "meta_description", "legal_warranty_months",
   "commercial_warranty_months", "discovery_enrichment_enabled", "is_boomag_source",
-  "is_accessory_category", "review_count", "review_average", "view_count", "created_at", "variants", "category_ids",
+  "is_accessory_category", "review_count", "review_average", "view_count", "created_at", "variants", "category_ids", "product_model",
 ]);
 
 let demoFixturePromise = null;
@@ -889,42 +890,35 @@ function bindFooterSections() {
 class CatalogSearch {
   worker = null;
   products = [];
-  ready = null;
 
   init(products) {
     this.products = products || [];
     if (!("Worker" in window)) return Promise.resolve();
     this.worker = new Worker(new URL("./cubis-search-worker.mjs", import.meta.url), { type: "module" });
-    this.ready = new Promise(resolve => {
-      const onMessage = event => {
-        if (event.data?.type === "READY") {
-          this.worker.removeEventListener("message", onMessage);
-          resolve();
-        }
-      };
-      this.worker.addEventListener("message", onMessage);
-      this.worker.postMessage({ type: "INIT", products: this.products.map(product => ({
+    this.worker.addEventListener("error", () => {
+      this.worker?.terminate();
+      this.worker = null;
+    });
+    this.worker.postMessage({
+      type: "INIT", products: this.products.map(product => ({
         id: product.id,
         slug: product.slug,
         name: product.name,
         sku: product.sku,
-        category: product.categoryName,
-        manufacturer: product.manufacturerName,
-        brands: product.brandNames,
-        description: product.short_description || "",
-      })) });
+        product_model: product.product_model,
+        manufacturerName: product.manufacturerName,
+        brandNames: product.brandNames,
+        short_description: product.short_description,
+        variant_skus: product.variants?.map(v => v.sku),
+      })),
     });
-    return this.ready;
   }
 
   async search(query, limit = 8) {
     const value = String(query || "").trim();
     if (value.length < 2) return [];
-    if (!this.worker) {
-      const needle = normalize(value);
-      return this.products.filter(product => normalize([product.name, product.sku, product.categoryName, product.manufacturerName, product.brandNames.join(" ")].join(" ")).includes(needle)).slice(0, limit);
-    }
-    await this.ready;
+    const fallback = () => searchProducts(this.products, value).slice(0, limit);
+    if (!this.worker) return fallback();
     const requestId = crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
     return new Promise(resolve => {
       let settled = false;
@@ -942,8 +936,7 @@ class CatalogSearch {
         if (settled) return;
         settled = true;
         this.worker?.removeEventListener("message", onMessage);
-        const needle = normalize(value);
-        resolve(this.products.filter(product => normalize([product.name, product.sku, product.categoryName, product.manufacturerName, product.brandNames.join(" ")].join(" ")).includes(needle)).slice(0, limit));
+        resolve(fallback());
       }, 1500);
     });
   }
@@ -956,15 +949,12 @@ function bindGlobalSearch() {
   const input = form?.querySelector("input[type='search']");
   const results = form?.querySelector("[role='listbox']");
   if (!form || !input || !results) return;
-  let products = [];
   let activeIndex = -1;
   let sequence = 0;
-  data.catalog().then(rows => {
-    products = rows;
-    return catalogSearch.init(rows);
-  }).catch(() => {});
+  const ready = data.catalog().then(rows => catalogSearch.init(rows)).catch(() => {});
 
   const hide = () => {
+    ++sequence;
     results.hidden = true;
     results.innerHTML = "";
     input.setAttribute("aria-expanded", "false");
@@ -993,6 +983,8 @@ function bindGlobalSearch() {
     if (input.value.trim().length < 2) return hide();
     results.hidden = false;
     results.innerHTML = `<div class="cs-search-results__empty">Se caută în catalog…</div>`;
+    await ready;
+    if (current !== sequence) return;
     const rows = await catalogSearch.search(input.value, 8).catch(() => []);
     if (current === sequence) render(rows);
   });

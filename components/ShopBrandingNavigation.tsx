@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowRight, ChevronDown, ChevronRight, Images, GalleryHorizontal, Palette, Truck, PhoneCall } from 'lucide-react-native';
+import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ArrowRight, ArrowLeft, ChevronDown, ChevronRight, Images, GalleryHorizontal, Palette, Truck, PhoneCall, FilePenLine, Monitor, Smartphone, MousePointer2, Image as ImageIcon, Type, AlignLeft } from 'lucide-react-native';
 import { BrandImage } from '@/contexts/BrandingContext';
 import { Theme } from '@/constants/colors';
 import { WhatsAppLogo } from '@/components/ShopWhatsAppManager';
@@ -15,10 +15,11 @@ type MenuProps = {
   onHero: () => void;
   onWhatsApp: () => void;
   onDelivery: () => void;
+  onAbout: () => void;
   onPhone: () => void;
 };
 
-export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, onWhatsApp, onPhone, onDelivery }: MenuProps) {
+export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, onWhatsApp, onPhone, onDelivery, onAbout }: MenuProps) {
   const progress = useRef(new Animated.Value(expanded ? 1 : 0)).current;
   useEffect(() => {
     const animation = Animated.timing(progress, {
@@ -35,7 +36,7 @@ export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, 
           <View style={s.tile}><Palette size={22} color={brand.primaryText} /></View>
           <View style={s.copy}>
             <Text style={s.name}>Personalizare</Text>
-            <Text style={s.detail}>Logo-uri, bannere, contact și livrare</Text>
+            <Text style={s.detail}>Imagini, pagini, contact și livrare</Text>
           </View>
         </TouchableOpacity>
         <TouchableOpacity onPress={onToggle} style={s.toggle} activeOpacity={0.7}
@@ -48,7 +49,7 @@ export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, 
         </TouchableOpacity>
       </View>
       <Animated.View style={{ overflow: 'hidden', opacity: progress, height: progress.interpolate({
-        inputRange: [0, 1], outputRange: [0, 270],
+        inputRange: [0, 1], outputRange: [0, 324],
       }) }} pointerEvents={expanded ? 'auto' : 'none'} accessibilityElementsHidden={!expanded}
         importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}>
         <View style={s.branch}>
@@ -91,12 +92,21 @@ export function BrandingMenu({ expanded, onToggle, onOverview, onLogos, onHero, 
             <ChevronRight size={17} color={brand.primaryText} />
           </TouchableOpacity>
         </View>
+        <View style={[s.branch, {marginTop: 5}]}>
+          <View style={s.elbow} />
+          <TouchableOpacity accessibilityRole="button" activeOpacity={0.7} style={s.submenu} onPress={onAbout}>
+            <Monitor size={18} color={brand.primaryText} />
+            <Text style={[s.name, s.copy]}>Despre noi</Text>
+            <Text style={s.desktopLabel}>Doar pe desktop</Text>
+            <ChevronRight size={17} color={brand.primaryText} />
+          </TouchableOpacity>
+        </View>
       </Animated.View>
     </View>
   );
 }
 
-export function BrandingOverview({ onLogos, onHero, onWhatsApp, onPhone, onDelivery }: Pick<MenuProps, 'onLogos' | 'onHero' | 'onWhatsApp' | 'onPhone' | 'onDelivery'>) {
+export function BrandingOverview({ onLogos, onHero, onWhatsApp, onPhone, onDelivery, onAbout }: Pick<MenuProps, 'onLogos' | 'onHero' | 'onWhatsApp' | 'onPhone' | 'onDelivery' | 'onAbout'>) {
   return (
     <View style={s.layout}>
       <View style={s.banner}>
@@ -150,11 +160,106 @@ export function BrandingOverview({ onLogos, onHero, onWhatsApp, onPhone, onDeliv
         </View>
         <View style={s.next}><ArrowRight color={text.onBrand} size={19} /></View>
       </TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" activeOpacity={0.76} style={s.link} onPress={onAbout}>
+        <View style={s.tile}><Monitor size={23} color={brand.primaryText} /></View>
+        <View style={s.copy}>
+          <Text style={s.linkTitle}>Despre noi</Text>
+          <Text style={s.linkDetail}>Editor disponibil doar în aplicația desktop.</Text>
+        </View>
+        <View style={s.next}><ArrowRight color={text.onBrand} size={19} /></View>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+export function AboutDesktopNotice({ onBack }: { onBack: () => void }) {
+  const { height } = useWindowDimensions();
+  const compact = height < 750;
+  return (
+    <View style={[s.notice, compact && { marginVertical: 12 }]}>
+      <View style={[s.artboard, compact && { height: 145 }]} accessible={false} importantForAccessibility="no-hide-descendants">
+        <View style={s.glow} />
+        <View style={s.monitorFrame}>
+          <View style={s.display}>
+            <View style={s.displayTop}>
+              <View style={s.dot} /><View style={s.dot} /><View style={s.dot} />
+            </View>
+            <View style={s.mockPage}>
+              <View style={{ flex: 1, gap: 5 }}>
+                <View style={s.mockHeading} />
+                <View style={s.mockLine} />
+                <View style={[s.mockLine, { width: '78%' }]} />
+                <View style={s.mockAction} />
+              </View>
+              <View style={s.mockPicture}><ImageIcon size={25} color={brand.primaryText} /></View>
+            </View>
+          </View>
+          <View style={s.stand} /><View style={s.foot} />
+          <View style={s.mockTools}>
+            <Type size={14} color={brand.primaryText} />
+            <AlignLeft size={14} color={brand.primaryText} />
+            <Palette size={14} color={brand.primaryText} />
+          </View>
+          <MousePointer2 size={29} fill={brand.primaryAction} color={surface.base} strokeWidth={1.6} style={s.cursor} />
+        </View>
+      </View>
+      <View style={[s.noticeCopy, compact && { padding: 14, gap: 10 }]}>
+        <Text accessibilityRole="header" style={s.noticeTitle}>Editare doar pe desktop</Text>
+        <Text style={s.noticeBody}>Editorul paginii „Despre noi” are multe opțiuni de formatare și aranjare. Pe ecranul telefonului nu le poți vedea și folosi pe toate.</Text>
+        <View style={s.instructions}>
+          <Text style={s.instructionsTitle}>În aplicația Cubis Shop de pe calculator</Text>
+          <View style={s.route}>
+            <Palette color={brand.primaryText} size={17} />
+            <Text style={s.routeText}>Personalizare</Text>
+            <ChevronRight color={text.secondary} size={16} />
+            <FilePenLine color={brand.primaryText} size={17} />
+            <Text style={s.routeText}>Despre noi</Text>
+          </View>
+        </View>
+        <View style={s.note}>
+          <Smartphone size={19} color={brand.primaryText} />
+          <Text style={s.noteText}>Tot de acolo poți previzualiza și ajusta pagina pentru telefon.</Text>
+        </View>
+        <TouchableOpacity style={s.returnButton} accessibilityRole="button" onPress={onBack} activeOpacity={0.78}>
+          <ArrowLeft size={18} color={text.onBrand} />
+          <Text style={s.returnText}>Înapoi la Personalizare</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  desktopLabel: { fontSize: 10, fontFamily: 'Inter-Medium', color: brand.primaryText },
+  notice: { alignSelf: 'center', width: '92%', maxWidth: 480, marginVertical: 20, backgroundColor: surface.base,
+    borderRadius: 23, borderWidth: 1, borderColor: border.default, overflow: 'hidden' },
+  artboard: { backgroundColor: surface.brandSoft, height: 180, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  glow: { position: 'absolute', width: 255, height: 255, backgroundColor: surface.cyanSoft, borderRadius: 140, top: 16 },
+  monitorFrame: { alignItems: 'center', marginTop: 7 },
+  display: { width: 168, height: 105, backgroundColor: surface.base, borderWidth: 5, borderColor: '#133a6d', borderRadius: 13, overflow: 'hidden' },
+  displayTop: { height: 15, paddingLeft: 8, flexDirection: 'row', alignItems: 'center', backgroundColor: '#eaf2fe', gap: 3 },
+  dot: { width: 4, height: 4, backgroundColor: '#a2bee2', borderRadius: 3 },
+  mockPage: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, paddingHorizontal: 13 },
+  mockHeading: { height: 5, width: '87%', backgroundColor: '#143b6a', borderRadius: 4, marginBottom: 3 },
+  mockLine: { height: 3, backgroundColor: '#c4d6ef', borderRadius: 4 },
+  mockAction: { height: 9, width: 36, borderRadius: 4, marginTop: 4, backgroundColor: brand.primaryAction },
+  mockPicture: { width: 58, height: 54, borderRadius: 9, backgroundColor: surface.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  stand: { width: 19, height: 12, backgroundColor: '#4779ac' },
+  foot: { width: 68, height: 5, borderRadius: 6, backgroundColor: '#133a6d' },
+  mockTools: { position: 'absolute', top: -9, right: -17, flexDirection: 'row', gap: 9, padding: 8, borderRadius: 10,
+    backgroundColor: surface.base, borderWidth: 1, borderColor: border.brandSoft, transform: [{rotate:'5deg'}] },
+  cursor: { position: 'absolute', left: 47, bottom: 21 },
+  noticeCopy: { padding: 19, gap: 14 },
+  noticeTitle: { fontSize: 22, lineHeight: 28, textAlign: 'center', letterSpacing: -0.65, fontFamily: 'Inter-SemiBold', color: text.primary },
+  noticeBody: { fontSize: 14, lineHeight: 22, textAlign: 'center', color: text.secondary, fontFamily: 'Inter-Regular' },
+  instructions: { alignItems: 'center', backgroundColor: surface.brandSoft, borderRadius: 15, paddingVertical: 14, gap: 10, paddingHorizontal: 5 },
+  instructionsTitle: { textAlign: 'center', fontSize: 12, lineHeight: 18, fontFamily: 'Inter-Regular', color: text.secondary },
+  route: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap' },
+  routeText: { fontSize: 13, fontFamily: 'Inter-SemiBold', color: brand.primaryText },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 3 },
+  noteText: { flex: 1, color: text.secondary, fontSize: 13, lineHeight: 19, fontFamily: 'Inter-Regular' },
+  returnButton: { backgroundColor: brand.primaryAction, borderRadius: 14, gap: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 14 },
+  returnText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: text.onBrand },
   menu: { backgroundColor: surface.base, borderRadius: 20 },
   heading: { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 78, gap: 13, padding: 13 },

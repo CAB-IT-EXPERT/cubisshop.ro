@@ -66,4 +66,21 @@ $textSearch = productManagerSearchRows($rows, 'anvelopa kukirin g2 2025');
 productSearchAssert($textSearch !== [] && $textSearch[0]['id'] === 'target', 'Cautarea textuala trebuie sa pastreze sinonimele si toleranta la denumiri.');
 productSearchAssert(!in_array('controller', array_column($textSearch, 'id'), true), 'Cautarea textuala precisa nu trebuie sa includa alte tipuri de produs.');
 
+$rows[] = ['id'=>'kit', 'sku'=>'CS-12', 'name'=>'Încărcător dublu LP-E8', 'slug'=>'incarcator',
+    'product_model'=>'X5', 'search_variant_skus'=>'KIT-95,KIT-31', 'manufacturer_name'=>'Batmax',
+    'search_brand_names'=>'Canon EOS 600D'];
+$rows[] = ['id'=>'frame', 'sku'=>'CS-12-2', 'name'=>'Cadru de protecție Insta360 X50',
+    'category_name'=>'Canon', 'search_description_title'=>'Batmax', 'search_short_description'=>'Aluminiu'];
+foreach (['incarc batmax','incarcator pentru canon 600d','LP E8','X5','KIT 95','CS-12','Canon',
+          'https://www.cubisshop.ro/magazin/produs/incarcator/?utm_source=test#x'] as $q) {
+    productSearchAssert(array_column(productManagerSearchRows($rows,$q),'id') === ['kit'], $q);
+}
+foreach (['Insta 360 X50','aluminiu'] as $q) {
+    productSearchAssert(array_column(productManagerSearchRows($rows,$q),'id') === ['frame'], $q);
+}
+foreach (['cadru pro','KuKirin G3','X51','canon telefon','CS-13','%%%','pentru','https://example.org/magazin/produs/incarcator/'] as $q) {
+    productSearchAssert(productManagerSearchRows($rows,$q) === [], $q);
+}
+productSearchAssert(productManagerSearchRows($rows,'5940000000087',false) === [], 'EAN is internal only');
+
 echo "product_search_test: OK\n";

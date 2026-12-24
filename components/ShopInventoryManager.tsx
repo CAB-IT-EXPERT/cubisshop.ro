@@ -1,3 +1,4 @@
+import { searchProducts } from "../website/cubis-product-search.mjs";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -62,59 +63,6 @@ function movementLabel(type: string) {
 
 function documentNumber(movement: ShopInventoryMovement) {
   return movement.note?.match(/NIR-[A-Z0-9-]+/i)?.[0] || 'NIR confirmat';
-}
-
-function normalizeSemanticSearch(value: unknown) {
-  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
-function searchEditDistance(left: string, right: string) {
-  if (left === right) return 0;
-  if (!left.length) return right.length;
-  if (!right.length) return left.length;
-  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
-  for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
-    const current = [leftIndex];
-    for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) current[rightIndex] = Math.min(current[rightIndex - 1] + 1, previous[rightIndex] + 1, previous[rightIndex - 1] + (left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1));
-    previous = current;
-  }
-  return previous[right.length];
-}
-
-function inventorySearchScore(product: ShopProduct, rawQuery: string) {
-  const normalizedQuery = normalizeSemanticSearch(rawQuery);
-  if (!normalizedQuery) return 1;
-  const fields: { text: string; weight: number }[] = [
-    [product.name, 180], [product.sku, 230], [product.supplier_product_code, 230], [product.ean, 240],
-    [product.category_name, 110], [product.manufacturer_name, 110], [product.brands?.map((brand) => brand.name).join(' '), 110],
-    [product.source_name, 95], [product.source_domain, 90], [product.inventory_search_terms, 125],
-    [product.slug, 80], [product.description_title, 65], [product.short_description, 55],
-    [product.meta_title, 45], [product.meta_description, 35], [product.specifications?.map((item) => `${item.group || ''} ${item.label || ''} ${item.value || ''}`).join(' '), 60],
-  ].map(([value, weight]) => ({ text: normalizeSemanticSearch(value), weight: Number(weight) })).filter((field) => field.text);
-  const compactQuery = normalizedQuery.replaceAll(' ', '');
-  let score = 0;
-  fields.forEach((field) => {
-    const compactField = field.text.replaceAll(' ', '');
-    if (field.text === normalizedQuery || compactField === compactQuery) score = Math.max(score, field.weight * 5);
-    else if (field.text.startsWith(normalizedQuery) || compactField.startsWith(compactQuery)) score = Math.max(score, field.weight * 3.5);
-    else if (field.text.includes(normalizedQuery) || (compactQuery.length >= 3 && compactField.includes(compactQuery))) score = Math.max(score, field.weight * 2.5);
-  });
-  const tokens = [...new Set(normalizedQuery.split(' ').filter(Boolean))];
-  for (const token of tokens) {
-    let tokenScore = 0;
-    fields.forEach((field) => field.text.split(' ').forEach((word) => {
-      if (word === token) tokenScore = Math.max(tokenScore, field.weight);
-      else if (word.startsWith(token) || token.startsWith(word)) tokenScore = Math.max(tokenScore, field.weight * 0.88);
-      else if (token.length >= 3 && word.includes(token)) tokenScore = Math.max(tokenScore, field.weight * 0.72);
-      else if (token.length >= 4 && word.length >= 4) {
-        const tolerance = Math.max(1, Math.floor(Math.max(token.length, word.length) * 0.25));
-        if (Math.abs(token.length - word.length) <= tolerance && searchEditDistance(token, word) <= tolerance) tokenScore = Math.max(tokenScore, field.weight * 0.56);
-      }
-    }));
-    if (!tokenScore) return -1;
-    score += tokenScore;
-  }
-  return score;
 }
 
 function Pager({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
@@ -199,10 +147,7 @@ export default function ShopInventoryManager({ onOpenNir, header, bottomInset = 
     };
   }, [initialSnapshot, load]);
 
-  const filtered = useMemo(() => {
-    const term = normalizeSemanticSearch(query);
-    return term ? products.map((product) => ({ product, score: inventorySearchScore(product, term) })).filter((item) => item.score >= 0).sort((left, right) => right.score - left.score || left.product.name.localeCompare(right.product.name, 'ro')).map((item) => item.product) : products;
-  }, [products, query]);
+  const filtered = useMemo(() => searchProducts(products, query, true), [products, query]);
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const pagedProducts = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
   const nirEntries = useMemo(() => movements.filter((movement) => movement.movement_type === 'NIR_IN' && movement.nir_document_id), [movements]);
@@ -234,7 +179,7 @@ export default function ShopInventoryManager({ onOpenNir, header, bottomInset = 
 
   return <><ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 94 + bottomInset }} stickyHeaderIndices={[1]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
     <View style={styles.pageHeader}>{header}</View>
-    <View style={styles.actions}><View style={styles.actionsRow}><View style={styles.totalPill}><Text style={styles.totalPillText}>{filtered.length}</Text></View><View style={styles.search}><Search size={17} color={Colors.textMuted} /><TextInput value={query} onChangeText={(value) => { setQuery(value); setPage(1); }} placeholder="Nume, cod, furnizor sau marcă" placeholderTextColor={Colors.textMuted} style={styles.searchInput} />{query ? <TouchableOpacity accessibilityLabel="Șterge căutarea" style={styles.clearSearch} onPress={clearSearch}><X size={16} color={Colors.textSecondary} /></TouchableOpacity> : null}</View><ShopInventoryExportButton /><TouchableOpacity style={styles.refresh} onPress={() => void load()}><RefreshCw size={18} color={Colors.textSecondary} /></TouchableOpacity></View></View>
+    <View style={styles.actions}><View style={styles.actionsRow}><View style={styles.totalPill}><Text style={styles.totalPillText}>{filtered.length}</Text></View><View style={styles.search}><Search size={17} color={Colors.textMuted} /><TextInput value={query} onChangeText={(value) => { setQuery(value); setPage(1); }} placeholder="Nume, SKU, model sau link" placeholderTextColor={Colors.textMuted} style={styles.searchInput} />{query ? <TouchableOpacity accessibilityLabel="Șterge căutarea" style={styles.clearSearch} onPress={clearSearch}><X size={16} color={Colors.textSecondary} /></TouchableOpacity> : null}</View><ShopInventoryExportButton /><TouchableOpacity style={styles.refresh} onPress={() => void load()}><RefreshCw size={18} color={Colors.textSecondary} /></TouchableOpacity></View></View>
     <View style={styles.wrap}>
     <View style={styles.stats}><View><Text style={styles.statValue}>{tracked.length}</Text><Text style={styles.statLabel}>URMĂRITE</Text></View><View><Text style={[styles.statValue, low.length > 0 && styles.lowText]}>{low.length}</Text><Text style={styles.statLabel}>STOC MIC</Text></View><View><Text style={styles.statValue}>{products.length - tracked.length}</Text><Text style={styles.statLabel}>NELIMITATE</Text></View></View>
     {filtered.length ? pagedProducts.map((product) => {

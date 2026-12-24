@@ -18,10 +18,12 @@ $product = [
     'featured_rank' => null, 'promotion_price' => null, 'price_before_promotion' => null,
     'legal_warranty_months' => null, 'commercial_warranty_months' => null, 'review_average' => null,
 ];
+$product['product_model'] = 'G2';
 $public = publicCatalogProductRow($product);
 $compact = compactPublicCatalogPayload([$public])['p'][0];
+$expect($compact[41] === 'G2', 'Modelul trebuie să fie disponibil căutării.');
 $expect($public['category_ids'] === $product['category_ids'], 'Lipsesc categorii secundare în catalog.');
-$expect(array_slice($compact, -2) === [$product['variants'], $product['category_ids']], 'Catalogul compact trebuie să păstreze variantele și toate categoriile.');
+$expect(array_slice($compact, 39, 2) === [$product['variants'], $product['category_ids']], 'Catalogul compact trebuie să păstreze variantele și toate categoriile.');
 unset($product['category_ids']);
 $expect(publicCatalogProductRow($product)['category_ids'] === ['primary'], 'Produsele vechi își păstrează categoria principală.');
 

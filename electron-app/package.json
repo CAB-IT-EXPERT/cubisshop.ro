@@ -59,6 +59,8 @@
           "catalog.js",
           "whatsapp.js",
           "phone.js",
+          "about.js",
+          "about-frame.json",
           "delivery.js",
           "delivery-preview.js",
           "delivery-fonts.json",
@@ -68,6 +70,7 @@
           "users.js"
         ]
       },
+      { "from": "../website", "to": "shared", "filter": ["cubis-product-search.mjs"] },
       "preload.js",
       "package.json",
       "renderer/**/*",

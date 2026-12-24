@@ -3176,6 +3176,7 @@ function publicCatalogProductRow(array $row): array {
         'ean' => (string)($row['ean'] ?? ''),
         'name' => (string)($row['name'] ?? ''),
         'short_description' => (string)($row['short_description'] ?? ''),
+        'product_model' => (string)($row['product_model'] ?? ''),
         'meta_title' => (string)($row['meta_title'] ?? ''),
         'meta_description' => (string)($row['meta_description'] ?? ''),
         'category_id' => empty($row['category_id']) ? null : (string)$row['category_id'],
@@ -3238,7 +3239,7 @@ function compactPublicCatalogPayload(array $products): array {
                 (string)($product['sku'] ?? ''),
                 (string)($product['ean'] ?? ''),
                 (string)($product['name'] ?? ''),
-                mb_substr((string)($product['short_description'] ?? ''), 0, 180),
+                (string)($product['short_description'] ?? ''),
                 $product['category_id'] ?? null,
                 (string)($product['category_name'] ?? ''),
                 (string)($product['category_slug'] ?? ''),
@@ -3274,13 +3275,20 @@ function compactPublicCatalogPayload(array $products): array {
                 (string)($product['created_at'] ?? ''),
                 $product['variants'] ?? [],
                 $product['category_ids'] ?? [],
+                $product['product_model'] ?? '',
             ];
         }, $products),
     ];
 }
 
-function publicCatalogProductSelectSql(): string {
-    return 'SELECT p.id, p.category_id, p.manufacturer_id, p.source_id,
+function productSearchColumnsSql(): string {
+    return 'p.short_description AS search_short_description,
+            (SELECT GROUP_CONCAT(b.name SEPARATOR " ") FROM shop_product_brands pb INNER JOIN shop_brands b ON b.id = pb.brand_id WHERE pb.product_id = p.id) AS search_brand_names,
+            (SELECT GROUP_CONCAT(v.smartbill_sku) FROM shop_product_variants v WHERE v.product_id = p.id) AS search_variant_skus';
+}
+
+function publicCatalogProductSelectSql(bool $searching = false): string {
+    return 'SELECT ' . ($searching ? productSearchColumnsSql() . ', ' : '') . 'p.product_model, p.id, p.category_id, p.manufacturer_id, p.source_id,
                    p.sku, p.supplier_external_id, p.supplier_product_code, p.ean, p.source_domain,
                    p.name, p.slug, p.short_description, p.meta_title, p.meta_description,
                    p.legal_warranty_months, p.commercial_warranty_months,
@@ -3425,15 +3433,13 @@ function productStockOrderSql(): string {
 function productListSql(): string {
     return 'SELECT p.id, p.category_id, p.manufacturer_id, p.source_id, p.sku,
                    p.supplier_product_code, p.ean, p.source_domain, p.name, p.slug,
-                   p.short_description AS search_short_description,
-                   p.description_title AS search_description_title,
+                   p.product_model, ' . productSearchColumnsSql() . ',
                    p.price, p.supplier_base_price, p.sale_price, p.discount_type, p.discount_value, p.currency, p.unit_of_measure,
                    p.stock_mode, p.stock_quantity, p.supplier_stock_quantity,
                    p.accounting_stock_quantity, p.is_accounting_stock_tracked, p.low_stock_threshold, p.is_active,
                    p.smartbill_product_id, p.smartbill_sku, p.smartbill_warehouse_id, p.smartbill_warehouse_name,
                    p.smartbill_stock_quantity, p.smartbill_link_status, p.smartbill_last_synced_at, p.smartbill_last_error,
                    p.is_featured, c.name AS category_name, m.name AS manufacturer_name,
-                   (SELECT GROUP_CONCAT(b.name SEPARATOR " ") FROM shop_product_brands pb INNER JOIN shop_brands b ON b.id = pb.brand_id WHERE pb.product_id = p.id) AS search_brand_names,
                    s.name AS source_name,
                    (SELECT pi.image_path FROM shop_product_images pi
                     WHERE pi.product_id = p.id
@@ -3447,7 +3453,7 @@ function productListSql(): string {
 function productListRows(array $rows, array $config): array {
     return array_map(static function (array $row) use ($config): array {
         $path = trim((string)($row['image_path'] ?? ''));
-        unset($row['image_path'], $row['search_short_description'], $row['search_description_title'], $row['search_brand_names'], $row['_search_score']);
+        unset($row['image_path'], $row['search_short_description'], $row['search_variant_skus'], $row['search_brand_names'], $row['_search_score']);
         $row['id'] = (string)$row['id'];
         $row['category_id'] = empty($row['category_id']) ? null : (string)$row['category_id'];
         $row['manufacturer_id'] = empty($row['manufacturer_id']) ? null : (string)$row['manufacturer_id'];
@@ -6211,12 +6217,7 @@ try {
             $where[] = "(p.slug IN ({$checkoutPlaceholders}) OR p.id IN ({$checkoutPlaceholders}))";
             array_push($params, ...$checkoutProductIds, ...$checkoutProductIds);
         }
-        $search = trim((string)($_GET['q'] ?? ''));
-        if ($search !== '') {
-            $where[] = '(p.name LIKE ? OR p.sku LIKE ? OR p.short_description LIKE ?)';
-            $term = '%' . mb_substr($search, 0, 120) . '%';
-            array_push($params, $term, $term, $term);
-        }
+        $search = $isPublicCatalogRequest ? mb_substr(trim((string)($_GET['q'] ?? '')), 0, 512) : '';
         $categoryId = trim((string)($_GET['category_id'] ?? ''));
         if ($categoryId !== '') {
             $where[] = '(p.category_id = ? OR EXISTS (SELECT 1 FROM shop_product_categories pc WHERE pc.product_id = p.id AND pc.category_id = ?))';
@@ -6238,7 +6239,7 @@ try {
         $catalogPage = $action === 'publicProductsPage' ? max(1, (int)($_GET['page'] ?? 1)) : 1;
         $offset = ($catalogPage - 1) * $pageSize;
         $totalProducts = null;
-        if ($action === 'publicProductsPage') {
+        if ($action === 'publicProductsPage' && $search === '') {
             $countSql = 'SELECT COUNT(*)
                 FROM shop_products p
                 LEFT JOIN shop_product_sources s ON s.id = p.source_id
@@ -6249,10 +6250,16 @@ try {
             $countStmt->execute($params);
             $totalProducts = (int)$countStmt->fetchColumn();
         }
-        $sql = publicCatalogProductSelectSql() . ' WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . productStockOrderSql() . ' ASC, p.is_featured DESC, COALESCE(p.featured_rank, 2147483647) ASC, p.created_at DESC LIMIT ' . $offset . ', ' . $pageSize;
+        $sql = publicCatalogProductSelectSql($search !== '') . ' WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . productStockOrderSql() . ' ASC, p.is_featured DESC, COALESCE(p.featured_rank, 2147483647) ASC, p.created_at DESC';
+        if ($search === '') $sql .= ' LIMIT ' . $offset . ', ' . $pageSize;
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
         $rawProducts = $stmt->fetchAll();
+        if ($search !== '') {
+            $matches = productManagerSearchRows($rawProducts, $search, false);
+            $totalProducts = count($matches);
+            $rawProducts = array_slice($matches, $offset, $pageSize);
+        }
         $catalogQueriedAt = microtime(true);
         $products = publicCatalogRows($db, deduplicateCatalogProductRows($rawProducts), $config);
         $catalogHydratedAt = microtime(true);
@@ -8123,13 +8130,13 @@ try {
         // primele zece randuri.
         $page = max(1, (int)($body['page'] ?? ($_GET['page'] ?? 1)));
         $pageSize = max(5, min(100, (int)($body['page_size'] ?? ($_GET['page_size'] ?? 10))));
-        $query = mb_substr(trim((string)($body['q'] ?? ($_GET['q'] ?? ''))), 0, 160);
+        $query = mb_substr(trim((string)($body['q'] ?? ($_GET['q'] ?? ''))), 0, 512);
         $supplierId = trim((string)($body['supplier_id'] ?? ($_GET['supplier_id'] ?? '')));
         $includeMetadata = filter_var($body['include_metadata'] ?? ($_GET['include_metadata'] ?? true), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
         if ($includeMetadata === null) $includeMetadata = true;
         if ($query !== '') {
             // Pentru căutare încărcăm doar câmpurile compacte ale catalogului și
-            // calculăm relevanța tolerant la diacritice, sinonime și greșeli de tastare.
+            // cerem potrivirea tuturor termenilor relevanți, inclusiv modelul.
             // Catalogul curent are o dimensiune sigură pentru această evaluare, iar
             // pagina trimisă clientului rămâne limitată la dimensiunea cerută.
             $candidateRows = $db->query(productListSql() . ' ORDER BY ' . productStockOrderSql() . ' ASC, p.updated_at DESC, p.name ASC')->fetchAll();
@@ -8295,7 +8302,7 @@ try {
         // Selectorul nu descarca intregul catalog. Intoarce doar rezultatele
         // cautarii si produsele deja selectate, ca sa ramana rapid si la zeci
         // de mii de produse.
-        $query = mb_substr(trim((string)($body['q'] ?? ($_GET['q'] ?? ''))), 0, 160);
+        $query = mb_substr(trim((string)($body['q'] ?? ($_GET['q'] ?? ''))), 0, 512);
         $supplierId = mb_substr(trim((string)($body['supplier_id'] ?? ($_GET['supplier_id'] ?? ''))), 0, 36);
         $rawIds = is_array($body['ids'] ?? null) ? $body['ids'] : [];
         $ids = array_values(array_unique(array_filter(array_map(static fn($value): string => trim((string)$value), $rawIds))));
@@ -8307,14 +8314,26 @@ try {
         $conditions = [];
         $params = [];
         if ($query !== '') {
-            $needle = '%' . $query . '%';
-            $referenceMatch = $supplierId !== ''
-                ? 'EXISTS (SELECT 1 FROM shop_supplier_product_references ref WHERE ref.product_id = p.id AND ref.is_active = 1 AND ref.supplier_id = ? AND (ref.supplier_product_code_original LIKE ? OR ref.supplier_product_code_normalized LIKE ? OR ref.supplier_product_name LIKE ?))'
-                : 'EXISTS (SELECT 1 FROM shop_supplier_product_references ref WHERE ref.product_id = p.id AND ref.is_active = 1 AND (ref.supplier_product_code_original LIKE ? OR ref.supplier_product_code_normalized LIKE ? OR ref.supplier_product_name LIKE ?))';
-            $conditions[] = '(p.name LIKE ? OR p.sku LIKE ? OR p.supplier_product_code LIKE ? OR p.ean LIKE ? OR ' . $referenceMatch . ')';
-            array_push($params, $needle, $needle, $needle, $needle);
-            if ($supplierId !== '') $params[] = $supplierId;
-            array_push($params, $needle, '%' . shopNirNormalizeSupplierCode($query) . '%', $needle);
+            $columns = productSearchColumnsSql();
+            $candidateSql = "SELECT p.id, p.name, p.sku, p.slug, p.product_model, p.ean,
+                             p.supplier_product_code, m.name AS manufacturer_name, $columns
+                             FROM shop_products p LEFT JOIN shop_manufacturers m ON m.id = p.manufacturer_id
+                             WHERE p.is_active = 1 ORDER BY p.name, p.id";
+            $matches = productManagerSearchRows($db->query($candidateSql)->fetchAll(), $query);
+            $rankedIds = array_slice(array_column($matches, 'id'), 0, $limit);
+            // Supplier references remain available by exact code or full name only.
+            $code = shopNirNormalizeSupplierCode($query);
+            $referenceSql = 'SELECT DISTINCT product_id FROM shop_supplier_product_references
+                             WHERE is_active = 1 AND (supplier_product_name = ? OR supplier_product_code_original = ?'
+                             . ($code !== '' ? ' OR supplier_product_code_normalized = ?' : '') . ')'
+                             . ($supplierId !== '' ? ' AND supplier_id = ?' : '') . ' LIMIT ' . $limit;
+            $referenceParams = [$query, $query];
+            if ($code !== '') $referenceParams[] = $code;
+            if ($supplierId !== '') $referenceParams[] = $supplierId;
+            $ref = $db->prepare($referenceSql);
+            $ref->execute($referenceParams);
+            $ids = array_values(array_unique(array_merge($ids, $rankedIds, $ref->fetchAll(PDO::FETCH_COLUMN))));
+            if (!$ids) jsonResponse([]);
         }
         if ($ids) {
             $conditions[] = 'p.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
@@ -8329,6 +8348,10 @@ try {
             $orderParams[] = $supplierId;
         }
 
+        if (!empty($rankedIds)) {
+            $associationOrder .= 'COALESCE(NULLIF(FIELD(p.id,' . implode(',', array_fill(0, count($rankedIds), '?')) . '),0),999) ASC, ';
+            array_push($orderParams, ...$rankedIds);
+        }
         $sql = "SELECT p.id, p.name, p.sku, p.supplier_product_code, p.price, p.sale_price, p.supplier_base_price, p.currency,
                        p.unit_of_measure, p.stock_mode, p.stock_quantity,
                        (SELECT pi.image_path
@@ -8706,6 +8729,12 @@ try {
     if ($action === 'listInventory' && $method === 'GET') {
         $rows = $db->query(productListSql() . ' WHERE p.is_accounting_stock_tracked = 1 ORDER BY ' . productStockOrderSql() . ' ASC, p.name ASC')->fetchAll();
         $products = productListRows($rows, $config);
+        foreach ($products as $index => &$item) {
+            $item['search_brand_names'] = $rows[$index]['search_brand_names'] ?? '';
+            $item['short_description'] = $rows[$index]['search_short_description'] ?? '';
+            $item['variant_skus'] = explode(',', $rows[$index]['search_variant_skus'] ?? '');
+        }
+        unset($item);
         $searchTerms = [];
         $appendInventorySearchTerms = static function (array $row) use (&$searchTerms): void {
             $productId = trim((string)($row['product_id'] ?? ''));

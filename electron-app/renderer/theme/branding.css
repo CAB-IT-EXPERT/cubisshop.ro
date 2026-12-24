@@ -84,6 +84,8 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 .brand-nav-inner::before { content: ""; position: absolute; inset: 0 auto 20px 24px; width: 9px; border: solid #719dbc85; border-width: 0 0 1px 1px; border-radius: 0 0 0 8px; }
 #brand-nav-list .nav-btn { width: 100%; min-height: 39px; padding-block: 4px; }
 #brand-nav-list .nav-btn > svg { width: 27px; height: 27px; flex-basis: 27px; padding: 5px; }
+#tab-shop-about.active { display:flex; flex:1; min-height:0; padding:0; overflow:hidden }
+#tab-shop-about iframe { display:block; flex:1; width:100%; min-height:0; align-self:stretch; border:0 }
 /* Personalizare */
 #tab-shop-branding .branding-overview {
   width: min(100%, 1016px);
@@ -101,10 +103,10 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 .branding-intro p { margin: 4px 0 0; color: var(--brand-secondary); font-size: 14px; line-height: 1.45; }
 .branding-options {
   --space: clamp(16px, 2.2cqi, 22px);
-  display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: clamp(12px, 1.7cqi, 18px);
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(12px, 1.7cqi, 18px);
 }
 .branding-options .branding-link {
-  display: grid; grid-column: span 2; grid-template-columns: 1fr auto; align-items: start;
+  display: grid; grid-column: span 1; grid-template-columns: 1fr auto; align-items: start;
   align-content: start; text-align: left; min-width: 0; padding: var(--space); gap: 15px 10px;
   color: var(--brand-ink); font-weight: 400; background: white; border: 1px solid #dce7f3;
   box-shadow: 0 3px 12px #16437306; border-radius: 18px; overflow: hidden;
@@ -124,7 +126,7 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 .branding-link-copy { grid-column: 1 / -1; display: grid; gap: 5px; font-size: 18px; line-height: 1.28; letter-spacing: -.25px; }
 .branding-link-copy small { color: #526b87; font-size: 13.5px; line-height: 1.5; letter-spacing: 0; text-wrap: pretty; }
 .branding-options .branding-feature {
-  grid-column: span 3; grid-template-rows: auto 1fr;
+  grid-column: span 2; grid-template-rows: auto 1fr;
   padding: 0; gap: 0; align-items: center;
 }
 .branding-feature .branding-link-copy { grid-area: 2 / 1; padding: 16px 0 19px var(--space); }
@@ -153,6 +155,9 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 }
 .branding-options .branding-link:is(:hover, :focus-visible)::after { transform: translateX(2px) rotate(45deg); border-color: #0672ea; }
 .branding-options .branding-link:active { transform: translateY(0); }
+@container branding (min-width:691px) and (max-width:860px) {
+  .branding-options .branding-link:not(.branding-feature) { grid-column:span 2; }
+}
 @container branding (max-width: 690px) {
   .branding-intro { margin: 0 0 18px; gap: 12px; }
   .branding-intro h1 { font-size: 25px; }

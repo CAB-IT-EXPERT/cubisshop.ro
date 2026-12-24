@@ -95,7 +95,7 @@ function fixture(request, previewDemo = false) {
   await bot.submit();
   assert.equal(bot.message.dataset.state, 'error');
 
-  for (const page of ['index.html', 'produs.html']) {
+  for (const page of ['index.html', 'produs.html', 'despre-noi.html']) {
     const html = fs.readFileSync(path.join(website, page), 'utf8');
     assert.match(html, /name="email" type="email" autocomplete="email" maxlength="180"/);
     assert.match(html, /data-newsletter-label/);
@@ -108,7 +108,7 @@ function fixture(request, previewDemo = false) {
     assert.match(html, /Prin apăsarea „Mă abonez”/);
     assert.match(html, /name="website" type="text" tabindex="-1" autocomplete="off"/);
   }
-  for (const page of ['cubis-home.mjs', 'cubis-product.mjs']) {
+  for (const page of ['cubis-home.mjs', 'cubis-product.mjs', 'cubis-about.mjs']) {
     assert.match(fs.readFileSync(path.join(website, page), 'utf8'), /bindNewsletter\(\{ previewDemo: PREVIEW_DEMO \}\)/);
   }
   assert.match(storefront, /bindNewsletter\(\{ previewDemo: PREVIEW_DEMO \}\)/, 'Shared shell binds any newsletter form on every storefront page');

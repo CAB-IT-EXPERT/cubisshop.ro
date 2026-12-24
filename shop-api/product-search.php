@@ -2,129 +2,117 @@
 declare(strict_types=1);
 
 function normalizedSearchText(mixed $value): string {
-    $text = trim((string)$value);
-    if ($text === '') return '';
+    $text = strtr((string)$value, [
+        'ă'=>'a','â'=>'a','î'=>'i','ș'=>'s','ş'=>'s','ț'=>'t','ţ'=>'t',
+        'Ă'=>'a','Â'=>'a','Î'=>'i','Ș'=>'s','Ş'=>'s','Ț'=>'t','Ţ'=>'t',
+    ]);
     if (function_exists('iconv')) {
-        $converted = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
-        if ($converted !== false) $text = $converted;
+        $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
+        if ($ascii !== false) $text = $ascii;
     }
-    $text = strtolower($text);
-    $text = preg_replace('/[^a-z0-9]+/', ' ', $text) ?? '';
-    return trim(preg_replace('/\s+/', ' ', $text) ?? '');
+    return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower($text)) ?? '');
 }
 
 function normalizedProductIdentifier(mixed $value): string {
-    $text = trim((string)$value);
-    if ($text === '') return '';
-    if (function_exists('iconv')) {
-        $converted = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
-        if ($converted !== false) $text = $converted;
-    }
-    return strtoupper(preg_replace('/[^a-z0-9]+/i', '', $text) ?? '');
+    return strtoupper(str_replace(' ', '', normalizedSearchText($value)));
 }
 
-function productIdentifierValues(array $row): array {
-    return array_values(array_filter(array_unique(array_map(
-        'normalizedProductIdentifier',
-        [$row['sku'] ?? '', $row['supplier_product_code'] ?? '', $row['ean'] ?? '']
-    )), static fn(string $value): bool => $value !== ''));
+function productIdentifierValues(array $row, bool $internal = true): array {
+    $codes = [$row['sku'] ?? '', ...explode(',', (string)($row['search_variant_skus'] ?? ''))];
+    if ($internal) array_push($codes, $row['supplier_product_code'] ?? '', $row['ean'] ?? '');
+    return array_values(array_filter(array_map('normalizedProductIdentifier', $codes), 'strlen'));
 }
 
-function productSemanticSearchScore(array $row, string $query): float {
-    $normalizedQuery = normalizedSearchText($query);
-    if ($normalizedQuery === '') return 1.0;
-    $tokens = array_values(array_unique(array_filter(explode(' ', $normalizedQuery), static fn(string $token): bool => strlen($token) >= 2)));
-    if (!$tokens) return 0.0;
-    $synonyms = [
-        'controler' => ['controller'], 'controller' => ['controler'],
-        'incarcator' => ['charger', 'alimentator'], 'charger' => ['incarcator', 'alimentator'],
-        'anvelopa' => ['cauciuc', 'pneu'], 'cauciuc' => ['anvelopa', 'pneu'], 'pneu' => ['anvelopa', 'cauciuc'],
-        'display' => ['ecran', 'bord'], 'ecran' => ['display', 'bord'], 'bord' => ['display', 'ecran'],
-        'baterie' => ['acumulator'], 'acumulator' => ['baterie'],
-        'frana' => ['frane', 'placute'], 'frane' => ['frana', 'placute'], 'placute' => ['frana', 'frane'],
-        'furca' => ['suspensie', 'amortizor'], 'suspensie' => ['furca', 'amortizor'],
-        'trotineta' => ['scuter'], 'scuter' => ['trotineta'],
-        'lumina' => ['far', 'stop', 'lampa'], 'far' => ['lumina', 'lampa'],
+function productSearchWords(string $value): array {
+    $value = preg_replace('/\b([a-z]+)-(?=[a-z]*\d)/i', '$1', $value);
+    $value = preg_replace('/\b([a-z]|insta) (?=\d)/', '$1', normalizedSearchText($value));
+    return explode(' ', preg_replace('/\b(lp|en) (?=[a-z]+\d)/', '$1', $value));
+}
+
+function productSearchQuery(string $raw): array {
+    $query = trim($raw);
+    if (preg_match('~^(?:[a-z]+:|/|(?:www\.)?cubisshop\.ro/)~i', $query)) {
+        $valid = preg_match('~^(?:(?:https?://)?(?:(?:www\.)?cubisshop\.ro|(?:localhost|127\.0\.0\.1)(?::\d+)?))?/magazin/produs/([^/?#]+)/?(?:[?#].*)?$~i', $query, $parts);
+        return ['slug' => $valid ? strtolower(rawurldecode($parts[1])) : ''];
+    }
+    $ignored = explode(' ', 'de la cu si sau in pe din pentru un o al ale pt compatibil compatibila compatibile');
+    return [
+        'text' => normalizedSearchText($query),
+        'id' => normalizedProductIdentifier($query),
+        'terms' => array_diff(array_unique(productSearchWords($query)), $ignored, ['']),
     ];
-    // SKU, EAN si codul furnizorului sunt identificatori, nu text liber. Pe
-    // aceste campuri permitem doar potriviri reale, niciodata distanta
-    // Levenshtein (de exemplu CMM087 nu trebuie sa potriveasca CMM086).
-    $fields = [
-        [normalizedSearchText($row['name'] ?? ''), 6.0, true],
-        [normalizedSearchText($row['sku'] ?? ''), 7.0, false],
-        [normalizedSearchText($row['supplier_product_code'] ?? ''), 7.0, false],
-        [normalizedSearchText($row['ean'] ?? ''), 7.0, false],
-        [normalizedSearchText($row['category_name'] ?? ''), 3.4, true],
-        [normalizedSearchText($row['manufacturer_name'] ?? ''), 4.0, true],
-        [normalizedSearchText($row['search_brand_names'] ?? ''), 4.5, true],
-        [normalizedSearchText($row['search_short_description'] ?? ''), 1.8, true],
-        [normalizedSearchText($row['search_description_title'] ?? ''), 2.2, true],
-        [normalizedSearchText($row['source_domain'] ?? ''), 1.2, true],
-    ];
-    $score = 0.0;
-    $matchedTokens = 0;
-    foreach ($tokens as $token) {
-        $alternatives = array_values(array_unique([$token, ...($synonyms[$token] ?? [])]));
-        $tokenBest = 0.0;
-        foreach ($fields as [$field, $weight, $allowsTypoTolerance]) {
-            if ($field === '') continue;
-            $fieldWords = explode(' ', $field);
-            foreach ($alternatives as $alternative) {
-                if ($field === $alternative) $tokenBest = max($tokenBest, 24.0 * $weight);
-                elseif (in_array($alternative, $fieldWords, true)) $tokenBest = max($tokenBest, 15.0 * $weight);
-                elseif (str_contains($field, $alternative)) $tokenBest = max($tokenBest, 10.0 * $weight);
-                elseif ($allowsTypoTolerance && strlen($alternative) >= 4) {
-                    foreach ($fieldWords as $word) {
-                        if (abs(strlen($word) - strlen($alternative)) > 2) continue;
-                        $distance = levenshtein($alternative, $word);
-                        $allowed = max(1, min(3, (int)floor(strlen($alternative) * 0.32)));
-                        if ($distance <= $allowed) $tokenBest = max($tokenBest, (8.5 - ($distance * 1.7)) * $weight);
-                    }
-                }
-            }
-        }
-        if ($tokenBest > 0) {
-            $matchedTokens++;
-            $score += $tokenBest;
-        } else {
-            $score -= 12.0;
+}
+
+function productSearchFieldScore(array $words, string $term): int {
+    static $aliases = null;
+    if ($aliases === null) {
+        $aliases = [];
+        foreach ([
+            'incarcator incarcatoare charger', 'acumulator acumulatori baterie baterii',
+            'cauciuc cauciucuri anvelopa anvelope pneu', 'controller controler',
+            'trotineta trotinete', 'frana frane', 'maneta manete', 'husa huse',
+            'cablu cabluri', 'adaptor adaptoare', 'card carduri', 'ceas ceasuri',
+        ] as $group) {
+            foreach (explode(' ', $group) as $word) $aliases[$word] = $group;
         }
     }
-    // Cautarile cu mai multe cuvinte trebuie sa pastreze majoritatea clara a
-    // intentiei. Pragul anterior de 55% lasa sa treaca rezultate prea generale.
-    $minimumMatches = max(1, (int)ceil(count($tokens) * 0.70));
-    if ($matchedTokens < $minimumMatches) return 0.0;
+    if (in_array($term, $words, true)) return 4;
+    $prefix = $term !== 'pro' && preg_match('/^[a-z]{3,}$/', $term);
+    $best = 0;
+    foreach ($words as $word) {
+        if (isset($aliases[$term]) && ($aliases[$word] ?? null) === $aliases[$term]) return 3;
+        if ($prefix && str_starts_with($word, $term)) $best = 2;
+    }
+    return $best;
+}
+
+function productMatchScore(array $row, array $query, bool $internal): float {
+    if (isset($query['slug'])) {
+        return $query['slug'] !== '' && strtolower($row['slug'] ?? '') === $query['slug'] ? 1000000 : 0;
+    }
+    $codes = productIdentifierValues($row, $internal);
+    if (in_array($query['id'], $codes, true)) return 1000000;
+    if (!$query['terms']) return 0;
+    $skus = productIdentifierValues($row, false);
+    foreach ($skus as $sku) {
+        if (strlen($query['id']) >= 4 && str_ends_with($sku, $query['id'])) return 800;
+    }
     $name = normalizedSearchText($row['name'] ?? '');
-    if ($name === $normalizedQuery) $score += 220.0;
-    elseif (str_contains($name, $normalizedQuery)) $score += 110.0;
-    elseif (str_starts_with($name, $tokens[0])) $score += 35.0;
+    $score = $name === $query['text'] ? 500 : (str_contains($name, $query['text']) ? 100 : 0);
+    $fields = [];
+    foreach (['name'=>6, 'product_model'=>6, 'manufacturer_name'=>5, 'search_brand_names'=>5, 'search_short_description'=>2] as $key=>$weight) {
+        if (!empty($row[$key])) $fields[] = [productSearchWords($row[$key]), $weight];
+    }
+    foreach ($query['terms'] as $term) {
+        $best = 0;
+        foreach ($fields as [$words, $weight]) {
+            $best = max($best, $weight * productSearchFieldScore($words, $term));
+        }
+        if (strlen($term) >= 4) {
+            foreach ($skus as $sku) if (str_ends_with($sku, strtoupper($term))) $best = max($best, 20);
+        }
+        if (!$best) return 0;
+        $score += $best;
+    }
     return $score;
 }
 
-function productManagerSearchRows(array $rows, string $query): array {
-    $identifierQuery = normalizedProductIdentifier($query);
-    if ($identifierQuery !== '') {
-        $exact = array_values(array_filter($rows, static function (array $row) use ($identifierQuery): bool {
-            return in_array($identifierQuery, productIdentifierValues($row), true);
-        }));
-        if ($exact) {
-            foreach ($exact as &$row) $row['_search_score'] = 1000000.0;
-            unset($row);
-            usort($exact, static fn(array $left, array $right): int => strcasecmp((string)($left['name'] ?? ''), (string)($right['name'] ?? '')));
-            return $exact;
-        }
-    }
+function productSemanticSearchScore(array $row, string $query): float {
+    return productMatchScore($row, productSearchQuery($query), true);
+}
 
-    $scored = [];
+function productManagerSearchRows(array $rows, string $query, bool $internal = true): array {
+    if (trim($query) === '') return $rows;
+    $parsed = productSearchQuery($query);
+    $matches = $exact = [];
     foreach ($rows as $row) {
-        $score = productSemanticSearchScore($row, $query);
+        $score = productMatchScore($row, $parsed, $internal);
         if ($score <= 0) continue;
         $row['_search_score'] = $score;
-        $scored[] = $row;
+        if ($score === 1000000.0) $exact[] = $row;
+        else $matches[] = $row;
     }
-    usort($scored, static function (array $left, array $right): int {
-        $scoreOrder = ((float)$right['_search_score']) <=> ((float)$left['_search_score']);
-        return $scoreOrder !== 0 ? $scoreOrder : strcasecmp((string)($left['name'] ?? ''), (string)($right['name'] ?? ''));
-    });
-    return $scored;
+    if ($exact) return $exact;
+    usort($matches, static fn($a, $b) => $b['_search_score'] <=> $a['_search_score']);
+    return $matches;
 }

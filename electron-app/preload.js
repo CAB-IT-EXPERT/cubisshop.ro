@@ -1,12 +1,18 @@
 // Expose only the commercial file, deep-link and update bridges.
 const { ipcRenderer } = require('electron');
 const shared = require('fs').existsSync(__dirname + '/shared/hero.js') ? './shared/' : '../shared/';
+window.searchProducts = require(shared === './shared/' ? './shared/cubis-product-search.mjs' : '../website/cubis-product-search.mjs').searchProducts;
 window.cubisCatalog = require(shared + 'catalog');
 window.cubisDiscounts = require(shared + 'discounts');
 window.cubisPayments = require(shared + 'payments');
 window.cubisAutomations = require(shared + 'automations');
 window.cubisUsers = require(shared + 'users');
 window.cubisWhatsApp = require(shared + 'whatsapp');
+window.cubisAbout = {
+  html: require(shared + 'about').html,
+  respond: require(shared + 'about').respond,
+  request: (token, input) => ipcRenderer.invoke('about:request', token, input),
+};
 window.cubisDelivery = {
   ...require(shared + 'delivery'),
   preview: require(shared + 'delivery-preview'),

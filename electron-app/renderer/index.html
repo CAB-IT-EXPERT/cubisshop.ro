@@ -347,6 +347,9 @@
             <button type="button" class="nav-btn" data-tab="shop-delivery" data-admin-only="true" title="Livrare și retur">
               <svg viewBox="0 0 24 24" aria-hidden="true"><g id="guide-truck"><path d="M2 17V5h13v12H8M15 9h4l3 4v4h-1M2 17h2m11 0h2"/><circle cx="6" cy="17" r="2"/><circle cx="19" cy="17" r="2"/></g></svg><span>Livrare și retur</span>
             </button>
+            <button type="button" class="nav-btn" data-tab="shop-about" data-admin-only="true" title="Despre noi">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path id="about-pen" d="M13 3H5q-2 0-2 2v14q0 2 2 2h13q2 0 2-2v-6M9 15l1-4 9-9 3 3-9 9Zm7-10 3 3M7 7h3M7 18h8"/></svg><span>Despre noi</span>
+            </button>
           </div>
         </div>
       </div>
@@ -517,9 +520,14 @@
           <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#guide-truck"/></svg></span>
           <span class="branding-link-copy">Livrare și retur<small>Texte și iconițe pentru livrare, retur și plată.</small></span>
         </button>
+        <button class="branding-link" type="button" data-shop-open="shop-about">
+          <span class="branding-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#about-pen"/></svg></span>
+          <span class="branding-link-copy">Despre noi<small>Textele, imaginile și datele afișate despre firmă.</small></span>
+        </button>
       </nav>
     </div>
   </div>
+  <div class="tab-panel shop-tab-panel" id="tab-shop-about"></div>
   <div class="tab-panel shop-tab-panel" id="tab-shop-delivery">
     <div class="branding-page">
       <nav class="branding-crumbs" aria-label="Navigare în personalizare">
@@ -1004,6 +1012,7 @@
 <script src="js/shop-whatsapp.js"></script>
 <script src="js/shop-phone.js"></script>
 <script src="js/shop-delivery.js"></script>
+<script src="js/shop-about.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
