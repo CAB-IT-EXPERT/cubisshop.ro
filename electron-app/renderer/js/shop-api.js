@@ -113,6 +113,7 @@
   window.SHOP_API = {
     getDashboardStats: (filters = {}) => call('getDashboardStats', {}, '', 0, filters),
     loadProductManager: (options = {}) => call('productManagerBootstrap', json('POST', options)),
+    listCategoryIcons: (q,group,page) => call('listCategoryIcons', {}, '', 0, {q,group,page}),
     listCategories: () => call('listCategories'),
     createCategory: (payload) => call('createCategory', json('POST', payload)),
     updateCategory: (id, payload) => call('updateCategory', json('PUT', payload), id),

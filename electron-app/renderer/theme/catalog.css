@@ -74,6 +74,8 @@
   & tbody tr:hover {background:#f4f9ff;box-shadow:inset 3px 0 #087ff5}
   .rg-identity {gap:13px}
   .rg-identity i {border:1px solid #dceaf8;overflow:hidden}
+  .rg-identity i.rg-logo-tile {width:72px;height:40px;padding:4px 6px;background:#fff}
+  .rg-logo-tile img {width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
   .rg-identity div {min-width:0}
   .rg-identity small {display:block;color:var(--muted);margin-top:3px;font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
   .rg-meta {font-size:13px;color:#496584}
@@ -125,13 +127,16 @@ dialog.rg-dialog {
   & aside {font-size:13px}
   &:has(#shop-category-form) {width:min(630px,94vw)}
   .rg-photos {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(236px,100%),1fr));gap:10px}
-  .rg-photos > p {grid-column:1/-1}
+  .rg-photos > p, #shop-manufacturer-form .rg-photo {grid-column:1/-1}
   .rg-photo {position:relative;gap:12px;padding:12px}
   .rg-photo b {display:block;margin-right:24px}
   .rg-photo button {padding:0 10px;min-height:30px;margin-top:6px;border-color:var(--edge)}
   .rg-photo .rg-photo-preview {width:74px;height:74px;flex-shrink:0;padding:0;margin:0;border:1px dashed #9bbfee;overflow:hidden}
   .rg-photo-preview img {width:100%;height:100%;object-fit:contain}
   .rg-photo #shop-category-menu-preview {width:88px;height:66px}
+  .rg-photo #shop-manufacturer-logo-preview {width:min(32%,154px);height:80px;padding:8px;background:#fff}
+  #shop-manufacturer-logo-preview:has(img) {border-style:solid;border-color:var(--edge)}
+  #shop-manufacturer-logo-choose {background:white;color:var(--blue)}
   .rg-photo .rg-photo-remove {position:absolute;top:7px;right:7px;color:#cd2e48;margin:0;width:28px;min-height:28px;padding:0}
   & label.rg-toggle {justify-content:space-between;cursor:pointer}
   .rg-toggle p {font-weight:400}
@@ -141,6 +146,99 @@ dialog.rg-dialog {
   .rg-toggle input:checked:before {transform:translateX(18px)}
   .rg-cancel {color:#475f7b}
 }
+.rg-page .rg-identity [data-icon-color] img, dialog.rg-dialog .rg-icon-pick img {
+  width:27px;height:27px;background:transparent;border-radius:0;object-fit:contain
+}
+.rg-page .rg-identity [data-icon-color="black"] img, dialog.rg-dialog .rg-icon-field [data-icon-color="black"] img {filter:brightness(0)}
+.rg-page .rg-identity [data-icon-color="blue"] img, dialog.rg-dialog .rg-icon-field [data-icon-color="blue"] img {filter:url(#rg-icon-blue)}
+dialog.rg-dialog {
+  .rg-icon-field {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:11px 13px;background:#f6faff;border:1px solid #dce9f7;border-radius:15px}
+  .rg-icon-field .rg-icon-pick {padding:0;min-width:0;flex:1;gap:12px;justify-content:flex-start;text-align:left;background:none;border:0}
+  .rg-icon-pick i {width:46px;height:46px;background:#fff;border:1px solid #dbe8f6;border-radius:13px}
+  .rg-icon-pick span {display:grid;min-width:0;color:var(--ink);font-size:14px}
+  .rg-icon-pick small {color:var(--muted);font-size:12px;font-weight:400;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+  .rg-icon-change,.rg-icon-field .rg-delete {display:flex;align-items:center;gap:7px;background:white;border:1px solid var(--edge);border-radius:10px;min-height:34px}
+  .rg-icon-change {padding:0 10px;font-size:12px;font-weight:600}
+  .rg-colors {display:flex;align-items:center;gap:2px;background:#e8f0fa;padding:3px;border-radius:12px}
+  .rg-colors button {padding:0 9px;min-height:30px;gap:6px;border-radius:9px;color:#425f80;background:none;font-size:12px}
+  .rg-colors button[aria-pressed=true] {background:white;color:var(--ink);box-shadow:0 1px 3px #142e4b10}
+  .rg-colors span {width:16px;height:16px;border-radius:50%;display:grid;place-items:center}
+  .rg-colors span svg {width:11px;height:11px;stroke-width:3;color:white}
+  .rg-colors button[aria-pressed=false] svg {visibility:hidden}
+  @media(max-width:570px) {
+    .rg-colors {order:1;flex-basis:100%}
+    .rg-colors button {flex:1}
+    .rg-effects {order:2;flex-wrap:wrap}
+  }
+  .rg-icon-field .rg-delete {color:#b5344d;min-height:34px;min-width:34px}
+  .rg-icon-field .rg-delete:hover {color:#bf1b39;background:#fff1f4;border-color:#ffcdd6}
+  .rg-icon-field svg {width:16px;height:16px}
+  .rg-effects {flex-basis:100%;display:flex;align-items:center;gap:4px;padding-top:8px;border-top:1px solid #e0ebf5}
+  .rg-effects span {padding:0 12px 0 3px;color:var(--muted);font-size:12px;font-weight:600}
+  .rg-effects button {flex:1;min-height:32px;background:transparent;color:#486581;font-size:12px;padding:0 6px;border-radius:9px}
+  .rg-effects button[aria-pressed=true] {color:#055fc5;border-color:#b1d5ff;background:#fff;box-shadow:0 1px 3px #0e4d9612}
+  .rg-media-choice {order:3;display:flex;flex:1 0 100%;align-items:center;gap:8px;padding-top:10px;border-top:1px solid #e0ebf5}
+  .rg-media-choice div {flex:1;min-width:0;font-size:13px}
+  .rg-media-choice small {display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+  .rg-media-choice button {gap:6px;min-width:126px;min-height:40px;padding:4px 9px;border-color:var(--edge);font-size:12px;color:#425f80}
+  .rg-menu-image button {min-width:114px;padding-inline:7px;gap:5px}
+  .rg-menu-image [data-source="none"] i {width:18px}
+  .rg-media-choice button[aria-pressed=true] {border-color:#6eaffc;color:#055fc5;background:#fff}
+  .rg-media-choice i {width:27px;height:27px;background:transparent;color:var(--muted);border-radius:5px}
+  .rg-media-choice img {width:100%;height:100%;object-fit:contain;background:none;border-radius:4px}
+  .rg-media-choice [data-icon-color] img {width:21px;height:21px;border-radius:0}
+  .rg-media-choice span {margin-left:auto;display:grid;place-items:center;background:white;border:1px solid #c9daeb;width:15px;height:15px;border-radius:50%;color:transparent}
+  .rg-media-choice [aria-pressed=true] span {color:white;background:var(--blue);border-color:var(--blue)}
+  .rg-media-choice span svg {height:11px;width:11px;stroke-width:3}
+  @media(max-width:610px) {
+    .rg-media-choice {flex-wrap:wrap}
+    .rg-media-choice div {flex-basis:100%}
+    .rg-media-choice button {flex:1}
+  }
+  &.rg-browser {width:min(506px,94vw);border-radius:20px;box-shadow:0 16px 54px #092b5530}
+  &.rg-browser::backdrop {background:#122c4747;backdrop-filter:blur(3px)}
+  &.rg-browser header {padding:15px 18px 5px;gap:10px;background:white;border:0}
+  &.rg-browser header i {width:34px;height:34px;border-radius:10px}
+  &.rg-browser header i svg {width:18px;height:18px}
+  &.rg-browser h2 {font-size:17px}
+  &.rg-browser header small {background:#f2f6fb;color:#506983;padding:3px 8px;letter-spacing:0;border-radius:20px;text-transform:none;font-weight:600;font-size:12px}
+  &.rg-browser button.rg-close {min-width:31px;min-height:31px;background:#f4f7fb;border:none}
+  &.rg-browser section {padding:10px 18px 12px;gap:12px}
+  .rg-icon-search {display:grid;grid-template-columns: minmax(0,1.85fr) minmax(0,1fr);gap:8px}
+  .rg-icon-search label {position:relative}
+  .rg-icon-search label svg {position:absolute;left:11px;pointer-events:none;color:#64809e}
+  .rg-icon-search label input,.rg-icon-search select {min-height:38px;height:38px;padding:7px 9px;border-radius:10px;font-size:12px}
+  .rg-icon-search label input {padding-left:34px}
+  .rg-icon-paging,.rg-icon-sample {display:flex;align-items:center;gap:9px;min-width:0}
+  .rg-icon-paging {min-height:49px;justify-content:flex-end;border-top:1px solid #e6eef7;padding-top:10px}
+  .rg-icon-paging span {color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+  .rg-icon-paging button {min-width:30px;min-height:30px;border-radius:9px}
+  .rg-icon-grid {display:grid;gap:6px;grid-template-columns:repeat(8,minmax(0,1fr));min-height:153px;align-content:start}
+  .rg-icon-grid p {grid-column:1/-1;text-align:center;padding:40px 10px}
+  .rg-icon-grid button {padding:0;height:47px;background:#f5f9fe;border-radius:11px}
+  .rg-icon-grid button:hover {background:#e5f1ff;border-color:#a6cfff}
+  .rg-icon-grid button[aria-pressed=true] {border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#eff7ff}
+  .rg-icon-grid img {width:23px;height:23px;background:none;border-radius:0;transition:transform .16s}
+  .rg-icon-grid button:hover img {transform:scale(1.13)}
+  .rg-icon-sample {margin-right:auto;font-size:13px}
+  .rg-icon-sample i {width:42px;height:42px;background:#eaf4ff}
+  .rg-icon-sample img {width:28px;height:28px;border-radius:0;background:transparent}
+  .rg-icon-grid img,.rg-icon-sample img {filter:brightness(0)}
+  .rg-icon-sample div {min-width:0}
+  .rg-icon-sample p {font-size:11px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+  &.rg-browser footer {justify-content:space-between;flex-wrap:wrap;gap:7px;padding:11px 16px;background:#f7faff}
+  &.rg-browser footer p {flex:1 0 100%;font-size:11px;line-height:1.55}
+  .rg-no-icon {color:var(--ink);background:white;border-color:var(--edge);min-height:36px;font-size:12px}
+  .rg-upload {color:var(--blue);background:white;border-color:#d6e8fe;min-height:36px;font-size:12px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rg-icon-pick [data-motion="float"] {animation:rg-float 1.4s ease-in-out infinite}
+  .rg-icon-pick [data-motion="pulse"] {animation:rg-pulse 1.4s ease-in-out infinite}
+  .rg-icon-pick [data-motion="swing"] {animation:rg-swing 1.4s ease-in-out infinite}
+}
+@keyframes rg-float {50%{transform:translateY(-3px)}}
+@keyframes rg-pulse {50%{transform:scale(1.13)}}
+@keyframes rg-swing {25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
 #shop-delete-modal.rg-dialog {width:min(440px,94vw)}
 #shop-delete-modal.rg-dialog header {background:white;border:none;padding-bottom:0}
 #shop-delete-modal.rg-dialog i {background:#fff0f2;color:#ce2949}

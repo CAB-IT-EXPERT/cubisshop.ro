@@ -1,5 +1,6 @@
 (function () {
   const { definitions, sorting, statuses, indexCatalog, filterCatalog, deletionNote } = window.cubisCatalog;
+  const { iconGroups, iconMotions, iconColors, iconLabel, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp } = window.cubisCatalog;
   const byId = id => document.getElementById(id);
   const keys = Object.keys(definitions);
   const prefix = { categories: 'category', brands: 'brand', manufacturers: 'manufacturer' };
@@ -17,6 +18,12 @@
     check:'M4 12l5 5L20 6', web:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18',
     photo:'M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 5M8 8h.01',
     tree:'M4 4h6v5H4zM7 9v8h6M13 14h7v6h-7z', text:'M4 5h16M4 10h16M4 15h10M4 20h7',
+    library:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    blank:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M5 5l14 14',
+    upload:'M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 16V3m-5 5 5-5 5 5',
+    swap:'M3 8h17l-4-4M21 16H4l4 4', none:'M4 4h16v16H4z',
+    float:'M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4',
+    pulse:'M2 12h5l3-8 4 16 3-8h5', swing:'M5 10a7 7 0 1 1 14 0M3 7l2 3 3-2M12 4l4 12m-4 2a3.5 3.5 0 1 0 7 0 3.5 3.5 0 0 0-7 0',
   };
   const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
   const options = choices => choices.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
@@ -26,6 +33,13 @@
   let categories = [], categoryById = new Map(), edit = null, loading = false, saving = false, revision = 0;
   const editor = byId('shop-catalog-editor');
   const confirm = byId('shop-delete-modal');
+  const blueInk = iconColors.find(color => color.id === 'blue').hex;
+  // Only library icons can be tinted. Uploaded artwork keeps its own colors.
+  const iconTone = (key, color) => key ? (color === 'blue' ? 'blue' : 'black') : 'original';
+  editor.insertAdjacentHTML('beforebegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs><filter id="rg-icon-blue" color-interpolation-filters="sRGB">
+      <feFlood flood-color="${blueInk}"/><feComposite in2="SourceAlpha" operator="in"/>
+    </filter></defs></svg>`);
 
   for (const key of keys) {
     const meta = definitions[key], id = 'shop-' + prefix[key];
@@ -96,11 +110,14 @@
       row.querySelector('b').textContent = item.name;
       row.querySelector('small').textContent = item.description || (item.slug ? '/' + item.slug : '');
       row.querySelector('.rg-meta').textContent = text;
-      if (item.thumbnail_url) {
+      const imageUrl = key === 'manufacturers' ? item.logo_url : item.icon_url || item.thumbnail_url;
+      if (category && item.icon_url) row.querySelector('i').dataset.iconColor = iconTone(item.icon_key, item.icon_color);
+      if (key === 'manufacturers') row.querySelector('i').classList.add('rg-logo-tile');
+      if (imageUrl) {
         const image = new Image();
         image.alt = '';
         image.onload = () => row.querySelector('i').replaceChildren(image);
-        image.src = item.thumbnail_url;
+        image.src = imageUrl;
       }
       row.onclick = e => { if (!e.target.closest('button')) openEditor(key,item); };
       row.querySelector('.rg-edit').onclick = () => openEditor(key,item);
@@ -163,7 +180,7 @@
     }
   }
 
-  function categoryPhoto(id, title, size) {
+  function catalogPhoto(id, title, size) {
     return `<div class="rg-photo">
       <button type="button" class="rg-photo-preview" aria-label="Alege imagine pentru ${title}" id="${id}-preview">${icon('photo')}</button>
       <div><b>${title}</b><p>${size}</p>
@@ -172,6 +189,232 @@
       </div>
       <input type="file" id="${id}-input" accept="image/jpeg,image/png,image/webp" hidden>
     </div>`;
+  }
+
+  function browseIcons(draft, onPick, uploadFile) {
+    const chooser = document.createElement('dialog');
+    chooser.className = 'rg-dialog rg-browser';
+    chooser.setAttribute('aria-labelledby','rg-icon-title');
+    chooser.innerHTML = `<header><i>${icon('library')}</i><h2 id="rg-icon-title">Alege o iconiță</h2>
+      <small aria-live="polite"></small>${button('close','Închide biblioteca')}</header>
+      <section>
+        <div class="rg-icon-search"><label>${icon('search')}<input type="search" aria-label="Caută iconițe" maxlength="100" placeholder="Caută ceasuri, camere foto, baterii…" autofocus></label>
+        <select aria-label="Grup de iconițe">${options(iconGroups)}</select></div>
+        <div class="rg-icon-grid"></div>
+        <div class="rg-icon-paging">
+          <div class="rg-icon-sample"><i></i><div><b>Previzualizare</b><p>Treci peste o iconiță</p></div></div>
+          ${button('back','Pagina anterioară')}<span></span>${button('next','Pagina următoare')}
+        </div>
+      </section>
+      <footer><p>PNG sau WebP transparent · max. 512 KB<br>Culori originale · recomandat 256 × 256 px</p>
+        <button class="rg-no-icon" type="button" title="Elimină iconița categoriei la salvare">${icon('blank')}Fără iconiță</button>
+        <button class="rg-upload" type="button">${icon('upload')}Încarcă iconița ta</button></footer>`;
+    document.body.append(chooser);
+    const get = selector => chooser.querySelector(selector);
+    const query = get('input'), group = get('select'), prev = get('.rg-back'), next = get('.rg-next');
+    const grid = get('.rg-icon-grid'), status = get('header small');
+    const sample = get('.rg-icon-sample');
+    let revision = 0, page = 1, timer;
+    function load(target, delay=0) {
+      const current = ++revision;
+      clearTimeout(timer);
+      prev.disabled = next.disabled = true;
+      status.textContent = 'Se încarcă…';
+      sample.hidden = true;
+      get('.rg-icon-paging span').textContent = '';
+      grid.replaceChildren();
+      timer = setTimeout(async () => {
+        try {
+          const data = await window.SHOP_API.listCategoryIcons(query.value.trim(),group.value,target);
+          if (current !== revision || !chooser.open) return;
+          page = data.page;
+          prev.disabled = page <= 1;
+          next.disabled = page >= data.pages;
+          status.textContent = data.total.toLocaleString('ro-RO');
+          get('.rg-icon-paging span').textContent = data.total ? page+' / '+data.pages : '';
+          if (!data.total) {
+            grid.innerHTML = '<p>Nu am găsit iconițe. Încearcă alt cuvânt sau alege „Toate”.</p>';
+            sample.hidden = true;
+          }
+          data.items.forEach((entry,index) => {
+            const tile = document.createElement('button');
+            tile.type = 'button';
+            tile.setAttribute('aria-label',iconLabel(entry));
+            tile.setAttribute('aria-pressed',String(draft.key===entry.key));
+            const picture = new Image();
+            picture.alt = '';
+            picture.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(entry.svg);
+            tile.append(picture);
+            const preview = () => {
+              sample.hidden = false;
+              sample.querySelector('i').replaceChildren(picture.cloneNode());
+              sample.querySelector('b').textContent = entry.label;
+              sample.querySelector('p').textContent = entry.key.split(':').reverse().join('  ·  ').replaceAll('-',' ');
+            };
+            tile.onpointerenter = tile.onfocus = preview;
+            tile.onclick = () => {
+              onPick({key:entry.key,uri:picture.src,label:entry.label});
+              chooser.close();
+            };
+            grid.append(tile);
+            if (!index || draft.key === entry.key) preview();
+          });
+        } catch (error) {
+          if (current !== revision || !chooser.open) return;
+          status.textContent = 'Biblioteca nu a putut fi încărcată';
+          grid.innerHTML = '<button type="button">Încearcă din nou</button>';
+          grid.firstChild.onclick = () => load(target);
+          sample.hidden = true;
+        }
+      }, delay);
+    }
+    query.oninput = () => load(1,180);
+    group.onchange = () => load(1);
+    prev.onclick = () => load(page-1);
+    next.onclick = () => load(page+1);
+    get('.rg-close').onclick = () => chooser.close();
+    get('.rg-no-icon').onclick = () => {chooser.close(); onPick(categoryIconDraft());};
+    get('.rg-upload').onclick = () => {chooser.close(); uploadFile.click();};
+    chooser.onclick = event => {
+      if (event.target !== chooser) return;
+      const rect = chooser.getBoundingClientRect();
+      if (event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom) chooser.close();
+    };
+    chooser.onclose = () => {clearTimeout(timer); chooser.remove();};
+    chooser.showModal();
+    load(1);
+  }
+
+  function imageChoiceRow(menu) {
+    const title = menu ? 'Mega Menu' : 'Pagina principală';
+    const group = menu ? 'Lângă denumire în Mega Menu' : 'Imagine pe cardul categoriei';
+    return `<div class="rg-media-choice ${menu?'rg-menu-image':'rg-home-image'}" role="group" aria-label="${group}">
+      <div><b>${title}</b><small></small></div>
+      ${(menu ? menuImageOptions : homeImageOptions).map(([source,name])=>`<button type="button" data-source="${source}" aria-label="${name}${menu?' în Mega Menu':''}"><i></i>${name}<span>${icon('check')}</span></button>`).join('')}
+    </div>`;
+  }
+
+  function bindImageChoices(draft, parent) {
+    draft.homeSource = draft.item?.home_image_source || 'icon';
+    draft.menuSource = draft.item?.menu_icon_source ?? null;
+    const menu = editor.querySelector('.rg-menu-image');
+    const card = editor.querySelector('.rg-home-image');
+    function paintRow(field, selected, help) {
+      field.hidden = field === card && !selected;
+      if (field.hidden) return;
+      const {uri, key, color} = draft.symbol;
+      field.querySelector('small').textContent = help;
+      for (const option of field.querySelectorAll('button')) {
+        const source = option.dataset.source;
+        const isIcon = source === 'icon';
+        const blank = source === 'none';
+        const src = isIcon ? uri : blank ? '' : draft.thumbnail;
+        const preview = option.querySelector('i');
+        option.disabled = !blank && !src;
+        option.title = blank ? 'Ascunde imaginea doar în meniu' : src ? '' : isIcon ? 'Alege mai întâi o iconiță' : 'Adaugă mai întâi o miniatură';
+        option.setAttribute('aria-pressed',String(selected===source));
+        if (isIcon) preview.dataset.iconColor = iconTone(key, color);
+        if (!src) preview.innerHTML = icon(blank ? 'blank' : isIcon ? 'library' : 'photo');
+        else if (preview.firstChild?.getAttribute('src') !== src) {
+          const picture = new Image();
+          picture.alt = ''; picture.src = src;
+          preview.replaceChildren(picture);
+        }
+      }
+    }
+    function paint() {
+      const thumb = !!draft.thumbnail, symbol = !!draft.symbol.uri;
+      const selected = menuImageChoice(menuImagePreference(draft.menuSource, draft.symbol), thumb, symbol);
+      paintRow(menu, selected, menuImageHelp(selected));
+      paintRow(card, homeImageChoice(draft.homeSource, thumb, symbol),
+        parent.value ? 'Dacă devine categorie principală.' : 'Pe cardul din secțiunea „Categorii”.');
+    }
+    for (const field of [menu, card]) {
+      for (const option of field.querySelectorAll('button')) {
+        option.onclick = () => {
+          if (field === menu) draft.menuSource = option.dataset.source;
+          else draft.homeSource = option.dataset.source;
+          paint();
+        };
+      }
+    }
+    parent.onchange = draft.paintImageChoices = paint;
+    paint();
+  }
+
+  function bindCategoryIcon(draft) {
+    draft.symbol = categoryIconDraft(draft.item);
+    const row = editor.querySelector('.rg-icon-field');
+    const pick = row.querySelector('.rg-icon-pick'), remove = row.querySelector('.rg-delete');
+    const change = row.querySelector('.rg-icon-change'), colors = row.querySelector('.rg-colors');
+    const file = row.querySelector('input'), motion = row.querySelector('.rg-effects');
+    const paintColor = () => {
+      pick.querySelector('i').dataset.iconColor = iconTone(draft.symbol.key, draft.symbol.color);
+      for (const option of colors.querySelectorAll('button'))
+        option.setAttribute('aria-pressed',String(option.dataset.color === draft.symbol.color));
+      draft.paintImageChoices?.();
+    };
+    for (const option of colors.querySelectorAll('button')) {
+      option.onclick = () => { draft.symbol.color = option.dataset.color; paintColor(); };
+    }
+    const paint = () => {
+      const {uri,motion:effect,label,key} = draft.symbol;
+      const tile = pick.querySelector('i');
+      tile.innerHTML = icon('categories');
+      if (uri) {
+        const image = new Image();
+        image.src = uri; image.alt = '';
+        image.dataset.motion = effect;
+        tile.replaceChildren(image);
+      }
+      motion.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed',String(effect===button.dataset.effect)));
+      pick.querySelector('small').textContent = uri ? label || (key?key.split(':')[1].replaceAll('-',' '):'Fișier propriu') : 'Fără iconiță';
+      change.innerHTML = icon(uri?'swap':'library')+(uri?'Schimbă':'Alege');
+      colors.hidden = !draft.symbol.key;
+      motion.hidden = remove.hidden = !uri;
+      paintColor();
+    };
+    const choose = next => {
+      draft.symbol = next.uri ? {...next,motion:draft.symbol.motion,color:draft.symbol.color} : {...categoryIconDraft(),cleared:true};
+      paint(); showError(editor,'');
+    };
+    change.onclick = pick.onclick = () => browseIcons(draft.symbol,choose,file);
+    remove.onclick = () => choose(categoryIconDraft());
+    for (const option of motion.querySelectorAll('button')) {
+      const preview = effect => {const image = pick.querySelector('img'); if (image) image.dataset.motion = effect;};
+      option.onpointerenter = option.onfocus = () => preview(option.dataset.effect);
+      option.onpointerleave = option.onblur = () => preview(draft.symbol.motion);
+      option.onclick = () => {draft.symbol.motion=option.dataset.effect;paint();};
+    }
+    file.onchange = async () => {
+      const photo = file.files?.[0]; file.value = '';
+      if (!photo) return;
+      if (!['image/png','image/webp'].includes(photo.type) || photo.size > 524288)
+        return showError(editor,'Alege o iconiță PNG sau WebP de maximum 512 KB.');
+      const save = byId('shop-category-save');
+      draft.pending++;
+      save.disabled = change.disabled = pick.disabled = remove.disabled = true;
+      try {
+        const uri = await new Promise((resolve,reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(photo);
+        });
+        const image = new Image(); image.src = uri;
+        await image.decode();
+        if (draft !== edit) return;
+        if (Math.max(image.naturalWidth,image.naturalHeight)>1024)
+          return showError(editor,'Iconița poate avea cel mult 1024 × 1024 px.');
+        choose({key:'',uri});
+      } catch {
+        if (draft === edit) showError(editor,'Nu am putut citi iconița. Încearcă alt fișier.');
+      } finally {
+        save.disabled = --draft.pending > 0;
+        change.disabled = pick.disabled = remove.disabled = false;
+      }
+    };
+    paint();
   }
 
   function openEditor(key, item = null) {
@@ -184,9 +427,25 @@
       <section>
         ${item?.is_protected ? `<aside>${icon('lock')}Categoria permanentă poate fi redenumită sau dezactivată, dar nu poate fi ștearsă.</aside>` : ''}
         ${category ? `<div class="rg-photos">
-          ${categoryPhoto('shop-category-image', 'Miniatură', 'Pătrată · 1:1')}
-          ${categoryPhoto('shop-category-menu', 'Imagine meniu', 'Recomandat 800 × 600')}
-          <p>În Mega Menu apare imaginea de meniu sau, dacă lipsește, miniatura.<br>JPG, PNG sau WebP · maximum 5 MB per imagine.</p>
+          ${catalogPhoto('shop-category-image', 'Miniatură', 'Pătrată · 1:1')}
+          ${catalogPhoto('shop-category-menu', 'Imagine meniu', 'Recomandat 800 × 600')}
+          <p>În dreapta meniului apare imaginea mare sau, dacă lipsește, miniatura.<br>JPG, PNG sau WebP · maximum 5 MB per imagine.</p>
+        </div>
+        <div class="rg-icon-field">
+          <button type="button" class="rg-icon-pick" aria-label="Alege iconița categoriei"><i></i><span><b>Iconiță</b><small></small></span></button>
+          <div class="rg-colors" role="group" aria-label="Culoarea iconiței">
+            ${iconColors.map(({id,name,hex})=>`<button type="button" data-color="${id}"><span style="background:${hex}">${icon('check')}</span>${name}</button>`).join('')}
+          </div>
+          <button type="button" class="rg-icon-change"></button>
+          ${button('delete','Elimină iconița')}<input type="file" accept="image/png,image/webp" hidden>
+          <div class="rg-effects" role="group" aria-label="Animație iconiță"><span>Animație</span>
+            ${iconMotions.map(([effect,name])=>`<button type="button" data-effect="${effect}">${icon(effect)}${name}</button>`).join('')}
+          </div>
+          ${imageChoiceRow(true)}
+          ${imageChoiceRow(false)}
+        </div>` : key === 'manufacturers' ? `<div class="rg-photos">
+          ${catalogPhoto('shop-manufacturer-logo', 'Logo producător', '600 × 240 px recomandat<br>PNG, JPG sau WebP · maximum 2 MB')}
+          <p>Logo-ul apare pe prima pagină, în filtre și pe pagina produsului.</p>
         </div>` : ''}
         <label>${icon(key)}Denumire <em>*</em><input id="${id}-name" autocomplete="off" maxlength="120" placeholder="Ex. ${meta.example}" required autofocus></label>
         ${category ? `<label>${icon('tree')}Categorie părinte<select id="shop-category-parent"></select></label>
@@ -213,7 +472,12 @@
       select.value = item?.parent_id || '';
       bindImage(edit, 'shop-category-image', 'thumbnail');
       bindImage(edit, 'shop-category-menu', 'menu_image');
-    } else byId(id+'-website').value = item?.website_url || '';
+      bindCategoryIcon(edit);
+      bindImageChoices(edit,select);
+    } else {
+      byId(id+'-website').value = item?.website_url || '';
+      if (key === 'manufacturers') bindImage(edit, 'shop-manufacturer-logo', 'logo');
+    }
     editor.querySelector('form').onsubmit = async event => {
       event.preventDefault();
       if (edit.pending || saving) return;
@@ -222,8 +486,12 @@
       if (category) {
         payload.parent_id = byId('shop-category-parent').value || null;
         payload.description = byId('shop-category-description').value.trim();
-        Object.assign(payload,edit.photos);
+        const menuSource = menuImagePreference(edit.menuSource, edit.symbol);
+        if (menuSource !== (item?.menu_icon_source ?? null)) payload.menu_icon_source = menuSource;
+        if (edit.homeSource !== (item?.home_image_source || 'icon')) payload.home_image_source = edit.homeSource;
+        Object.assign(payload,categoryIconChanges(item,edit.symbol));
       } else payload.website_url = byId(id+'-website').value.trim();
+      Object.assign(payload,edit.photos);
       await commit(editor,key,item,payload);
     };
     editor.showModal();
@@ -247,12 +515,13 @@
     const file = byId(id+'-input'), preview = byId(id+'-preview');
     const choose = byId(id+'-choose'), remove = byId(id+'-remove');
     const paint = src => {
+      if (field === 'thumbnail') { draft.thumbnail = src; draft.paintImageChoices?.(); }
       preview.innerHTML = icon('photo');
       if (src) {
         const image = new Image(); image.alt = ''; image.src = src;
         preview.replaceChildren(image);
       }
-      choose.textContent = src ? 'Schimbă' : 'Alege imagine';
+      choose.textContent = src ? 'Schimbă' : field === 'logo' ? 'Încarcă logo' : 'Alege imagine';
       remove.hidden = !src;
     };
     paint(draft.item?.[field+'_url']);
@@ -265,20 +534,32 @@
     file.onchange = () => {
       const photo = file.files?.[0]; file.value = '';
       if (!photo) return;
-      if (!['image/jpeg','image/webp','image/png'].includes(photo.type) || photo.size > 5242880)
-        return showError(editor,'Alege o imagine JPG, PNG sau WebP de maximum 5 MB.');
+      const maxMB = field === 'logo' ? 2 : 5;
+      if (!['image/jpeg','image/webp','image/png'].includes(photo.type) || photo.size > maxMB * 1024 * 1024)
+        return showError(editor,'Alege o imagine JPG, PNG sau WebP de maximum ' + maxMB + ' MB.');
       const reader = new FileReader();
-      const save = byId('shop-category-save');
+      const save = byId('shop-' + prefix[draft.key] + '-save');
       draft.pending++;
       save.disabled = choose.disabled = remove.disabled = preview.disabled = true;
-      reader.onloadend = () => {
-        if (draft !== edit) return;
-        save.disabled = --draft.pending > 0;
-        choose.disabled = remove.disabled = preview.disabled = false;
-        if (!reader.result) return showError(editor,'Imaginea nu a putut fi citită.');
-        draft.photos[field+'_base64'] = reader.result;
-        delete draft.photos[field+'_remove'];
-        paint(reader.result); showError(editor,'');
+      reader.onloadend = async () => {
+        try {
+          if (!reader.result) throw new Error();
+          const probe = new Image();
+          probe.src = reader.result;
+          await probe.decode();
+          if (draft !== edit) return;
+          const { naturalWidth:w, naturalHeight:h } = probe;
+          if (field === 'logo' && (w > 4096 || h > 4096 || w*h > 8000000))
+            return showError(editor,'Imaginea este prea mare. Recomandăm 600 × 240 px.');
+          draft.photos[field+'_base64'] = reader.result;
+          delete draft.photos[field+'_remove'];
+          paint(reader.result); showError(editor,'');
+        } catch {
+          if (draft === edit) showError(editor,'Imaginea nu poate fi citită. Încearcă alt fișier.');
+        } finally {
+          save.disabled = --draft.pending > 0;
+          choose.disabled = remove.disabled = preview.disabled = false;
+        }
       };
       reader.readAsDataURL(photo);
     };

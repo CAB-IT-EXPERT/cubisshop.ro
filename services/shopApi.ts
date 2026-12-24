@@ -1,3 +1,5 @@
+export type CategoryIcon = {key:string;label:string;svg:string};
+export type CategoryIconPage = {items:CategoryIcon[];total:number;page:number;pages:number};
 export type ShopCategory = {
   id: string;
   parent_id: string | null;
@@ -9,6 +11,12 @@ export type ShopCategory = {
   description: string | null;
   thumbnail_url: string | null;
   menu_image_url?: string | null;
+  icon_key?: string | null;
+  icon_url?: string | null;
+  icon_motion?: 'none' | 'float' | 'pulse' | 'swing';
+  icon_color?: 'black' | 'blue';
+  home_image_source?: 'icon' | 'thumbnail';
+  menu_icon_source?: 'icon' | 'thumbnail' | 'none' | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -37,7 +45,7 @@ export type ShopBrand = {
   updated_at: string;
 };
 
-export type ShopManufacturer = ShopBrand;
+export type ShopManufacturer = ShopBrand & { logo_url?: string | null };
 
 export type ShopCategoryPayload = {
   parent_id: string | null;
@@ -48,6 +56,13 @@ export type ShopCategoryPayload = {
   thumbnail_remove?: boolean;
   menu_image_base64?: string;
   menu_image_remove?: boolean;
+  icon_key?: string;
+  icon_base64?: string;
+  icon_remove?: boolean;
+  icon_motion?: ShopCategory['icon_motion'];
+  icon_color?: ShopCategory['icon_color'];
+  home_image_source?: ShopCategory['home_image_source'];
+  menu_icon_source?: ShopCategory['menu_icon_source'];
 };
 
 export type ShopBrandPayload = {
@@ -56,7 +71,7 @@ export type ShopBrandPayload = {
   is_active: boolean;
 };
 
-export type ShopManufacturerPayload = ShopBrandPayload;
+export type ShopManufacturerPayload = ShopBrandPayload & { logo_base64?: string; logo_remove?: boolean };
 
 export type ShopProductSource = {
   id: string;
@@ -1697,6 +1712,8 @@ export const shopApi = {
     });
     return { ...bootstrap, categories: secondHandCategoryFirst(bootstrap.categories || []) };
   },
+  listCategoryIcons: (token:string,q:string,group:string,page:number) =>
+    shopCall<CategoryIconPage>('listCategoryIcons',token,undefined,undefined,0,{q,group,page}),
   listCategories: async (token: string) => secondHandCategoryFirst(await shopCall<ShopCategory[]>('listCategories', token)),
   createCategory: (token: string, payload: ShopCategoryPayload) => shopCall<ShopCategory>('createCategory', token, { method: 'POST', body: JSON.stringify(payload) }),
   updateCategory: (token: string, id: string, payload: ShopCategoryPayload) => shopCall<ShopCategory>('updateCategory', token, { method: 'PUT', body: JSON.stringify(payload) }, id),
