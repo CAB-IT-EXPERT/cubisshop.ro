@@ -1,4 +1,4 @@
-import { data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261223-3";
+import { renderCategoryCard, data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261223-3";
 import { startHero } from "./cubis-hero.mjs?v=20261223-2";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 
@@ -132,29 +132,26 @@ function renderDepartments(categories, products) {
   const fallback = new Map();
   for (const product of products) {
     if (!product.imageUrl) continue;
-    let row = byId.get(String(product.category_id)) || byId.get(product.categorySlug);
-    const visited = new Set();
-    while (row?.parent_id && !visited.has(row)) {
-      visited.add(row);
-      row = byId.get(String(row.parent_id));
+    for (const id of new Set([product.category_id || product.categorySlug, ...(product.category_ids || [])])) {
+      let row = byId.get(String(id));
+      const visited = new Set();
+      while (row?.parent_id && !visited.has(row)) {
+        visited.add(row);
+        row = byId.get(String(row.parent_id));
+      }
+      if (row && !fallback.has(row)) fallback.set(row, product.imageUrl);
     }
-    if (row && !fallback.has(row)) fallback.set(row, product.imageUrl);
   }
   host.innerHTML = roots.map(row => {
     const url = previewUrl("/magazin?category=" + encodeURIComponent(row.id || row.slug));
-    const photo = row.thumbnail_url && safeUrl(row.thumbnail_url);
     const alternative = fallback.has(row) && safeUrl(fallback.get(row));
     return `<a href="${escapeHtml(url)}">
-      <div>${photo || alternative ? `<img alt="" decoding="async" src="${escapeHtml(photo || alternative)}" data-alt-photo="${escapeHtml(alternative || "")}">` : icon("grid")}</div>
+      <div data-category-card="${escapeHtml(row.id || row.slug)}" data-product-photo="${escapeHtml(alternative || "")}"></div>
       <strong>${escapeHtml(row.name)}</strong>${icon("chevron")}
     </a>`;
   }).join("");
-  for (const image of host.querySelectorAll("img")) {
-    image.onerror = () => {
-      if (image.dataset.altPhoto && image.src !== image.dataset.altPhoto) image.src = image.dataset.altPhoto;
-      else image.parentElement.innerHTML = icon("grid");
-    };
-    if (image.complete && !image.naturalWidth) image.onerror();
+  for (const card of host.querySelectorAll("[data-category-card]")) {
+    renderCategoryCard(card, byId.get(card.dataset.categoryCard));
   }
   host.closest("section").hidden = false;
 }
@@ -346,26 +343,35 @@ function bindProductCarousel(section, carouselIndex = 0) {
   scheduleAuto(1000 + carouselIndex * CAROUSEL_STAGGER);
 }
 
-function renderBrands() {
+function bindManufacturers() {
   const host = document.querySelector("[data-home-brands]");
-  const brands = [
-    ["xiaomi", "svg"], ["ninebot", "png"], ["kugoo", "svg"], ["kukirin", "webp"],
-    ["gopro", "svg"], ["insta360", "svg"], ["samsung", "svg"], ["garmin", "svg"],
-    ["ugreen", "png"], ["anker", "svg"],
-  ];
-  const strip = brands.map(([name, extension]) => `<span class="cs-brand-strip__logo is-${name}" aria-hidden="true"><img src="/assets/brands/${name}.${extension}" alt="" decoding="async" width="130" height="42"></span>`).join("");
-  const update = () => {
+  const section = host.closest("section");
+  const manual = matchMedia("(pointer: coarse), (prefers-reduced-motion: reduce)");
+  let makers = [];
+  let last = "";
+  const render = () => {
     const slot = parseFloat(getComputedStyle(host).getPropertyValue("--brand-slot")) || 180;
-    const groupWidth = brands.length * slot;
-    const repeats = Math.max(2, Math.ceil(host.clientWidth / groupWidth) + 1);
-    const signature = `${repeats}:${slot}`;
-    if (host.dataset.repeats === signature) return;
-    host.dataset.repeats = signature;
-    const group = strip.repeat(repeats);
-    host.innerHTML = `<div class="cs-brand-strip__track" style="--brand-duration:${Math.round(repeats * groupWidth / 48)}s"><div class="cs-brand-strip__group">${group}</div><div class="cs-brand-strip__group" aria-hidden="true">${group}</div></div>`;
+    const width = slot * makers.length;
+    const moving = !manual.matches && width > host.clientWidth;
+    const signature = JSON.stringify([moving, slot, makers.map(row => [row.id, row.name, row.logo_url])]);
+    if (last === signature) return;
+    last = signature;
+    const group = copy => makers.map(row => {
+      const url = previewUrl(`/magazin?manufacturer=${encodeURIComponent(row.id)}#catalog`);
+      return `<a class="cs-brand-strip__logo" href="${escapeHtml(url)}" ${copy ? 'tabindex="-1"' : ""}><img src="${escapeHtml(safeUrl(row.logo_url))}" alt="${escapeHtml(row.name)}" width="130" height="52" decoding="async"></a>`;
+    }).join("");
+    host.innerHTML = makers.length ? `<div class="cs-brand-strip__track${moving ? " is-moving" : ""}" style="--brand-duration:${Math.round(width / 40)}s">
+      <div class="cs-brand-strip__group">${group(false)}</div>
+      ${moving ? `<div class="cs-brand-strip__group" aria-hidden="true">${group(true)}</div>` : ""}
+    </div>` : "";
   };
-  new ResizeObserver(update).observe(host);
-  update();
+  document.addEventListener("cubis:manufacturers", ({detail}) => {
+    makers = detail;
+    section.hidden = !makers.length;
+    render();
+  });
+  manual.addEventListener("change", render);
+  new ResizeObserver(render).observe(host);
 }
 
 async function initialize() {
@@ -376,12 +382,16 @@ async function initialize() {
     data.filters().then(filters=>renderDepartments(filters.categories || [],[])).catch(()=>{});
     return;
   }
-  renderBrands();
+  bindManufacturers();
   if (!preview) bindNewsletter({ previewDemo: PREVIEW_DEMO });
   try {
     const [{ filters }, products] = await Promise.all([shellPromise, data.catalog()]);
     renderDepartments(filters.categories || [], products);
     renderProducts(products);
+    if (location.hash === "#brands-title") {
+      await document.fonts.ready;
+      requestAnimationFrame(() => document.getElementById("brands-title").scrollIntoView({ block: "center", behavior: "instant" }));
+    }
   } catch (error) {
     document.querySelectorAll(".cs-loading-card").forEach(node => {
       node.className = "cs-empty-state";

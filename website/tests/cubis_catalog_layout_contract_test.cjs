@@ -133,15 +133,28 @@ const categoryState = {
   ],
 };
 const categoryBehavior = vm.runInNewContext(
-  script.slice(script.indexOf('function identity('), script.indexOf('function productsForCategories('))
-    + '\n({ quickCategoryRows, categoryProductCount })',
-  { state: categoryState },
+  script.slice(script.indexOf('function identity('), script.indexOf('function renderFilterGroups('))
+    + script.slice(script.indexOf('function matchesSet('), script.indexOf('function activeFilterCount('))
+    + '\n({ quickCategoryRows, categoryProductCount, filteredRows })',
+  { state: categoryState, searchScore: () => 1 },
 );
 assert.equal(categoryBehavior.quickCategoryRows().length, 9, 'all API root categories must be shown without a fixed limit');
 assert.equal(categoryBehavior.categoryProductCount(categories[0]), 4, 'parent total must include direct products and all descendants without double-counting ID/slug matches');
 assert.equal(categoryBehavior.categoryProductCount(categories[1]), 2, 'subcategory total must include deeper descendants');
 assert.equal(categoryBehavior.categoryProductCount(categories[2]), 1, 'slug-only products must count');
 assert.equal(categoryBehavior.categoryProductCount(categories[4]), 0, 'empty categories must remain at zero');
+categoryState.products.push({category_id:'root-1', category_ids:['root-1','child','grandchild']});
+assert.equal(categoryBehavior.categoryProductCount(categories[0]), 5, 'a secondary category counts once even when both descendants match');
+assert.equal(categoryBehavior.categoryProductCount(categories[2]), 2);
+Object.assign(categoryState, {
+  categories:new Set(['parent']), brands:new Set(), manufacturers:new Set(), availability:new Set(),
+  products:[{category_ids:['root-1','child'], inStock:true}, {category_id:'parent', inStock:false}, {category_id:'root-1', inStock:true}],
+});
+assert.equal(categoryBehavior.filteredRows().length,2);
+categoryState.availability.add('in_stock');
+assert.equal(categoryBehavior.filteredRows().length,1);
+categoryState.availability.add('out_of_stock');
+assert.equal(categoryBehavior.filteredRows().length,2, 'selecting both stock states must include both');
 assert.match(script, /filterOption\("category", identity\(row\), row\.name, categoryProductCount\(row\)/, 'sidebar counts must use hierarchical totals');
 assert.match(script, /grid\.dataset\.visibleCount = String\(Math\.min\(visible\.length, 5\)\)/, 'catalog must expose the visible product count for adaptive sparse-result layouts');
 assert.match(css, /data-visible-count="1"[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'a single desktop result must use the available catalog width');
@@ -175,7 +188,7 @@ const scoped = {
 const renderScope = vm.runInNewContext(
   script.slice(script.indexOf('function identity('), script.indexOf('initialize();'))
     + '\nrenderFilterGroups',
-  { state: scoped, escapeHtml: String, normalize: String,
+  { state: scoped, escapeHtml: String, categoryIcon: row => `<i data-category-icon="${row.id}"></i>`, manufacturerLogo: id => `<i data-manufacturer-logo="${id}"></i>`, normalize: String,
     document: { getElementById: node, querySelector: node, querySelectorAll: () => [] } },
 );
 renderScope();
@@ -184,6 +197,8 @@ assert.match(node('[data-filter-categories]').innerHTML, /child/);
 assert.doesNotMatch(node('[data-filter-categories]').innerHTML, /root-0/);
 assert.match(node('[data-filter-brands]').innerHTML, /Model A/);
 assert.doesNotMatch(node('[data-filter-brands]').innerHTML, /Model B/);
+assert.match(node('[data-filter-manufacturers]').innerHTML, /data-manufacturer-logo="m1"/);
+assert.doesNotMatch(node('[data-filter-brands]').innerHTML, /data-manufacturer-logo/);
 assert.equal(scoped.brands.size, 0);
 assert.equal(node('[data-count-out-stock]').textContent, '0');
 scoped.categories = new Set(['root-0']);

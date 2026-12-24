@@ -20,16 +20,39 @@ const context = vm.createContext({
   PREVIEW_DEMO: false,
 });
 vm.runInContext(core.slice(core.indexOf('function categoryIdentity'), core.indexOf('function shellFooter')), context);
+{
+  const image = {};
+  const card = { dataset: {productPhoto:'https://example.test/alternative.jpg'}, querySelector:()=>image, contains:()=>true };
+  const category = { id:'test', thumbnail_url:'https://example.test/thumb.png', icon_url:'https://example.test/star.svg',
+    menu_image_url:'https://example.test/menu.jpg', home_image_source:'thumbnail' };
+  context.renderCategoryCard(card, category);
+  assert.match(card.innerHTML, /thumb\.png/);
+  assert.doesNotMatch(card.innerHTML, /star\.svg|menu\.jpg/);
+  image.onerror();
+  assert.match(card.innerHTML, /star\.svg/);
+  image.onerror();
+  assert.match(card.innerHTML, /alternative\.jpg/);
+  image.onerror();
+  assert.match(card.innerHTML, /data-icon="grid"/);
+  context.renderCategoryCard(card, {...category, home_image_source:'icon'});
+  assert.match(card.innerHTML, /star\.svg/);
+  assert.doesNotMatch(card.innerHTML, /thumb\.png/);
+  image.onerror();
+  assert.match(card.innerHTML, /thumb\.png/);
+  context.renderCategoryCard(card, {...category, thumbnail_url:null});
+  assert.match(card.innerHTML, /star\.svg/);
+  context.renderCategoryCard(card, {...category, home_image_source:'icon', icon_url:'javascript:x'});
+  assert.match(card.innerHTML, /thumb\.png/);
+}
 context.filters = { categories: [
-  { id: 'auto', name: 'Auto și mobilitate', thumbnail_url: null },
-  { id: 'accessories & more', parent_id: 'auto', name: 'Accesorii auto', thumbnail_url: 'https://example.test/category.png' },
+  { id: 'auto', slug: 'trotinete-electrice', name: 'Auto și mobilitate', thumbnail_url: null },
+  { id: 'accessories & more', slug: 'baterii-si-incarcatoare', parent_id: 'auto', name: 'Accesorii auto', thumbnail_url: 'https://example.test/category.png' },
   { id: 'third', parent_id: 'accessories & more', name: 'A treia <categorie>', thumbnail_url: null },
   { id: 'unsafe', name: 'Invalid image', thumbnail_url: 'javascript:alert(1)' },
 ] };
 const header = vm.runInContext('shellHeader("", filters, {})', context);
 const mobileMarkup = header.slice(header.indexOf('<div class="cs-mobile-drawer"'));
-assert.equal((mobileMarkup.match(/data-mobile-category-image/g) || []).length, 1, 'only categories with a valid API thumbnail get an image');
-assert.match(mobileMarkup, /src="https:\/\/example.test\/category.png"/);
+assert.match(mobileMarkup, /data-menu-source="thumbnail"[^>]*><img [^>]+category\.png/, 'mobile uses the same thumbnail as the Mega Menu');
 assert.doesNotMatch(mobileMarkup, /cs-mobile-category-icon|data-icon="car"|data-icon="home"|data-icon="run"|javascript:/);
 assert.match(mobileMarkup, /category=accessories%20%26%20more#catalog/);
 assert.match(mobileMarkup, /A treia &lt;categorie&gt;/);
@@ -47,14 +70,77 @@ assert.match(desktopMarkup, /data-mega-item="accessories &amp; more"/);
 assert.match(desktopMarkup, /data-mega-item="third"/, 'the desktop menu must keep deep links');
 assert.match(desktopMarkup, /class="cs-mega-preview"/);
 assert.doesNotMatch(desktopMarkup, /javascript:/);
+const menuItem = (markup, id='accessories &amp; more') => markup.split('data-mega-item="'+id+'"')[1].split('</a>')[0];
+assert.match(menuItem(header), /data-menu-source="thumbnail"[^>]*><img [^>]+category\.png/);
+assert.doesNotMatch(header.split('class="cs-mega-rail"')[1].split('class="cs-mega-all"')[0], /<img|data-icon="(?!chevron")/);
+assert.doesNotMatch(menuItem(header, 'third'), /<img|<svg/, 'unconfigured deep links remain compact');
+assert.match(css, /\[data-category-icon\]:empty, \.cs-mega-mark:has\(> \[data-category-icon\]:empty\) \{ display:none;/);
 context.filters.categories[1].menu_image_url = 'https://example.test/mega.webp';
 const customHeader = vm.runInContext('shellHeader("", filters, {})', context);
-assert.match(customHeader.slice(customHeader.indexOf('<div class="cs-mobile-drawer"')), /src="https:\/\/example.test\/mega.webp"/);
-assert.match(customHeader, /data-fallback="https:\/\/example.test\/category.png"/);
+assert.match(menuItem(customHeader), /category\.png/);
+assert.doesNotMatch(customHeader, /mega\.webp/, 'the large photo is not a label');
 assert.deepEqual(Array.from(vm.runInContext('categoryImages(filters.categories[1])', context)),
   ['https://example.test/mega.webp','https://example.test/category.png']);
 context.filters.categories[1].menu_image_url = 'javascript:alert(1)';
 assert.deepEqual(Array.from(vm.runInContext('categoryImages(filters.categories[1])', context)), ['https://example.test/category.png']);
+context.filters.categories[1].menu_image_url = 'https://example.test/mega.webp';
+context.filters.categories[1].icon_key = 'lucide:camera';
+context.filters.categories[1].icon_url = 'https://example.test/icon.svg';
+context.filters.categories[1].icon_motion = 'pulse';
+const withIcon = vm.runInContext('shellHeader("", filters, {})', context);
+assert.match(withIcon, /data-category-icon="accessories &amp; more" data-motion="pulse" data-icon-color="black"/);
+context.filters.categories[1].icon_color = 'blue';
+const tinted = vm.runInContext('shellHeader("", filters, {})', context);
+for (const area of tinted.split('class="cs-mobile-drawer"')) {
+  assert.match(area, /data-category-icon="accessories &amp; more" data-motion="pulse" data-icon-color="blue"/);
+  assert.equal((area.match(/src="https:\/\/example.test\/icon.svg"/g) || []).length, 1);
+}
+assert.match(vm.runInContext('categoryIcon({id:"x", icon_key:"lucide:camera", icon_color:"unexpected"})', context), /data-icon-color="black"/);
+for (const ext of ['png','webp']) {
+  const uploaded = { id:'custom', icon_key:null, icon_color:'blue', icon_motion:'swing', icon_url:'https://example.test/own.'+ext };
+  const markup = context.categoryIcon(uploaded);
+  assert.match(markup, /data-motion="swing" data-icon-color="original"/);
+  assert.ok(markup.includes(uploaded.icon_url));
+}
+assert.match(withIcon.split('class="cs-mobile-drawer"')[1], /src="https:\/\/example.test\/icon.svg"/);
+assert.deepEqual(Array.from(vm.runInContext('categoryImages(filters.categories[1])', context)),
+  ['https://example.test/mega.webp','https://example.test/category.png']);
+assert.doesNotMatch(vm.runInContext('categoryIcon({id:"x", icon_url:"javascript:x", icon_motion:"random"})', context), /<img|javascript:|random/);
+context.filters.categories[1].icon_key = null;
+context.filters.categories[1].icon_url = null;
+context.filters.categories[1].thumbnail_url = null;
+context.filters.categories[1].menu_image_url = null;
+const noAssets = vm.runInContext('shellHeader("", filters, {})', context);
+assert.doesNotMatch(menuItem(noAssets), /<img|<svg/, 'the slug never generates a symbol');
+for (const slug of ['curele-ceasuri','folii-de-protectie-ecran','incarcatoare-ceasuri']) {
+  assert.doesNotMatch(context.categoryIcon({slug}, 'group'), /<img|<svg/);
+}
+const category = context.filters.categories[1];
+Object.assign(category, {menu_icon_source:'thumbnail', home_image_source:'icon', thumbnail_url:'https://example.test/thumbnail.png',
+  menu_image_url:'https://example.test/right.png', icon_url:'https://example.test/star.svg', icon_key:'lucide:star'});
+const explicitThumb = vm.runInContext('shellHeader("", filters, {})', context);
+for (const area of explicitThumb.split('class="cs-mobile-drawer"')) {
+  assert.match(area, /data-motion="none" data-icon-color="original"[^>]+data-menu-source="thumbnail"[^>]*><img [^>]+thumbnail\.png/);
+  assert.doesNotMatch(area, /star\.svg|right\.png/);
+}
+assert.match(context.categoryIcon(category), /star\.svg/, 'the navbar uses only the configured icon');
+category.menu_icon_source = 'none';
+for (const mode of ['group', 'link', 'heading']) {
+  assert.doesNotMatch(context.categoryIcon(category, mode), /<img|<svg/);
+}
+const textOnly = vm.runInContext('shellHeader("", filters, {})', context);
+assert.doesNotMatch(textOnly, /star\.svg|thumbnail\.png|right\.png/, 'no image on desktop and mobile menu labels');
+assert.match(context.categoryIcon(category), /star\.svg/, 'the saved icon is still available outside the menu');
+assert.equal(context.categoryImages(category)[0],category.menu_image_url);
+category.menu_icon_source = 'icon';
+category.home_image_source = 'thumbnail';
+context.filters.categories[2].menu_icon_source = 'icon';
+const explicitIcon = vm.runInContext('shellHeader("", filters, {})', context);
+assert.match(menuItem(explicitIcon), /star\.svg/);
+assert.doesNotMatch(menuItem(explicitIcon), /thumbnail\.png|right\.png/);
+assert.doesNotMatch(menuItem(explicitIcon, 'third'), /<img|<svg/);
+category.icon_url = null;
+assert.doesNotMatch(context.categoryIcon(category,'group'), /<img|<svg/, 'clearing a chosen icon leaves just the name');
 
 const classes = new Set();
 const bodyClasses = new Set();
@@ -65,9 +151,7 @@ const timers = new Map();
 let nextTimer = 0;
 let restoredFocus = false;
 let closeFocused = false;
-let imageRemoved = false;
 const closeButton = { addEventListener(type, callback) { this.click = callback; }, focus() { closeFocused = true; }, closest: () => null, getClientRects: () => [{}] };
-const image = { complete: false, naturalWidth: 0, addEventListener(type, callback) { this.error = callback; }, closest: () => ({ remove() { imageRemoved = true; } }) };
 const submenu = { hidden: true };
 const categoryAttributes = new Map([['aria-expanded', 'false']]);
 const categoryToggle = {
@@ -85,7 +169,7 @@ const drawer = {
   hidden: true,
   classList: { add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name) },
   querySelector: () => panel,
-  querySelectorAll: selector => selector === '[data-mobile-menu-close]' ? [closeButton] : selector === '[data-mobile-category-toggle]' ? [categoryToggle] : [image],
+  querySelectorAll: selector => selector === '[data-mobile-menu-close]' ? [closeButton] : selector === '[data-mobile-category-toggle]' ? [categoryToggle] : [],
 };
 const opener = {
   addEventListener(type, callback) { events.open = callback; },
@@ -112,12 +196,6 @@ categoryToggle.click();
 assert.equal(submenu.hidden, false);
 assert.equal(categoryAttributes.get('aria-expanded'), 'true');
 assert.ok(classes.has('is-open'), 'expanding subcategories must not close the drawer');
-image.dataset = { fallback: 'https://example.test/thumbnail.png' };
-image.error();
-assert.equal(image.src, 'https://example.test/thumbnail.png');
-assert.equal(imageRemoved, false);
-image.error();
-assert.equal(imageRemoved, true, 'broken images leave no placeholder');
 let prevented = false;
 events.panelClick({ target: { closest: () => ({ href: 'http://localhost/magazin?category=auto' }) }, button: 0, preventDefault() { prevented = true; } });
 assert.ok(prevented && !classes.has('is-open'));
@@ -132,4 +210,4 @@ events.open();
 events.keydown({ key: 'Escape', preventDefault() {} });
 assert.ok(restoredFocus && !classes.has('is-open'));
 assert.equal(background.inert, false);
-console.log('cubis-mobile-menu: OK · API thumbnails only, nested category filters, safe images, animated navigation, Escape/focus restoration');
+console.log('cubis-mobile-menu: OK · menu source choices, text-only labels, separate photos, nested category filters, animated navigation, Escape/focus restoration');

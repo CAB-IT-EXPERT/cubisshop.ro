@@ -1,4 +1,4 @@
-import { commerce, data, escapeHtml, icon, initShell, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261223-3";
+import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261223-3";
 import { normalize, trigrams } from "./cubis-search-normalize.mjs";
 
 const state = {
@@ -36,9 +36,9 @@ function countBy(rows, getter) {
   return counts;
 }
 
-function filterOption(name, value, label, count, checked = false, depth = 0) {
+function filterOption(name, value, label, count, checked = false, depth = 0, category = null) {
   const safeDepth = Math.max(0, Number(depth || 0));
-  return `<label class="${safeDepth ? "is-child" : "is-root"}" style="--filter-depth:${safeDepth}"><input type="checkbox" name="${name}" value="${escapeHtml(value)}" ${checked ? "checked" : ""}><span>${escapeHtml(label)}</span><b>${Number(count || 0)}</b></label>`;
+  return `<label class="${safeDepth ? "is-child" : "is-root"}" style="--filter-depth:${safeDepth}"><input type="checkbox" name="${name}" value="${escapeHtml(value)}" ${checked ? "checked" : ""}><span>${name === "manufacturer" ? manufacturerLogo(value) : name === "category" ? categoryIcon(category) : ""}${escapeHtml(label)}</span><b>${Number(count || 0)}</b></label>`;
 }
 
 function categoryDepth(category) {
@@ -59,30 +59,18 @@ function quickCategoryRows() {
 }
 
 function categoryProductCount(category) {
-  const rows = state.filters.categories || [];
-  const ids = new Set([identity(category)]);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    rows.forEach(row => {
-      if (ids.has(String(row.parent_id || "")) && !ids.has(identity(row))) {
-        ids.add(identity(row));
-        changed = true;
-      }
-    });
-  }
-  const values = new Set();
-  rows.forEach(row => {
-    if (!ids.has(identity(row))) return;
-    values.add(identity(row));
-    if (row.slug) values.add(String(row.slug));
-  });
-  return state.products.filter(product => values.has(String(product.category_id || "")) || values.has(String(product.categorySlug || ""))).length;
+  return productsForCategories(new Set([identity(category)])).length;
+}
+
+function matchesCategory(product, values) {
+  return !values.size || values.has(String(product.category_id || "")) ||
+    values.has(String(product.categorySlug || "")) ||
+    Boolean(product.category_ids?.some(id => values.has(String(id))));
 }
 
 function productsForCategories(selection) {
   const values = expandedCategorySelection(selection);
-  return state.products.filter(product => matchesSet(values, [product.category_id, product.categorySlug]));
+  return state.products.filter(product => matchesCategory(product, values));
 }
 
 function renderFilterGroups() {
@@ -97,14 +85,16 @@ function renderFilterGroups() {
   const categoryHost = document.querySelector("[data-filter-categories]");
   const brandHost = document.querySelector("[data-filter-brands]");
   const manufacturerHost = document.querySelector("[data-filter-manufacturers]");
-  categoryHost.innerHTML = categories.map(row => filterOption("category", identity(row), row.name, categoryProductCount(row), row === selected, row === selected ? 0 : categoryDepth(row))).join("");
+  categoryHost.innerHTML = categories.map(row => filterOption("category", identity(row), row.name, categoryProductCount(row), row === selected, row === selected ? 0 : categoryDepth(row), row)).join("");
   categoryHost.closest("fieldset").hidden = !categories.length || Boolean(selected && categories.length === 1);
 
   function renderOptions(host, name, rows, counts) {
-    const options = rows.filter(row => counts.has(identity(row)));
     const checked = filterSet(name);
+    // A homepage logo can lead to a manufacturer with no products yet.
+    const options = rows.filter(row => counts.has(identity(row)) ||
+      (name === "manufacturer" && !state.categories.size && checked.has(identity(row))));
     for (const value of checked) {
-      if (!counts.has(value)) checked.delete(value);
+      if (!options.some(row => identity(row) === value)) checked.delete(value);
     }
     host.closest("fieldset").hidden = !options.length;
     host.innerHTML = options.map(row => filterOption(name, identity(row), row.name, counts.get(identity(row)), checked.has(identity(row)))).join("");
@@ -180,11 +170,10 @@ function filteredRows() {
   const categorySelection = expandedCategorySelection();
   const rows = state.products.map(product => ({ product, search: searchScore(product, state.query) })).filter(({ product, search }) => {
     if (state.query && search <= 0) return false;
-    if (!matchesSet(categorySelection, [product.category_id, product.categorySlug])) return false;
+    if (!matchesCategory(product, categorySelection)) return false;
     if (!matchesSet(state.brands, (product.brands || []).flatMap(brand => [brand.id, brand.slug, brand.name]))) return false;
     if (!matchesSet(state.manufacturers, [product.manufacturer_id, product.manufacturer_slug, product.manufacturerName])) return false;
-    if (state.availability.has("in_stock") && !product.inStock) return false;
-    if (state.availability.has("out_of_stock") && product.inStock) return false;
+    if (state.availability.size && !state.availability.has(product.inStock ? "in_stock" : "out_of_stock")) return false;
     if (product.price < state.min || product.price > state.max) return false;
     return true;
   });
@@ -216,7 +205,7 @@ function renderChips() {
   definitions.forEach(([type, selected, rows]) => selected.forEach(value => {
     const row = rows.find(item => identity(item) === value);
     const label = String(row?.name || value);
-    chips.push(`<button type="button" data-remove-filter="${type}" data-value="${escapeHtml(value)}" aria-label="Elimină filtrul ${escapeHtml(label)}"><span>${escapeHtml(label)}</span>${icon("close")}</button>`);
+    chips.push(`<button type="button" data-remove-filter="${type}" data-value="${escapeHtml(value)}" aria-label="Elimină filtrul ${escapeHtml(label)}"><span>${type === "manufacturer" ? manufacturerLogo(value) : type === "category" ? categoryIcon(row) : ""}${escapeHtml(label)}</span>${icon("close")}</button>`);
   }));
   state.availability.forEach(value => chips.push(`<button type="button" data-remove-filter="availability" data-value="${value}" aria-label="Elimină filtrul ${value === "in_stock" ? "În stoc" : "Stoc epuizat"}"><span>${value === "in_stock" ? "În stoc" : "Stoc epuizat"}</span>${icon("close")}</button>`));
   if (state.query) chips.push(`<button type="button" data-remove-filter="query" aria-label="Elimină filtrul de căutare"><span>Căutare: ${escapeHtml(state.query)}</span>${icon("close")}</button>`);

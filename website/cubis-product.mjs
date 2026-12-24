@@ -5,6 +5,7 @@ import {
   escapeHtml,
   icon,
   initShell,
+  manufacturerLogo,
   money,
   productBadge,
   selectVariant,
@@ -273,7 +274,9 @@ function renderSummary(product, config, selectionOnly = false) {
   document.querySelector("[data-product-title]").textContent = product.name;
   document.querySelector("[data-product-subtitle]").textContent = product.short_description || product.categoryName || "Detalii din catalogul Cubis Shop";
   document.querySelector("[data-product-sku]").textContent = product.sku ? `SKU: ${product.sku}` : "";
-  document.querySelector("[data-product-brand]").textContent = product.brandNames.length ? `Compatibilități: ${product.brandNames.join(", ")}` : product.manufacturerName ? `Producător: ${product.manufacturerName}` : "";
+  const brand = document.querySelector("[data-product-brand]");
+  brand.textContent = product.brandNames.length ? `Compatibilități: ${product.brandNames.join(", ")}` : product.manufacturerName ? `Producător: ${product.manufacturerName}` : "";
+  if (!product.brandNames.length && product.manufacturerName) brand.insertAdjacentHTML("afterbegin", manufacturerLogo(product.manufacturer_id));
   const badge = document.querySelector("[data-product-badge]");
   const badgeText = productBadge(product);
   badge.textContent = badgeText;
@@ -414,7 +417,7 @@ function renderFacts(product) {
   ].filter(Boolean).slice(0, 4);
   const host = document.querySelector("[data-product-facts]");
   host.hidden = rows.length === 0;
-  host.innerHTML = rows.map(([name, label, value]) => `<article>${icon(name)}<div><strong>${escapeHtml(label)}</strong><span>${escapeHtml(value)}</span></div></article>`).join("");
+  host.innerHTML = rows.map(([name, label, value]) => `<article>${name === "factory" ? manufacturerLogo(product.manufacturer_id) : ""}${icon(name)}<div><strong>${escapeHtml(label)}</strong><span>${escapeHtml(value)}</span></div></article>`).join("");
 }
 
 function specsMarkup(product) {

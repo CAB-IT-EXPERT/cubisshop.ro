@@ -94,7 +94,11 @@ assert.equal(hosts['[data-home-featured]'].innerHTML, expected);
 assert.equal(hosts['[data-home-new]'].innerHTML, expected);
 assert.doesNotMatch(html, /data-home-banners/);
 assert.doesNotMatch(home, /cubis-popular-brands-strip/);
-assert.match(home, /assets\/brands/);
+assert.doesNotMatch(home, /assets\/brands/);
+assert.match(html, /id="brands-title">Branduri populare<\/h2>/);
+assert.match(home, /cubis:manufacturers/);
+assert.match(home, /magazin\?manufacturer=/);
+assert.match(home, /safeUrl\(row\.logo_url\)/);
 assert.match(home, /const AUTO_SCROLL_DURATION = 900;/);
 assert.match(home, /const MANUAL_SCROLL_DURATION = 450;/);
 assert.match(home, /const CAROUSEL_STAGGER = 1000;/);
@@ -108,4 +112,4 @@ assert.doesNotMatch(home, /pointerenter|focusin/, 'hoverul și focusul nu trebui
 assert.match(home, /prefers-reduced-motion: reduce/);
 assert.match(home, /touchstart/);
 assert.ok(home.indexOf('  renderHero();') < home.indexOf('await Promise.all([shellPromise, data.catalog()])'), 'hero must not wait for API');
-console.log('cubis-home: OK · cart toggle, animations, additive quantity flow, 20-item sorting, alternating smooth infinite carousels, static hero and brands');
+console.log('cubis-home: OK · cart toggle, animations, additive quantity flow, 20-item sorting, alternating smooth infinite carousels, hero and dynamic manufacturer logos');

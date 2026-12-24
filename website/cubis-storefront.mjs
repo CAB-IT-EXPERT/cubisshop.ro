@@ -5,6 +5,7 @@ import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-3";
 import { applyBranding } from "./cubis-branding.mjs?v=20261223-3";
 
 export const API_URL = "/shop-api/api-v2.php";
+export { categoryIcon, renderCategoryCard };
 const previewParams = new URLSearchParams(location.search);
 export const PREVIEW_DEMO = /^(localhost|127\.0\.0\.1)$/i.test(location.hostname) && previewParams.get("demo") === "1";
 export const PREVIEW_STATE = PREVIEW_DEMO && ["full", "one", "empty", "error"].includes(previewParams.get("previewState"))
@@ -36,6 +37,33 @@ async function removeLegacyWebRuntime() {
   }
 }
 
+const manufacturerImages = new Map();
+
+function updateManufacturerLogos(rows) {
+  if (!Array.isArray(rows)) return;
+  const logos = rows.filter(row => row.is_active && row.logo_url && safeUrl(row.logo_url));
+  manufacturerImages.clear();
+  for (const row of logos) manufacturerImages.set(String(row.id), safeUrl(row.logo_url));
+  for (const mark of document.querySelectorAll("[data-manufacturer-logo]")) {
+    const url = manufacturerImages.get(mark.dataset.manufacturerLogo);
+    if (!url) mark.replaceChildren();
+    else if (mark.firstElementChild?.src !== url) {
+      const image = new Image();
+      image.alt = "";
+      image.src = url;
+      mark.replaceChildren(image);
+    }
+  }
+  document.dispatchEvent(new CustomEvent("cubis:manufacturers", { detail: logos }));
+}
+
+export function manufacturerLogo(id) {
+  if (!id) return "";
+  const src = manufacturerImages.get(String(id));
+  const image = src ? `<img src="${escapeHtml(src)}" alt="" loading="lazy">` : "";
+  return `<i data-manufacturer-logo="${escapeHtml(id)}" aria-hidden="true">${image}</i>`;
+}
+
 void removeLegacyWebRuntime();
 
 if (!PREVIEW_DEMO) migrateHistoricalStorage();
@@ -56,7 +84,7 @@ const PRODUCT_FIELDS = Object.freeze([
   "price_before_promotion", "promotion_discount_percent", "active_promotion",
   "meta_title", "meta_description", "legal_warranty_months",
   "commercial_warranty_months", "discovery_enrichment_enabled", "is_boomag_source",
-  "is_accessory_category", "review_count", "review_average", "view_count", "created_at", "variants",
+  "is_accessory_category", "review_count", "review_average", "view_count", "created_at", "variants", "category_ids",
 ]);
 
 let demoFixturePromise = null;
@@ -315,7 +343,7 @@ export function cartSelection(product, key) {
   const option = product.variants?.find(row => row.id === variantId);
   if (!option) return null;
   const selected = selectVariant(product, option);
-  return { ...selected, name: `${product.name} · ${selected.variantLabel}` };
+  return { ...selected, baseName: product.name, name: `${product.name} · ${selected.variantLabel}` };
 }
 
 class StorefrontData {
@@ -557,6 +585,8 @@ export function productCard(product, { compact = false, showDescription = false 
   const badge = productBadge(product);
   const badgeClass = badge === "Popular" ? " is-popular" : badge.startsWith("-") ? " is-discount" : "";
   const categoryLabel = product.categoryName || product.brandNames.join(", ") || product.manufacturerName || "Catalog Cubis Shop";
+  const maker = !product.categoryName && !product.brandNames.length && product.manufacturerName
+    ? manufacturerLogo(product.manufacturer_id) : "";
   const shortDescription = String(product.short_description || "")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/gi, " ")
@@ -582,10 +612,10 @@ export function productCard(product, { compact = false, showDescription = false 
       ${showDescription ? addButton("media") : ""}
     </div>
     <div class="cs-product-card__body">
-      ${showDescription ? `<p class="cs-product-card__compatibility">${escapeHtml(categoryLabel)}</p>` : ""}
+      ${showDescription ? `<p class="cs-product-card__compatibility">${maker}${escapeHtml(categoryLabel)}</p>` : ""}
       <a class="cs-product-card__title" href="${route}">${escapeHtml(product.name)}</a>
       ${showDescription && shortDescription ? `<p class="cs-product-card__description">${escapeHtml(shortDescription)}</p>` : ""}
-      ${showDescription ? "" : `<p class="cs-product-card__compatibility">${escapeHtml(categoryLabel)}</p>`}
+      ${showDescription ? "" : `<p class="cs-product-card__compatibility">${maker}${escapeHtml(categoryLabel)}</p>`}
       ${rating}
       <div class="cs-product-card__price"><strong>${product.fromPrice ? "De la " : ""}${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}</div>
       ${addButton(showDescription ? "body" : "")}
@@ -610,6 +640,45 @@ function categoryIdentity(category) {
   return String(category?.id || category?.slug || category?.name || "");
 }
 
+// A legacy category can use an existing file. An explicit menu choice is independent
+// of the home card, the large photograph and the category's saved icon.
+function categoryIcon(category, menuMode = "") {
+  if (!category) return "";
+  const symbol = category.icon_url && safeUrl(category.icon_url);
+  const choice = menuMode ? category.menu_icon_source : "icon";
+  const source = choice ?? (symbol || menuMode === "heading" ? "icon" : "thumbnail");
+  const url = source === "icon" ? symbol : source === "thumbnail" && category.thumbnail_url && safeUrl(category.thumbnail_url);
+  const motion = source === "icon" && url && ["float", "pulse", "swing"].includes(category.icon_motion) ? category.icon_motion : "none";
+  const color = source === "icon" && category.icon_key ? (category.icon_color === "blue" ? "blue" : "black") : "original";
+  const picture = url ? `<img alt="" width="24" height="24" decoding="async" loading="lazy" src="${escapeHtml(url)}">` : "";
+  const menu = menuMode ? ` data-menu-mark="${escapeHtml(menuMode)}" data-menu-source="${url ? source : "none"}"` : "";
+  return `<i data-category-icon="${escapeHtml(categoryIdentity(category))}" data-motion="${motion}" data-icon-color="${color}"${menu} aria-hidden="true">${picture}</i>`;
+}
+
+// Load only the preferred image. A missing or unreadable file falls back to the
+// other category asset, then to the first product in the category tree.
+function renderCategoryCard(card, category) {
+  const thumb = category?.thumbnail_url && safeUrl(category.thumbnail_url);
+  const symbol = category?.icon_url && safeUrl(category.icon_url) && "icon";
+  const product = card.dataset.productPhoto && safeUrl(card.dataset.productPhoto);
+  const sources = category?.home_image_source === "thumbnail" ? [thumb, symbol] : [symbol, thumb];
+  if (product && product !== thumb) sources.push(product);
+  const remaining = sources.filter(Boolean);
+  function showNext() {
+    const source = remaining.shift();
+    if (!source) {
+      card.innerHTML = icon("grid");
+      return;
+    }
+    card.innerHTML = source === "icon" ? categoryIcon(category)
+      : `<img loading="lazy" decoding="async" alt="" src="${escapeHtml(source)}">`;
+    const image = card.querySelector("img");
+    image.onerror = () => { if (card.contains(image)) showNext(); };
+    if (image.complete && !image.naturalWidth) image.onerror();
+  }
+  showNext();
+}
+
 function categoryRoute(category) {
   return previewUrl(`/magazin?category=${encodeURIComponent(categoryIdentity(category))}#catalog`);
 }
@@ -627,8 +696,11 @@ function categoryTree(rows) {
   return roots;
 }
 
+const chargingPortPhoto = "/assets/mufe-si-porturi-de-incarcare.jpg";
+
 function categoryImages(category) {
-  return [category.menu_image_url, category.thumbnail_url]
+  const illustration = category.slug === "mufe-si-porturi-de-incarcare" ? chargingPortPhoto : "";
+  return [category.menu_image_url, category.thumbnail_url, illustration]
     .map(value => value?.trim() ? safeUrl(value) : "").filter(Boolean);
 }
 
@@ -638,46 +710,11 @@ function menuName(category) {
   return name[0] + name.slice(1).toLowerCase().replace(/\b(pc|usb|tv|led|ssd|psp|dji)\b/g, part => part.toUpperCase());
 }
 
-function menuSymbol(category) {
-  const symbols = {
-    cauciucuri: "wheel", roti: "wheel", frane: "brake", baterii: "battery", acumulatori: "battery",
-    caroserie: "tools", componente: "bolt", incarcatoare: "bolt", accesorii: "package",
-    curele: "watch", folii: "shield", cabluri: "bolt", camere: "camera",
-  };
-  const key = String(category.slug || "").split("-")[0];
-  return icon(Object.hasOwn(symbols, key) ? symbols[key] : "grid");
-}
-
-function menuMark(category) {
-  const image = categoryImages(category).at(-1);
-  return image ? `<img src="${escapeHtml(image)}" width="38" height="38" alt="" loading="lazy">` : menuSymbol(category);
-}
-
-function mobileMenuImage(category) {
-  const [src, fallback] = categoryImages(category);
-  if (!src) return "";
-  const retry = fallback && fallback !== src ? ` data-fallback="${escapeHtml(fallback)}"` : "";
-  return `<span class="cs-mobile-category-image"><img src="${escapeHtml(src)}" alt="" width="40" height="40" loading="lazy" data-mobile-category-image${retry}></span>`;
-}
-
-function bindMobileMenuImage(image) {
-  const retryOrRemove = () => {
-    if (image.dataset?.fallback) {
-      image.src = image.dataset.fallback;
-      delete image.dataset.fallback;
-    } else {
-      image.closest(".cs-mobile-category-image")?.remove();
-    }
-  };
-  image.addEventListener("error", retryOrRemove);
-  if (image.complete && !image.naturalWidth) retryOrRemove();
-}
-
 function desktopCategoryBranch(nodes, depth = 1) {
   if (!nodes.length || depth > 10) return "";
   return `<ul class="cs-mega-links">${nodes.map(({category, children}) =>
     `<li><a data-mega-item="${escapeHtml(categoryIdentity(category))}" href="${categoryRoute(category)}">
-      ${depth === 1 ? `<span class="cs-mega-mark">${menuMark(category)}</span>` : ""}
+      ${depth === 1 ? `<span class="cs-mega-mark">${categoryIcon(category, "group")}</span>` : categoryIcon(category, "link")}
       <span>${escapeHtml(menuName(category))}</span>
     </a>${desktopCategoryBranch(children, depth + 1)}</li>`
   ).join("")}</ul>`;
@@ -689,7 +726,7 @@ function desktopMegaMenu(roots) {
     <div class="cs-mega-rail">
       ${roots.map(({category}, index) => {
         return `<a data-mega-root="${index}" href="${categoryRoute(category)}">
-          ${menuMark(category)}
+          ${categoryIcon(category, "group")}
           <span>${escapeHtml(menuName(category))}</span>${icon("chevron")}
         </a>`;
       }).join("")}
@@ -698,7 +735,7 @@ function desktopMegaMenu(roots) {
     <div class="cs-mega-body">
       ${roots.map(({category,children}, index) => `<div data-mega-group="${index}" hidden>
         <div class="cs-mega-heading">
-          <strong>${escapeHtml(menuName(category))}</strong>
+          <strong>${categoryIcon(category, "heading")}${escapeHtml(menuName(category))}</strong>
           <a data-mega-item="${escapeHtml(categoryIdentity(category))}" href="${categoryRoute(category)}">Vezi produsele ${icon("arrow")}</a>
         </div>
         ${desktopCategoryBranch(children) || `<p>${escapeHtml(category.description || "Vezi toate produsele din această categorie.")}</p>`}
@@ -706,7 +743,7 @@ function desktopMegaMenu(roots) {
     </div>
     <a class="cs-mega-preview">
       <span class="cs-mega-photo"></span>
-      <span class="cs-mega-caption"><strong></strong>${icon("arrow")}</span>
+      <span class="cs-mega-caption"><strong></strong>${icon("chevron")}</span>
     </a>
   </div>`;
 }
@@ -720,7 +757,7 @@ function mobileCategoryBranch(nodes, depth = 0, ancestry = new Set(), branchId =
     const children = node.children.filter(child => !nextAncestry.has(categoryIdentity(child.category)));
     const submenuId = `cs-mobile-category-${depth}-${encodeURIComponent(id)}`;
     return `<li><div class="cs-mobile-category-row" data-mobile-item="${escapeHtml(id)}">
-      <a href="${categoryRoute(node.category)}">${mobileMenuImage(node.category)}<span>${escapeHtml(menuName(node.category))}</span>${children.length ? "" : icon("chevron", "cs-mobile-category-leaf-chevron")}</a>
+      <a href="${categoryRoute(node.category)}">${categoryIcon(node.category, depth < 2 ? "group" : "link")}<span>${escapeHtml(menuName(node.category))}</span>${children.length ? "" : icon("chevron", "cs-mobile-category-leaf-chevron")}</a>
       ${children.length ? `<button type="button" data-mobile-category-toggle aria-expanded="false" aria-controls="${escapeHtml(submenuId)}" aria-label="Arată subcategoriile pentru ${escapeHtml(node.category.name)}">${icon("chevron")}</button>` : ""}
     </div>${mobileCategoryBranch(children, depth + 1, nextAncestry, submenuId)}</li>`;
   }).join("")}</ul>`;
@@ -757,6 +794,11 @@ function shellHeader(active, filters, config, freeShippingMethods = []) {
   const customer = readJson(STORAGE.customerProfile, null);
   const favoritesHref = "/favorite";
   return `<a class="cs-skip-link" href="#main">Sari la conținut</a>
+    <svg class="cs-category-ink" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs><filter id="cs-icon-blue" color-interpolation-filters="sRGB">
+        <feFlood/><feComposite in2="SourceAlpha" operator="in"/>
+      </filter></defs>
+    </svg>
     ${PREVIEW_DEMO ? `<div class="cs-demo-banner" role="status"><strong>PREVIEW DEMO</strong><span>Date locale izolate · ${PREVIEW_STATE === "full" ? "catalog complet" : PREVIEW_STATE === "one" ? "un produs" : PREVIEW_STATE === "empty" ? "catalog gol" : "eroare simulată"}</span><a href="${previewUrl("/?previewState=full")}">Homepage</a><a href="${previewUrl("/magazin?previewState=full")}">Magazin</a></div>` : ""}
     ${freeShippingBanner(freeShippingMethods)}
     <header class="cs-header">
@@ -780,7 +822,7 @@ function shellHeader(active, filters, config, freeShippingMethods = []) {
         <div class="cs-category-menu">
           <a class="cs-all-categories" href="${previewUrl("/magazin#catalog")}" ${categoryRoots.length ? 'aria-controls="cs-mega-menu" aria-expanded="false"' : ""}>${icon("menu")}<span>Toate categoriile</span>${icon("chevron", "cs-category-bar__chevron")}</a>
         </div>
-        <div class="cs-primary-categories">${categoryRoots.map(({ category }, index) => `<a href="${categoryRoute(category)}" data-mega-root="${index}" aria-controls="cs-mega-menu" aria-expanded="false"><span>${escapeHtml(category.name)}</span></a>`).join("")}</div>
+        <div class="cs-primary-categories">${categoryRoots.map(({ category }, index) => `<a href="${categoryRoute(category)}" data-mega-root="${index}" aria-controls="cs-mega-menu" aria-expanded="false">${categoryIcon(category)}<span>${escapeHtml(category.name)}</span></a>`).join("")}</div>
         ${desktopMegaMenu(categoryRoots)}
       </nav></div>
     </header>
@@ -1002,14 +1044,19 @@ function bindMegaMenu(header, categories) {
       if (request !== imageRequest) return;
       const src = candidates.next().value;
       if (!src) {
-        photo.innerHTML = menuSymbol(item);
+        preview.style.removeProperty("--photo-ratio");
+        photo.replaceChildren();
+        preview.hidden = true;
         return;
       }
       if (photo.firstElementChild?.src === src) return;
       const image = new Image();
       image.alt = "";
       image.onload = () => {
-        if (request === imageRequest) photo.replaceChildren(image);
+        if (request !== imageRequest) return;
+        preview.style.setProperty("--photo-ratio", image.naturalWidth / image.naturalHeight);
+        photo.replaceChildren(image);
+        preview.hidden = false;
       };
       image.onerror = loadNext;
       image.src = src;
@@ -1022,32 +1069,36 @@ function bindMegaMenu(header, categories) {
     if (Date.now() - lastSync < 30000) return;
     lastSync = Date.now();
     const fresh = await api("publicCatalogFilters", {auth:false, cache:"no-store"}).catch(() => null);
+    updateManufacturerLogos(fresh?.manufacturers);
     if (!Array.isArray(fresh?.categories)) return;
     const changed = new Set();
     for (const row of fresh.categories) {
       const id = categoryIdentity(row);
       const item = items.get(id);
-      if (!item || (item.menu_image_url === row.menu_image_url && item.thumbnail_url === row.thumbnail_url)) continue;
+      if (!item || (item.menu_image_url === row.menu_image_url && item.thumbnail_url === row.thumbnail_url &&
+          item.icon_key === row.icon_key && item.icon_url === row.icon_url &&
+          item.icon_motion === row.icon_motion && item.icon_color === row.icon_color &&
+          item.home_image_source === row.home_image_source && item.menu_icon_source === row.menu_icon_source)) continue;
+      item.menu_icon_source = row.menu_icon_source;
+      item.home_image_source = row.home_image_source;
+      item.icon_url = row.icon_url;
+      item.icon_key = row.icon_key;
+      item.icon_motion = row.icon_motion;
+      item.icon_color = row.icon_color;
       item.menu_image_url = row.menu_image_url;
       item.thumbnail_url = row.thumbnail_url;
       changed.add(id);
     }
     if (!changed.size) return;
-    for (const row of header.querySelectorAll("[data-mobile-item]")) {
-      if (!changed.has(row.dataset.mobileItem)) continue;
-      row.querySelector(".cs-mobile-category-image")?.remove();
-      row.querySelector("a").insertAdjacentHTML("afterbegin", mobileMenuImage(items.get(row.dataset.mobileItem)));
-      const image = row.querySelector("[data-mobile-category-image]");
-      if (image) bindMobileMenuImage(image);
+    for (const card of document.querySelectorAll("[data-category-card]")) {
+      if (changed.has(card.dataset.categoryCard)) renderCategoryCard(card, items.get(card.dataset.categoryCard));
     }
-    for (const mark of panel.querySelectorAll(".cs-mega-mark")) {
-      const id = mark.parentElement.dataset.megaItem;
-      if (changed.has(id)) mark.innerHTML = menuMark(items.get(id));
+    for (const mark of document.querySelectorAll("[data-category-icon]")) {
+      const id = mark.dataset.categoryIcon;
+      if (changed.has(id) && !mark.closest("[data-category-card]")) {
+        mark.outerHTML = categoryIcon(items.get(id), mark.dataset.menuMark);
+      }
     }
-    rail.forEach((link, index) => {
-      const item = roots[index].category;
-      if (changed.has(categoryIdentity(item))) link.firstElementChild.outerHTML = menuMark(item);
-    });
     const selected = highlighted;
     highlighted = null;
     if (!panel.hidden) showImage(selected);
@@ -1097,13 +1148,6 @@ function bindMegaMenu(header, categories) {
     if (link === all || link?.hasAttribute("data-mega-root")) open(link);
     else if (link?.hasAttribute("data-mega-item")) showImage(items.get(link.dataset.megaItem));
   }
-  panel.addEventListener("error", event => {
-    const image = event.target;
-    if (!image.matches("img") || photo.contains(image)) return;
-    const link = image.closest("a");
-    const category = items.get(link.dataset.megaItem) || roots[link.dataset.megaRoot]?.category;
-    if (category) image.outerHTML = menuSymbol(category);
-  }, true);
   bar.addEventListener("pointerover", event => {
     if (event.pointerType === "touch") return;
     clearTimeout(closeTimer);
@@ -1158,7 +1202,10 @@ function bindMegaMenu(header, categories) {
   header.querySelector("[data-mobile-menu-open]")?.addEventListener("click",syncImages);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) lastSync = 0;
-    else if (!panel.hidden || header.querySelector(".cs-mobile-drawer.is-open")) syncImages();
+    else syncImages();
+  });
+  window.addEventListener("focus", () => {
+    if (!document.hidden && Date.now() - lastSync > 1500) { lastSync = 0; syncImages(); }
   });
   desktop.addEventListener("change",close);
   window.addEventListener("resize",fit);
@@ -1210,7 +1257,6 @@ function bindMobileDrawer() {
     button.closest(".cs-mobile-category-row")?.classList.toggle("is-expanded", !expanded);
     submenu.hidden = expanded;
   }));
-  drawer.querySelectorAll("[data-mobile-category-image]").forEach(bindMobileMenuImage);
   panel.addEventListener("click", event => {
     const link = event.target.closest("a[href]");
     if (!link || event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -1321,6 +1367,11 @@ export async function initShell({ active = "", preview = false } = {}) {
   } catch {
     // Shell-ul rămâne navigabil și fără configurarea API.
   }
+  document.addEventListener("error", event => {
+    if (event.target.matches?.("[data-manufacturer-logo] > img,[data-category-icon] > img") &&
+        !event.target.closest("[data-category-card]")) event.target.remove();
+  }, true);
+  updateManufacturerLogos(filters.manufacturers);
   if (header) header.innerHTML = shellHeader(active, filters, config, freeShippingMethods);
   if (footer) footer.innerHTML = shellFooter(filters, config);
   applyBranding();

@@ -79,6 +79,7 @@ assert.deepEqual(assetFiles, [
   "assets/fonts/Manrope-LICENSE.txt",
   "assets/fonts/manrope-latin-ext.woff2",
   "assets/fonts/manrope-latin.woff2",
+  "assets/mufe-si-porturi-de-incarcare.jpg",
 ]);
 
 const visibleLegacyIdentity = /G-Trots|GTrots|g-trots|assets\/logo\.(?:png|svg)|theme\.(?:css|js)/i;
