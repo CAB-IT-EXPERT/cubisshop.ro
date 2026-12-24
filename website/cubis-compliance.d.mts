@@ -1,0 +1,12 @@
+export type Values = Record<string, string>;
+export type Defaults = Record<string, string | string[]>;
+export type Config = { defaults: Defaults; version: string; showLegalNotice: boolean };
+export type Draft = { version: string; defaults: Defaults } | { productId: string; showLegalNotice: boolean };
+export type Field = { key: string; label: string; max: number; wide?: boolean; type?: 'text' | 'links' | 'email' };
+export const sections: { title: string; local?: boolean; fields: Field[] }[];
+export function fieldsFor(local: boolean): Field[];
+export function asText(value: unknown): string;
+export function prepare(values: Values, local: true): Values;
+export function prepare(values: Values, local: false): Defaults;
+export function withDefaults(product: Defaults, defaults?: Defaults): Defaults;
+export function request(base: string, token?: string | null, productId?: string, draft?: Draft): Promise<Config | { error: string }>;

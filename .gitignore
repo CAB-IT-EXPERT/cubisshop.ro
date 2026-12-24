@@ -82,6 +82,8 @@ web_modules/
 /shop-api/uploads/branding/
 /shop-api/uploads/hero/
 /shop-api/uploads/phone/
+/shop-api/uploads/social/
+/shop-api/uploads/compliance/
 /shop-api/uploads/delivery/
 /shop-api/uploads/about/
 .build-branding/
