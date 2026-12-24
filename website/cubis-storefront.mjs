@@ -186,6 +186,9 @@ export function icon(name, className = "") {
     home: '<path d="m3 11 9-8 9 8"></path><path d="M5 10v11h14V10M9 21v-7h6v7"></path>',
     camera: '<path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"></path><circle cx="12" cy="14" r="4"></circle>',
     battery: '<rect x="3" y="6" width="16" height="12" rx="2"></rect><path d="M21 10v4M7 12h8"></path>',
+    wheel: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.5"/><path d="M12 5.5V12l6.2-2M12 12l3.8 5.2M12 12l-3.8 5.2M12 12l-6.2-2"/>',
+    brake: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M11 6h2M11 18h2M6 11v2M18 11v2M14 2a10 10 0 0 1 8 8l-3 1a7 7 0 0 0-6-6z"/>',
+    tools: '<path d="M21 6.5a6 6 0 0 1-7.5 7.6l-6.3 6.3a2.5 2.5 0 0 1-3.6-3.6l6.3-6.3A6 6 0 0 1 17.5 3l-4 4 .8 2.7 2.7.8z"/>',
     tag: '<path d="M20 3h-7L2 14l8 8L21 11V4a1 1 0 0 0-1-1Z"></path><circle cx="17" cy="7" r="1"></circle>',
     trash: '<path d="M4 7h16M9 3h6l1 4H8l1-4Z"></path><path d="m7 7 1 14h8l1-14M10 11v6M14 11v6"></path>',
     share: '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.3M8.7 13.3l6.6 4.3"></path>',
@@ -322,7 +325,7 @@ class StorefrontData {
 
   filters({ refresh = false } = {}) {
     if (refresh) this.#filters = null;
-    this.#filters ||= api("publicCatalogFilters", { auth: false, cache: refresh ? "no-store" : "default" });
+    this.#filters ||= api("publicCatalogFilters", { auth: false, cache: "no-store" });
     return this.#filters;
   }
 
@@ -624,15 +627,88 @@ function categoryTree(rows) {
   return roots;
 }
 
-function desktopCategoryBranch(nodes, depth = 0, ancestry = new Set()) {
+function categoryImages(category) {
+  return [category.menu_image_url, category.thumbnail_url]
+    .map(value => value?.trim() ? safeUrl(value) : "").filter(Boolean);
+}
+
+function menuName(category) {
+  const name = String(category.name || "");
+  if (name.length < 8 || name !== name.toUpperCase()) return name;
+  return name[0] + name.slice(1).toLowerCase().replace(/\b(pc|usb|tv|led|ssd|psp|dji)\b/g, part => part.toUpperCase());
+}
+
+function menuSymbol(category) {
+  const symbols = {
+    cauciucuri: "wheel", roti: "wheel", frane: "brake", baterii: "battery", acumulatori: "battery",
+    caroserie: "tools", componente: "bolt", incarcatoare: "bolt", accesorii: "package",
+    curele: "watch", folii: "shield", cabluri: "bolt", camere: "camera",
+  };
+  const key = String(category.slug || "").split("-")[0];
+  return icon(Object.hasOwn(symbols, key) ? symbols[key] : "grid");
+}
+
+function menuMark(category) {
+  const image = categoryImages(category).at(-1);
+  return image ? `<img src="${escapeHtml(image)}" width="38" height="38" alt="" loading="lazy">` : menuSymbol(category);
+}
+
+function mobileMenuImage(category) {
+  const [src, fallback] = categoryImages(category);
+  if (!src) return "";
+  const retry = fallback && fallback !== src ? ` data-fallback="${escapeHtml(fallback)}"` : "";
+  return `<span class="cs-mobile-category-image"><img src="${escapeHtml(src)}" alt="" width="40" height="40" loading="lazy" data-mobile-category-image${retry}></span>`;
+}
+
+function bindMobileMenuImage(image) {
+  const retryOrRemove = () => {
+    if (image.dataset?.fallback) {
+      image.src = image.dataset.fallback;
+      delete image.dataset.fallback;
+    } else {
+      image.closest(".cs-mobile-category-image")?.remove();
+    }
+  };
+  image.addEventListener("error", retryOrRemove);
+  if (image.complete && !image.naturalWidth) retryOrRemove();
+}
+
+function desktopCategoryBranch(nodes, depth = 1) {
   if (!nodes.length || depth > 10) return "";
-  return `<ul class="cs-category-flyout${depth ? " is-submenu" : ""}" role="menu" data-category-depth="${depth}">${nodes.map(node => {
-    const id = categoryIdentity(node.category);
-    if (ancestry.has(id)) return "";
-    const nextAncestry = new Set(ancestry).add(id);
-    const children = node.children.filter(child => !nextAncestry.has(categoryIdentity(child.category)));
-    return `<li class="${children.length ? "has-children" : ""}" role="none"><a role="menuitem" href="${categoryRoute(node.category)}"><span>${escapeHtml(node.category.name)}</span>${children.length ? icon("chevron") : ""}</a>${desktopCategoryBranch(children, depth + 1, nextAncestry)}</li>`;
-  }).join("")}</ul>`;
+  return `<ul class="cs-mega-links">${nodes.map(({category, children}) =>
+    `<li><a data-mega-item="${escapeHtml(categoryIdentity(category))}" href="${categoryRoute(category)}">
+      ${depth === 1 ? `<span class="cs-mega-mark">${menuMark(category)}</span>` : ""}
+      <span>${escapeHtml(menuName(category))}</span>
+    </a>${desktopCategoryBranch(children, depth + 1)}</li>`
+  ).join("")}</ul>`;
+}
+
+function desktopMegaMenu(roots) {
+  if (!roots.length) return "";
+  return `<div class="cs-category-flyout" id="cs-mega-menu" hidden>
+    <div class="cs-mega-rail">
+      ${roots.map(({category}, index) => {
+        return `<a data-mega-root="${index}" href="${categoryRoute(category)}">
+          ${menuMark(category)}
+          <span>${escapeHtml(menuName(category))}</span>${icon("chevron")}
+        </a>`;
+      }).join("")}
+      <a class="cs-mega-all" href="${previewUrl('/magazin#catalog')}">${icon("grid")}Toate produsele</a>
+    </div>
+    <div class="cs-mega-body">
+      ${roots.map(({category,children}, index) => `<div data-mega-group="${index}" hidden>
+        <div class="cs-mega-heading">
+          <strong>${escapeHtml(menuName(category))}</strong>
+          <a data-mega-item="${escapeHtml(categoryIdentity(category))}" href="${categoryRoute(category)}">Vezi produsele ${icon("arrow")}</a>
+        </div>
+        ${desktopCategoryBranch(children) || `<p>${escapeHtml(category.description || "Vezi toate produsele din această categorie.")}</p>`}
+      </div>`).join("")}
+    </div>
+    <a class="cs-mega-preview">
+      <span class="cs-mega-photo"></span>
+      <span class="cs-mega-caption"><strong></strong>${icon("arrow")}</span>
+    </a>
+  </div>`;
 }
 
 function mobileCategoryBranch(nodes, depth = 0, ancestry = new Set(), branchId = "") {
@@ -643,9 +719,10 @@ function mobileCategoryBranch(nodes, depth = 0, ancestry = new Set(), branchId =
     const nextAncestry = new Set(ancestry).add(id);
     const children = node.children.filter(child => !nextAncestry.has(categoryIdentity(child.category)));
     const submenuId = `cs-mobile-category-${depth}-${encodeURIComponent(id)}`;
-    const rawThumbnail = String(node.category.thumbnail_url || "").trim();
-    const thumbnail = rawThumbnail ? safeUrl(rawThumbnail) : "";
-    return `<li><div class="cs-mobile-category-row"><a href="${categoryRoute(node.category)}">${thumbnail ? `<span class="cs-mobile-category-image"><img src="${escapeHtml(thumbnail)}" alt="" width="40" height="40" loading="lazy" data-mobile-category-image></span>` : ""}<span>${escapeHtml(node.category.name)}</span>${children.length ? "" : icon("chevron", "cs-mobile-category-leaf-chevron")}</a>${children.length ? `<button type="button" data-mobile-category-toggle aria-expanded="false" aria-controls="${escapeHtml(submenuId)}" aria-label="Arată subcategoriile pentru ${escapeHtml(node.category.name)}">${icon("chevron")}</button>` : ""}</div>${mobileCategoryBranch(children, depth + 1, nextAncestry, submenuId)}</li>`;
+    return `<li><div class="cs-mobile-category-row" data-mobile-item="${escapeHtml(id)}">
+      <a href="${categoryRoute(node.category)}">${mobileMenuImage(node.category)}<span>${escapeHtml(menuName(node.category))}</span>${children.length ? "" : icon("chevron", "cs-mobile-category-leaf-chevron")}</a>
+      ${children.length ? `<button type="button" data-mobile-category-toggle aria-expanded="false" aria-controls="${escapeHtml(submenuId)}" aria-label="Arată subcategoriile pentru ${escapeHtml(node.category.name)}">${icon("chevron")}</button>` : ""}
+    </div>${mobileCategoryBranch(children, depth + 1, nextAncestry, submenuId)}</li>`;
   }).join("")}</ul>`;
 }
 
@@ -701,10 +778,10 @@ function shellHeader(active, filters, config, freeShippingMethods = []) {
       </div>
       <div class="cs-category-bar"><nav class="cs-container" aria-label="Categorii principale">
         <div class="cs-category-menu">
-          <a class="cs-all-categories" href="${previewUrl("/magazin#catalog")}" aria-haspopup="true">${icon("menu")}<span>Toate categoriile</span>${icon("chevron", "cs-category-bar__chevron")}</a>
-          ${desktopCategoryBranch(categoryRoots)}
+          <a class="cs-all-categories" href="${previewUrl("/magazin#catalog")}" ${categoryRoots.length ? 'aria-controls="cs-mega-menu" aria-expanded="false"' : ""}>${icon("menu")}<span>Toate categoriile</span>${icon("chevron", "cs-category-bar__chevron")}</a>
         </div>
-        <div class="cs-primary-categories">${categoryRoots.map(({ category }) => `<a href="${categoryRoute(category)}"><span>${escapeHtml(category.name)}</span></a>`).join("")}</div>
+        <div class="cs-primary-categories">${categoryRoots.map(({ category }, index) => `<a href="${categoryRoute(category)}" data-mega-root="${index}" aria-controls="cs-mega-menu" aria-expanded="false"><span>${escapeHtml(category.name)}</span></a>`).join("")}</div>
+        ${desktopMegaMenu(categoryRoots)}
       </nav></div>
     </header>
     <div class="cs-mobile-drawer" data-mobile-drawer hidden>
@@ -885,6 +962,209 @@ function bindGlobalSearch() {
   document.addEventListener("pointerdown", event => { if (!form.contains(event.target)) hide(); });
 }
 
+function bindMegaMenu(header, categories) {
+  const panel = header?.querySelector("#cs-mega-menu");
+  if (!panel) return;
+  const bar = panel.closest(".cs-category-bar");
+  const all = bar.querySelector(".cs-all-categories");
+  const triggers = [...bar.querySelectorAll(".cs-primary-categories a")];
+  const rail = [...panel.querySelectorAll("[data-mega-root]")];
+  const groups = [...panel.querySelectorAll("[data-mega-group]")];
+  const body = panel.querySelector(".cs-mega-body");
+  const preview = panel.querySelector(".cs-mega-preview");
+  const photo = preview.querySelector(".cs-mega-photo");
+  const desktop = window.matchMedia("(min-width: 901px)");
+  const roots = categoryTree(categories);
+  const items = new Map(categories.map(item => [categoryIdentity(item), item]));
+  let current = -1;
+  let highlighted;
+  let opener;
+  let imageRequest = 0;
+  let closeTimer;
+  let switchTimer;
+  let touch = false;
+  let lastSync = Date.now();
+
+  function showImage(item) {
+    if (!item || highlighted === item) return;
+    highlighted = item;
+    preview.href = categoryRoute(item);
+    preview.querySelector("strong").textContent = menuName(item);
+    const urls = new Set();
+    const seen = new Set();
+    for (let cursor = item; cursor && !seen.has(cursor); cursor = items.get(String(cursor.parent_id))) {
+      seen.add(cursor);
+      categoryImages(cursor).forEach(url => urls.add(url));
+    }
+    const request = ++imageRequest;
+    const candidates = urls.values();
+    function loadNext() {
+      if (request !== imageRequest) return;
+      const src = candidates.next().value;
+      if (!src) {
+        photo.innerHTML = menuSymbol(item);
+        return;
+      }
+      if (photo.firstElementChild?.src === src) return;
+      const image = new Image();
+      image.alt = "";
+      image.onload = () => {
+        if (request === imageRequest) photo.replaceChildren(image);
+      };
+      image.onerror = loadNext;
+      image.src = src;
+    }
+    loadNext();
+  }
+
+  // Recheck long-lived tabs on menu use, without polling or replacing focused links.
+  async function syncImages() {
+    if (Date.now() - lastSync < 30000) return;
+    lastSync = Date.now();
+    const fresh = await api("publicCatalogFilters", {auth:false, cache:"no-store"}).catch(() => null);
+    if (!Array.isArray(fresh?.categories)) return;
+    const changed = new Set();
+    for (const row of fresh.categories) {
+      const id = categoryIdentity(row);
+      const item = items.get(id);
+      if (!item || (item.menu_image_url === row.menu_image_url && item.thumbnail_url === row.thumbnail_url)) continue;
+      item.menu_image_url = row.menu_image_url;
+      item.thumbnail_url = row.thumbnail_url;
+      changed.add(id);
+    }
+    if (!changed.size) return;
+    for (const row of header.querySelectorAll("[data-mobile-item]")) {
+      if (!changed.has(row.dataset.mobileItem)) continue;
+      row.querySelector(".cs-mobile-category-image")?.remove();
+      row.querySelector("a").insertAdjacentHTML("afterbegin", mobileMenuImage(items.get(row.dataset.mobileItem)));
+      const image = row.querySelector("[data-mobile-category-image]");
+      if (image) bindMobileMenuImage(image);
+    }
+    for (const mark of panel.querySelectorAll(".cs-mega-mark")) {
+      const id = mark.parentElement.dataset.megaItem;
+      if (changed.has(id)) mark.innerHTML = menuMark(items.get(id));
+    }
+    rail.forEach((link, index) => {
+      const item = roots[index].category;
+      if (changed.has(categoryIdentity(item))) link.firstElementChild.outerHTML = menuMark(item);
+    });
+    const selected = highlighted;
+    highlighted = null;
+    if (!panel.hidden) showImage(selected);
+  }
+
+  function fit() {
+    if (!panel.hidden) panel.style.maxHeight = Math.max(100, window.innerHeight - bar.getBoundingClientRect().bottom - 26) + "px";
+  }
+  function open(trigger) {
+    if (!desktop.matches) return;
+    clearTimeout(closeTimer);
+    clearTimeout(switchTimer);
+    const index = Number(trigger.dataset.megaRoot || 0);
+    if (!panel.contains(trigger)) {
+      opener = trigger;
+      panel.classList.toggle("show-rail", trigger === all);
+    }
+    if (panel.hidden) {
+      panel.hidden = false;
+      fit();
+      syncImages();
+    }
+    if (index !== current) {
+      current = index;
+      triggers.forEach((link,i) => link.setAttribute("aria-expanded", String(i === index)));
+      rail.forEach((link,i) => link.classList.toggle("is-selected", i === index));
+      groups.forEach((section,i) => section.hidden = i !== index);
+      body.scrollTop = 0;
+      if (trigger === all) rail[index].scrollIntoView({block:"nearest",inline:"nearest"});
+    }
+    all.setAttribute("aria-expanded",String(opener === all));
+    showImage(roots[index].category);
+  }
+  function close() {
+    clearTimeout(closeTimer);
+    clearTimeout(switchTimer);
+    if (panel.hidden) return;
+    panel.hidden = true;
+    current = -1;
+    highlighted = null;
+    imageRequest++;
+    all.setAttribute("aria-expanded","false");
+    triggers.forEach(link => link.setAttribute("aria-expanded","false"));
+  }
+  function activate(target) {
+    const link = target.closest("a");
+    if (link === all || link?.hasAttribute("data-mega-root")) open(link);
+    else if (link?.hasAttribute("data-mega-item")) showImage(items.get(link.dataset.megaItem));
+  }
+  panel.addEventListener("error", event => {
+    const image = event.target;
+    if (!image.matches("img") || photo.contains(image)) return;
+    const link = image.closest("a");
+    const category = items.get(link.dataset.megaItem) || roots[link.dataset.megaRoot]?.category;
+    if (category) image.outerHTML = menuSymbol(category);
+  }, true);
+  bar.addEventListener("pointerover", event => {
+    if (event.pointerType === "touch") return;
+    clearTimeout(closeTimer);
+    clearTimeout(switchTimer);
+    const link = event.target.closest("a");
+    // Let the pointer cross a neighbouring heading on its way into the open panel.
+    if (!panel.hidden && link !== opener && (link === all || triggers.includes(link))) {
+      switchTimer = setTimeout(() => open(link), 90);
+    } else {
+      activate(event.target);
+    }
+  });
+  bar.addEventListener("pointerleave", event => {
+    clearTimeout(switchTimer);
+    if (event.pointerType !== "touch") closeTimer = setTimeout(close, 180);
+  });
+  bar.addEventListener("pointerdown", event => { touch = event.pointerType === "touch"; });
+  bar.addEventListener("click", event => {
+    const link = event.target.closest("a");
+    const switchRoot = (link === all || triggers.includes(link)) && (panel.hidden || opener !== link);
+    const switchRail = rail.includes(link) && Number(link.dataset.megaRoot) !== current;
+    if (touch && (switchRoot || switchRail)) {
+      event.preventDefault();
+      open(link);
+    }
+    touch = false;
+  });
+  bar.addEventListener("focusin", event => {
+    if ((!touch && panel.contains(event.target)) || event.target.matches(":focus-visible")) activate(event.target);
+  });
+  bar.addEventListener("focusout", event => {
+    if (!bar.contains(event.relatedTarget)) close();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || panel.hidden) return;
+    event.preventDefault();
+    if (bar.contains(document.activeElement)) opener?.focus({preventScroll:true});
+    close();
+  });
+  bar.addEventListener("keydown", event => {
+    const link = event.target;
+    if (event.key === "ArrowDown" && (link === all || triggers.includes(link))) {
+      event.preventDefault();
+      open(link);
+      (link === all ? rail[0] : groups[current].querySelector("a")).focus();
+    } else if (rail.includes(link) && event.key === "ArrowRight") {
+      event.preventDefault();
+      groups[current].querySelector("a").focus();
+    }
+  });
+  document.addEventListener("pointerdown", event => { if (!bar.contains(event.target)) close(); });
+  header.querySelector("[data-mobile-menu-open]")?.addEventListener("click",syncImages);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) lastSync = 0;
+    else if (!panel.hidden || header.querySelector(".cs-mobile-drawer.is-open")) syncImages();
+  });
+  desktop.addEventListener("change",close);
+  window.addEventListener("resize",fit);
+  window.addEventListener("pageshow",close);
+}
+
 function bindMobileDrawer() {
   const drawer = document.querySelector("[data-mobile-drawer]");
   const opener = document.querySelector("[data-mobile-menu-open]");
@@ -930,11 +1210,7 @@ function bindMobileDrawer() {
     button.closest(".cs-mobile-category-row")?.classList.toggle("is-expanded", !expanded);
     submenu.hidden = expanded;
   }));
-  drawer.querySelectorAll("[data-mobile-category-image]").forEach(image => {
-    const removeUnavailableImage = () => image.closest(".cs-mobile-category-image")?.remove();
-    image.addEventListener("error", removeUnavailableImage, { once: true });
-    if (image.complete && !image.naturalWidth) removeUnavailableImage();
-  });
+  drawer.querySelectorAll("[data-mobile-category-image]").forEach(bindMobileMenuImage);
   panel.addEventListener("click", event => {
     const link = event.target.closest("a[href]");
     if (!link || event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -1052,6 +1328,7 @@ export async function initShell({ active = "", preview = false } = {}) {
   if (preview) return { filters, config };
   bindFooterSections();
   bindShellInteractions();
+  bindMegaMenu(header, filters.categories);
   bindGlobalSearch();
   bindNewsletter({ previewDemo: PREVIEW_DEMO });
   commerce.sync();

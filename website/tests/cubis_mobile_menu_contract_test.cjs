@@ -42,6 +42,19 @@ for (const route of ['/login', '/favorite', '/cos', '/urmarire-comanda', '/conta
 }
 const desktopMarkup = header.slice(0, header.indexOf('<div class="cs-mobile-drawer"'));
 assert.doesNotMatch(desktopMarkup, /data-mobile-category-image|cs-mobile-category-image/);
+assert.match(desktopMarkup, /aria-controls="cs-mega-menu"/);
+assert.match(desktopMarkup, /data-mega-item="accessories &amp; more"/);
+assert.match(desktopMarkup, /data-mega-item="third"/, 'the desktop menu must keep deep links');
+assert.match(desktopMarkup, /class="cs-mega-preview"/);
+assert.doesNotMatch(desktopMarkup, /javascript:/);
+context.filters.categories[1].menu_image_url = 'https://example.test/mega.webp';
+const customHeader = vm.runInContext('shellHeader("", filters, {})', context);
+assert.match(customHeader.slice(customHeader.indexOf('<div class="cs-mobile-drawer"')), /src="https:\/\/example.test\/mega.webp"/);
+assert.match(customHeader, /data-fallback="https:\/\/example.test\/category.png"/);
+assert.deepEqual(Array.from(vm.runInContext('categoryImages(filters.categories[1])', context)),
+  ['https://example.test/mega.webp','https://example.test/category.png']);
+context.filters.categories[1].menu_image_url = 'javascript:alert(1)';
+assert.deepEqual(Array.from(vm.runInContext('categoryImages(filters.categories[1])', context)), ['https://example.test/category.png']);
 
 const classes = new Set();
 const bodyClasses = new Set();
@@ -99,6 +112,10 @@ categoryToggle.click();
 assert.equal(submenu.hidden, false);
 assert.equal(categoryAttributes.get('aria-expanded'), 'true');
 assert.ok(classes.has('is-open'), 'expanding subcategories must not close the drawer');
+image.dataset = { fallback: 'https://example.test/thumbnail.png' };
+image.error();
+assert.equal(image.src, 'https://example.test/thumbnail.png');
+assert.equal(imageRemoved, false);
 image.error();
 assert.equal(imageRemoved, true, 'broken images leave no placeholder');
 let prevented = false;
