@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__, 2);
+define('CUBIS_SHOP_LIBRARY_ONLY', true);
+require_once dirname(__DIR__) . '/api.php';
 $api = (string)file_get_contents($root . '/shop-api/api.php');
 $storefront = (string)file_get_contents($root . '/website/cubis-storefront.mjs');
 $homepage = (string)file_get_contents($root . '/website/cubis-home.mjs');
@@ -9,6 +11,19 @@ $failures = [];
 $expect = static function (bool $condition, string $message) use (&$failures): void {
     if (!$condition) $failures[] = $message;
 };
+
+$product = [
+    'category_id' => 'primary', 'category_ids' => ['primary', 'secondary'],
+    'variants' => [['id' => 'variant']], 'price' => 80, 'sale_price' => null, 'discount_value' => null,
+    'featured_rank' => null, 'promotion_price' => null, 'price_before_promotion' => null,
+    'legal_warranty_months' => null, 'commercial_warranty_months' => null, 'review_average' => null,
+];
+$public = publicCatalogProductRow($product);
+$compact = compactPublicCatalogPayload([$public])['p'][0];
+$expect($public['category_ids'] === $product['category_ids'], 'Lipsesc categorii secundare în catalog.');
+$expect(array_slice($compact, -2) === [$product['variants'], $product['category_ids']], 'Catalogul compact trebuie să păstreze variantele și toate categoriile.');
+unset($product['category_ids']);
+$expect(publicCatalogProductRow($product)['category_ids'] === ['primary'], 'Produsele vechi își păstrează categoria principală.');
 
 $expect(
     str_contains($api, 'p.is_featured, p.featured_rank, p.view_count, p.created_at,'),

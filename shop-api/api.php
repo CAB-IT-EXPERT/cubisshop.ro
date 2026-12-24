@@ -52,7 +52,8 @@ if (is_file($nirBundlePath) && filesize($nirBundlePath) > 0) require_once $nirBu
 
 const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026122401;
+require_once __DIR__ . '/category-icons.php';
+const CUBIS_SHOP_SCHEMA_VERSION = 2026122405;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 
 final class CubisShopSchemaUnavailable extends RuntimeException {}
@@ -308,6 +309,23 @@ function ensureCategoryMenuImageSchema(PDO $db): void {
     }
 }
 
+function ensureManufacturerLogoSchema(PDO $db): void {
+    if (!$db->query("SHOW COLUMNS FROM shop_manufacturers WHERE Field = 'logo_path'")->fetch()) {
+        $db->exec('ALTER TABLE shop_manufacturers ADD COLUMN logo_path VARCHAR(255) NULL');
+    }
+}
+
+function ensureCategoryIconsSchema(PDO $db): void {
+    $fields = $db->query('SHOW COLUMNS FROM shop_categories')->fetchAll(PDO::FETCH_COLUMN);
+    $add = [];
+    foreach (["icon_key VARCHAR(100) NULL", "icon_path VARCHAR(255) NULL", "icon_motion VARCHAR(12) NOT NULL DEFAULT 'none'",
+              "icon_color VARCHAR(5) NOT NULL DEFAULT 'black'", "home_image_source VARCHAR(9) NOT NULL DEFAULT 'icon'",
+              "menu_icon_source VARCHAR(9) NULL"] as $column) {
+        if (!in_array(explode(' ', $column)[0], $fields, true)) $add[] = 'ADD COLUMN ' . $column;
+    }
+    if ($add) $db->exec('ALTER TABLE shop_categories ' . implode(', ', $add));
+}
+
 function ensureShopSchema(PDO $db): void {
     $db->exec(
         "CREATE TABLE IF NOT EXISTS shop_categories (
@@ -320,6 +338,12 @@ function ensureShopSchema(PDO $db): void {
             description TEXT NULL,
             thumbnail_path VARCHAR(255) NULL,
             menu_image_path VARCHAR(255) NULL,
+            icon_key VARCHAR(100) NULL,
+            icon_path VARCHAR(255) NULL,
+            icon_motion VARCHAR(12) NOT NULL DEFAULT 'none',
+            icon_color VARCHAR(5) NOT NULL DEFAULT 'black',
+            home_image_source VARCHAR(9) NOT NULL DEFAULT 'icon',
+            menu_icon_source VARCHAR(9) NULL,
             is_active TINYINT(1) NOT NULL DEFAULT 1,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -330,6 +354,7 @@ function ensureShopSchema(PDO $db): void {
     );
 
     ensureCategoryMenuImageSchema($db);
+    ensureCategoryIconsSchema($db);
     $parentColumn = $db->query("SHOW COLUMNS FROM shop_categories LIKE 'parent_id'")->fetch();
     if (!$parentColumn) {
         $db->exec('ALTER TABLE shop_categories ADD COLUMN parent_id CHAR(36) NULL AFTER id, ADD INDEX idx_shop_categories_parent (parent_id)');
@@ -372,6 +397,7 @@ function ensureShopSchema(PDO $db): void {
             name VARCHAR(120) NOT NULL,
             slug VARCHAR(150) NOT NULL UNIQUE,
             website_url VARCHAR(255) NULL,
+            logo_path VARCHAR(255) NULL,
             is_active TINYINT(1) NOT NULL DEFAULT 1,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -379,6 +405,7 @@ function ensureShopSchema(PDO $db): void {
             INDEX idx_shop_manufacturers_active (is_active)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
+    ensureManufacturerLogoSchema($db);
 
     $db->exec(
         "CREATE TABLE IF NOT EXISTS shop_product_sources (
@@ -2450,13 +2477,18 @@ function ensureUniqueProductName(PDO $db, string $name, ?string $excludeId = nul
 }
 
 function categoryRow(array $row, array $config): array {
-    foreach (['thumbnail', 'menu_image'] as $field) {
+    foreach (['thumbnail', 'menu_image', 'icon'] as $field) {
         $path = trim((string)($row[$field . '_path'] ?? ''));
         $row[$field . '_url'] = $path === ''
             ? null
             : (preg_match('#^https?://#i', $path) ? $path : rtrim((string)$config['public_base_url'], '/') . '/' . ltrim($path, '/'));
         unset($row[$field . '_path']);
     }
+    $row['icon_key'] = $row['icon_key'] ?? null;
+    $row['icon_motion'] = $row['icon_motion'] ?? 'none';
+    $row['icon_color'] = ($row['icon_color'] ?? '') === 'blue' ? 'blue' : 'black';
+    $row['menu_icon_source'] = in_array($row['menu_icon_source'] ?? null, ['icon', 'thumbnail', 'none'], true) ? $row['menu_icon_source'] : null;
+    $row['home_image_source'] = ($row['home_image_source'] ?? '') === 'thumbnail' ? 'thumbnail' : 'icon';
     $row['is_active'] = (bool)$row['is_active'];
     $row['is_protected'] = shopCategoryIsProtected($row);
     $row['system_key'] = empty($row['system_key']) ? null : (string)$row['system_key'];
@@ -2468,6 +2500,76 @@ function categoryRow(array $row, array $config): array {
 function brandRow(array $row): array {
     $row['is_active'] = (bool)$row['is_active'];
     return $row;
+}
+
+function manufacturerRow(array $row, array $config): array {
+    $path = (string)($row['logo_path'] ?? '');
+    $row['logo_url'] = isManufacturerLogo($path)
+        ? rtrim((string)$config['public_base_url'], '/') . '/' . $path : null;
+    unset($row['logo_path']);
+    return brandRow($row);
+}
+
+function isManufacturerLogo(string $path): bool {
+    return (bool)preg_match('#^uploads/manufacturers/[a-f0-9]{32}\.(?:jpg|png|webp)$#D', $path);
+}
+
+function removeManufacturerLogo(?string $path): void {
+    if ($path && isManufacturerLogo($path)) @unlink(__DIR__ . '/' . $path);
+}
+
+function saveManufacturerLogo(string $data): string {
+    $encoded = str_contains($data, ',') ? explode(',', $data, 2)[1] : $data;
+    $limit = 2 * 1024 * 1024;
+    $binary = strlen($encoded) <= 4 * (int)ceil($limit / 3) ? base64_decode($encoded, true) : null;
+    if ($binary === null || (is_string($binary) && strlen($binary) > $limit)) {
+        throw new InvalidArgumentException('Logo-ul poate avea maximum 2 MB.');
+    }
+    $info = $binary ? @getimagesizefromstring($binary) : false;
+    $extension = ['image/jpeg'=>'jpg', 'image/png'=>'png', 'image/webp'=>'webp'][$info['mime'] ?? ''] ?? null;
+    if (!$extension || $info[0] < 1 || $info[1] < 1) {
+        throw new InvalidArgumentException('Alege un logo valid în format PNG, JPG sau WebP.');
+    }
+    if ($info[0] > 4096 || $info[1] > 4096 || $info[0] * $info[1] > 8000000) {
+        throw new InvalidArgumentException('Imaginea este prea mare. Recomandăm 600 × 240 px.');
+    }
+    $complete = match ($extension) {
+        'png' => str_ends_with($binary, "IEND\xae\x42\x60\x82"),
+        'jpg' => str_ends_with($binary, "\xff\xd9"),
+        'webp' => strlen($binary) === unpack('V', substr($binary, 4, 4))[1] + 8,
+    };
+    if (!$complete || (function_exists('imagecreatefromstring') && function_exists('imagecreatefrom' . ($extension === 'jpg' ? 'jpeg' : $extension))
+        && !@imagecreatefromstring($binary))) {
+        throw new InvalidArgumentException('Logo-ul nu poate fi citit. Încearcă alt fișier.');
+    }
+    $folder = 'uploads/manufacturers';
+    $dir = __DIR__ . '/' . $folder;
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+        throw new RuntimeException('Nu se poate crea folderul pentru logo-uri.');
+    }
+    $path = $folder . '/' . bin2hex(random_bytes(16)) . '.' . $extension;
+    if (@file_put_contents(__DIR__ . '/' . $path, $binary, LOCK_EX) !== strlen($binary)) {
+        removeManufacturerLogo($path);
+        throw new RuntimeException('Logo-ul nu a putut fi salvat.');
+    }
+    return $path;
+}
+
+// Older clients omit both logo fields. Keep the existing file until its replacement is committed.
+function writeManufacturerLogo(array $body, ?string $previous, callable $write): void {
+    $next = !empty($body['logo_remove']) ? null : $previous;
+    $data = $body['logo_base64'] ?? '';
+    if ($data !== '') {
+        if (!is_string($data) || !empty($body['logo_remove'])) throw new InvalidArgumentException('Selectează un singur logo.');
+        $next = saveManufacturerLogo($data);
+    }
+    try {
+        $write($next);
+    } catch (Throwable $e) {
+        if ($next !== $previous) removeManufacturerLogo($next);
+        throw $e;
+    }
+    if ($next !== $previous) removeManufacturerLogo($previous);
 }
 
 function saveCategoryImage(?string $encoded): ?string {
@@ -2495,8 +2597,21 @@ function saveCategoryImage(?string $encoded): ?string {
     return $relativePath;
 }
 
-/** Save both uploads as one change. Omitted fields keep their paths, including on older clients. */
+/** Commit the icon and the two photos together. Clean up newly written files on failure. */
 function writeCategoryImages(array $body, array $current, callable $write): void {
+    // NULL keeps legacy image choices. 'none' hides the menu mark without deleting any files.
+    $menuSource = $body['menu_icon_source'] ?? $current['menu_icon_source'] ?? null;
+    if ($menuSource !== null && !in_array($menuSource, ['thumbnail', 'icon', 'none'], true)) {
+        throw new InvalidArgumentException('Pentru Mega Menu, alege „Miniatură”, „Iconiță” sau „Fără iconiță”.');
+    }
+    $homeSource = $body['home_image_source'] ?? $current['home_image_source'] ?? 'icon';
+    if (!in_array($homeSource, ['thumbnail', 'icon'], true)) {
+        throw new InvalidArgumentException('Pentru cardul categoriei, alege miniatura sau iconița.');
+    }
+    $color = $body['icon_color'] ?? $current['icon_color'] ?? 'black';
+    if (!in_array($color, ['black', 'blue'], true)) {
+        throw new InvalidArgumentException('Pentru iconiță, alege Negru sau Albastru Cubis.');
+    }
     $paths = [];
     $created = [];
     $previous = [];
@@ -2509,11 +2624,15 @@ function writeCategoryImages(array $body, array $current, callable $write): void
             if (!is_string($input) || trim($input) === '') throw new InvalidArgumentException('Imaginea categoriei nu este validă.');
             $paths[$field] = $created[] = saveCategoryImage($input);
         }
-        $write($paths['thumbnail'], $paths['menu_image']);
+        $icon = nextCategoryIcon($body, $current);
+        $icon[] = $icon[1] ? $color : 'black';
+        $write($paths['thumbnail'], $paths['menu_image'], $icon, $homeSource, $menuSource);
     } catch (Throwable $error) {
+        if (isset($icon) && $icon[1] !== ($current['icon_path'] ?? null)) removeCategoryIcon($icon[1]);
         foreach ($created as $path) removeCategoryImage($path);
         throw $error;
     }
+    if ($icon[1] !== ($current['icon_path'] ?? null)) removeCategoryIcon($current['icon_path'] ?? null);
     foreach (array_diff($previous, $paths) as $path) removeCategoryImage($path);
 }
 
@@ -3060,6 +3179,7 @@ function publicCatalogProductRow(array $row): array {
         'meta_title' => (string)($row['meta_title'] ?? ''),
         'meta_description' => (string)($row['meta_description'] ?? ''),
         'category_id' => empty($row['category_id']) ? null : (string)$row['category_id'],
+        'category_ids' => $row['category_ids'] ?? (empty($row['category_id']) ? [] : [(string)$row['category_id']]),
         'category_name' => (string)($row['category_name'] ?? ''),
         'category_slug' => (string)($row['category_slug'] ?? ''),
         'category_system_key' => empty($row['category_system_key']) ? null : (string)$row['category_system_key'],
@@ -3153,6 +3273,7 @@ function compactPublicCatalogPayload(array $products): array {
                 max(0, (int)($product['view_count'] ?? 0)),
                 (string)($product['created_at'] ?? ''),
                 $product['variants'] ?? [],
+                $product['category_ids'] ?? [],
             ];
         }, $products),
     ];
@@ -3267,6 +3388,7 @@ function publicCatalogRows(PDO $db, array $rows, array $config): array {
         $row['review_average'] = isset($reviewStatsByProduct[$productId]) ? (float)$reviewStatsByProduct[$productId]['review_average'] : null;
         $categoryIds = $categoriesByProduct[$productId] ?? [];
         if (!$categoryIds && !empty($row['category_id'])) $categoryIds = [(string)$row['category_id']];
+        $row['category_ids'] = $categoryIds;
         $row['catalog_section'] = productCatalogSection($db, $categoryIds);
         $row['discovery_enrichment_enabled'] = productDiscoveryEnrichmentEnabled($db, $row, $categoryIds);
         return $row;
@@ -6033,7 +6155,7 @@ try {
         jsonResponse([
             'categories' => array_map(fn(array $row) => categoryRow($row, $config), $categories),
             'brands' => array_map('brandRow', $brands),
-            'manufacturers' => array_map('brandRow', $manufacturers),
+            'manufacturers' => array_map(fn(array $row) => manufacturerRow($row, $config), $manufacturers),
         ]);
     }
 
@@ -6547,6 +6669,11 @@ try {
                  LEFT JOIN shop_product_brands pb ON pb.brand_id = b.id
                  WHERE pb.brand_id IS NULL'
             );
+            $unusedLogos = $db->query(
+                'SELECT m.logo_path FROM shop_manufacturers m
+                 LEFT JOIN shop_products p ON p.manufacturer_id = m.id
+                 WHERE p.id IS NULL AND m.logo_path IS NOT NULL FOR UPDATE'
+            )->fetchAll(PDO::FETCH_COLUMN);
             $deletedManufacturers = $db->exec(
                 'DELETE m FROM shop_manufacturers m
                  LEFT JOIN shop_products p ON p.manufacturer_id = m.id
@@ -6557,6 +6684,7 @@ try {
             if ($db->inTransaction()) $db->rollBack();
             throw $error;
         }
+        foreach ($unusedLogos as $logo) removeManufacturerLogo($logo);
 
         $remainingBrands = (int)$db->query(
             'SELECT COUNT(*) FROM shop_brands b
@@ -8017,7 +8145,7 @@ try {
             'page_size' => $pageSize,
             'categories' => array_map(fn(array $row): array => categoryRow($row, $config), $categories),
             'brands' => array_map('brandRow', $brands),
-            'manufacturers' => array_map('brandRow', $manufacturers),
+            'manufacturers' => array_map(fn(array $row) => manufacturerRow($row, $config), $manufacturers),
             'sources' => array_map('sourceRow', $sources),
         ]);
     }
@@ -9439,6 +9567,10 @@ try {
         jsonResponse(['success' => true]);
     }
 
+    if ($action === 'listCategoryIcons' && $method === 'GET') {
+        jsonResponse(categoryIconPage((string)($_GET['q'] ?? ''), (string)($_GET['group'] ?? ''), (int)($_GET['page'] ?? 1)));
+    }
+
     if ($action === 'listCategories' && $method === 'GET') {
         $rows = $db->query("SELECT c.*, p.name AS parent_name FROM shop_categories c LEFT JOIN shop_categories p ON p.id = c.parent_id ORDER BY CASE WHEN c.system_key = 'second_hand_scooters' THEN 0 ELSE 1 END ASC, COALESCE(p.name, c.name) ASC, c.parent_id IS NOT NULL ASC, c.name ASC")->fetchAll();
         jsonResponse(array_map(fn(array $row) => categoryRow($row, $config), $rows));
@@ -9449,9 +9581,9 @@ try {
         if ($name === '') jsonResponse(['error' => 'Numele categoriei este obligatoriu.'], 422);
         $id = uuidV4();
         $parentId = categoryParentId($db, $body['parent_id'] ?? null);
-        writeCategoryImages($body, [], function ($thumbnail, $menuImage) use ($db, $id, $parentId, $name, $body) {
-            $stmt = $db->prepare('INSERT INTO shop_categories (id, parent_id, name, slug, description, thumbnail_path, menu_image_path, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-            $stmt->execute([$id, $parentId, $name, uniqueSlug($db, 'shop_categories', $name), trim((string)($body['description'] ?? '')), $thumbnail, $menuImage, !empty($body['is_active']) ? 1 : 0]);
+        writeCategoryImages($body, [], function ($thumbnail, $menuImage, $icon, $homeSource, $menuSource) use ($db, $id, $parentId, $name, $body) {
+            $stmt = $db->prepare('INSERT INTO shop_categories (id, parent_id, name, slug, description, thumbnail_path, menu_image_path, icon_key, icon_path, icon_motion, icon_color, home_image_source, menu_icon_source, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->execute([$id, $parentId, $name, uniqueSlug($db, 'shop_categories', $name), trim((string)($body['description'] ?? '')), $thumbnail, $menuImage, ...$icon, $homeSource, $menuSource, !empty($body['is_active']) ? 1 : 0]);
         });
         $stmt = $db->prepare('SELECT c.*, p.name AS parent_name FROM shop_categories c LEFT JOIN shop_categories p ON p.id = c.parent_id WHERE c.id = ?');
         $stmt->execute([$id]);
@@ -9468,14 +9600,15 @@ try {
         if ($name === '') jsonResponse(['error' => 'Numele categoriei este obligatoriu.'], 422);
         $parentId = categoryParentId($db, $body['parent_id'] ?? null, $id);
 
-        writeCategoryImages($body, $current, function ($thumbnail, $menuImage) use ($db, $id, $parentId, $name, $body, $current) {
+        writeCategoryImages($body, $current, function ($thumbnail, $menuImage, $icon, $homeSource, $menuSource) use ($db, $id, $parentId, $name, $body, $current) {
             // Do not restore an image replaced by another editor while the uploads were being processed.
-            $update = $db->prepare('UPDATE shop_categories SET parent_id = ?, name = ?, slug = ?, description = ?, thumbnail_path = ?, menu_image_path = ?, is_active = ?
-                WHERE id = ? AND thumbnail_path <=> ? AND menu_image_path <=> ?');
-            $update->execute([$parentId, $name, uniqueSlug($db, 'shop_categories', $name, $id), trim((string)($body['description'] ?? '')), $thumbnail, $menuImage, !empty($body['is_active']) ? 1 : 0, $id, $current['thumbnail_path'], $current['menu_image_path']]);
+            $guard = 'id = ? AND thumbnail_path <=> ? AND menu_image_path <=> ? AND icon_key <=> ? AND icon_path <=> ? AND icon_motion = ? AND icon_color = ? AND home_image_source = ? AND menu_icon_source <=> ?';
+            $original = [$id, $current['thumbnail_path'], $current['menu_image_path'], $current['icon_key'], $current['icon_path'], $current['icon_motion'], $current['icon_color'], $current['home_image_source'], $current['menu_icon_source']];
+            $update = $db->prepare('UPDATE shop_categories SET parent_id = ?, name = ?, slug = ?, description = ?, thumbnail_path = ?, menu_image_path = ?, icon_key = ?, icon_path = ?, icon_motion = ?, icon_color = ?, home_image_source = ?, menu_icon_source = ?, is_active = ? WHERE ' . $guard);
+            $update->execute([$parentId, $name, uniqueSlug($db, 'shop_categories', $name, $id), trim((string)($body['description'] ?? '')), $thumbnail, $menuImage, ...$icon, $homeSource, $menuSource, !empty($body['is_active']) ? 1 : 0, ...$original]);
             if (!$update->rowCount()) {
-                $check = $db->prepare('SELECT id FROM shop_categories WHERE id = ? AND thumbnail_path <=> ? AND menu_image_path <=> ?');
-                $check->execute([$id, $current['thumbnail_path'], $current['menu_image_path']]);
+                $check = $db->prepare('SELECT id FROM shop_categories WHERE ' . $guard);
+                $check->execute($original);
                 if (!$check->fetchColumn()) throw new InvalidArgumentException('Categoria a fost modificată între timp. Reîncarcă lista și încearcă din nou.');
             }
         });
@@ -9485,7 +9618,7 @@ try {
 
     if ($action === 'deleteCategory' && $method === 'DELETE') {
         $id = trim((string)($_GET['id'] ?? ($body['id'] ?? '')));
-        $stmt = $db->prepare('SELECT id, system_key, is_protected, thumbnail_path, menu_image_path FROM shop_categories WHERE id = ?');
+        $stmt = $db->prepare('SELECT id, system_key, is_protected, thumbnail_path, menu_image_path, icon_path FROM shop_categories WHERE id = ?');
         $stmt->execute([$id]);
         $category = $stmt->fetch();
         if (!$category) jsonResponse(['error' => 'Categoria nu exista.'], 404);
@@ -9500,8 +9633,8 @@ try {
         try {
             $detach = $db->prepare('UPDATE shop_categories SET parent_id = NULL WHERE parent_id = ?');
             $detach->execute([$id]);
-            $delete = $db->prepare('DELETE FROM shop_categories WHERE id = ? AND thumbnail_path <=> ? AND menu_image_path <=> ?');
-            $delete->execute([$id, $category['thumbnail_path'], $category['menu_image_path']]);
+            $delete = $db->prepare('DELETE FROM shop_categories WHERE id = ? AND thumbnail_path <=> ? AND menu_image_path <=> ? AND icon_path <=> ?');
+            $delete->execute([$id, $category['thumbnail_path'], $category['menu_image_path'], $category['icon_path']]);
             if (!$delete->rowCount()) throw new InvalidArgumentException('Categoria a fost modificată între timp. Reîncarcă lista și încearcă din nou.');
             $db->commit();
         } catch (Throwable $error) {
@@ -9510,6 +9643,7 @@ try {
         }
         removeCategoryImage($imagePath);
         removeCategoryImage($category['menu_image_path']);
+        removeCategoryIcon($category['icon_path']);
         jsonResponse(['success' => true]);
     }
 
@@ -9553,39 +9687,54 @@ try {
 
     if ($action === 'listManufacturers' && $method === 'GET') {
         $rows = $db->query('SELECT * FROM shop_manufacturers ORDER BY name ASC')->fetchAll();
-        jsonResponse(array_map('brandRow', $rows));
+        jsonResponse(array_map(fn(array $row) => manufacturerRow($row, $config), $rows));
     }
 
-    if ($action === 'createManufacturer' && $method === 'POST') {
+    $creatingManufacturer = $action === 'createManufacturer' && $method === 'POST';
+    if ($creatingManufacturer || ($action === 'updateManufacturer' && in_array($method, ['PUT', 'PATCH'], true))) {
         $name = trim((string)($body['name'] ?? ''));
-        if ($name === '') jsonResponse(['error' => 'Numele producatorului este obligatoriu.'], 422);
-        $id = uuidV4();
-        $stmt = $db->prepare('INSERT INTO shop_manufacturers (id, name, slug, website_url, is_active) VALUES (?, ?, ?, ?, ?)');
-        $stmt->execute([$id, $name, uniqueSlug($db, 'shop_manufacturers', $name), trim((string)($body['website_url'] ?? '')), !empty($body['is_active']) ? 1 : 0]);
-        $stmt = $db->prepare('SELECT * FROM shop_manufacturers WHERE id = ?');
-        $stmt->execute([$id]);
-        jsonResponse(brandRow($stmt->fetch()), 201);
-    }
-
-    if ($action === 'updateManufacturer' && in_array($method, ['PUT', 'PATCH'], true)) {
-        $id = trim((string)($_GET['id'] ?? ($body['id'] ?? '')));
-        $name = trim((string)($body['name'] ?? ''));
-        if ($name === '') jsonResponse(['error' => 'Numele producatorului este obligatoriu.'], 422);
-        $exists = $db->prepare('SELECT id FROM shop_manufacturers WHERE id = ?');
-        $exists->execute([$id]);
-        if (!$exists->fetchColumn()) jsonResponse(['error' => 'Producatorul nu exista.'], 404);
-        $stmt = $db->prepare('UPDATE shop_manufacturers SET name = ?, slug = ?, website_url = ?, is_active = ? WHERE id = ?');
-        $stmt->execute([$name, uniqueSlug($db, 'shop_manufacturers', $name, $id), trim((string)($body['website_url'] ?? '')), !empty($body['is_active']) ? 1 : 0, $id]);
-        $stmt = $db->prepare('SELECT * FROM shop_manufacturers WHERE id = ?');
-        $stmt->execute([$id]);
-        jsonResponse(brandRow($stmt->fetch()));
+        if ($name === '') jsonResponse(['error' => 'Numele producătorului este obligatoriu.'], 422);
+        $id = $creatingManufacturer ? uuidV4() : trim((string)($_GET['id'] ?? ($body['id'] ?? '')));
+        $find = $db->prepare('SELECT * FROM shop_manufacturers WHERE id = ?');
+        $current = null;
+        if (!$creatingManufacturer) {
+            $find->execute([$id]);
+            $current = $find->fetch();
+            if (!$current) jsonResponse(['error' => 'Producătorul nu există.'], 404);
+        }
+        $slug = $name === ($current['name'] ?? null) ? $current['slug'] : uniqueSlug($db, 'shop_manufacturers', $name, $id);
+        $site = trim((string)($body['website_url'] ?? $current['website_url'] ?? ''));
+        $active = (int)(bool)($body['is_active'] ?? $current['is_active'] ?? false);
+        writeManufacturerLogo($body, $current['logo_path'] ?? null, function ($logo) use ($db, $current, $id, $name, $slug, $site, $active, $find) {
+            if (!$current) {
+                $stmt = $db->prepare('INSERT INTO shop_manufacturers (id, name, slug, website_url, is_active, logo_path) VALUES (?, ?, ?, ?, ?, ?)');
+                $stmt->execute([$id, $name, $slug, $site, $active, $logo]);
+                return;
+            }
+            $stmt = $db->prepare('UPDATE shop_manufacturers SET name = ?, slug = ?, website_url = ?, is_active = ?, logo_path = ? WHERE id = ? AND logo_path <=> ?');
+            $stmt->execute([$name, $slug, $site, $active, $logo, $id, $current['logo_path']]);
+            if (!$stmt->rowCount()) {
+                $find->execute([$id]);
+                $fresh = $find->fetch();
+                if (!$fresh || $fresh['logo_path'] !== $current['logo_path']) {
+                    throw new InvalidArgumentException('Producătorul a fost modificat între timp. Reîncarcă lista.');
+                }
+            }
+        });
+        $find->execute([$id]);
+        jsonResponse(manufacturerRow($find->fetch(), $config), $creatingManufacturer ? 201 : 200);
     }
 
     if ($action === 'deleteManufacturer' && $method === 'DELETE') {
         $id = trim((string)($_GET['id'] ?? ($body['id'] ?? '')));
-        $stmt = $db->prepare('DELETE FROM shop_manufacturers WHERE id = ?');
-        $stmt->execute([$id]);
-        if ($stmt->rowCount() === 0) jsonResponse(['error' => 'Producatorul nu exista.'], 404);
+        $find = $db->prepare('SELECT logo_path FROM shop_manufacturers WHERE id = ?');
+        $find->execute([$id]);
+        $row = $find->fetch();
+        if (!$row) jsonResponse(['error'=>'Producătorul nu există.'], 404);
+        $stmt = $db->prepare('DELETE FROM shop_manufacturers WHERE id = ? AND logo_path <=> ?');
+        $stmt->execute([$id, $row['logo_path']]);
+        if (!$stmt->rowCount()) jsonResponse(['error'=>'Producătorul a fost modificat între timp. Reîncarcă lista.'], 409);
+        removeManufacturerLogo($row['logo_path']);
         jsonResponse(['success' => true]);
     }
 
