@@ -19,7 +19,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, BadgeCheck, Ban, BellRing, Check, ChevronRight, CircleCheckBig, Clock3, CreditCard, Eye, FileCheck2, HandCoins, Mail, PackageCheck, PackageOpen, Pencil, Phone, Plus, RefreshCw, RotateCcw, Save, Search, Send, ShoppingCart, SlidersHorizontal, Star, Trash2, TrendingUp, Truck, WalletCards, Warehouse, X } from 'lucide-react-native';
+import { MapPin, Building2, UserRound, NotebookPen, ClipboardList, LockKeyhole, ArrowLeft, BadgeCheck, Ban, BellRing, Check, ChevronRight, CircleCheckBig, Clock3, CreditCard, Eye, FileCheck2, HandCoins, Mail, PackageCheck, PackageOpen, Pencil, Phone, Plus, RefreshCw, RotateCcw, Save, Search, Send, ShoppingCart, SlidersHorizontal, Star, Trash2, TrendingUp, Truck, WalletCards, Warehouse, X } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Colors, Theme } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
@@ -39,6 +39,14 @@ const orderStatuses = [
   { value: 'refunded', label: 'Rambursată', description: 'Comanda a fost returnată și rambursată.', color: Theme.colors.state.warningBright, icon: RotateCcw },
   { value: 'cancelled', label: 'Comandă anulată', description: 'Comanda nu mai este procesată.', color: Theme.colors.state.error, icon: Ban },
 ] satisfies { value: ShopOrder['status']; label: string; shortLabel?: string; description: string; color: string; icon: typeof Clock3 }[];
+
+const orderSections = [
+  { id: 'customer', label: 'Client', longLabel: 'Client și livrare', Icon: UserRound },
+  { id: 'items', label: 'Produse', longLabel: 'Produse și facturi', Icon: PackageOpen },
+  { id: 'status', label: 'Status', longLabel: 'Status și plată', Icon: SlidersHorizontal },
+  { id: 'history', label: 'Istoric', longLabel: 'Istoric și notițe', Icon: Clock3 },
+] as const;
+type OrderSection = typeof orderSections[number]['id'];
 
 const paymentStatuses: { value: ShopOrder['payment_status']; label: string }[] = [
   { value: 'pending', label: 'În așteptare' },
@@ -240,6 +248,7 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
   const [loadedOnce, setLoadedOnce] = useState(() => Boolean(initialSnapshot));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [orderSection, setOrderSection] = useState<OrderSection>('customer');
   const [selected, setSelected] = useState<ShopOrder | null>(null);
   const [status, setStatus] = useState<ShopOrder['status']>('new');
   const [paymentStatus, setPaymentStatus] = useState<ShopOrder['payment_status']>('pending');
@@ -346,7 +355,7 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
     }
   }, [debouncedQuery, page, pageSize, paymentMethodFilter, paymentStateFilter, statusFilter, token]);
 
-   
+
   useEffect(() => {
     const firstRun = initialLoadEffect.current;
     initialLoadEffect.current = false;
@@ -418,6 +427,7 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
 
   const openOrder = useCallback(async (orderId: string, preview?: ShopOrder) => {
     const requestId = ++detailRequestId.current;
+    setOrderSection('customer');
     if (preview) applyOrderToEditor(preview);
     if (!token) return;
     setDetailErrorMessage('');
@@ -648,14 +658,17 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
       return;
     }
     if (!deliveryAddress.trim() || !deliveryCity.trim() || !deliveryCounty.trim()) {
+      setOrderSection('customer');
       Alert.alert('Date de livrare incomplete', 'Adresa, localitatea și județul sunt obligatorii.');
       return;
     }
     if (!customerName.trim() || !customerPhone.trim()) {
+      setOrderSection('customer');
       Alert.alert('Date client incomplete', 'Numele și numărul de telefon sunt obligatorii.');
       return;
     }
     if (customerEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim())) {
+      setOrderSection('customer');
       Alert.alert('E-mail invalid', 'Introdu o adresă de e-mail validă sau lasă câmpul gol.');
       return;
     }
@@ -669,6 +682,7 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
       return;
     }
     if ((isDeliveredReplacement || needsReturnShippingChoice) && !returnShippingPayer) {
+      setOrderSection('status');
       Alert.alert('Alege cine suportă transportul', 'Selectează Clientul sau Firma înainte de salvare.');
       return;
     }
@@ -677,15 +691,18 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
       return;
     }
     if (changedOrderItems.some((item) => !item.product_id || !Number.isFinite(Number(item.unit_price.replace(',', '.'))) || Number(item.unit_price.replace(',', '.')) <= 0)) {
+      setOrderSection('items');
       Alert.alert('Produs sau preț invalid', 'Alege produsul și introdu prețul final de vânzare pentru fiecare poziție modificată.');
       return;
     }
     if (addedOrderItems.some((item) => !item.product_id || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99 || !Number.isFinite(Number(item.unit_price.replace(',', '.'))) || Number(item.unit_price.replace(',', '.')) <= 0)) {
+      setOrderSection('items');
       Alert.alert('Produs, cantitate sau preț invalid', 'Verifică produsele adăugate. Cantitatea trebuie să fie între 1 și 99, iar prețul unitar mai mare decât zero.');
       return;
     }
     if (status === 'cancelled' && selected.status !== 'cancelled') {
       if (cancellationReason.trim().length < 3) {
+        setOrderSection('status');
         Alert.alert('Motiv obligatoriu', 'Scrie motivul anulării, de cel puțin 3 caractere.');
         return;
       }
@@ -838,6 +855,18 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
   const canAddProducts = Boolean(selected
     && !(['return_requested', 'return_refused', 'return_confirmed', 'refunded', 'cancelled'] as ShopOrder['status'][]).includes(selected.status)
     && !selected.invoice);
+  const activeStatus = orderStatuses.find(item => item.value === status);
+  const units = orderItemDrafts.reduce((sum, item) => sum + item.quantity, 0);
+  const costOfShipping = Number(shippingCostDraft.replace(',', '.')) || 0;
+  const itemsTotal = orderItemDrafts.reduce((sum, item) => sum + draftLineAmount(item, selected), 0);
+  const displayTotal = !orderItemDrafts.length ? Number(selected?.total || 0) : itemsTotal + costOfShipping;
+  const allRefused = returnDecisions.length > 0 && returnDecisions.every(item => item.decision_status === 'refused');
+  const partialDecision = returnDecisions.some(item => item.decision_status === 'partial' || item.decision_status === 'refused');
+  const returnDeduction = allRefused || returnShippingPayer === 'company' ? 0 : Math.max(0, Number(returnShippingCostDraft.replace(',', '.')) || 0);
+  const refundPreview = selected && ['return_confirmed', 'refunded'].includes(selected.status) && selected.return_refund_amount != null
+    ? money(selected.return_refund_amount)
+    : allRefused ? money(0) : partialDecision ? 'După verificare'
+    : money(Math.max(0, Number(selected?.return_items_gross ?? selected?.total ?? 0) + Number(selected?.return_delivery_refund || 0) - returnDeduction));
 
   if (loading && !loadedOnce) return <View style={styles.state}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se incarca comenzile...</Text></View>;
   if (error) return <View style={styles.state}><Text style={styles.error}>{error}</Text><TouchableOpacity style={styles.retry} onPress={() => void load()}><Text style={styles.retryText}>Incearca din nou</Text></TouchableOpacity></View>;
@@ -904,10 +933,45 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
 
       <Modal visible={Boolean(selected)} animationType="slide" onRequestClose={() => { if (productPanelId) closeProductPanel(); else if (!saving) closeOrder(); }}>
         <SafeAreaView style={styles.modalSafe} edges={['top', 'bottom']}>
-          <View style={styles.modalHeader}><TouchableOpacity accessibilityLabel="Închide comanda" style={styles.close} onPress={closeOrder}><X size={21} color={Colors.textSecondary} /></TouchableOpacity><View style={styles.modalHeaderCopy}><Text style={styles.modalKicker}>COMANDA SHOP</Text><Text style={styles.modalTitle}>{selected?.order_number}</Text></View><TouchableOpacity style={[styles.save, (saving || detailLoading || Boolean(detailErrorMessage)) && styles.disabled]} onPress={() => void save()} disabled={saving || detailLoading || Boolean(detailErrorMessage)}>{saving ? <ActivityIndicator color={Colors.white} /> : <><Save size={17} color={Colors.white} /><Text style={styles.saveText}>Salveaza</Text></>}</TouchableOpacity></View>
-          {selected ? <ScrollView contentContainerStyle={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 20) + 30 }]} showsVerticalScrollIndicator={false}>
+          <View style={styles.modalHeader}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Închide comanda" style={styles.close} onPress={closeOrder} disabled={saving}><X size={21} color={Colors.textSecondary} /></TouchableOpacity>
+            <View style={styles.modalHeaderCopy}>
+                <Text style={styles.modalKicker}>{selected ? dateTime(selected.created_at) : 'Fișa comenzii'}</Text>
+              <Text selectable style={styles.modalTitle} numberOfLines={2} adjustsFontSizeToFit>{selected?.order_number}</Text>
+            </View>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Salvează comanda" style={[styles.save, (saving || detailLoading || Boolean(detailErrorMessage)) && styles.disabled]} onPress={() => void save()} disabled={saving || detailLoading || Boolean(detailErrorMessage)}>
+              {saving ? <ActivityIndicator color={Colors.white} /> : <><Save size={17} color={Colors.white} /><Text style={styles.saveText}>Salvează</Text></>}
+            </TouchableOpacity>
+          </View>
+          {selected ? <View style={styles.orderNavigation}>
+              <View style={styles.summaryStrip}>
+                <View style={styles.summaryDetails}>
+                  <View style={styles.statusLine}>
+                    <View style={[styles.orderPoint, { backgroundColor: listStatusInk[status] }]} />
+                    <Text style={styles.summaryStatus}>{activeStatus?.shortLabel || activeStatus?.label}</Text>
+                  </View>
+                  <Text style={styles.summaryDate}>{units} {units === 1 ? 'bucată' : 'bucăți'} · {selected.payment_method === 'card' ? 'Card' : 'Ramburs'}</Text>
+                </View>
+                <View style={styles.summaryAmount}>
+                  <Text style={styles.summaryTotal}>{money(displayTotal)}</Text>
+                  <Text style={[styles.summaryDate, { color: paymentInk[paymentStatus] }]}>{paymentStatuses.find(item => item.value === paymentStatus)?.label}</Text>
+                </View>
+              </View>
+            <View accessibilityRole="tablist" style={styles.orderTabs}>
+              {orderSections.map(({ id, label, longLabel, Icon }) => {
+                const active = orderSection === id;
+                return <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: active }} aria-selected={active} accessibilityLabel={longLabel}
+                  onPress={() => setOrderSection(id)} style={({ pressed }) => [styles.orderTab, active && styles.orderTabActive, pressed && styles.orderTabPressed]}>
+                  <Icon size={19} color={active ? '#065BDD' : '#55718D'} />
+                  <Text style={[styles.orderTabLabel, active && styles.orderTabLabelActive]}>{label}</Text>
+                </Pressable>;
+              })}
+            </View>
+          </View> : null}
+          {selected ? <ScrollView key={orderSection} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.modalContent, { paddingBottom: Math.max(insets.bottom, 20) + 30 }]} showsVerticalScrollIndicator={false}>
             {detailLoading ? <View style={styles.detailLoading}><ActivityIndicator color={Colors.orange} /><Text style={styles.detailLoadingText}>Actualizăm istoricul comenzii...</Text></View> : null}
             {!detailLoading && detailErrorMessage ? <View style={[styles.detailLoading, styles.detailError]}><Text style={styles.detailErrorText}>Detaliile complete nu s-au încărcat.</Text><TouchableOpacity style={styles.detailRetry} onPress={() => void openOrder(selected.id, selected)}><RefreshCw size={13} color="#FFFFFF" /><Text style={styles.detailRetryText}>Reîncearcă</Text></TouchableOpacity></View> : null}
+            {orderSection === 'customer' ? <>
             <ClientInfoBlock
               order={selected}
               editing={customerEditing}
@@ -928,63 +992,101 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
               onEmailChange={setCustomerEmail}
             />
             <DeliveryInfoBlock order={selected} editing={deliveryEditing} canEdit={!selected.invoice} onToggle={() => { if (deliveryEditing) { setDeliveryAddress(selected.address || ''); setDeliveryCity(selected.city || ''); setDeliveryCounty(selected.county || ''); setDeliveryPostalCode(selected.postal_code || ''); } setDeliveryEditing((current) => !current); }} address={deliveryAddress} city={deliveryCity} county={deliveryCounty} postalCode={deliveryPostalCode} onAddressChange={setDeliveryAddress} onCityChange={setDeliveryCity} onCountyChange={setDeliveryCounty} onPostalCodeChange={setDeliveryPostalCode} />
+            <Pressable accessibilityRole="button" onPress={() => setOrderSection('items')} style={styles.quickProducts}>
+              <View style={styles.softIcon}><PackageOpen size={19} color="#1360CB" /></View>
+              <View style={styles.flexText}>
+                <Text style={styles.quickTitle}>Produse și facturi</Text>
+                <Text style={styles.quickCaption} numberOfLines={1}>{orderItemDrafts[0]?.product_name || 'Vezi detaliile comenzii'}</Text>
+              </View>
+              <ChevronRight size={19} color="#44678A" />
+            </Pressable>
+            </> : null}
+            {orderSection === 'items' ? <>
             <View style={styles.productsSectionHead}>
-              <View style={styles.productsSectionCopy}><Text style={[styles.sectionLabel, styles.productsSectionLabel]}>PRODUSE · PREȚURI DE VÂNZARE</Text><Text style={styles.productsSectionHelp}>{selected.invoice ? 'Factura a fost emisă. Produsele comenzii nu mai pot fi adăugate, șterse sau înlocuite.' : 'Poți adăuga, înlocui sau șterge produsele comenzii.'}</Text></View>
-              <TouchableOpacity disabled={!canAddProducts} style={[styles.addOrderItemButton, !canAddProducts && styles.disabled]} onPress={openAddProductPicker}><Plus size={16} color="#FFFFFF" strokeWidth={2.8} /><Text style={styles.addOrderItemButtonText}>Adaugă produs</Text></TouchableOpacity>
+              <Text style={styles.panelHeading}>Produse ({orderItemDrafts.length})</Text>
+              {canAddProducts && <TouchableOpacity accessibilityRole="button" style={[styles.addOrderItemButton, !canAddProducts && styles.disabled]} onPress={openAddProductPicker}><Plus size={16} color="#FFFFFF" strokeWidth={2.8} /><Text style={styles.addOrderItemButtonText}>Adaugă produs</Text></TouchableOpacity>}
             </View>
             <View style={styles.items}>{orderItemDrafts.map((item) => {
               const editable = !selected.invoice
                 && !(['return_requested', 'return_refused', 'return_confirmed', 'refunded', 'cancelled'] as ShopOrder['status'][]).includes(selected.status)
                 && selected.status !== 'completed';
-              return <View key={item.order_item_id} style={[styles.item, styles.itemEditable]}>
-                {item.image_url ? <Image source={{ uri: item.image_url }} style={styles.itemImage} resizeMode="contain" /> : <View style={styles.itemQty}><Text style={styles.itemQtyText}>{item.quantity}×</Text></View>}
-                <View style={styles.itemCopy}>
+              return <View key={item.order_item_id} style={styles.item}>
+                <View style={styles.productTop}>
+                  {item.image_url ? <Image source={{ uri: item.image_url }} style={styles.itemImage} resizeMode="contain" /> : <View style={styles.itemQty}><PackageOpen size={24} color="#4974A7" /></View>}
+                  <View style={styles.itemCopy}>
                   <View style={styles.itemNameRow}><Text selectable style={styles.itemName}>{item.product_name}</Text>{item.is_new ? <View style={styles.newItemBadge}><Text style={styles.newItemBadgeText}>NOU</Text></View> : null}</View>
-                  <Text selectable style={styles.itemSku}>{item.quantity} {item.unit_of_measure} · {item.product_sku || 'Fără cod'}</Text>
-                  <Text selectable style={styles.itemUnitPrice}>Preț unitar · {money(Number(item.unit_price.replace(',', '.')) || 0)}</Text>
-                  <View style={styles.itemEditRow}>
+                    <Text selectable style={styles.itemSku}>{item.product_sku || 'Fără cod'}</Text>
+                  </View>
+                {item.product_id ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Deschide fișa produsului ${item.product_name}`} activeOpacity={0.72} style={styles.itemOpen} onPress={() => void openProductPanel(item.product_id)}><ChevronRight size={19} color="#1261C8" strokeWidth={2.7} /></TouchableOpacity> : null}
+                </View>
+                <View style={styles.itemPriceLine}>
+                  <Text style={styles.unitLine}>{item.quantity} {item.unit_of_measure || 'buc'} × {money(Number(item.unit_price.replace(',', '.')) || 0)}</Text>
+                  <Text style={styles.itemTotal}>{money(draftLineAmount(item, selected))}</Text>
+                </View>
+                {(canAddProducts || editable || item.is_new) && <View style={styles.itemEditRow}>
                     {item.is_new ? <TouchableOpacity style={[styles.itemChangeButton, styles.removeNewItemButton]} onPress={() => setOrderItemDrafts((current) => current.filter((draft) => draft.order_item_id !== item.order_item_id))}><Trash2 size={13} color="#C43650" /><Text style={[styles.itemChangeText, styles.removeNewItemText]}>Elimină</Text></TouchableOpacity> : <><TouchableOpacity disabled={!editable} style={[styles.itemChangeButton, !editable && styles.disabled]} onPress={() => openItemProductPicker(item.order_item_id)}><Pencil size={13} color="#2B6FAF" /><Text style={styles.itemChangeText}>Schimbă produsul</Text></TouchableOpacity><TouchableOpacity disabled={!canAddProducts} style={[styles.itemChangeButton, styles.removeNewItemButton, !canAddProducts && styles.disabled]} onPress={() => {
                       if (orderItemDrafts.length <= 1) { Alert.alert('Produs obligatoriu', 'Comanda trebuie să păstreze cel puțin un produs.'); return; }
                       Alert.alert('Ștergi produsul?', `Ștergi „${item.product_name}” din comandă? La salvare se actualizează documentele interne și stocul.`, [{ text: 'Renunță', style: 'cancel' }, { text: 'Șterge', style: 'destructive', onPress: () => setOrderItemDrafts((current) => current.filter((draft) => draft.order_item_id !== item.order_item_id)) }]);
                     }}><Trash2 size={13} color="#C43650" /><Text style={[styles.itemChangeText, styles.removeNewItemText]}>Șterge</Text></TouchableOpacity></>}
-                  </View>
-                </View>
-                <Text style={styles.itemTotal}>{money((Number(item.unit_price.replace(',', '.')) || 0) * item.quantity)}</Text>
-                {item.product_id ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Deschide fișa produsului ${item.product_name}`} activeOpacity={0.72} style={styles.itemOpen} onPress={() => void openProductPanel(item.product_id)}><ChevronRight size={19} color="#FFFFFF" strokeWidth={2.7} /></TouchableOpacity> : null}
+                </View>}
               </View>;
             })}</View>
-            {selected.invoice ? <Text style={styles.itemCorrectionHint}>Factura emisă este un snapshot fiscal: modificarea catalogului nu îi schimbă denumirile, iar pozițiile comenzii nu mai pot fi editate.</Text> : null}
+            {selected.invoice ? <Text style={styles.itemCorrectionHint}>Produsele sunt blocate după emiterea facturii.</Text> : null}
             <View style={styles.totals}>
-              <View style={styles.totalRow}><Text style={styles.totalLabel}>{`Produse${selected.vat_payer ? ' (TVA inclus)' : ''}`}</Text><Text style={styles.totalValue}>{money(orderItemDrafts.reduce((sum, item) => sum + (Number(item.unit_price.replace(',', '.')) || 0) * item.quantity, 0))}</Text></View>
-              <View style={styles.totalRow}><Text style={styles.totalLabel}>Transport</Text><Text style={styles.totalValue}>{money(Number(shippingCostDraft.replace(',', '.')) || 0)}</Text></View>
-              <View style={[styles.totalRow, styles.grandTotal]}><Text style={styles.grandTotalLabel}>{`Total de plată${selected.vat_payer ? ' (TVA inclus)' : ''}`}</Text><Text style={styles.grandTotalValue}>{money(orderItemDrafts.reduce((sum, item) => sum + (Number(item.unit_price.replace(',', '.')) || 0) * item.quantity, 0) + (Number(shippingCostDraft.replace(',', '.')) || 0))}</Text></View>
+              <View style={styles.totalRow}><Text style={styles.totalLabel}>{selected.vat_payer ? 'Produse (TVA inclus)' : 'Produse'}</Text><Text style={styles.totalValue}>{money(itemsTotal)}</Text></View>
+              {Number(selected.discount_total) > 0 && <Text style={styles.savings}>Reducere inclusă în preț · {money(Number(selected.discount_total))}</Text>}
+              <View style={styles.totalRow}><Text style={styles.totalLabel}>Transport</Text><Text style={styles.totalValue}>{money(costOfShipping)}</Text></View>
+              <View style={[styles.totalRow, styles.grandTotal]}><Text style={styles.grandTotalLabel}>Total de plată</Text><Text style={styles.grandTotalValue}>{money(displayTotal)}</Text></View>
             </View>
             <View style={[styles.invoicePanel, selected.invoice && styles.invoicePanelIssued]}>
-              <View style={styles.invoicePanelIcon}>{selected.invoice ? <FileCheck2 size={22} color="#34D399" /> : <FileCheck2 size={22} color={Colors.orange} />}</View>
-              <View style={styles.invoicePanelCopy}><Text style={styles.invoicePanelKicker}>FACTURĂ FISCALĂ</Text><Text style={styles.invoicePanelTitle}>{selected.invoice ? selected.invoice.display_number : 'Factura nu este emisă'}</Text><Text style={styles.invoicePanelText}>{selected.invoice ? `${selected.invoice.status === 'paid' ? 'Plătită' : 'Neplătită'} · ${selected.invoice.provider === 'smartbill' ? 'SmartBill' : 'document istoric'} · ${selected.invoice.total.toLocaleString('ro-RO')} ${selected.invoice.currency}` : 'Factura se emite în SmartBill după verificarea SKU-urilor, gestiunilor și stocului.'}</Text></View>
-              <TouchableOpacity disabled={Boolean(invoiceBusy)} style={[styles.invoicePanelButton, selected.invoice && styles.invoicePanelButtonIssued]} onPress={() => chooseInvoiceAction(selected)}>{invoiceBusy === selected.id || invoiceBusy === selected.invoice?.id ? <ActivityIndicator size="small" color="#FFFFFF" /> : selected.invoice ? <><FileCheck2 size={16} color="#FFFFFF" /><Text style={styles.invoicePanelButtonText}>Vezi factura</Text></> : <><Send size={16} color="#FFFFFF" /><Text style={styles.invoicePanelButtonText}>Emite</Text></>}</TouchableOpacity>
+              <View style={styles.invoiceTop}>
+              <View style={styles.invoicePanelIcon}>{selected.invoice ? <FileCheck2 size={22} color="#08865A" /> : <FileCheck2 size={22} color={Colors.orange} />}</View>
+              <View style={styles.invoicePanelCopy}><Text style={styles.invoicePanelKicker}>Factură fiscală</Text><Text style={styles.invoicePanelTitle}>{selected.invoice ? selected.invoice.display_number : 'În așteptarea emiterii'}</Text><Text style={styles.invoicePanelText}>{selected.invoice ? `${selected.invoice.status === 'paid' ? 'Plătită' : 'Neplătită'} · ${selected.invoice.provider === 'smartbill' ? 'SmartBill' : 'document istoric'} · ${selected.invoice.total.toLocaleString('ro-RO')} ${selected.invoice.currency}` : 'Verifică produsele și datele clientului înainte de emitere în SmartBill.'}</Text></View>
+              </View>
+              <TouchableOpacity disabled={Boolean(invoiceBusy)} style={[styles.invoicePanelButton, selected.invoice && styles.invoicePanelButtonIssued]} onPress={() => chooseInvoiceAction(selected)}>{invoiceBusy === selected.id || invoiceBusy === selected.invoice?.id ? <ActivityIndicator size="small" color="#FFFFFF" /> : selected.invoice ? <><FileCheck2 size={16} color="#FFFFFF" /><Text style={styles.invoicePanelButtonText}>Vezi factura</Text></> : <><Send size={16} color="#FFFFFF" /><Text style={styles.invoicePanelButtonText}>Emite factura</Text></>}</TouchableOpacity>
             </View>
             {selected.return_invoice ? <View style={[styles.invoicePanel, styles.invoicePanelIssued, { borderColor: '#078F8866', backgroundColor: Theme.colors.surface.muted }]}>
+              <View style={styles.invoiceTop}>
               <View style={[styles.invoicePanelIcon, { backgroundColor: '#078F881C' }]}><RotateCcw size={22} color="#078F88" /></View>
-              <View style={styles.invoicePanelCopy}><Text style={[styles.invoicePanelKicker, { color: Theme.colors.brand.cyanStrong }]}>{selected.return_invoice.invoice_type === 'correction_return' ? 'FACTURĂ NEGATIVĂ DE CORECȚIE' : 'FACTURĂ DE RETUR'}</Text><Text style={styles.invoicePanelTitle}>{selected.return_invoice.display_number}</Text><Text style={styles.invoicePanelText}>Referință fiscală pentru comanda {selected.order_number} · document existent, nemodificat de integrarea SmartBill</Text></View>
+              <View style={styles.invoicePanelCopy}><Text style={[styles.invoicePanelKicker, { color: Theme.colors.brand.cyanStrong }]}>{selected.return_invoice.invoice_type === 'correction_return' ? 'FACTURĂ NEGATIVĂ DE CORECȚIE' : 'FACTURĂ DE RETUR'}</Text><Text style={styles.invoicePanelTitle}>{selected.return_invoice.display_number}</Text><Text style={styles.invoicePanelText}>Comanda {selected.order_number}</Text></View>
+              </View>
               <TouchableOpacity style={[styles.invoicePanelButton, styles.invoicePanelButtonIssued, { backgroundColor: '#168A7C' }]} onPress={() => { closeOrder(); onOpenInvoice?.(selected.return_invoice!.id); }}><FileCheck2 size={16} color="#FFFFFF" /><Text style={styles.invoicePanelButtonText}>Vezi returul</Text></TouchableOpacity>
             </View> : null}
-            <Text style={styles.sectionLabel}>EVOLUȚIA COMENZII</Text>
-            <OrderStatusTimeline order={selected} />
-            <Text style={styles.sectionLabel}>STATUS COMANDA</Text>
-            <View style={styles.statusPicker}>{orderStatuses.map((item, index) => {
-              const StatusIcon = item.icon;
-              const active = status === item.value;
-              const allowed = canChangeOrderStatus(selected.status, item.value);
-              return <View key={item.value} style={styles.statusTrackRow}>
-                <View style={styles.statusTrackRail}><View style={[styles.statusTrackDot, active && { borderColor: item.color, backgroundColor: item.color }]}>{active ? <Check size={12} color="#F7FAFD" strokeWidth={3} /> : <Text style={styles.statusTrackIndex}>{String(index + 1).padStart(2, '0')}</Text>}</View>{index < orderStatuses.length - 1 ? <View style={styles.statusTrackLine} /> : null}</View>
-                <TouchableOpacity accessibilityRole="radio" accessibilityState={{ checked: active, disabled: !allowed }} disabled={!allowed} activeOpacity={0.76} style={[styles.statusOption, !allowed && styles.statusOptionLocked, active && { borderColor: item.color, backgroundColor: `${item.color}12` }]} onPress={() => { setStatus(item.value); setNotifyCustomer(Boolean(selected.customer_email) && item.value !== selected.status); }}>
-                  <View style={[styles.statusOptionIcon, { backgroundColor: `${item.color}18` }]}><StatusIcon size={17} color={item.color} /></View>
-                  <View style={styles.statusOptionCopy}><Text style={[styles.statusOptionTitle, active && { color: item.color }]}>{item.label}</Text><Text style={styles.statusOptionText}>{item.description}</Text></View>
-                  <View style={[styles.radio, active && { borderColor: item.color, backgroundColor: item.color }]}>{active ? <Check size={12} color="#14110F" strokeWidth={3} /> : null}</View>
-                </TouchableOpacity>
-              </View>;
-            })}</View>
+            </> : null}
+            {orderSection === 'status' ? <>
+            <View style={styles.info}>
+              <View style={styles.payHeader}><WalletCards size={19} color="#1963BE" /><Text style={styles.panelHeading}>Plată</Text><Text style={styles.quickCaption}>{selected.payment_method === 'card' ? 'Card online' : 'Ramburs la curier'}</Text></View>
+              <View accessibilityRole="radiogroup" style={styles.payOptions}>{paymentStatuses.map(item => {
+                const active = paymentStatus === item.value;
+                return <Pressable key={item.value} accessibilityRole="radio" accessibilityState={{checked: active}} style={[styles.payChoice, active && styles.payChosen]} onPress={() => setPaymentStatus(item.value)}>
+                  {active ? <Check size={14} color="#075BC8" /> : null}
+                  <Text style={[styles.payText, active && styles.payTextActive]}>{item.label}</Text>
+                </Pressable>;
+              })}</View>
+            </View>
+            <View accessibilityRole="radiogroup" style={styles.info}>
+              <View style={styles.payHeader}><ClipboardList size={19} color="#1963BE" /><Text style={styles.panelHeading}>Status comandă</Text></View>
+              {orderStatuses.map(item => {
+                const StatusIcon = item.icon;
+                const active = status === item.value;
+                const allowed = canChangeOrderStatus(selected.status, item.value);
+                const tone = item.value === 'cancelled' ? '#B52E47' : '#105DC8';
+                return <React.Fragment key={item.value}>
+                  {item.value === 'return_requested' && <Text style={styles.afterSaleLabel}>Retur și rambursare</Text>}
+                  {item.value === 'cancelled' && <View style={styles.breakLine} />}
+                  <TouchableOpacity accessibilityRole="radio" accessibilityState={{ checked: active, disabled: !allowed }} disabled={!allowed} activeOpacity={0.76}
+                    style={[styles.changeState, active && { backgroundColor: item.value === 'cancelled' ? '#FFF1F2' : '#EAF3FF' }]}
+                    onPress={() => { setStatus(item.value); setNotifyCustomer(Boolean(selected.customer_email) && item.value !== selected.status); }}>
+                    <StatusIcon size={18} color={active || item.value === 'cancelled' ? tone : '#67809F'} />
+                    <View style={styles.flexText}>
+                      <Text style={[styles.changeTitle, { color: active || item.value === 'cancelled' ? tone : allowed ? '#173658' : '#748399' }]}>{item.shortLabel || item.label}</Text>
+                      {active && <Text style={styles.quickCaption}>{item.description}</Text>}
+                    </View>
+                    {!allowed ? <LockKeyhole size={15} color="#8498B0"/> : <View style={[styles.choiceRing, active && {borderColor: tone, backgroundColor: tone}]}>{active && <Check size={13} color="#FFF" strokeWidth={3} />}</View>}
+                  </TouchableOpacity>
+                </React.Fragment>;
+              })}
+            </View>
             {status === 'cancelled' ? <View style={styles.cancellationReasonCard}><View style={styles.cancellationReasonHead}><Ban size={17} color="#FB7185" /><View><Text style={styles.cancellationReasonKicker}>MOTIV OBLIGATORIU</Text><Text style={styles.cancellationReasonTitle}>{selected.status === 'cancelled' ? 'Motivul anulării' : 'De ce anulăm comanda?'}</Text></View></View><TextInput editable={selected.status !== 'cancelled'} value={cancellationReason} onChangeText={setCancellationReason} multiline maxLength={1000} placeholder="Scrie motivul transmis clientului..." placeholderTextColor="#7B8FA3" style={[styles.cancellationReasonInput, selected.status === 'cancelled' && styles.cancellationReasonInputLocked]} /><Text style={styles.cancellationReasonHelp}>{selected.status === 'cancelled' ? 'Motiv salvat în istoricul comenzii.' : 'Anularea manuală poate fi făcută și după predarea către curier. Clientul primește automat confirmarea pe e-mail.'}</Text></View> : null}
             {(['return_requested', 'return_refused', 'return_confirmed', 'refunded'] as ShopOrder['status'][]).includes(status) ? <View style={styles.returnRequestCard}>
               <View style={styles.returnRequestHero}><View style={styles.returnRequestHeroIcon}><RotateCcw size={22} color={Theme.colors.data.returns} /></View><View style={styles.returnRequestHeroCopy}><Text style={styles.returnRequestKicker}>RETUR · VERIFICARE</Text><Text style={styles.returnRequestTitle}>{selected.return_reason ? 'Datele returului' : 'Verifică produsele returnate'}</Text><Text style={styles.returnRequestSubtitle}>Decide cantitatea acceptată pentru fiecare produs.</Text></View><View style={styles.returnRequestBadge}><Text style={styles.returnRequestBadgeText}>{selected.status === 'return_confirmed' || selected.status === 'refunded' ? 'SALVAT' : 'ACTIV'}</Text></View></View>
@@ -1016,8 +1118,17 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
                 <View style={styles.returnShippingChoiceRow}>{(['customer', 'company'] as const).map((payer) => <TouchableOpacity key={payer} onPress={() => setReturnShippingPayer(payer)} style={[styles.returnShippingChoiceButton, returnShippingPayer === payer && styles.returnShippingChoiceButtonActive]}><View style={styles.returnShippingPayerIcon}>{payer === 'customer' ? <HandCoins size={17} color={returnShippingPayer === payer ? Theme.colors.state.info : Colors.textSecondary} /> : <WalletCards size={17} color={returnShippingPayer === payer ? Theme.colors.state.info : Colors.textSecondary} />}</View><View style={{ flex: 1 }}><Text style={styles.returnShippingChoiceText}>{payer === 'customer' ? 'Clientul' : 'Firma'}</Text><Text style={styles.returnShippingChoiceCaption}>{payer === 'customer' ? 'Se scade din rambursare' : 'Fără reținere pentru client'}</Text></View><View style={[styles.radio, returnShippingPayer === payer && styles.radioActive]}>{returnShippingPayer === payer ? <Check size={12} color="#F7FAFD" strokeWidth={3} /> : null}</View></TouchableOpacity>)}</View>
                 {returnShippingPayer === 'customer' ? <View style={styles.returnShippingAmountRow}><View><Text style={styles.returnShippingAmountLabel}>COST CURIER</Text><Text style={styles.returnShippingAmountTitle}>Valoare transport retur</Text></View><View style={styles.shippingCostField}><TextInput selectTextOnFocus keyboardType="decimal-pad" value={returnShippingCostDraft} onChangeText={setReturnShippingCostDraft} style={styles.shippingCostInput} /><Text style={styles.shippingCostCurrency}>lei</Text></View></View> : <Text style={styles.returnShippingChoiceHelp}>{returnShippingPayer === 'company' ? 'Clientului nu i se reține transportul.' : 'Alegerea este obligatorie înainte de confirmare.'}</Text>}
               </View> : null}
-              <View style={styles.returnAmounts}><View style={styles.returnAmountCard}><Text style={styles.returnAmountLabel}>COST RETUR CURIER</Text><Text style={styles.returnAmountCost}>−{money(returnShippingPayer === 'company' ? 0 : Number(returnShippingCostDraft.replace(',', '.')) || 0)}</Text></View><View style={styles.returnAmountRight}><Text style={styles.returnAmountLabel}>ESTIMARE RESTITUIRE</Text><Text style={styles.returnAmountValue}>{money(Math.max(0, Number(selected.return_items_gross ?? selected.total ?? 0) + Number(selected.return_delivery_refund ?? 0) - (returnShippingPayer === 'company' ? 0 : Number(returnShippingCostDraft.replace(',', '.')) || 0)))}</Text></View></View>
-              <Text style={styles.returnRequestHelp}>Corecția SmartBill folosește exclusiv cantitatea acceptată. Pentru retururile parțiale nesuportate automat, comanda este marcată pentru intervenție în SmartBill; Cubis nu generează NIR.</Text>
+              <View style={styles.returnAmounts}>
+                <View style={styles.returnAmountCard}>
+                  <Text style={styles.returnAmountLabel}>Cost retur curier</Text>
+                  <Text style={styles.returnAmountCost}>{returnDeduction > 0 ? '−' : ''}{money(returnDeduction)}</Text>
+                </View>
+                <View style={styles.returnAmountRight}>
+                  <Text style={styles.returnAmountLabel}>Estimare restituire</Text>
+                  <Text style={styles.returnAmountValue}>{refundPreview}</Text>
+                </View>
+              </View>
+              <Text style={styles.returnRequestHelp}>SmartBill folosește doar cantitatea acceptată. Retururile parțiale pot necesita verificare manuală. Cubis nu generează NIR.</Text>
             </View> : null}
             {selected.return_deadline_at && (['return_requested', 'return_refused', 'return_confirmed', 'refunded'] as ShopOrder['status'][]).includes(status) ? <Text style={styles.returnRequestHelp}>{selected.return_policy_type === 'b2b_commercial' ? 'Retur comercial PJ' : 'Drept de retragere PF'} · termenul cererii: {dateTime(selected.return_deadline_at)}</Text> : null}
             <TouchableOpacity
@@ -1025,19 +1136,24 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
               disabled={status === 'cancelled' || !selected.customer_email || status === selected.status}
               style={[styles.notifyCard, notifyCustomer && styles.notifyCardActive, (status === 'cancelled' || !selected.customer_email || status === selected.status) && styles.notifyCardDisabled]}
               onPress={() => setNotifyCustomer((current) => !current)}>
-              <View style={styles.notifyIcon}><BellRing size={19} color={notifyCustomer ? '#F7FAFD' : Colors.orange} /></View>
+              <View style={styles.notifyIcon}><BellRing size={19} color={notifyCustomer ? '#075BC8' : '#58718C'} /></View>
               <View style={styles.notifyCopy}><Text style={styles.notifyTitle}>{status === 'return_requested' ? 'Trimite confirmarea solicitării' : status === 'return_confirmed' ? 'Trimite confirmarea returului' : status === 'cancelled' ? 'Confirmare automată pe e-mail' : 'Trimite actualizarea pe e-mail'}</Text><Text style={styles.notifyText}>{!selected.customer_email ? 'Comanda nu are o adresă de e-mail.' : status === 'return_requested' ? `Clientul va primi e-mailul „Am primit solicitarea ta de retur” la ${selected.customer_email}.` : status === 'return_confirmed' ? `Clientul va primi confirmarea aprobării returului la ${selected.customer_email}. Factura de retur, dacă există o factură pozitivă, se trimite automat separat.` : status === 'cancelled' ? `Confirmarea anulării va fi trimisă automat la ${selected.customer_email}.` : status === selected.status ? 'Selectează un status diferit pentru a putea notifica clientul.' : `Clientul va primi rezumatul și linkul de urmărire la ${selected.customer_email}.`}</Text></View>
               <View style={[styles.checkbox, notifyCustomer && styles.checkboxActive]}>{notifyCustomer ? <Check size={13} color="#F7FAFD" strokeWidth={3} /> : <Mail size={13} color={Colors.textMuted} />}</View>
             </TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.78} disabled={!selected.customer_email || statusEmailBusy} style={[styles.currentStatusButton, (!selected.customer_email || statusEmailBusy) && styles.currentStatusButtonDisabled]} onPress={() => void sendCurrentStatus()}>
+            <TouchableOpacity accessibilityLabel="Trimite statusul curent" activeOpacity={0.78} disabled={!selected.customer_email || statusEmailBusy} style={[styles.currentStatusButton, (!selected.customer_email || statusEmailBusy) && styles.currentStatusButtonDisabled]} onPress={() => void sendCurrentStatus()}>
               <View style={styles.currentStatusIcon}>{statusEmailBusy ? <ActivityIndicator size="small" color="#2B6FAF" /> : <Send size={18} color="#2B6FAF" />}</View>
-              <View style={styles.currentStatusCopy}><Text style={styles.currentStatusTitle}>Trimite statusul curent</Text><Text numberOfLines={2} style={styles.currentStatusText}>{selected.customer_email ? `Retrimite acum statusul „${orderStatuses.find((item) => item.value === selected.status)?.shortLabel || orderStatuses.find((item) => item.value === selected.status)?.label || selected.status}” la ${selected.customer_email}.` : 'Comanda nu are o adresă de e-mail.'}</Text></View>
-              <Text style={styles.currentStatusAction}>{statusEmailBusy ? 'SE TRIMITE' : 'TRIMITE'}</Text>
+              <View style={styles.currentStatusCopy}><Text style={styles.currentStatusTitle}>Retrimite statusul salvat</Text><Text numberOfLines={2} style={styles.currentStatusText}>{selected.customer_email ? `Retrimite acum statusul „${orderStatuses.find((item) => item.value === selected.status)?.shortLabel || orderStatuses.find((item) => item.value === selected.status)?.label || selected.status}” la ${selected.customer_email}.` : 'Comanda nu are o adresă de e-mail.'}</Text></View>
+              <Text style={styles.currentStatusAction}>{statusEmailBusy ? 'Se trimite' : 'Trimite'}</Text>
             </TouchableOpacity>
-            <Text style={styles.sectionLabel}>STATUS PLATA · {selected.payment_method === 'card' ? 'CARD' : 'RAMBURS'}</Text>
-            <View style={styles.chips}>{paymentStatuses.map((item) => <TouchableOpacity key={item.value} style={[styles.chip, paymentStatus === item.value && styles.chipActive]} onPress={() => setPaymentStatus(item.value)}>{paymentStatus === item.value ? <Check size={13} color={Colors.orange} /> : null}<Text style={[styles.chipText, paymentStatus === item.value && styles.chipTextActive]}>{item.label}</Text></TouchableOpacity>)}</View>
-            {selected.customer_notes ? <InfoBlock title="Observatii client" lines={[selected.customer_notes]} /> : null}
-            <Text style={styles.sectionLabel}>NOTITE INTERNE</Text><TextInput value={adminNotes} onChangeText={setAdminNotes} multiline placeholder="Adauga informatii vizibile doar in CRM" placeholderTextColor={Colors.textMuted} style={styles.notes} />
+            </> : null}
+            {orderSection === 'history' ? <>
+            <View style={styles.info}>
+              <View style={styles.payHeader}><NotebookPen size={19} color="#1963BE"/><Text style={styles.panelHeading}>Notițe interne</Text></View>
+              <TextInput value={adminNotes} onChangeText={setAdminNotes} multiline accessibilityLabel="Notițe interne" placeholder="Adaugă informații vizibile doar în CRM" placeholderTextColor="#667D97" style={styles.notes} />
+            </View>
+            {selected.customer_notes ? <InfoBlock title="Observații client" lines={[selected.customer_notes]} /> : null}
+            <OrderStatusTimeline order={selected} />
+            </> : null}
           </ScrollView> : null}
           {productPanelId ? <Animated.View
             style={[
@@ -1199,41 +1315,47 @@ function ProductPanelRow({ label, value, strong = false, positive = false }: { l
   return <View style={styles.productPanelRow}><Text style={styles.productPanelRowLabel}>{label}</Text><Text style={[styles.productPanelRowValue, strong && styles.productPanelRowValueStrong, positive && styles.productPanelRowValuePositive]}>{value}</Text></View>;
 }
 
+function draftLineAmount(draft: OrderItemDraft, order: ShopOrder | null) {
+  const price = Number(draft.unit_price.replace(',', '.')) || 0;
+  const original = order?.items?.find(i => i.id === draft.order_item_id);
+  // A rounded per-unit discount may differ from the actual line by one cent.
+  if (original && original.product_id === draft.product_id && Number(original.quantity) === draft.quantity &&
+      Number(original.discount_total) > 0 && price === Number(original.discounted_unit_price) && original.discounted_line_total != null) {
+    return Number(original.discounted_line_total);
+  }
+  return price * draft.quantity;
+}
+
 function OrderStatusTimeline({ order }: { order: ShopOrder }) {
-  const [reveal] = useState(() => new Animated.Value(0));
-  const history = Array.isArray(order.status_history) ? order.status_history : [];
-  const terminalCurrent = terminalOrderStatuses.includes(order.status) ? orderStatuses.find((item) => item.value === order.status) : null;
-  const visible = orderStatuses.filter((item) => mainOrderFlow.includes(item.value)).concat(terminalCurrent ? [terminalCurrent] : []);
-  const flow = visible.filter((item) => mainOrderFlow.includes(item.value));
-  const currentFlowIndex = flow.findIndex((item) => item.value === order.status);
-
-  useEffect(() => {
-    reveal.setValue(0);
-    Animated.timing(reveal, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [order.id, order.status, history.length, reveal]);
-
-  return <Animated.View style={[styles.timeline, { opacity: reveal, transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}>
-    {visible.map((item, index) => {
-      const StatusIcon = item.icon;
-      const entry = [...history].reverse().find((historyEntry) => historyEntry.to_status === item.value);
-      const flowIndex = flow.findIndex((flowItem) => flowItem.value === item.value);
-      const reached = Boolean(entry) || item.value === order.status || (!terminalOrderStatuses.includes(order.status) && flowIndex >= 0 && currentFlowIndex >= 0 && flowIndex <= currentFlowIndex);
-      const current = item.value === order.status;
-      return <View key={item.value} style={styles.timelineRow}>
-        <View style={styles.timelineRail}>
-          <View style={[styles.timelineDot, reached && { backgroundColor: item.color, borderColor: item.color }, current && styles.timelineDotCurrent]}>
-            <StatusIcon size={16} color={reached ? '#F7FAFD' : Colors.textMuted} strokeWidth={2.5} />
-          </View>
-          {index < visible.length - 1 ? <View style={[styles.timelineLine, reached && entry && { backgroundColor: `${item.color}88` }]} /> : null}
+  const events = [...(order.status_history || [])];
+  const last = events[events.length - 1];
+  if (last?.to_status !== order.status) {
+    events.push({ id: 'current', to_status: order.status, from_status: null, order_id: order.id, created_at: '',
+      changed_by: null, customer_notified: false, email_status: 'not_requested', email_error: null });
+  }
+  return <View style={styles.info}>
+    <View style={styles.payHeader}><Clock3 size={19} color="#1963BE" /><Text style={styles.panelHeading}>Activitate</Text></View>
+    {events.reverse().map((entry, index) => {
+      const current = index === 0;
+      const item = orderStatuses.find(status => status.value === entry.to_status);
+      const StatusIcon = item?.icon || Clock3;
+      return <View key={entry.id} style={styles.eventRow}>
+        <View style={styles.eventRail}>
+          <View style={[styles.eventIcon, current && styles.eventCurrent]}><StatusIcon size={17} color={current ? '#FFF' : '#47688F'} /></View>
+          <View style={styles.eventLine}/>
         </View>
-        <View style={[styles.timelineCard, current && { borderColor: `${item.color}88`, backgroundColor: `${item.color}0F` }]}>
-          <View style={styles.timelineTop}><Text style={[styles.timelineTitle, reached && { color: item.color }]}>{item.label}</Text>{current ? <Text style={[styles.timelineCurrent, { color: item.color }]}>ACUM</Text> : null}</View>
-          <Text style={styles.timelineDescription}>{item.description}</Text>
-          {entry ? <View style={styles.timelineMeta}><Text style={styles.timelineDate}>{dateTime(entry.created_at)}</Text>{entry.customer_notified ? <View style={styles.timelineMail}><Mail size={11} color="#34D399" /><Text style={styles.timelineMailText}>CLIENT NOTIFICAT</Text></View> : null}</View> : <Text style={styles.timelinePending}>{current ? 'Statusul curent' : 'Pas următor'}</Text>}
+        <View style={styles.eventBody}>
+          <Text style={styles.changeTitle}>{item?.label || entry.to_status}</Text>
+          <Text style={styles.quickCaption}>{[current ? 'Status actual' : '', entry.created_at ? dateTime(entry.created_at) : '', entry.changed_by].filter(Boolean).join(' · ')}</Text>
+          {entry.email_status === 'failed' ? <Text style={styles.failedMail}>E-mail netrimis</Text> : entry.customer_notified || entry.email_status === 'sent' ? <Text style={styles.savings}>Client notificat prin e-mail</Text> : null}
         </View>
       </View>;
     })}
-  </Animated.View>;
+    <View style={styles.eventRow}>
+      <View style={styles.eventIcon}><ShoppingCart size={17} color="#47688F" /></View>
+      <View style={styles.flexText}><Text style={styles.changeTitle}>Comandă plasată</Text><Text style={styles.quickCaption}>{dateTime(order.created_at)}</Text></View>
+    </View>
+  </View>;
 }
 
 const paymentInk = { pending: '#985709', paid: '#087650', failed: '#b7314b', refunded: '#6740bb' };
@@ -1315,7 +1437,7 @@ function FilterChip({ label, active, onPress }: { label: string; active: boolean
 }
 
 function InfoBlock({ title, lines }: { title: string; lines: string[] }) {
-  return <View style={styles.info}><View style={styles.infoHead}><Text style={styles.infoTitle}>{title.toUpperCase()}</Text></View>{lines.map((line, index) => <Text key={`${line}-${index}`} style={index === 0 ? styles.infoStrong : styles.infoText}>{line}</Text>)}</View>;
+  return <View style={styles.info}><View style={styles.infoHead}><Text style={styles.infoTitle}>{title}</Text></View>{lines.map((line, index) => <Text key={`${line}-${index}`} style={index === 0 ? styles.infoStrong : styles.infoText}>{line}</Text>)}</View>;
 }
 
 function DetailInfoRow({ label, value, strong = false }: { label: string; value?: string | null; strong?: boolean }) {
@@ -1324,18 +1446,27 @@ function DetailInfoRow({ label, value, strong = false }: { label: string; value?
 
 function ClientInfoBlock({ order, editing, canEdit, onToggle, name, phone, email, onNameChange, onPhoneChange, onEmailChange }: { order: ShopOrder; editing: boolean; canEdit: boolean; onToggle: () => void; name: string; phone: string; email: string; onNameChange: (value: string) => void; onPhoneChange: (value: string) => void; onEmailChange: (value: string) => void }) {
   const companyOrder = isCompanyOrder(order);
+  const person = (companyOrder ? order.customer_contact_name || order.customer_name : order.customer_name || '').trim();
+  const customer = (companyOrder ? shopOrderCustomerDisplayName(order) : person) || 'Client';
+  const initials = customer.split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toLocaleUpperCase('ro-RO');
   return <View style={styles.info}>
-    <View style={styles.infoHead}><View style={styles.infoTitleWithBadge}><Text style={styles.infoTitle}>CLIENT</Text><View style={[styles.customerTypeBadge, companyOrder && styles.customerTypeBadgeCompany]}><Text style={[styles.customerTypeBadgeText, companyOrder && styles.customerTypeBadgeTextCompany]}>{companyOrder ? 'PJ' : 'PF'}</Text></View></View>{canEdit ? <TouchableOpacity style={[styles.deliveryEditButton, editing && styles.deliveryEditButtonActive]} onPress={onToggle}>{editing ? <X size={14} color={Colors.orange} /> : <Pencil size={14} color={Colors.textPrimary} />}<Text style={[styles.deliveryEditButtonText, editing && styles.deliveryEditButtonTextActive]}>{editing ? 'Anulează' : 'Editează'}</Text></TouchableOpacity> : <Text style={styles.infoHeadHint}>BLOCATĂ DUPĂ FACTURARE</Text>}</View>
-    {companyOrder ? <DetailInfoRow label="Denumire firmă" value={shopOrderCustomerDisplayName(order)} strong /> : null}
+    <View style={styles.identity}>
+      <View style={styles.monogram}>{companyOrder ? <Building2 size={21} color="#155ECA" /> : <Text style={styles.initials}>{initials}</Text>}</View>
+      <View style={styles.flexText}>
+        <Text selectable style={styles.infoTitle}>{customer}</Text>
+        <Text style={styles.quickCaption}>{companyOrder ? 'Persoană juridică' : 'Persoană fizică'}</Text>
+      </View>
+      {canEdit ? <TouchableOpacity accessibilityLabel="Editează datele clientului" style={[styles.deliveryEditButton, editing && styles.deliveryEditButtonActive]} onPress={onToggle}>{editing ? <X size={14} color={Colors.orange} /> : <Pencil size={14} color={Colors.textPrimary} />}<Text style={[styles.deliveryEditButtonText, editing && styles.deliveryEditButtonTextActive]}>{editing ? 'Anulează' : 'Editează'}</Text></TouchableOpacity> : <Text style={styles.infoHeadHint}>Facturată</Text>}</View>
+
     {editing ? <>
       <CustomerEditRow label={companyOrder ? 'Persoană de contact' : 'Nume'} value={name} onChangeText={onNameChange} strong autoCapitalize="characters" />
       <CustomerEditRow label="Telefon" value={phone} onChangeText={onPhoneChange} keyboardType="phone-pad" />
       <CustomerEditRow label="E-mail" value={email} onChangeText={onEmailChange} keyboardType="email-address" autoCapitalize="none" />
       <Text style={styles.deliveryEditHelper}>Salvează comanda pentru a actualiza datele de contact.</Text>
     </> : <>
-      <DetailInfoRow label={companyOrder ? 'Persoană de contact' : 'Nume'} value={companyOrder ? String(order.customer_contact_name || order.customer_name).toLocaleUpperCase('ro-RO') : shopOrderCustomerDisplayName(order)} strong={!companyOrder} />
-      <DetailInfoRow label="Telefon" value={order.customer_phone} />
-      <DetailInfoRow label="E-mail" value={order.customer_email || 'Fără e-mail'} />
+      {companyOrder ? <DetailInfoRow label="Contact" value={person} strong /> : null}
+      <View style={styles.contactLine}><Phone size={16} color="#547395" /><Text selectable style={styles.contactValue}>{order.customer_phone || 'Fără telefon'}</Text></View>
+      <View style={styles.contactLine}><Mail size={16} color="#547395" /><Text selectable style={styles.contactValue}>{order.customer_email || 'Fără e-mail'}</Text></View>
     </>}
     {companyOrder ? <View style={styles.companyDetails}>
       <Text style={styles.companyDetailsTitle}>DATE FISCALE</Text>
@@ -1344,10 +1475,10 @@ function ClientInfoBlock({ order, editing, canEdit, onToggle, name, phone, email
       <DetailInfoRow label="Sediu social" value={order.company_address} />
     </View> : null}
     {!canEdit ? <Text style={styles.customerEditLocked}>Datele clientului nu mai pot fi schimbate după emiterea facturii.</Text> : null}
-    <View style={styles.contactActions}>
+    {order.customer_phone ? <View style={styles.contactActions}>
       <TouchableOpacity style={styles.contactCall} activeOpacity={0.78} onPress={() => void callCustomer(order.customer_phone)}><Phone size={16} color="#172B40" /><Text style={styles.contactCallText}>Apelează</Text></TouchableOpacity>
       <TouchableOpacity style={styles.contactWhatsApp} activeOpacity={0.78} onPress={() => void openCustomerWhatsApp(order.customer_phone)}><WhatsAppLogo size={17} /><Text style={styles.contactWhatsAppText}>WhatsApp</Text></TouchableOpacity>
-    </View>
+    </View> : null}
   </View>;
 }
 
@@ -1361,13 +1492,19 @@ function DeliveryEditRow({ label, value, onChangeText, strong = false }: { label
 
 function DeliveryInfoBlock({ order, editing, canEdit, onToggle, address, city, county, postalCode, onAddressChange, onCityChange, onCountyChange, onPostalCodeChange }: { order: ShopOrder; editing: boolean; canEdit: boolean; onToggle: () => void; address: string; city: string; county: string; postalCode: string; onAddressChange: (value: string) => void; onCityChange: (value: string) => void; onCountyChange: (value: string) => void; onPostalCodeChange: (value: string) => void }) {
   return <View style={styles.info}>
-    <View style={styles.infoHead}><Text style={styles.infoTitle}>LIVRARE</Text>{canEdit ? <TouchableOpacity style={[styles.deliveryEditButton, editing && styles.deliveryEditButtonActive]} onPress={onToggle}>{editing ? <X size={14} color={Colors.orange} /> : <Pencil size={14} color={Colors.textPrimary} />}<Text style={[styles.deliveryEditButtonText, editing && styles.deliveryEditButtonTextActive]}>{editing ? 'Anulează' : 'Editează'}</Text></TouchableOpacity> : <Text style={styles.infoHeadHint}>BLOCATĂ DUPĂ FACTURARE</Text>}</View>
-    {editing ? <><DeliveryEditRow label="Adresă completă" value={address} onChangeText={onAddressChange} strong /><DeliveryEditRow label="Localitate" value={city} onChangeText={onCityChange} /><DeliveryEditRow label="Județ" value={county} onChangeText={onCountyChange} /><DeliveryEditRow label="Cod poștal" value={postalCode} onChangeText={onPostalCodeChange} /><Text style={styles.deliveryEditHelper}>Salvează modificările folosind butonul „Salvează” din partea de sus.</Text></> : <><DetailInfoRow label="Adresă completă" value={order.address} strong /><DetailInfoRow label="Localitate" value={order.city} /><DetailInfoRow label="Județ" value={order.county} /><DetailInfoRow label="Cod poștal" value={order.postal_code} /></>}
-    <DetailInfoRow label="Metodă livrare" value={order.shipping_method_name} />
-    <DetailInfoRow label="Cost livrare" value={money(order.shipping_cost)} />
-    <View style={[styles.orderPaymentRow, order.payment_method === 'card' ? styles.orderPaymentRowCard : styles.orderPaymentRowCash]}>
-      <View style={[styles.orderPaymentIcon, order.payment_method === 'card' ? styles.orderPaymentIconCard : styles.orderPaymentIconCash]}>{order.payment_method === 'card' ? <CreditCard size={18} color="#087FF5" /> : <HandCoins size={18} color="#087FF5" />}</View>
-      <View style={styles.orderPaymentCopy}><Text style={styles.orderPaymentLabel}>METODĂ DE PLATĂ</Text><Text style={styles.orderPaymentValue}>{order.payment_method === 'card' ? 'Card online' : 'Ramburs la curier'}</Text></View>
+    <View style={styles.infoHead}><View style={styles.headingRow}><MapPin size={19} color="#1963BE"/><Text style={styles.panelHeading}>Livrare</Text></View>{canEdit ? <TouchableOpacity accessibilityLabel="Editează adresa de livrare" style={[styles.deliveryEditButton, editing && styles.deliveryEditButtonActive]} onPress={onToggle}>{editing ? <X size={14} color={Colors.orange} /> : <Pencil size={14} color={Colors.textPrimary} />}<Text style={[styles.deliveryEditButtonText, editing && styles.deliveryEditButtonTextActive]}>{editing ? 'Anulează' : 'Editează'}</Text></TouchableOpacity> : <Text style={styles.infoHeadHint}>Facturată</Text>}</View>
+    {editing ? <><DeliveryEditRow label="Adresă completă" value={address} onChangeText={onAddressChange} strong /><DeliveryEditRow label="Localitate" value={city} onChangeText={onCityChange} /><DeliveryEditRow label="Județ" value={county} onChangeText={onCountyChange} /><DeliveryEditRow label="Cod poștal" value={postalCode} onChangeText={onPostalCodeChange} /><Text style={styles.deliveryEditHelper}>Salvează modificările folosind butonul „Salvează” din partea de sus.</Text></> : <View style={styles.destination}>
+      <Text selectable style={styles.deliveryStreet}>{order.address || 'Adresă nespecificată'}</Text>
+      <Text selectable style={styles.locality}>{[order.city, order.county, order.postal_code].filter(Boolean).join(' · ')}</Text>
+    </View>}
+    <View style={styles.serviceRow}>
+      <View style={styles.softIcon}><Truck size={18} color="#2064B6" /></View>
+      <View style={styles.flexText}><Text style={styles.quickCaption}>Transport</Text><Text selectable style={styles.serviceName}>{order.shipping_method_name || 'Nespecificat'}</Text></View>
+      <Text style={styles.serviceName}>{money(order.shipping_cost)}</Text>
+    </View>
+    <View style={styles.serviceRow}>
+      <View style={styles.softIcon}>{order.payment_method === 'card' ? <CreditCard size={18} color="#2064B6"/> : <HandCoins size={18} color="#2064B6"/>}</View>
+      <View style={styles.flexText}><Text style={styles.quickCaption}>Metodă de plată</Text><Text style={styles.serviceName}>{order.payment_method === 'card' ? 'Card online' : 'Ramburs la curier'}</Text></View>
     </View>
     {!canEdit ? <Text style={styles.customerEditLocked}>Datele de livrare nu mai pot fi schimbate după emiterea facturii.</Text> : null}
   </View>;
@@ -1428,70 +1565,134 @@ const styles = StyleSheet.create({
   invoiceQuickIssued: { backgroundColor: '#e8f8f0' },
   orderArrow: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#edf5ff' },
   empty: { minHeight: 230, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: Theme.colors.surface.base }, emptyTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 15, marginTop: 13 }, emptyText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 10, marginTop: 5 }, emptyReset: { minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 999, paddingHorizontal: 15, backgroundColor: Colors.orangeDim, marginTop: 13 }, emptyResetText: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 9 },
-  modalSafe: { flex: 1, backgroundColor: Colors.bg }, modalHeader: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: '#D8E5EF', paddingHorizontal: 12, backgroundColor: Theme.colors.surface.base }, close: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.surface.muted }, modalHeaderCopy: { flex: 1 }, modalKicker: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 1 }, modalTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 15, marginTop: 2 }, save: { minWidth: 96, height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 13, backgroundColor: Colors.orange }, saveText: { color: Colors.white, fontFamily: 'Inter-Bold', fontSize: 9 }, disabled: { opacity: 0.55 }, modalContent: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: 16 },
+  statusLine: { flexDirection: 'row', gap: 7, alignItems: 'center' },
+  orderPoint: { width: 8, height: 8, borderRadius: 5 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 11 },
+  monogram: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#E1EEFF', alignItems: 'center', justifyContent: 'center' },
+  initials: { fontSize: 16, fontFamily: 'Inter-SemiBold', color: '#175EC0' },
+  flexText: { flex: 1, minWidth: 0, gap: 2 },
+  quickCaption: { fontSize: 12, lineHeight: 17, fontFamily: 'Inter-Regular', color: '#58718C', flexShrink: 1 },
+  headingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  panelHeading: { color: '#132F51', fontFamily: 'Inter-SemiBold', fontSize: 16, letterSpacing: -0.3, flexShrink: 1 },
+  contactLine: { flexDirection: 'row', gap: 11, alignItems: 'center', paddingVertical: 5, paddingLeft: 2 },
+  contactValue: { flex: 1, color: '#284465', fontFamily: 'Inter-Regular', fontSize: 14, lineHeight: 20 },
+  destination: { backgroundColor: '#F5F8FC', padding: 13, borderRadius: 12, marginBottom: 2, gap: 3 },
+  deliveryStreet: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 21, color: '#173557' },
+  locality: { fontFamily: 'Inter-Regular', fontSize: 13, lineHeight: 19, color: '#526C89' },
+  serviceRow: { flexDirection: 'row', gap: 11, marginTop: 13, alignItems: 'center' },
+  softIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: '#EFF5FD', alignItems: 'center', justifyContent: 'center' },
+  serviceName: { color: '#183859', fontFamily: 'Inter-Medium', fontSize: 14 },
+  quickProducts: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 14, backgroundColor: '#FFF', borderRadius: 17, borderWidth: 1, borderColor: '#E0E8F3' },
+  quickTitle: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: '#153355' },
+  productTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  itemPriceLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#F5F8FC' },
+  unitLine: { color: '#405D7E', fontFamily: 'Inter-Medium', fontSize: 13 },
+  savings: { color: '#08764F', fontFamily: 'Inter-Medium', fontSize: 12, lineHeight: 17 },
+  invoiceTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  payHeader: { flexDirection: 'row', gap: 9, alignItems: 'center', marginBottom: 12 },
+  payOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  payChoice: { flexBasis: '46%', flexGrow: 1, minHeight: 41, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', borderRadius: 11, gap: 5, backgroundColor: '#F3F6FA', borderWidth: 1, borderColor: 'transparent' },
+  payChosen: { backgroundColor: '#EAF3FF', borderColor: '#ABCFFA' },
+  payText: { fontFamily: 'Inter-Medium', fontSize: 13, color: '#435E7D' },
+  payTextActive: { color: '#075BC8' },
+  changeState: { flexDirection: 'row', gap: 11, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 9, minHeight: 48, borderRadius: 12 },
+  changeTitle: { fontFamily: 'Inter-SemiBold', color: '#173658', fontSize: 14, lineHeight: 20 },
+  choiceRing: { width: 19, height: 19, borderRadius: 10, borderWidth: 1.5, borderColor: '#B5C9DF', alignItems: 'center', justifyContent: 'center' },
+  afterSaleLabel: { marginTop: 10, borderTopWidth: 1, borderColor: '#E3ECF6', paddingVertical: 12, fontFamily: 'Inter-SemiBold', color: '#2C4E6F', fontSize: 14 },
+  breakLine: { borderTopWidth: 1, borderColor: '#E3ECF6', marginVertical: 10 },
+  eventRow: { flexDirection: 'row', gap: 12 },
+  eventRail: { alignItems: 'center', width: 36 },
+  eventIcon: { width: 36, height: 36, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFF4FB' },
+  eventCurrent: { backgroundColor: '#1165D4' },
+  eventLine: { width: 2, backgroundColor: '#DDE8F6', flex: 1, minHeight: 16, marginVertical: 4 },
+  eventBody: { flex: 1, gap: 3, paddingBottom: 22, paddingTop: 1 },
+  failedMail: { color: '#AD2541', fontFamily: 'Inter-Medium', fontSize: 12 },
+  modalSafe: { flex: 1, backgroundColor: '#F3F6FB' },
+  modalHeader: { minHeight: 65, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 15, paddingVertical: 9, backgroundColor: '#fff' },
+  close: { width: 38, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#F2F6FB' },
+  modalHeaderCopy: { flex: 1, minWidth: 0, flexDirection: 'column-reverse', gap: 2 },
+  modalKicker: { color: '#526882', fontFamily: 'Inter-Regular', fontSize: 12 },
+  modalTitle: { color: '#102949', fontFamily: 'Inter-SemiBold', fontSize: 19, letterSpacing: -0.5 },
+  save: { paddingHorizontal: 12, minHeight: 41, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, backgroundColor: '#075ED5' },
+  saveText: { color: '#fff', fontFamily: 'Inter-SemiBold', fontSize: 13 },
+  disabled: { opacity: 0.55 },
+  orderNavigation: { paddingHorizontal: 14, backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#DFE7F2' },
+  summaryStrip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 11, paddingHorizontal: 15, backgroundColor: '#EDF5FF', borderRadius: 15, marginTop: 1, marginBottom: 5 },
+  summaryDetails: { flex: 1, minWidth: 0, gap: 3 },
+  summaryAmount: { alignItems: 'flex-end', gap: 3 },
+  summaryStatus: { color: '#133858', fontFamily: 'Inter-SemiBold', fontSize: 14, flexShrink: 1 },
+  summaryDate: { color: '#526A83', fontFamily: 'Inter-Regular', fontSize: 12 },
+  summaryTotal: { color: '#112F56', fontFamily: 'Inter-SemiBold', fontSize: 19, letterSpacing: -0.5 },
+  orderTabs: { flexDirection: 'row' },
+  orderTab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 9, gap: 4, borderBottomWidth: 2, borderColor: 'transparent' },
+  orderTabActive: { borderColor: '#086AE8' },
+  orderTabPressed: { opacity: 0.68 },
+  orderTabLabel: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#526B87' },
+  orderTabLabelActive: { color: '#065BDD', fontFamily: 'Inter-SemiBold' },
+  modalContent: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 13, paddingTop: 12 },
   productPanelLayer: { ...StyleSheet.absoluteFill, zIndex: 40, elevation: 40, backgroundColor: Theme.colors.surface.base },
   productPanelHeader: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: '#D8E5EF', paddingHorizontal: 12, backgroundColor: Theme.colors.surface.base },
   productPanelBack: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 14, backgroundColor: Theme.colors.surface.muted },
-  productPanelHeaderCopy: { flex: 1, minWidth: 0 }, productPanelKicker: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 1 }, productPanelTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 2 }, productPanelHint: { color: '#7F8993', fontFamily: 'Inter-Regular', fontSize: 7.5, marginTop: 2 },
+  productPanelHeaderCopy: { flex: 1, minWidth: 0 }, productPanelKicker: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 10, letterSpacing: 1 }, productPanelTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 2 }, productPanelHint: { color: '#7F8993', fontFamily: 'Inter-Regular', fontSize: 11.5, marginTop: 2 },
   productPanelMark: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: 'rgba(56,189,248,.11)' },
-  productHeroCode: { alignSelf: 'flex-start', borderWidth: 1, borderColor: 'rgba(56,189,248,.34)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, backgroundColor: 'rgba(56,189,248,.08)', marginTop: 7 }, productHeroCodeLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 6, letterSpacing: 0.75 },
+  productHeroCode: { alignSelf: 'flex-start', borderWidth: 1, borderColor: 'rgba(56,189,248,.34)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, backgroundColor: 'rgba(56,189,248,.08)', marginTop: 7 }, productHeroCodeLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 10, letterSpacing: 0.75 },
   productPanelContent: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: 14 },
-  productPanelState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 }, productPanelLoader: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(56,189,248,.28)', borderRadius: 19, backgroundColor: 'rgba(56,189,248,.09)' }, productPanelErrorIcon: { borderColor: 'rgba(251,113,133,.3)', backgroundColor: 'rgba(251,113,133,.09)' }, productPanelStateTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 15, marginTop: 15 }, productPanelStateText: { maxWidth: 340, color: '#8F888F', fontFamily: 'Inter-Regular', fontSize: 10, lineHeight: 16, textAlign: 'center', marginTop: 6 }, productPanelRetry: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 14, paddingHorizontal: 16, backgroundColor: Theme.colors.brand.primaryAction, marginTop: 16 }, productPanelRetryText: { color: '#F7FAFD', fontFamily: 'Inter-Bold', fontSize: 9 },
-  productHero: { minHeight: 150, flexDirection: 'row', alignItems: 'center', gap: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(56,189,248,.24)', borderRadius: 24, padding: 14, backgroundColor: Theme.colors.surface.muted }, productHeroImage: { width: 116, height: 116, flexShrink: 0, borderRadius: 20, backgroundColor: Theme.colors.surface.muted }, productHeroImageFallback: { width: 116, height: 116, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: 'rgba(56,189,248,.09)' }, productHeroCopy: { flex: 1, minWidth: 0 }, productHeroBadges: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginBottom: 8 }, productStatusBadge: { minHeight: 21, alignItems: 'center', justifyContent: 'center', borderRadius: 999, paddingHorizontal: 8, backgroundColor: 'rgba(52,211,153,.13)' }, productStatusBadgeOff: { backgroundColor: 'rgba(251,113,133,.13)' }, productStatusBadgeText: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.7 }, productStatusBadgeTextOff: { color: Theme.colors.state.error }, productFeaturedBadge: { minHeight: 21, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, backgroundColor: 'rgba(251,191,36,.1)' }, productFeaturedBadgeText: { color: Theme.colors.state.warning, fontFamily: 'Inter-Bold', fontSize: 6.3, letterSpacing: 0.45 }, productHeroName: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 15, lineHeight: 20 }, productHeroSku: { color: '#818991', fontFamily: 'Inter-Regular', fontSize: 8, marginTop: 5 }, productPriceLine: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 7, marginTop: 10 }, productOldPrice: { color: '#777179', fontFamily: 'Inter-SemiBold', fontSize: 9, textDecorationLine: 'line-through', textDecorationColor: '#09BFD9' }, productCurrentPrice: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 15 },
-  productMetricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }, productMetric: { minWidth: 150, flexGrow: 1, flexBasis: '47%', minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: 9, overflow: 'hidden', borderWidth: 1, borderRadius: 18, padding: 10 }, productMetricIcon: { width: 38, height: 38, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 13 }, productMetricCopy: { flex: 1, minWidth: 0 }, productMetricLabel: { fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.55 }, productMetricValue: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 12, marginTop: 3 }, productMetricHelp: { color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 7.5, marginTop: 2 },
-  productInfoCard: { overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, padding: 14, backgroundColor: Theme.colors.surface.base, marginTop: 10 }, productInfoHead: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D8E5EF', paddingBottom: 10, marginBottom: 2 }, productInfoKicker: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.8 }, productInfoTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 3 }, productPanelRow: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D8E5EF', paddingVertical: 8 }, productPanelRowLabel: { flexShrink: 0, color: '#817B83', fontFamily: 'Inter-Medium', fontSize: 9 }, productPanelRowValue: { flex: 1, color: '#C9C2BC', fontFamily: 'Inter-SemiBold', fontSize: 9.5, lineHeight: 14, textAlign: 'right' }, productPanelRowValueStrong: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Bold', fontSize: 10.5 }, productPanelRowValuePositive: { color: Theme.colors.state.success },
-  productDescriptionCard: { borderWidth: 1, borderColor: 'rgba(251,146,60,.2)', borderRadius: 21, padding: 14, backgroundColor: 'rgba(251,146,60,.055)', marginTop: 10 }, productDescriptionKicker: { color: Theme.colors.brand.secondary, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.8 }, productDescriptionTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 12, marginTop: 4 }, productDescriptionText: { color: '#A59DA4', fontFamily: 'Inter-Regular', fontSize: 9.5, lineHeight: 16, marginTop: 7 },
-  productSaleRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D8E5EF', paddingVertical: 8 }, productSaleIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: 'rgba(56,189,248,.1)' }, productSaleCopy: { flex: 1, minWidth: 0 }, productSaleOrder: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Bold', fontSize: 9.5 }, productSaleMeta: { color: '#7E7880', fontFamily: 'Inter-Regular', fontSize: 7.5, marginTop: 3 }, productSaleTotal: { alignItems: 'flex-end', gap: 2 }, productSaleQty: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7.5 }, productSaleValue: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 9.5 },
-  productReview: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D8E5EF', paddingVertical: 11 }, productReviewTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, productReviewName: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 9.5 }, productReviewRating: { flexDirection: 'row', alignItems: 'center', gap: 4 }, productReviewRatingText: { color: Theme.colors.state.warning, fontFamily: 'Inter-Bold', fontSize: 8 }, productReviewText: { color: '#999199', fontFamily: 'Inter-Regular', fontSize: 9, lineHeight: 14, marginTop: 6 }, productPanelEmpty: { minHeight: 82, alignItems: 'center', justifyContent: 'center', gap: 7 }, productPanelEmptyText: { color: '#817A82', fontFamily: 'Inter-Regular', fontSize: 9, textAlign: 'center' },
-  detailLoading: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 15, backgroundColor: Colors.orangeDim, marginBottom: 9 }, detailLoadingText: { color: Colors.orange, fontFamily: 'Inter-SemiBold', fontSize: 9 }, detailError: { justifyContent: 'space-between', borderWidth: 1, borderColor: Theme.colors.state.error, paddingHorizontal: 11, backgroundColor: Theme.colors.state.errorSoft }, detailErrorText: { flex: 1, color: Theme.colors.state.error, fontFamily: 'Inter-SemiBold', fontSize: 9 }, detailRetry: { minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 10, paddingHorizontal: 10, backgroundColor: '#B94759' }, detailRetryText: { color: Theme.colors.text.onBrand, fontFamily: 'Inter-Bold', fontSize: 8 },
-  info: { borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 20, padding: 15, backgroundColor: Theme.colors.surface.base, marginBottom: 9 },
-  infoHead: { minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#DEE8F0', paddingBottom: 8, marginBottom: 4 },
-  infoTitle: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 0.9 }, infoTitleWithBadge: { flexDirection: 'row', alignItems: 'center', gap: 7 }, companyDetails: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#D8E5EF', paddingTop: 8, marginTop: 8 }, companyDetailsTitle: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.8, marginBottom: 2 },
-  infoHeadHint: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.6 },
-  infoStrong: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 12 }, infoText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 10, lineHeight: 16, marginTop: 2 },
+  productPanelState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 }, productPanelLoader: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(56,189,248,.28)', borderRadius: 19, backgroundColor: 'rgba(56,189,248,.09)' }, productPanelErrorIcon: { borderColor: 'rgba(251,113,133,.3)', backgroundColor: 'rgba(251,113,133,.09)' }, productPanelStateTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 15, marginTop: 15 }, productPanelStateText: { maxWidth: 340, color: '#8F888F', fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 6 }, productPanelRetry: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 14, paddingHorizontal: 16, backgroundColor: Theme.colors.brand.primaryAction, marginTop: 16 }, productPanelRetryText: { color: '#F7FAFD', fontFamily: 'Inter-Bold', fontSize: 12 },
+  productHero: { minHeight: 150, flexDirection: 'row', alignItems: 'center', gap: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(56,189,248,.24)', borderRadius: 24, padding: 14, backgroundColor: Theme.colors.surface.muted }, productHeroImage: { width: 116, height: 116, flexShrink: 0, borderRadius: 20, backgroundColor: Theme.colors.surface.muted }, productHeroImageFallback: { width: 116, height: 116, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: 'rgba(56,189,248,.09)' }, productHeroCopy: { flex: 1, minWidth: 0 }, productHeroBadges: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginBottom: 8 }, productStatusBadge: { minHeight: 21, alignItems: 'center', justifyContent: 'center', borderRadius: 999, paddingHorizontal: 8, backgroundColor: 'rgba(52,211,153,.13)' }, productStatusBadgeOff: { backgroundColor: 'rgba(251,113,133,.13)' }, productStatusBadgeText: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 10.5, letterSpacing: 0.7 }, productStatusBadgeTextOff: { color: Theme.colors.state.error }, productFeaturedBadge: { minHeight: 21, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, backgroundColor: 'rgba(251,191,36,.1)' }, productFeaturedBadgeText: { color: Theme.colors.state.warning, fontFamily: 'Inter-Bold', fontSize: 10.3, letterSpacing: 0.45 }, productHeroName: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 15, lineHeight: 20 }, productHeroSku: { color: '#818991', fontFamily: 'Inter-Regular', fontSize: 11, marginTop: 5 }, productPriceLine: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 7, marginTop: 10 }, productOldPrice: { color: '#777179', fontFamily: 'Inter-SemiBold', fontSize: 11, textDecorationLine: 'line-through', textDecorationColor: '#09BFD9' }, productCurrentPrice: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 15 },
+  productMetricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }, productMetric: { minWidth: 150, flexGrow: 1, flexBasis: '47%', minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: 9, overflow: 'hidden', borderWidth: 1, borderRadius: 18, padding: 10 }, productMetricIcon: { width: 38, height: 38, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 13 }, productMetricCopy: { flex: 1, minWidth: 0 }, productMetricLabel: { fontFamily: 'Inter-Bold', fontSize: 10.5, letterSpacing: 0.55 }, productMetricValue: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 12, marginTop: 3 }, productMetricHelp: { color: Theme.colors.text.muted, fontFamily: 'Inter-Regular', fontSize: 11.5, marginTop: 2 },
+  productInfoCard: { overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, padding: 14, backgroundColor: Theme.colors.surface.base, marginTop: 10 }, productInfoHead: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D8E5EF', paddingBottom: 10, marginBottom: 2 }, productInfoKicker: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 10.5, letterSpacing: 0.8 }, productInfoTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 3 }, productPanelRow: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D8E5EF', paddingVertical: 8 }, productPanelRowLabel: { flexShrink: 0, color: '#817B83', fontFamily: 'Inter-Medium', fontSize: 12 }, productPanelRowValue: { flex: 1, color: '#C9C2BC', fontFamily: 'Inter-SemiBold', fontSize: 13.5, lineHeight: 18, textAlign: 'right' }, productPanelRowValueStrong: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Bold', fontSize: 13.5 }, productPanelRowValuePositive: { color: Theme.colors.state.success },
+  productDescriptionCard: { borderWidth: 1, borderColor: 'rgba(251,146,60,.2)', borderRadius: 21, padding: 14, backgroundColor: 'rgba(251,146,60,.055)', marginTop: 10 }, productDescriptionKicker: { color: Theme.colors.brand.secondary, fontFamily: 'Inter-Bold', fontSize: 10.5, letterSpacing: 0.8 }, productDescriptionTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 12, marginTop: 4 }, productDescriptionText: { color: '#A59DA4', fontFamily: 'Inter-Regular', fontSize: 12.5, lineHeight: 17, marginTop: 7 },
+  productSaleRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D8E5EF', paddingVertical: 8 }, productSaleIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: 'rgba(56,189,248,.1)' }, productSaleCopy: { flex: 1, minWidth: 0 }, productSaleOrder: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Bold', fontSize: 12.5 }, productSaleMeta: { color: '#7E7880', fontFamily: 'Inter-Regular', fontSize: 11.5, marginTop: 3 }, productSaleTotal: { alignItems: 'flex-end', gap: 2 }, productSaleQty: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 11.5 }, productSaleValue: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 12.5 },
+  productReview: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D8E5EF', paddingVertical: 11 }, productReviewTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, productReviewName: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 12.5 }, productReviewRating: { flexDirection: 'row', alignItems: 'center', gap: 4 }, productReviewRatingText: { color: Theme.colors.state.warning, fontFamily: 'Inter-Bold', fontSize: 11 }, productReviewText: { color: '#999199', fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, marginTop: 6 }, productPanelEmpty: { minHeight: 82, alignItems: 'center', justifyContent: 'center', gap: 7 }, productPanelEmptyText: { color: '#817A82', fontFamily: 'Inter-Regular', fontSize: 12, textAlign: 'center' },
+  detailLoading: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 15, backgroundColor: Colors.orangeDim, marginBottom: 9 }, detailLoadingText: { color: Colors.orange, fontFamily: 'Inter-SemiBold', fontSize: 12 }, detailError: { justifyContent: 'space-between', borderWidth: 1, borderColor: Theme.colors.state.error, paddingHorizontal: 11, backgroundColor: Theme.colors.state.errorSoft }, detailErrorText: { flex: 1, color: Theme.colors.state.error, fontFamily: 'Inter-SemiBold', fontSize: 12 }, detailRetry: { minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 10, paddingHorizontal: 10, backgroundColor: '#B94759' }, detailRetryText: { color: Theme.colors.text.onBrand, fontFamily: 'Inter-Bold', fontSize: 12 },
+  info: { borderWidth: 1, borderColor: '#E0E8F3', borderRadius: 19, backgroundColor: '#FFFFFF', padding: 16, marginBottom: 12 },
+  infoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 11 },
+  infoTitle: { color: '#102A4B', fontFamily: 'Inter-SemiBold', fontSize: 17, lineHeight: 22, letterSpacing: -0.3 }, companyDetails: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#D8E5EF', paddingTop: 8, marginTop: 8 }, companyDetailsTitle: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 11, letterSpacing: 0.8, marginBottom: 2 },
+  infoHeadHint: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 10, letterSpacing: 0.6 },
+  infoStrong: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 12 }, infoText: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 13, lineHeight: 18, marginTop: 2 },
   detailInfoRow: { minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#D8E5EF', paddingVertical: 8 },
-  detailInfoLabel: { flexShrink: 0, color: Colors.textMuted, fontFamily: 'Inter-Medium', fontSize: 9 },
-  detailInfoValue: { flex: 1, color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 10, lineHeight: 15, textAlign: 'right' },
-  detailInfoValueStrong: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 11 },
-  deliveryEditButton: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 11, paddingHorizontal: 9, backgroundColor: Theme.colors.surface.muted },
+  detailInfoLabel: { flexShrink: 0, color: Colors.textMuted, fontFamily: 'Inter-Medium', fontSize: 13 },
+  detailInfoValue: { flex: 1, color: '#142F4B', fontFamily: 'Inter-Medium', fontSize: 14, lineHeight: 19, textAlign: 'right' },
+  detailInfoValueStrong: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 14 },
+  deliveryEditButton: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, borderRadius: 11, backgroundColor: '#F3F6FA' },
   deliveryEditButtonActive: { borderColor: Colors.orange, backgroundColor: Colors.orangeDim },
-  deliveryEditButtonText: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 8 },
+  deliveryEditButtonText: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#244469' },
   deliveryEditButtonTextActive: { color: Colors.orange },
   deliveryEditRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#22C55E55', paddingVertical: 6 },
-  deliveryInput: { flex: 1, minHeight: 38, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 11, paddingHorizontal: 10, color: Colors.textPrimary, backgroundColor: Theme.colors.surface.subtle, fontFamily: 'Inter-SemiBold', fontSize: 10, textAlign: 'right' },
-  orderPaymentRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 16, padding: 10, marginTop: 10 },
-  orderPaymentRowCard: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.brandSoft }, orderPaymentRowCash: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.cyanSoft },
-  orderPaymentIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13 }, orderPaymentIconCard: { backgroundColor: Theme.colors.surface.brandSoft }, orderPaymentIconCash: { backgroundColor: Theme.colors.surface.brandSoft },
-  orderPaymentCopy: { flex: 1, minWidth: 0 }, orderPaymentLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.8 }, orderPaymentValue: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 12, marginTop: 3 },
-  deliveryInputStrong: { fontFamily: 'Inter-Bold', fontSize: 11 },
-  deliveryEditHelper: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Regular', fontSize: 8, lineHeight: 12, borderRadius: 10, padding: 9, backgroundColor: Colors.orangeDim, marginTop: 8 },
-  customerEditLocked: { color: Theme.colors.state.error, fontFamily: 'Inter-Regular', fontSize: 8, lineHeight: 12, borderRadius: 10, padding: 9, backgroundColor: Theme.colors.state.errorSoft, marginTop: 9 },
-  contactActions: { flexDirection: 'row', gap: 8, paddingTop: 12 },
-  contactCall: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 14, backgroundColor: Theme.colors.surface.muted },
-  contactCallText: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Bold', fontSize: 10 },
-  contactWhatsApp: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderColor: Theme.colors.state.success, borderRadius: 14, backgroundColor: Theme.colors.surface.cyanSoft },
-  contactWhatsAppText: { color: '#51D88A', fontFamily: 'Inter-Bold', fontSize: 10 },
-  sectionLabel: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 0.8, marginTop: 15, marginBottom: 8 },
-  productsSectionHead: { minHeight: 66, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 11, marginBottom: 8 },
-  productsSectionCopy: { flex: 1, minWidth: 0 }, productsSectionLabel: { marginTop: 0, marginBottom: 3 }, productsSectionHelp: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, lineHeight: 12 },
-  addOrderItemButton: { minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 14, paddingHorizontal: 12, backgroundColor: Theme.colors.brand.primary }, addOrderItemButtonText: { color: Theme.colors.text.onBrand, fontFamily: 'Inter-Bold', fontSize: 9 },
-  items: { overflow: 'hidden', borderRadius: 18, backgroundColor: Theme.colors.surface.base }, item: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#DEE8F0', padding: 11 }, itemImage: { width: 48, height: 48, borderRadius: 15, backgroundColor: Theme.colors.background.canvas }, itemQty: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Colors.orangeDim }, itemQtyText: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 10 }, itemCopy: { flex: 1, minWidth: 0 }, itemNameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }, itemName: { flexShrink: 1, color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 10 }, newItemBadge: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: '#2563EB22' }, newItemBadgeText: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.7 }, itemSku: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, marginTop: 3 }, itemTotal: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 10 }, itemOpen: { width: 39, height: 39, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 14, backgroundColor: Theme.colors.surface.muted },
-  itemUnitPrices: { minHeight: 15, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 3 }, itemUnitPrice: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 8 }, itemOldPrice: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 8, textDecorationLine: 'line-through', textDecorationColor: Colors.orange }, itemDiscountPrice: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 8 }, itemTotals: { alignItems: 'flex-end', gap: 2 }, itemOldTotal: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 8, textDecorationLine: 'line-through', textDecorationColor: Colors.orange }, itemDiscountTotal: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 10 },
-  itemEditable: { alignItems: 'flex-start', flexWrap: 'wrap', paddingVertical: 13 },
-  itemEditRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  itemChangeButton: { minHeight: 39, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 12, paddingHorizontal: 10, backgroundColor: Theme.colors.surface.brandSoft },
-  itemChangeText: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 8.5 },
-  removeNewItemButton: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.state.errorSoft }, removeNewItemText: { color: Theme.colors.state.error },
+  deliveryInput: { flex: 1, minHeight: 38, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 11, paddingHorizontal: 10, color: Colors.textPrimary, backgroundColor: Theme.colors.surface.subtle, fontFamily: 'Inter-SemiBold', fontSize: 13, textAlign: 'right' },
+
+
+
+
+  deliveryInputStrong: { fontFamily: 'Inter-Bold', fontSize: 13 },
+  deliveryEditHelper: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, borderRadius: 10, padding: 9, backgroundColor: Colors.orangeDim, marginTop: 8 },
+  customerEditLocked: { color: Theme.colors.state.error, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, borderRadius: 10, padding: 9, backgroundColor: Theme.colors.state.errorSoft, marginTop: 9 },
+  contactActions: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  contactCall: { flex: 1, flexDirection: 'row', backgroundColor: '#ECF4FF', minHeight: 43, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 7 },
+  contactCallText: { fontFamily: 'Inter-SemiBold', fontSize: 13, color: '#125AC1' },
+  contactWhatsApp: { flex: 1, flexDirection: 'row', backgroundColor: '#E6F8F1', minHeight: 43, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 7 },
+  contactWhatsAppText: { fontFamily: 'Inter-SemiBold', fontSize: 13, color: '#08784C' },
+
+  productsSectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 3, gap: 6 },
+
+  addOrderItemButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#075ED5', borderRadius: 11, minHeight: 40, paddingHorizontal: 12, gap: 5 }, addOrderItemButtonText: { color: Theme.colors.text.onBrand, fontFamily: 'Inter-Bold', fontSize: 12 },
+  items: { overflow: 'hidden', borderRadius: 18, backgroundColor: Theme.colors.surface.base }, item: { padding: 14, borderRadius: 18, borderWidth: 1, borderColor: '#E0E8F3', backgroundColor: '#FFF', gap: 12 }, itemImage: { width: 56, height: 56, borderRadius: 11, backgroundColor: '#F6F9FC' }, itemQty: { width: 53, height: 53, borderRadius: 13, backgroundColor: '#F0F6FF', alignItems: 'center', justifyContent: 'center' }, itemCopy: { flex: 1, minWidth: 0, gap: 4 }, itemNameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }, itemName: { flexShrink: 1, color: '#102E4D', fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 20 }, newItemBadge: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: '#2563EB22' }, newItemBadgeText: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 10.5, letterSpacing: 0.7 }, itemSku: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 12, marginTop: 3 }, itemTotal: { color: '#142F51', fontFamily: 'Inter-SemiBold', fontSize: 15 }, itemOpen: { width: 36, height: 40, borderRadius: 12, backgroundColor: '#F0F6FF', alignItems: 'center', justifyContent: 'center' },
+  itemUnitPrices: { minHeight: 15, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 3 }, itemOldPrice: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 11, textDecorationLine: 'line-through', textDecorationColor: Colors.orange }, itemDiscountPrice: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 11 }, itemTotals: { alignItems: 'flex-end', gap: 2 }, itemOldTotal: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 11, textDecorationLine: 'line-through', textDecorationColor: Colors.orange }, itemDiscountTotal: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 13 },
+
+  itemEditRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  itemChangeButton: { minHeight: 40, flexGrow: 1, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, paddingHorizontal: 8, backgroundColor: '#EFF5FE', borderRadius: 11 },
+  itemChangeText: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 12.5 },
+  removeNewItemButton: { backgroundColor: '#FFF2F4' }, removeNewItemText: { color: Theme.colors.state.error },
   itemPriceField: { minHeight: 39, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 12, paddingHorizontal: 9, backgroundColor: Theme.colors.surface.brandSoft },
-  itemPriceLabel: { color: '#B8A18D', fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.4 },
-  itemPriceInput: { width: 74, paddingVertical: 0, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 12, textAlign: 'right' },
+  itemPriceLabel: { color: '#B8A18D', fontFamily: 'Inter-Bold', fontSize: 10.5, letterSpacing: 0.4 },
+  itemPriceInput: { width: 74, paddingVertical: 0, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 13, textAlign: 'right' },
   fieldLocked: { opacity: 0.48 },
-  itemPriceCurrency: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 9 },
+  itemPriceCurrency: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 11 },
   shippingCostEditor: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 18, padding: 12, backgroundColor: Theme.colors.surface.brandSoft, marginTop: 9 },
   returnShippingChoice: { borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, padding: 13, backgroundColor: Theme.colors.surface.base, marginTop: 10, gap: 10, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
   returnShippingChoiceHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   returnShippingChoiceIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: Theme.colors.state.infoSoft },
-  returnShippingChoiceTitle: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.75 },
+  returnShippingChoiceTitle: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 12, letterSpacing: 0.75 },
   returnShippingChoiceSubtitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 11, marginTop: 3 },
   returnShippingChoiceRow: { gap: 8 },
   returnShippingChoiceButton: { width: '100%', minHeight: 64, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 17, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: Theme.colors.surface.subtle },
@@ -1499,38 +1700,38 @@ const styles = StyleSheet.create({
   returnShippingPayerIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: Theme.colors.surface.muted },
   radioActive: { borderColor: Theme.colors.border.focus, backgroundColor: Theme.colors.brand.primaryAction },
   returnShippingChoiceText: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 10 },
-  returnShippingChoiceCaption: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, lineHeight: 12, marginTop: 2 },
+  returnShippingChoiceCaption: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 11, lineHeight: 16, marginTop: 2 },
   returnShippingAmountRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 17, padding: 10, backgroundColor: Theme.colors.surface.subtle },
-  returnShippingAmountLabel: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.7 },
-  returnShippingAmountTitle: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 8.5, marginTop: 3 },
-  returnShippingChoiceHelp: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 8.5, lineHeight: 13, borderRadius: 13, padding: 10, backgroundColor: Theme.colors.surface.muted },
+  returnShippingAmountLabel: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 10.5, letterSpacing: 0.7 },
+  returnShippingAmountTitle: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 12.5, marginTop: 3 },
+  returnShippingChoiceHelp: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 12.5, lineHeight: 17, borderRadius: 13, padding: 10, backgroundColor: Theme.colors.surface.muted },
   shippingCostCopy: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9 },
-  shippingCostLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 0.6 },
-  shippingCostHelp: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 7.5, marginTop: 3 },
+  shippingCostLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 12, letterSpacing: 0.6 },
+  shippingCostHelp: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 11.5, marginTop: 3 },
   shippingCostField: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 12, paddingHorizontal: 10, backgroundColor: Theme.colors.surface.subtle },
-  shippingCostInput: { width: 72, paddingVertical: 0, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 12, textAlign: 'right' },
-  shippingCostCurrency: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 9 },
-  itemCorrectionHint: { color: Theme.colors.state.info, fontFamily: 'Inter-Regular', fontSize: 8.5, lineHeight: 13, borderRadius: 13, padding: 10, backgroundColor: Theme.colors.surface.brandSoft, marginTop: 8 },
+  shippingCostInput: { width: 72, paddingVertical: 0, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 13, textAlign: 'right' },
+  shippingCostCurrency: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 11 },
+  itemCorrectionHint: { color: Theme.colors.state.info, fontFamily: 'Inter-Regular', fontSize: 11.5, lineHeight: 16, borderRadius: 13, padding: 10, backgroundColor: Theme.colors.surface.brandSoft, marginTop: 8 },
   productPickerBackdrop: { flex: 1, justifyContent: 'center', padding: 16, backgroundColor: Theme.colors.overlay.scrim },
   productPickerPanel: { width: '100%', maxWidth: 620, maxHeight: '86%', alignSelf: 'center', overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 28, padding: 16, backgroundColor: Theme.colors.surface.base },
   productPickerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  productPickerKicker: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.9 },
+  productPickerKicker: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 10, letterSpacing: 0.9 },
   productPickerTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 21, marginTop: 4 },
   productPickerClose: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.surface.muted },
   productPickerSearch: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, paddingHorizontal: 12, backgroundColor: Theme.colors.background.canvas, marginTop: 14 },
-  productPickerSearchInput: { flex: 1, color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 11 },
+  productPickerSearchInput: { flex: 1, color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 13 },
   productPickerResults: { gap: 8, paddingTop: 12, paddingBottom: 8 },
   productPickerResult: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 16, padding: 9, backgroundColor: Theme.colors.surface.muted },
   productPickerImage: { width: 52, height: 52, borderRadius: 13, backgroundColor: Theme.colors.background.canvas },
   productPickerImageFallback: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.surface.brandSoft },
   productPickerCopy: { flex: 1, minWidth: 0 },
-  productPickerName: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 10.5 },
-  productPickerMeta: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, marginTop: 4 },
+  productPickerName: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 14 },
+  productPickerMeta: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 12, marginTop: 4 },
   productPickerPrice: { alignItems: 'flex-end' },
-  productPickerPriceLabel: { color: '#8DA9C7', fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.5 },
+  productPickerPriceLabel: { color: '#8DA9C7', fontFamily: 'Inter-Bold', fontSize: 10.5, letterSpacing: 0.5 },
   productPickerPriceValue: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 11, marginTop: 4 },
   productPickerEmpty: { alignItems: 'center', gap: 9, paddingVertical: 26 },
-  productPickerEmptyText: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 9, lineHeight: 14, textAlign: 'center', paddingVertical: 12 },
+  productPickerEmptyText: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, textAlign: 'center', paddingVertical: 12 },
   replacementPrompt: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.base },
   replacementPromptLogo: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.brandSoft },
   replacementTransportPrompt: { borderColor: Theme.colors.border.default, backgroundColor: Theme.colors.surface.brandSoft },
@@ -1539,76 +1740,75 @@ const styles = StyleSheet.create({
   replacementProductImage: { width: 54, height: 54, borderRadius: 13, backgroundColor: Theme.colors.background.canvas },
   replacementProductFallback: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.surface.brandSoft },
   replacementProductCopy: { flex: 1, minWidth: 0 },
-  replacementProductName: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 11.5 },
-  replacementProductMeta: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8.5, marginTop: 5 },
+  replacementProductName: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 14 },
+  replacementProductMeta: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 11.5, marginTop: 5 },
   replacementMoneyField: { minHeight: 66, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 17, paddingHorizontal: 13, paddingVertical: 10, backgroundColor: Theme.colors.surface.subtle, marginTop: 12 },
-  replacementMoneyLabel: { flex: 1, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 8, letterSpacing: 0.7 },
+  replacementMoneyLabel: { flex: 1, color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 11, letterSpacing: 0.7 },
   replacementMoneyInputWrap: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, paddingHorizontal: 10, backgroundColor: Theme.colors.surface.brandSoft },
   replacementMoneyInput: { width: 94, paddingVertical: 0, color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 16, textAlign: 'right' },
   replacementQuantityInput: { width: 64, paddingVertical: 0, color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 16, textAlign: 'right' },
   replacementMoneyCurrency: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 10 },
-  totals: { gap: 9, borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 20, padding: 15, backgroundColor: Theme.colors.surface.subtle, marginTop: 9 },
+  totals: { backgroundColor: '#FFF', gap: 12, borderRadius: 18, borderColor: '#E0E8F3', borderWidth: 1, padding: 16, marginVertical: 12 },
   totalRow: { minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
-  totalLabel: { color: Colors.textSecondary, fontFamily: 'Inter-Medium', fontSize: 11 },
-  totalValue: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 12, fontVariant: ['tabular-nums'] },
-  discountLabel: { color: Theme.colors.state.success, fontFamily: 'Inter-SemiBold', fontSize: 11 },
-  discountValue: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 12, fontVariant: ['tabular-nums'] },
-  grandTotal: { borderTopWidth: 1, borderTopColor: '#D5E2EC', marginTop: 2, paddingTop: 12 },
-  grandTotalLabel: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 13 },
-  grandTotalValue: { color: Colors.orange, fontFamily: 'Inter-Bold', fontSize: 17, fontVariant: ['tabular-nums'] },
-  invoicePanel: { minHeight: 108, flexDirection: 'row', alignItems: 'center', gap: 11, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, padding: 13, backgroundColor: Theme.colors.surface.muted, marginTop: 10 }, invoicePanelIssued: { borderColor: Theme.colors.state.success, backgroundColor: Theme.colors.surface.muted }, invoicePanelIcon: { width: 46, height: 46, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: Theme.colors.surface.muted }, invoicePanelCopy: { flex: 1, minWidth: 0 }, invoicePanelKicker: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.9 }, invoicePanelTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 4 }, invoicePanelText: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8.5, lineHeight: 13, marginTop: 4 }, invoicePanelButton: { minWidth: 84, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 15, paddingHorizontal: 12, backgroundColor: Colors.orange }, invoicePanelButtonIssued: { backgroundColor: '#14865A' }, invoicePanelButtonText: { color: Theme.colors.text.onBrand, fontFamily: 'Inter-Bold', fontSize: 9 },
-  invoicePromptBackdrop: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: Theme.colors.overlay.scrim }, invoicePrompt: { width: '100%', maxWidth: 510, maxHeight: '94%', alignSelf: 'center', overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 31, padding: 20, backgroundColor: Theme.colors.surface.brandSoft, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.5, shadowRadius: 28, shadowOffset: { width: 0, height: 18 }, elevation: 14 }, invoicePromptScroll: { paddingBottom: 2 }, invoicePromptGlow: { position: 'absolute', width: 190, height: 190, borderRadius: 999, right: -80, top: -95, backgroundColor: Theme.colors.surface.brandSoft }, invoicePromptHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, invoicePromptLogo: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 18, backgroundColor: Theme.colors.surface.brandSoft }, invoicePromptClose: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: Theme.colors.surface.muted }, invoicePromptEyebrow: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7.5, letterSpacing: 1, marginTop: 18 }, invoicePromptTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 25, letterSpacing: -0.5, marginTop: 6 }, invoicePromptSubtitle: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 10, lineHeight: 16, marginTop: 8 }, invoicePromptSummary: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 19, padding: 14, backgroundColor: Theme.colors.surface.base, marginTop: 16 }, invoicePromptSummaryRight: { alignItems: 'flex-end' }, invoicePromptSummaryLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.8 }, invoicePromptSummaryValue: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 12, marginTop: 4 }, invoicePromptSummaryTotal: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 15, marginTop: 4 }, invoiceEmailSwitch: { minHeight: 88, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12, backgroundColor: Theme.colors.surface.base, marginTop: 11, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 2 }, invoiceEmailSwitchActive: { borderColor: Theme.colors.border.focus, backgroundColor: Theme.colors.surface.brandSoft }, invoiceEmailSwitchDisabled: { opacity: 0.48 }, invoiceEmailIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 16, backgroundColor: Theme.colors.surface.brandSoft }, invoiceEmailIconActive: { borderColor: Theme.colors.brand.secondary, backgroundColor: Theme.colors.brand.primaryAction }, invoiceEmailCopy: { flex: 1, minWidth: 0 }, invoiceEmailTitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }, invoiceEmailTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 12.5 }, invoiceEmailBadge: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: Theme.colors.surface.muted }, invoiceEmailBadgeActive: { backgroundColor: Theme.colors.surface.brandSoft }, invoiceEmailBadgeText: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 6, letterSpacing: 0.55 }, invoiceEmailBadgeTextActive: { color: '#A54E16' }, invoiceEmailText: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 8.5, lineHeight: 13, marginTop: 5 }, invoiceEmailControl: { alignItems: 'center', gap: 4 }, invoiceEmailState: { color: Theme.colors.text.muted, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.6 }, invoiceEmailStateActive: { color: Theme.colors.brand.primaryText }, invoicePromptNotice: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, padding: 11, backgroundColor: Theme.colors.state.successSoft, marginTop: 10 }, invoicePromptNoticeText: { flex: 1, color: Theme.colors.state.success, fontFamily: 'Inter-SemiBold', fontSize: 8.5, lineHeight: 13 }, invoicePromptActions: { flexDirection: 'row', gap: 9, marginTop: 15 }, invoicePromptCancel: { flex: 0.8, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 17, backgroundColor: Theme.colors.surface.muted }, invoicePromptCancelText: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 10 }, invoicePromptConfirm: { flex: 1.3, minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 17, backgroundColor: Colors.orange, shadowColor: Colors.orange, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4 }, invoicePromptConfirmText: { color: Theme.colors.text.onBrand, fontFamily: 'Inter-Bold', fontSize: 10 },
-  timeline: { overflow: 'hidden', borderRadius: 22, padding: 14, backgroundColor: Theme.colors.surface.base }, timelineRow: { flexDirection: 'row', alignItems: 'stretch', gap: 11 }, timelineRail: { width: 38, alignItems: 'center' }, timelineDot: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 12, backgroundColor: Theme.colors.surface.muted }, timelineDotCurrent: { shadowColor: Theme.colors.brand.primary, shadowOpacity: 0.28, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 }, timelineLine: { width: 2, flex: 1, minHeight: 30, borderRadius: 99, backgroundColor: Theme.colors.surface.muted, marginVertical: 4 }, timelineCard: { flex: 1, minHeight: 78, borderWidth: 1, borderColor: 'transparent', borderRadius: 17, padding: 12, marginBottom: 8, backgroundColor: Theme.colors.surface.muted }, timelineTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, timelineTitle: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 11 }, timelineCurrent: { fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.8 }, timelineDescription: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 9, lineHeight: 14, marginTop: 4 }, timelineMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }, timelineDate: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 8 }, timelineMail: { flexDirection: 'row', alignItems: 'center', gap: 4 }, timelineMailText: { color: Theme.colors.state.successBright, fontFamily: 'Inter-Bold', fontSize: 6, letterSpacing: 0.45 }, timelinePending: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 7, marginTop: 8 },
-  statusPicker: { overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.subtle, borderRadius: 22, padding: 12, backgroundColor: Theme.colors.surface.base }, statusTrackRow: { minHeight: 64, flexDirection: 'row', alignItems: 'stretch', gap: 9 }, statusTrackRail: { width: 28, alignItems: 'center' }, statusTrackDot: { width: 27, height: 27, alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 10, backgroundColor: Theme.colors.surface.muted }, statusTrackIndex: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 7 }, statusTrackLine: { width: 2, flex: 1, minHeight: 25, borderRadius: 99, backgroundColor: Theme.colors.surface.muted, marginVertical: 3 }, statusOption: { flex: 1, minHeight: 55, flexDirection: 'row', alignItems: 'center', gap: 9, alignSelf: 'flex-start', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 16, padding: 8, backgroundColor: Theme.colors.surface.subtle, marginBottom: 7 }, statusOptionLocked: { opacity: 0.46 }, statusOptionIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }, statusOptionCopy: { flex: 1, minWidth: 0 }, statusOptionTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 10 }, statusOptionText: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, lineHeight: 12, marginTop: 2 }, radio: { width: 21, height: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 99 },
-  notifyCard: { minHeight: 84, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 20, padding: 12, backgroundColor: Theme.colors.surface.base, marginTop: 10 }, notifyCardActive: { borderColor: Colors.orange, backgroundColor: Theme.colors.surface.brandSoft }, notifyCardDisabled: { opacity: 0.5 }, notifyIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: Colors.orangeDim }, notifyCopy: { flex: 1, minWidth: 0 }, notifyTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 10 }, notifyText: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, lineHeight: 13, marginTop: 4 }, checkbox: { width: 25, height: 25, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 8, backgroundColor: Theme.colors.surface.base }, checkboxActive: { borderColor: Colors.orange, backgroundColor: Colors.orange },
-  currentStatusButton: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 18, padding: 11, backgroundColor: Theme.colors.surface.brandSoft, marginTop: 8 }, currentStatusButtonDisabled: { opacity: 0.48 }, currentStatusIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.surface.brandSoft }, currentStatusCopy: { flex: 1, minWidth: 0 }, currentStatusTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 10 }, currentStatusText: { color: '#8DA9C7', fontFamily: 'Inter-Regular', fontSize: 8, lineHeight: 12, marginTop: 3 }, currentStatusAction: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.6 },
-  cancellationReasonCard: { borderWidth: 1, borderColor: Theme.colors.state.error, borderRadius: 21, padding: 13, backgroundColor: Theme.colors.surface.muted, marginTop: 10 }, cancellationReasonHead: { flexDirection: 'row', alignItems: 'center', gap: 9 }, cancellationReasonKicker: { color: Theme.colors.state.error, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.8 }, cancellationReasonTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 11, marginTop: 2 }, cancellationReasonInput: { minHeight: 94, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, padding: 12, color: Colors.textPrimary, backgroundColor: Theme.colors.surface.base, fontFamily: 'Inter-Regular', fontSize: 10, lineHeight: 15, textAlignVertical: 'top', marginTop: 11 }, cancellationReasonInputLocked: { opacity: 0.72 }, cancellationReasonHelp: { color: '#AA8991', fontFamily: 'Inter-Regular', fontSize: 8, lineHeight: 13, marginTop: 8 },
+  totalLabel: { color: Colors.textSecondary, fontFamily: 'Inter-Medium', fontSize: 13 },
+  totalValue: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 13, fontVariant: ['tabular-nums'] },
+  discountLabel: { color: Theme.colors.state.success, fontFamily: 'Inter-SemiBold', fontSize: 13 },
+  discountValue: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 13, fontVariant: ['tabular-nums'] },
+  grandTotal: { paddingTop: 13, borderTopWidth: 1, borderColor: '#DFE8F2' },
+  grandTotalLabel: { fontFamily: 'Inter-SemiBold', fontSize: 15, color: '#193754' },
+  grandTotalValue: { fontFamily: 'Inter-SemiBold', fontSize: 20, color: '#075BC8' },
+  invoicePanel: { padding: 15, borderRadius: 18, backgroundColor: '#F0F6FF', borderColor: '#CDDEF7', borderWidth: 1, gap: 14, marginBottom: 12 }, invoicePanelIssued: { borderColor: Theme.colors.state.success, backgroundColor: Theme.colors.surface.muted }, invoicePanelIcon: { width: 41, height: 41, borderRadius: 12, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' }, invoicePanelCopy: { flex: 1, minWidth: 0 }, invoicePanelKicker: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#375F93' }, invoicePanelTitle: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20, color: '#143657', marginVertical: 3 }, invoicePanelText: { color: '#45647E', fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 18 }, invoicePanelButton: { minHeight: 43, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', backgroundColor: '#075ED5', gap: 8, borderRadius: 12 }, invoicePanelButtonIssued: { backgroundColor: '#14865A' }, invoicePanelButtonText: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: '#FFF' },
+  invoicePromptBackdrop: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: Theme.colors.overlay.scrim }, invoicePrompt: { width: '100%', maxWidth: 510, maxHeight: '94%', alignSelf: 'center', overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 31, padding: 20, backgroundColor: Theme.colors.surface.brandSoft, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.5, shadowRadius: 28, shadowOffset: { width: 0, height: 18 }, elevation: 14 }, invoicePromptScroll: { paddingBottom: 2 }, invoicePromptGlow: { position: 'absolute', width: 190, height: 190, borderRadius: 999, right: -80, top: -95, backgroundColor: Theme.colors.surface.brandSoft }, invoicePromptHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, invoicePromptLogo: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 18, backgroundColor: Theme.colors.surface.brandSoft }, invoicePromptClose: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: Theme.colors.surface.muted }, invoicePromptEyebrow: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 10.5, letterSpacing: 1, marginTop: 18 }, invoicePromptTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 25, letterSpacing: -0.5, marginTop: 6 }, invoicePromptSubtitle: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 13, lineHeight: 18, marginTop: 8 }, invoicePromptSummary: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 19, padding: 14, backgroundColor: Theme.colors.surface.base, marginTop: 16 }, invoicePromptSummaryRight: { alignItems: 'flex-end' }, invoicePromptSummaryLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 12, letterSpacing: 0.8 }, invoicePromptSummaryValue: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 12, marginTop: 4 }, invoicePromptSummaryTotal: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 15, marginTop: 4 }, invoiceEmailSwitch: { minHeight: 88, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12, backgroundColor: Theme.colors.surface.base, marginTop: 11, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 2 }, invoiceEmailSwitchActive: { borderColor: Theme.colors.border.focus, backgroundColor: Theme.colors.surface.brandSoft }, invoiceEmailSwitchDisabled: { opacity: 0.48 }, invoiceEmailIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 16, backgroundColor: Theme.colors.surface.brandSoft }, invoiceEmailIconActive: { borderColor: Theme.colors.brand.secondary, backgroundColor: Theme.colors.brand.primaryAction }, invoiceEmailCopy: { flex: 1, minWidth: 0 }, invoiceEmailTitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }, invoiceEmailTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 12.5 }, invoiceEmailBadge: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: Theme.colors.surface.muted }, invoiceEmailBadgeActive: { backgroundColor: Theme.colors.surface.brandSoft }, invoiceEmailBadgeText: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 10, letterSpacing: 0.55 }, invoiceEmailBadgeTextActive: { color: '#A54E16' }, invoiceEmailText: { color: Theme.colors.text.secondary, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, marginTop: 5 }, invoiceEmailControl: { alignItems: 'center', gap: 4 }, invoiceEmailState: { color: Theme.colors.text.muted, fontFamily: 'Inter-Bold', fontSize: 10.5, letterSpacing: 0.6 }, invoiceEmailStateActive: { color: Theme.colors.brand.primaryText }, invoicePromptNotice: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, padding: 11, backgroundColor: Theme.colors.state.successSoft, marginTop: 10 }, invoicePromptNoticeText: { flex: 1, color: Theme.colors.state.success, fontFamily: 'Inter-SemiBold', fontSize: 12.5, lineHeight: 17 }, invoicePromptActions: { flexDirection: 'row', gap: 9, marginTop: 15 }, invoicePromptCancel: { flex: 0.8, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 17, backgroundColor: Theme.colors.surface.muted }, invoicePromptCancelText: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 12 }, invoicePromptConfirm: { flex: 1.3, minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 17, backgroundColor: Colors.orange, shadowColor: Colors.orange, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4 }, invoicePromptConfirmText: { color: Theme.colors.text.onBrand, fontFamily: 'Inter-Bold', fontSize: 12 },
+  radio: { width: 21, height: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 99 },
+  notifyCard: { minHeight: 84, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 20, padding: 12, backgroundColor: Theme.colors.surface.base, marginTop: 10 }, notifyCardActive: { borderColor: Colors.orange, backgroundColor: Theme.colors.surface.brandSoft }, notifyCardDisabled: { borderColor: '#DDE6F0', backgroundColor: '#F8FAFE' }, notifyIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: Colors.orangeDim }, notifyCopy: { flex: 1, minWidth: 0 }, notifyTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 14 }, notifyText: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, marginTop: 4 }, checkbox: { width: 25, height: 25, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 8, backgroundColor: Theme.colors.surface.base }, checkboxActive: { borderColor: Colors.orange, backgroundColor: Colors.orange },
+  currentStatusButton: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 18, padding: 11, backgroundColor: Theme.colors.surface.brandSoft, marginTop: 8 }, currentStatusButtonDisabled: { opacity: 0.48 }, currentStatusIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.surface.brandSoft }, currentStatusCopy: { flex: 1, minWidth: 0 }, currentStatusTitle: { color: Theme.colors.text.primary, fontFamily: 'Inter-Bold', fontSize: 13 }, currentStatusText: { color: '#8DA9C7', fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, marginTop: 3 }, currentStatusAction: { color: Theme.colors.state.info, fontFamily: 'Inter-SemiBold', fontSize: 12, letterSpacing: 0.6 },
+  cancellationReasonCard: { borderWidth: 1, borderColor: Theme.colors.state.error, borderRadius: 21, padding: 13, backgroundColor: Theme.colors.surface.muted, marginTop: 10 }, cancellationReasonHead: { flexDirection: 'row', alignItems: 'center', gap: 9 }, cancellationReasonKicker: { color: Theme.colors.state.error, fontFamily: 'Inter-Bold', fontSize: 11, letterSpacing: 0.8 }, cancellationReasonTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 2 }, cancellationReasonInput: { minHeight: 94, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, padding: 12, color: Colors.textPrimary, backgroundColor: Theme.colors.surface.base, fontFamily: 'Inter-Regular', fontSize: 13, lineHeight: 18, textAlignVertical: 'top', marginTop: 11 }, cancellationReasonInputLocked: { opacity: 0.72 }, cancellationReasonHelp: { color: '#AA8991', fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, marginTop: 8 },
   returnRequestCard: { borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 25, padding: 12, backgroundColor: Theme.colors.surface.subtle, marginTop: 10, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.13, shadowRadius: 16, shadowOffset: { width: 0, height: 7 }, elevation: 3 },
   returnRequestHero: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 20, padding: 11, backgroundColor: Theme.colors.surface.base },
   returnRequestHeroIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: Theme.colors.state.errorSoft },
   returnRequestHeroCopy: { flex: 1, minWidth: 0 },
-  returnRequestKicker: { color: Theme.colors.data.returns, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.75 },
-  returnRequestTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 11, marginTop: 3 },
-  returnRequestSubtitle: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 7.5, lineHeight: 11, marginTop: 3 },
+  returnRequestKicker: { color: Theme.colors.data.returns, fontFamily: 'Inter-Bold', fontSize: 11.5, letterSpacing: 0.75 },
+  returnRequestTitle: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 3 },
+  returnRequestSubtitle: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 12.5, lineHeight: 17, marginTop: 3 },
   returnRequestBadge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 5, backgroundColor: Theme.colors.state.errorSoft },
-  returnRequestBadgeText: { color: Theme.colors.data.returns, fontFamily: 'Inter-Bold', fontSize: 6, letterSpacing: 0.55 },
+  returnRequestBadgeText: { color: Theme.colors.data.returns, fontFamily: 'Inter-Bold', fontSize: 10, letterSpacing: 0.55 },
   returnFieldGroup: { marginTop: 10 },
-  returnFieldLabel: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.65, marginLeft: 3 },
+  returnFieldLabel: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 11, letterSpacing: 0.65, marginLeft: 3 },
   returnFieldInput: { marginTop: 6 },
-  returnRequestInput: { minHeight: 50, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, paddingHorizontal: 12, color: Colors.textPrimary, backgroundColor: Theme.colors.surface.base, fontFamily: 'Inter-Regular', fontSize: 10, marginTop: 9 },
+  returnRequestInput: { minHeight: 50, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, paddingHorizontal: 12, color: Colors.textPrimary, backgroundColor: Theme.colors.surface.base, fontFamily: 'Inter-Regular', fontSize: 13, marginTop: 9 },
   returnGuidance: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 16, padding: 10, backgroundColor: Theme.colors.state.infoSoft, marginTop: 10 },
   returnGuidanceIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: Theme.colors.surface.base },
-  returnGuidanceText: { flex: 1, color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 8, lineHeight: 12.5 },
-  returnProductsLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 7, letterSpacing: 0.75, marginTop: 14, marginLeft: 3 },
+  returnGuidanceText: { flex: 1, color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17.5 },
+  returnProductsLabel: { color: Theme.colors.brand.primaryText, fontFamily: 'Inter-Bold', fontSize: 11, letterSpacing: 0.75, marginTop: 14, marginLeft: 3 },
   returnAmounts: { flexDirection: 'row', gap: 8, marginTop: 10 },
   returnAmountCard: { flex: 1, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 16, padding: 10, backgroundColor: Theme.colors.surface.base },
   returnAmountRight: { flex: 1, alignItems: 'flex-end', borderWidth: 1, borderColor: Theme.colors.state.successSoft, borderRadius: 16, padding: 10, backgroundColor: Theme.colors.state.successSoft },
-  returnAmountLabel: { color: Colors.textMuted, fontFamily: 'Inter-Bold', fontSize: 6.5, letterSpacing: 0.65 },
+  returnAmountLabel: { color: Colors.textMuted, fontFamily: 'Inter-SemiBold', fontSize: 12, letterSpacing: 0.65 },
   returnAmountCost: { color: Theme.colors.state.error, fontFamily: 'Inter-Bold', fontSize: 12, marginTop: 4 },
   returnAmountValue: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 13, marginTop: 4 },
-  returnRequestHelp: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 8, lineHeight: 13, marginTop: 9 },
+  returnRequestHelp: { color: Colors.textSecondary, fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, marginTop: 9 },
   returnDecisionCard: { marginTop: 8, padding: 11, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 19, backgroundColor: Theme.colors.surface.base, shadowColor: Theme.colors.shadow.color, shadowOpacity: 0.08, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   returnDecisionCardPartial: { borderColor: '#E9B45F', backgroundColor: Theme.colors.surface.base },
   returnDecisionHead: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   returnDecisionProductIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: Theme.colors.state.infoSoft },
-  returnDecisionName: { color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 10 },
-  returnDecisionMeta: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 8, marginTop: 3 },
+  returnDecisionName: { color: Colors.textPrimary, fontFamily: 'Inter-SemiBold', fontSize: 14 },
+  returnDecisionMeta: { color: Colors.textMuted, fontFamily: 'Inter-Regular', fontSize: 12, marginTop: 3 },
   returnDecisionActions: { flexDirection: 'row', gap: 7, marginTop: 10 },
   returnDecisionButton: { flex: 1, minHeight: 42, paddingHorizontal: 8, borderRadius: 13, borderWidth: 1, borderColor: Theme.colors.border.default, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: Theme.colors.surface.subtle },
   returnDecisionAccept: { backgroundColor: Theme.colors.state.successSoft, borderColor: Theme.colors.state.success },
   returnDecisionRefuse: { backgroundColor: Theme.colors.state.errorSoft, borderColor: Theme.colors.state.error },
-  returnDecisionButtonText: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 8 },
+  returnDecisionButtonText: { color: Colors.textSecondary, fontFamily: 'Inter-Bold', fontSize: 12 },
   returnDecisionAcceptText: { color: Theme.colors.state.success },
   returnDecisionRefuseText: { color: Theme.colors.state.error },
   returnQuantityRow: { gap: 9, marginTop: 10 },
   returnQuantitySummary: { flexDirection: 'row', gap: 6 },
   returnQuantityAcceptedChip: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 6, backgroundColor: Theme.colors.state.successSoft },
   returnQuantityRefusedChip: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 6, backgroundColor: Theme.colors.state.errorSoft },
-  returnQuantityAccepted: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 8 },
-  returnQuantityRefused: { color: Theme.colors.state.error, fontFamily: 'Inter-Bold', fontSize: 8 },
+  returnQuantityAccepted: { color: Theme.colors.state.success, fontFamily: 'Inter-Bold', fontSize: 12 },
+  returnQuantityRefused: { color: Theme.colors.state.error, fontFamily: 'Inter-Bold', fontSize: 12 },
   returnQuantityStepper: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 16, padding: 5, backgroundColor: Theme.colors.surface.muted },
   returnQtyButton: { width: 40, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.colors.surface.brandSoft },
   returnQtyButtonText: { color: Theme.colors.state.info, fontFamily: 'Inter-Bold', fontSize: 16 },
   returnQtyValue: { minWidth: 40, textAlign: 'center', color: Colors.textPrimary, fontFamily: 'Inter-Bold', fontSize: 13 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 }, chip: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 999, paddingHorizontal: 12, backgroundColor: Theme.colors.surface.base }, chipActive: { borderColor: Colors.orange, backgroundColor: Colors.orangeDim }, chipText: { color: Colors.textSecondary, fontFamily: 'Inter-SemiBold', fontSize: 9 }, chipTextActive: { color: Colors.orange }, notes: { minHeight: 100, borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 15, padding: 13, color: Colors.textPrimary, backgroundColor: Theme.colors.surface.subtle, fontFamily: 'Inter-Regular', fontSize: 11, textAlignVertical: 'top' },
+  notes: { backgroundColor: '#F7F9FC', borderRadius: 12, minHeight: 98, padding: 13, textAlignVertical: 'top', fontFamily: 'Inter-Regular', fontSize: 14, lineHeight: 21, borderColor: '#DBE5F0', borderWidth: 1, color: '#183451' },
 });

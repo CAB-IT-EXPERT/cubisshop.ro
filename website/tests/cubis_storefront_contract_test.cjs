@@ -95,6 +95,21 @@ assert.match(catalogModule, /const targets = \{ category: state\.categories/, 'c
 const product = read('cubis-product.mjs');
 assert.ok(product.includes('publicProductReviews'), 'product page must read public reviews');
 assert.ok(product.includes('safeRichText'), 'product description must be sanitized');
+const productQuestionsMarkup = vm.runInNewContext(product.slice(product.indexOf('function productQuestionsMarkup('), product.indexOf('function descriptionMarkup(')) + '\nproductQuestionsMarkup', {
+  icon: () => '',
+  escapeHtml: text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
+});
+assert.equal(productQuestionsMarkup({}), '');
+assert.equal(productQuestionsMarkup({ questions: [null, {}, { question: '   ', answer: 'Da' }, { question: 'Ce?', answer: 4 }] }), '');
+const questionsHtml = productQuestionsMarkup({ questions: [
+  { question: 'Se potrivește?', answer: 'Da, <text> & detalii' },
+  { question: 'Lipsă răspuns' },
+  { question: 'Ce include?', answer: 'Două bucăți' },
+] });
+assert.equal((questionsHtml.match(/<details/g) || []).length, 2);
+assert.equal((questionsHtml.match(/<details open>/g) || []).length, 1);
+assert.ok(questionsHtml.includes('Da, &lt;text> &amp; detalii'));
+assert.ok(!questionsHtml.includes('Lipsă răspuns') && questionsHtml.indexOf('Se potrivește?') < questionsHtml.indexOf('Ce include?'));
 const descriptionMarkup = vm.runInNewContext(product.slice(product.indexOf('function descriptionMarkup('), product.indexOf('async function renderPanels(')) + '\ndescriptionMarkup', {
   safeRichText: html => html,
   escapeHtml: text => text.replaceAll('&', '&amp;'),

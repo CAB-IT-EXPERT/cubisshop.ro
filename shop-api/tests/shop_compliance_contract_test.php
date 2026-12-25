@@ -25,7 +25,10 @@ complianceCheck(str_contains($api, "o.status IN ('completed', 'return_requested'
 complianceCheck(str_contains($api, 'UNIQUE INDEX idx_shop_reviews_order_product (order_id, product_id)'), 'Trebuie prevenită dublarea recenziei pentru aceeași comandă și același produs.');
 complianceCheck(str_contains($api, "'verified_purchase' => (bool)") && str_contains($api, "'review_source' => (string)"), 'Răspunsul recenziei trebuie să indice verificarea și sursa.');
 
-complianceCheck(str_contains($returns, "? 30 : 14"), 'Termenele configurate trebuie să fie 30 zile B2C și 14 zile B2B.');
+$returnPolicy = file_get_contents($root . '/website/politica-de-retur.html');
+$terms = file_get_contents($root . '/website/termeni-si-conditii.html');
+complianceCheck(str_contains($returnPolicy, 'Retragere în 14 zile') && !preg_match('/30 (?:de )?zile|15–30/', $terms . $returnPolicy), 'Termenul de retragere publicat trebuie să fie de 14 zile.');
+complianceCheck(str_contains(file_get_contents($root . '/scripts/generate-product-seo-pages.mjs'), 'merchantReturnDays: 14'), 'Paginile statice trebuie să indice termenul de 14 zile.');
 complianceCheck(str_contains($returns, 'withdrawal_statement') && str_contains($returns, 'withdrawal_submitted_at'), 'Conținutul, data și ora retragerii trebuie păstrate durabil.');
 complianceCheck(str_contains($returns, 'shop_order_return_items'), 'Returul trebuie să funcționeze pe produse și cantități, nu doar pe întreaga comandă.');
 complianceCheck(str_contains($publicReturnHtml, 'name="order_number"') && str_contains($publicReturnHtml, 'name="email"'), 'Primul pas al returului trebuie să ceară numărul comenzii și e-mailul.');
@@ -34,7 +37,7 @@ complianceCheck(!str_contains($publicReturn, 'noInvoice') && !str_contains($publ
 complianceCheck(str_contains($publicReturn, 'normalizeOrderNumber') && str_contains($publicReturn, 'orderApi.validateReturn(access)'), 'Pagina publică de retur trebuie să normalizeze numărul comenzii și să valideze prin ruta publică stabilă.');
 complianceCheck(str_contains($publicReturnHtml, 'Retrageți-vă din') && str_contains($publicReturnHtml, 'cs-return-layout'), 'Pagina de retur trebuie să păstreze funcția online de retragere și experiența Cubis Shop.');
 
-complianceCheck(str_contains($legal, 'hasMerchantReturnPolicy') && str_contains($legal, 'merchantReturnDays: 30'), 'Magazinul trebuie să publice date structurate de organizație și fereastra reală de retur B2C.');
+complianceCheck(str_contains($legal, 'hasMerchantReturnPolicy') && str_contains($legal, 'merchantReturnDays: 14'), 'Magazinul trebuie să publice date structurate de organizație și fereastra reală de retur B2C.');
 complianceCheck(str_contains($legal, 'config?.company') && str_contains($legal, 'config?.shipping_methods') && str_contains($legal, 'config?.payments'), 'Paginile juridice trebuie să folosească configurația publică live.');
 complianceCheck(str_contains($cookies, 'cubis:open-consent') && str_contains($cookies, 'data-cookie-settings'), 'Preferințele cookie trebuie să poată fi redeschise din footer.');
 complianceCheck(str_contains($cookies, 'preferences: Boolean') && str_contains($cookies, 'currentChoice || normalizedChoice()'), 'Preferințele opționale locale trebuie să pornească oprite până la consimțământul explicit.');

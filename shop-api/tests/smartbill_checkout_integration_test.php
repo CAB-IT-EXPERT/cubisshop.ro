@@ -19,9 +19,23 @@ $db = new PDO('mysql:host=127.0.0.1;port=' . (int)getenv('CUBIS_TEST_PORT') . ';
 ]);
 $actual = realpath($db->query('SELECT @@datadir')->fetchColumn());
 verifyFlow($actual !== false && $actual === realpath(getenv('CUBIS_TEST_DB_DIR')), 'Wrong database server');
+if (($argv[1] ?? '') === '--order-number-worker') {
+    $db->exec('USE `cabitro_cubisshop.ro`');
+    $db->exec('SET SESSION innodb_lock_wait_timeout = 5');
+    $db->beginTransaction();
+    echo "READY\n";
+    flush();
+    $workerNumber = nextShopOrderNumber($db);
+    $db->commit();
+    echo $workerNumber;
+    exit;
+}
 $db->exec('CREATE DATABASE `cabitro_cubisshop.ro` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
 $db->exec('USE `cabitro_cubisshop.ro`');
 ensureShopSchema($db);
+$db->beginTransaction();
+verifyFlow(nextShopOrderNumber($db) === 'CS-1000', 'First order number');
+$db->rollBack();
 
 $tag = strtoupper(bin2hex(random_bytes(3)));
 $series = 'QA' . $tag;
@@ -147,6 +161,8 @@ $checkOrder = static function (string $title, array $items, int $total, int $del
 ) {
     $start = count($posts);
     $row = $order($items, $code, $card ? 'card' : 'cash_on_delivery');
+    static $nextOrderNumber = 1000;
+    verifyFlow($row['order_number'] === 'CS-' . $nextOrderNumber++, "$title: order number");
     verifyFlow($cents($row['total']) === $total && $cents($row['shipping_cost']) === $delivery, "$title: checkout total");
     verifyFlow(count($row['items']) === count($items), "$title: order line count");
     $byId = array_column($row['items'], null, 'variant_id');
@@ -347,3 +363,36 @@ $again = $auto($row);
 verifyFlow($failed['status']==='failed' && $again['status']==='failed' && count($posts)===$requests+1
     && $stock['Central'][$own]==$before['Central'][$own]-1, 'Timeout led to a duplicate invoice or deduction');
 echo "PASS Lost response after acceptance, no duplicate invoice\n";
+
+// Exercise the migration on a mix of old numbers and imported numeric references.
+$db->prepare('UPDATE shop_orders SET order_number = ? WHERE id = ?')->execute(['CS-20261013-488CA417', $row['id']]);
+$db->prepare('UPDATE shop_orders SET order_number = ? WHERE id = ?')->execute(['CS-9999', $bad['id']]);
+ensureShopOrderSequence($db);
+$db->beginTransaction();
+verifyFlow(nextShopOrderNumber($db) === 'CS-10000', 'Ignore legacy numbers and continue after CS-9999');
+$db->commit();
+ensureShopOrderSequence($db);
+$db->beginTransaction();
+verifyFlow(nextShopOrderNumber($db) === 'CS-10001', 'A repeated migration must not rewind the order counter');
+$db->rollBack();
+echo "PASS Sequential order numbers, rollback, migration, legacy references and five digits\n";
+
+// Exercise contention across two independent database connections.
+$db->beginTransaction();
+verifyFlow(nextShopOrderNumber($db) === 'CS-10001', 'Expected the rolled-back number to be reusable');
+$worker = proc_open([PHP_BINARY, '-d', 'disable_functions=stream_socket_client,fsockopen,curl_exec,mail', __FILE__, '--order-number-worker'], [
+    0 => ['pipe','r'], 1 => ['pipe','w'], 2 => ['pipe','w'],
+], $pipes);
+verifyFlow(is_resource($worker), 'Cannot launch parallel checkout');
+fclose($pipes[0]);
+$ready = trim((string)fgets($pipes[1]));
+usleep(120000);
+$blocked = proc_get_status($worker)['running'];
+$db->commit();
+$workerNumber = stream_get_contents($pipes[1]);
+$workerError = stream_get_contents($pipes[2]);
+fclose($pipes[1]);
+fclose($pipes[2]);
+$workerExit = proc_close($worker);
+verifyFlow($ready === 'READY' && $blocked && $workerExit === 0 && $workerNumber === 'CS-10002', 'Concurrent numbering failed: ' . $workerError);
+echo "PASS Concurrent transactions receive different, consecutive order numbers\n";

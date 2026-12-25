@@ -18,6 +18,7 @@ import { bindNewsletter } from "./cubis-newsletter.mjs";
 import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-4";
 import { legalWarrantyMonths } from "./cubis-guarantee-data.mjs";
 import { request as readCompliance, withDefaults } from "./cubis-compliance.mjs";
+import { breadcrumbMarkup, breadcrumbSchema, productTrail } from "./cubis-product-breadcrumbs.mjs";
 
 let currentProduct = null;
 let currentConfig = null;
@@ -35,7 +36,7 @@ function productIdentifier() {
   const explicit = params.get("slug") || params.get("id");
   if (explicit) return explicit;
   const match = location.pathname.match(/\/magazin\/produs\/([^/]+)/i);
-  return match ? decodeURIComponent(match[1]) : "";
+  return match ? decodeURIComponent(match[1]) : document.body.dataset.productId || "";
 }
 
 function safeRichText(html) {
@@ -465,6 +466,20 @@ async function reviewsMarkup(product) {
   }
 }
 
+function productQuestionsMarkup(product) {
+  const rows = Array.isArray(product.questions) ? product.questions : [];
+  const entries = rows.filter(row => typeof row?.question === "string" && row.question.trim()
+    && typeof row.answer === "string" && row.answer.trim());
+  if (!entries.length) return "";
+  return `<section class="cs-product-questions" aria-labelledby="product-questions-title">
+    <h2 id="product-questions-title"><span>${icon("message")}</span>Întrebări și răspunsuri</h2>
+    ${entries.map(({ question, answer }, index) => `<details${index === 0 ? " open" : ""}>
+      <summary>${escapeHtml(question.trim())}<span aria-hidden="true">${icon("plus")}</span></summary>
+      <p>${escapeHtml(answer.trim())}</p>
+    </details>`).join("")}
+  </section>`;
+}
+
 function descriptionMarkup(product) {
   const description = safeRichText(product.description_html || "") || `<p>${escapeHtml(product.short_description || "Descrierea detaliată nu este încă publicată.")}</p>`;
   const title = product.description_title?.trim();
@@ -517,6 +532,8 @@ async function renderDelivery(product, config) {
 }
 
 async function renderPanels(product, config) {
+  document.querySelector(".cs-product-questions")?.remove();
+  document.querySelector("[data-product-info]").insertAdjacentHTML("afterend", productQuestionsMarkup(product));
   void renderDelivery(product, config);
   document.querySelector('[data-product-panel="description"]').innerHTML = descriptionMarkup(product);
   document.querySelector('[data-product-panel="specifications"]').innerHTML = specsMarkup(product);
@@ -660,6 +677,20 @@ function bindControls() {
   document.querySelector("[data-product-zoom-label]").addEventListener("click", open);
   document.querySelector("[data-gallery-close]").addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+}
+
+function renderProductBreadcrumbs(product, categories) {
+  const nav = document.querySelector("[data-product-breadcrumb]");
+  const existing = document.head.querySelector("script[data-gt-breadcrumb-schema]");
+  // Keep the generated trail if the catalog is temporarily unavailable.
+  if (!categories?.length && existing && nav.childElementCount > 1) return;
+  const trail = productTrail(product, categories);
+  nav.innerHTML = breadcrumbMarkup(trail, escapeHtml, previewUrl);
+  const script = existing || document.createElement("script");
+  script.type = "application/ld+json";
+  script.setAttribute("data-gt-breadcrumb-schema", "");
+  script.textContent = JSON.stringify(breadcrumbSchema(trail, "https://cubisshop.ro"));
+  if (!existing) document.head.append(script);
 }
 
 function updateMetadata(product) {
@@ -904,13 +935,13 @@ async function loadProduct() {
   error.hidden = true;
   detail.hidden = true;
   try {
-    const catalogPromise = data.catalog();
     const identifier = productIdentifier();
-    const catalog = identifier ? await catalogPromise : await catalogPromise;
+    const [catalog, filters] = await Promise.all([data.catalog(), data.filters().catch(() => null)]);
     const fallback = catalog.find(product => product.slug === identifier || product.apiId === identifier) || catalog[0];
     const product = identifier ? await data.product(identifier).catch(() => fallback) : fallback;
     if (!product?.id) throw new Error("Catalogul nu conține momentan un produs public care poate fi afișat.");
     currentProduct = product;
+    renderProductBreadcrumbs(product, filters?.categories);
     const rights = document.querySelector(".cs-rights-links");
     if (rights && !PREVIEW_DEMO) {
       rights.hidden = true;
@@ -931,7 +962,6 @@ async function loadProduct() {
     await renderPanels(product, currentConfig);
     await renderRelated(product, catalog);
     updateMetadata(product);
-    document.querySelector("[data-product-breadcrumb]").innerHTML = `<a href="/">Acasă</a><span>›</span><a href="/magazin">Magazin</a>${product.categoryName ? `<span>›</span><a href="/magazin?category=${encodeURIComponent(product.category_id || product.categorySlug)}">${escapeHtml(product.categoryName)}</a>` : ""}<span>›</span><span aria-current="page">${escapeHtml(product.name)}</span>`;
     document.querySelector("[data-product-info]").hidden = false;
     loading.hidden = true;
     detail.hidden = false;

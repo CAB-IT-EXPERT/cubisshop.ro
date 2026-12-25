@@ -62,8 +62,10 @@ $categoryDrivenProduct['meta_description'] = 'Trotinetă electrică verificată 
 $categoryDrivenHtml = shopProductSeoRender($categoryDrivenProduct, ['website_base_url' => 'https://cubisshop.ro']);
 productPageAssert(!str_contains($categoryDrivenHtml, 'itemCondition'), 'Categoria produsului nu trebuie transformată automat într-o stare tehnică pentru Google.');
 productPageAssert(str_contains($html, '"@type":"Product"') && str_contains($html, '"@type":"FAQPage"') && str_contains($html, '"@type":"BreadcrumbList"'), 'Datele structurate Product, FAQ și Breadcrumb trebuie generate.');
-productPageAssert(str_contains($html, '"sameAs":["https://www.instagram.com/gtrots.ro/"') && str_contains($html, 'https://www.youtube.com/@g-trots') && !str_contains($html, 'medium.com'), 'Schema Organization a produsului trebuie să declare exclusiv profilurile sociale afișate.');
-productPageAssert(str_contains($html, '"merchantReturnDays":30') && !str_contains($html, '"merchantReturnDays":14'), 'Politica structurată a produsului trebuie să coincidă cu fereastra publică B2C de 30 de zile.');
+productPageAssert(str_contains($html, '"@id":"https://cubisshop.ro/#organization"') && str_contains($html, '"name":"Cubis Shop"')
+    && !str_contains($html, 'instagram.com/gtrots.ro') && !str_contains($html, 'youtube.com/@g-trots') && !str_contains($html, 'medium.com'),
+    'Schema Organization trebuie să identifice Cubis Shop și să excludă profilurile vechii mărci.');
+productPageAssert(str_contains($html, '"merchantReturnDays":14') && !str_contains($html, '"merchantReturnDays":30'), 'Politica structurată a produsului trebuie să coincidă cu fereastra publică B2C de 14 zile.');
 productPageAssert(str_contains($html, '"shippingDetails":[{"@type":"OfferShippingDetails"') && str_contains($html, '"value":"29.99","currency":"RON"') && str_contains($html, '"minValue":1,"maxValue":3,"unitCode":"DAY"'), 'Schema Product trebuie să publice costul și termenul real de livrare în România.');
 productPageAssert(shopFreeShippingMinimum(300) === 300.0, 'Pragul 300 trebuie să înceapă gratuitatea chiar la 300 lei.');
 productPageAssert(!shopFreeShippingEligible(299.99, 300), 'Comanda sub 300 lei nu trebuie să aibă livrare gratuită.');
@@ -78,13 +80,14 @@ productPageAssert(str_contains($html, '"brand":{"@type":"Brand","name":"Xiaomi"}
 productPageAssert(!str_contains($html, 'GT-ANV-G10-AT') && !str_contains($html, '149,00 lei') && !str_contains($html, 'Anvelopă G10 All-Terrain'), 'Pagina generată nu trebuie să conțină datele produsului demonstrativ din șablon.');
 productPageAssert(!str_contains($html, 'product-page-loading') && !str_contains($html, 'is-live-product-loading'), 'HTML-ul generat trebuie să livreze direct produsul real, fără mesaje intermediare de încărcare sau eroare.');
 productPageAssert(!str_contains($html, '"sku": "GT-ANV-G10-AT"'), 'Schemele JSON-LD vechi ale șablonului nu trebuie păstrate.');
-productPageAssert(str_contains($html, 'class="site-header"') && str_contains($html, 'class="shell shop-footer"'), 'Orice pagină generată trebuie să păstreze navbarul și footerul global al magazinului.');
-productPageAssert(str_contains($html, 'favorites.js?v=20260910-navbar-v1') && str_contains($html, 'legal-footer.js?v=20260912-payment-outcomes-v1'), 'Orice pagină generată trebuie să încarce acțiunile globale, măsurarea și navbarul/footerul actual.');
+productPageAssert(str_contains($html, 'data-site-header') && str_contains($html, 'data-site-footer'), 'Orice pagină generată trebuie să păstreze navbarul și footerul global al magazinului.');
+productPageAssert(str_contains($html, 'src="/cubis-product.mjs?') && str_contains($html, 'href="/cubis-storefront.css?'), 'Orice pagină generată trebuie să încarce acțiunile globale, măsurarea și navbarul/footerul actual.');
 productPageAssert(!str_contains($html, 'data-product-safety') && !str_contains($html, 'Siguranță și garanție'), 'Secțiunea Siguranță și garanție nu trebuie să apară pe pagina produsului.');
 productPageAssert(str_contains($html, 'data-product-warranty-badge>Garanție 24 luni</span>'), 'Generatorul trebuie să afișeze badge-ul de garanție când valoarea este mai mare decât zero.');
 productPageAssert(str_contains($html, 'data-product-warranty>') && str_contains($html, 'Garanție produs: 24 luni'), 'Generatorul trebuie să afișeze cardul de garanție în descriere când valoarea este mai mare decât zero.');
 productPageAssert(str_contains($html, 'Acest produs este disponibil pentru cumpărare online.'), 'Conținutul comercial trebuie să rămână universal și bazat pe datele reale ale produsului.');
 
+productPageAssert(str_contains($html, '<summary>Produsul este verificat?</summary><p>Da, este verificat înainte de listare.</p>'), 'Întrebările și răspunsurile trebuie să apară și în HTML-ul generat.');
 $reviewedProduct = $product;
 $reviewedProduct['review_count'] = 1;
 $reviewedProduct['review_average'] = 5;
@@ -101,7 +104,7 @@ $reviewedHtml = shopProductSeoRender($reviewedProduct, ['website_base_url' => 'h
 productPageAssert(str_contains($reviewedHtml, '"aggregateRating":{"@type":"AggregateRating","ratingValue":"5.00","reviewCount":1}'), 'Schema Product trebuie să publice media reală numai când există recenzii.');
 productPageAssert(str_contains($reviewedHtml, '"review":[{"@type":"Review"') && str_contains($reviewedHtml, '"datePublished":"2026-09-12"'), 'Recenzia reală trebuie publicată individual în schema Product.');
 productPageAssert(str_contains($reviewedHtml, '✓ Achiziție verificată') && str_contains($reviewedHtml, 'Produsul s-a potrivit și a ajuns în stare foarte bună.'), 'Crawlerul trebuie să primească recenzia reală și verificarea direct în HTML.');
-productPageAssert(str_contains($reviewedHtml, 'data-reviews-empty hidden') && str_contains($reviewedHtml, 'data-review-count>(1)</span>'), 'Rezumatul server-side al recenziilor trebuie să coincidă cu datele produsului.');
+productPageAssert(str_contains($reviewedHtml, '<section><h2>Recenzii ') && str_contains($reviewedHtml, 'data-review-count>(1)</span>'), 'Rezumatul server-side al recenziilor trebuie să coincidă cu datele produsului.');
 
 $withoutWarranty = $product;
 $withoutWarranty['legal_warranty_months'] = 0;
@@ -139,7 +142,7 @@ $automaticMeta['brands'] = [['id' => 'brand-kukirin-g2', 'name' => 'KuKirin G2',
 $automaticMetaHtml = shopProductSeoRender($automaticMeta, ['website_base_url' => 'https://cubisshop.ro']);
 productPageAssert(str_contains($automaticMetaHtml, '<title>Cauciuc tubeless 10 × 2.75 pentru KuKirin G2 | G-Trots</title>'), 'O piesă Boomag actuală fără meta titlu trebuie să primească automat numele și compatibilitatea.');
 productPageAssert(str_contains($automaticMetaHtml, 'Compatibilitate: KuKirin G2.'), 'O piesă Boomag actuală fără meta descriere trebuie să primească automat contextul de compatibilitate.');
-productPageAssert(str_contains($automaticMetaHtml, 'Acest produs este disponibil pentru cumpărare online.') && str_contains($automaticMetaHtml, 'service sau montaj separat în București și Ilfov'), 'Conținutul comercial trebuie acopere cumpărarea și asistența fără să inventeze tipul sau starea produsului.');
+productPageAssert(str_contains($automaticMetaHtml, 'Acest produs este disponibil pentru cumpărare online.') && str_contains($automaticMetaHtml, 'Cubis Shop oferă asistență pentru alegerea piesei potrivite') && str_contains($automaticMetaHtml, 'service sau montaj separat'), 'Conținutul comercial trebuie acopere cumpărarea și asistența fără să inventeze tipul sau starea produsului.');
 
 $withoutManufacturer = $automaticMeta;
 $withoutManufacturer['manufacturer_name'] = '';

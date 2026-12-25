@@ -63,7 +63,19 @@ $details = [
 ];
 $eligibility = GtrotsOrderReturnRequest::eligibility($db, $db->query("SELECT * FROM shop_orders WHERE id='customer-order'")->fetch());
 check(!empty($eligibility['eligible']) && str_ends_with((string)$eligibility['deadline_at'], '23:59:59'), 'Termenul public trebuie să includă integral ultima zi calendaristică.');
-check((int)$eligibility['return_window_days'] === 30 && !empty($eligibility['is_statutory_window']), 'PF trebuie să primească 30 de zile, cu evidențiere separată a ferestrei legale de 14 zile.');
+check((int)$eligibility['return_window_days'] === 14 && !empty($eligibility['is_statutory_window']), 'Termenul de retragere PF trebuie să fie de 14 zile.');
+$today = new DateTimeImmutable('today', new DateTimeZone('Europe/Bucharest'));
+foreach (['individual', 'company'] as $kind) {
+    foreach ([13, 14, 15, 30] as $days) {
+        $delivery = $today->modify("-$days days");
+        $window = GtrotsOrderReturnRequest::eligibility($db, [
+            'status' => 'completed', 'customer_type' => $kind, 'updated_at' => $delivery->format('Y-m-d 08:15:00'),
+        ]);
+        check($window['eligible'] === ($days <= 14), "Eligibilitate greșită pentru $kind în ziua $days.");
+        check($window['deadline_at'] === $delivery->modify('+14 days')->format('Y-m-d 23:59:59'), 'Ultima zi trebuie să fie disponibilă integral.');
+        check($window['initial_shipping_refundable'] === ($days <= 14 && $kind === 'individual'), 'Livrarea inițială trebuie tratată separat pentru PF și PJ.');
+    }
+}
 $verified = GtrotsOrderReturnRequest::validatePublicOrder($db, ['order_number' => 'GT-RET-1', 'email' => 'client@example.com'], []);
 check(!empty($verified['verified']) && count($verified['order']['items']) === 2 && (float)$verified['order']['initial_shipping_cost'] === 20.0, 'Primul pas public trebuie să valideze identitatea și să returneze produsele plus livrarea inițială.');
 check($verified['order']['shipping_method_name'] === 'Curier standard' && abs((float)$verified['order']['return_cost'] - 25.50) < 0.001, 'Returul trebuie să afișeze numele și costul curierului ales la checkout.');

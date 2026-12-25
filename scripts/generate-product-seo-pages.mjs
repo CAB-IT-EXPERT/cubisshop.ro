@@ -6,6 +6,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { legalWarrantyMonths } from "../website/cubis-guarantee-data.mjs";
+import { breadcrumbMarkup, breadcrumbSchema, productTrail } from "../website/cubis-product-breadcrumbs.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -396,7 +397,7 @@ function replaceMeta(html, attribute, key, value) {
   return html.replace("</head>", `    <meta ${attribute}="${escapeHtml(key)}" content="${escaped}">\n  </head>`);
 }
 
-function renderProductPage(template, product, shippingMethods = []) {
+export function renderProductPage(template, product, shippingMethods = [], categories = []) {
   const slug = safeSlug(product.slug);
   const canonical = `${WEBSITE_BASE_URL}/magazin/produs/${encodeURIComponent(slug)}/`;
   const name = cleanText(product.name) || "Produs Cubis Shop";
@@ -461,7 +462,7 @@ function renderProductPage(template, product, shippingMethods = []) {
         applicableCountry: "RO",
         returnPolicyCountry: "RO",
         returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
-        merchantReturnDays: 30,
+        merchantReturnDays: 14,
         returnMethod: "https://schema.org/ReturnByMail",
         returnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
         merchantReturnLink: `${WEBSITE_BASE_URL}/politica-de-retur`
@@ -511,17 +512,11 @@ function renderProductPage(template, product, shippingMethods = []) {
   if (legalWarranty > 0) additionalProperties.push({ "@type": "PropertyValue", name: "Garanție legală", value: `${legalWarranty} luni` });
   if (commercialWarranty > 0) additionalProperties.push({ "@type": "PropertyValue", name: "Garanție comercială", value: `${commercialWarranty} luni` });
   if (additionalProperties.length) productSchema.additionalProperty = additionalProperties;
-  const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Acasă", item: `${WEBSITE_BASE_URL}/` },
-      { "@type": "ListItem", position: 2, name: "Magazin", item: `${WEBSITE_BASE_URL}/magazin` },
-      { "@type": "ListItem", position: 3, name, item: canonical }
-    ]
-  };
+  const trail = productTrail(product, categories);
 
   let html = template.replace(/<title>.*?<\/title>/is, `<title>${escapeHtml(title)}</title>`);
+  html = html.replace(/(<nav\b[^>]*\bdata-product-breadcrumb[^>]*>).*?<\/nav>/is,
+    (_, opening) => opening + breadcrumbMarkup(trail, escapeHtml) + "</nav>");
   html = replaceMeta(html, "name", "description", description);
   html = replaceMeta(html, "name", "robots", "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1");
   html = replaceMeta(html, "property", "og:title", title);
@@ -541,7 +536,7 @@ function renderProductPage(template, product, shippingMethods = []) {
   html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeHtml(canonical)}">`);
   html = html.replace(/<link\s+rel="preload"\s+href="[^"]*"\s+as="image"[^>]*>/i, `<link rel="preload" href="${escapeHtml(images[0])}" as="image">`);
   html = html.replace(/\s*<script\s+type="application\/ld\+json"(?![^>]*data-gt-organization-schema)[^>]*>.*?<\/script>/gis, "");
-  const structuredData = [organizationSchema, productSchema, breadcrumbSchema]
+  const structuredData = [organizationSchema, productSchema, breadcrumbSchema(trail, WEBSITE_BASE_URL)]
     .map(schema => {
       const type = schema["@type"];
       const attribute = type === "Organization"
@@ -609,7 +604,19 @@ function renderProductPage(template, product, shippingMethods = []) {
   const compatibilityCopy = withConversationEnrichment && brands.length ? ` Compatibilitate declarată: ${brands.slice(0, 6).join(", ")}.` : "";
   const intentCopy = `Acest produs este disponibil pentru cumpărare online.${compatibilityCopy}${withConversationEnrichment ? " Cubis Shop oferă asistență pentru alegerea piesei potrivite și, atunci când este aplicabil, service sau montaj separat." : ""}`;
   const staticArticle = `<article class="product-static-seo shell" data-cubis-static-product aria-labelledby="cubis-static-product-title"><div><p class="product-static-seo__eyebrow">Produs Cubis Shop</p><h1 id="cubis-static-product-title">${escapeHtml(name)}</h1><p>${escapeHtml(description)}</p><p class="product-static-seo__intent">${escapeHtml(intentCopy)}</p><strong class="product-static-seo__price">${escapeHtml(`${priceText} ${currency}`)}</strong><span class="product-static-seo__stock">${inStock ? "În stoc" : "Stoc epuizat"}</span>${staticSpecs ? `<ul>${staticSpecs}</ul>` : ""}</div><img src="${escapeHtml(images[0])}" alt="${escapeHtml(name)}" width="720" height="720" fetchpriority="high"></article>`;
-  html = html.replace(/(<main\b[^>]*id="product-detail"[^>]*>)/i, `$1\n      ${staticArticle}`);
+  if (html.includes("<noscript data-static-product>")) {
+    const questions = (Array.isArray(product.questions) ? product.questions : []).flatMap(row => {
+      const question = cleanText(row?.question);
+      const answer = cleanText(row?.answer);
+      return question && answer ? [`<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`] : [];
+    });
+    const faq = questions.length ? `<section class="cs-product-questions"><h2>Întrebări și răspunsuri</h2>${questions.join("")}</section>` : "";
+    const reviews = staticReviews ? `<section><h2>Recenzii (${reviewCount})</h2>${staticReviews}</section>` : "";
+    html = html.replace("<noscript data-static-product></noscript>", () =>
+      `<noscript data-static-product>${staticArticle}${warrantyBadge}${warrantyCard}${faq}${reviews}</noscript>`);
+  } else {
+    html = html.replace(/(<main\b[^>]*id="product-detail"[^>]*>)/i, match => match + "\n" + staticArticle);
+  }
   return html;
 }
 
@@ -999,13 +1006,17 @@ async function main() {
   const previousSlugs = await readManifest();
   const { products, reportedTotal } = await loadPublicProducts();
   if (!products.length) throw new Error("Catalogul public nu conține produse; generarea a fost oprită fără ștergeri.");
-  const shopConfig = await fetchJson(`${API_URL}?action=publicShopConfig`);
+  const [shopConfig, filters] = await Promise.all([
+    fetchJson(`${API_URL}?action=publicShopConfig`),
+    fetchJson(`${API_URL}?action=publicCatalogFilters`),
+  ]);
+  if (!Array.isArray(filters?.categories)) throw new Error("Lista categoriilor publice nu este validă.");
   const shippingMethods = Array.isArray(shopConfig?.shipping_methods) ? shopConfig.shipping_methods : [];
   await loadPublicReviews(products);
 
   for (const product of products) {
     const outputPath = path.join(PRODUCT_ROOT, product.slug, "index.html");
-    await atomicWrite(outputPath, renderProductPage(template, product, shippingMethods));
+    await atomicWrite(outputPath, renderProductPage(template, product, shippingMethods, filters.categories));
   }
   const removed = await removeStaleGeneratedPages(previousSlugs, products.map(product => product.slug));
   const storePages = await generateStorePages(storeTemplate, products);
@@ -1037,7 +1048,9 @@ async function main() {
   process.stdout.write(`${JSON.stringify({ success: true, generated: products.length, reportedTotal, excludedCatalogRows, removed, productRoot: PRODUCT_ROOT, sitemap: SITEMAP_PATH, catalogPage: CATALOG_PAGE_PATH, storePages, storeSitemap: STORE_SITEMAP_PATH, aiCatalog: AI_CATALOG_PATH, openAiProductFeed: { path: OPENAI_PRODUCT_FEED_PATH, gzipPath: OPENAI_PRODUCT_FEED_GZIP_PATH, statusPath: OPENAI_PRODUCT_FEED_STATUS_PATH, products: openAiProductFeed.products, excluded: openAiProductFeed.excluded, excludedMissingBrand: openAiProductFeed.excludedMissingBrand, excludedOtherInvalid: openAiProductFeed.excludedOtherInvalid } }, null, 2)}\n`);
 }
 
-main().catch(error => {
-  process.stderr.write(`${error.stack || error.message || error}\n`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch(error => {
+    process.stderr.write(`${error.stack || error.message || error}\n`);
+    process.exitCode = 1;
+  });
+}

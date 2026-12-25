@@ -399,6 +399,41 @@ function shopProductSeoRebuildOpenAiProductFeed(array $products, array $config):
     ];
 }
 
+function shopProductSeoCategories(PDO $db): array {
+    return $db->query('SELECT id, parent_id, name, slug FROM shop_categories WHERE is_active = 1')->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// Keep the initial HTML and JSON-LD in sync with cubis-product-breadcrumbs.mjs.
+function shopProductSeoTrail(array $product, array $categories): array {
+    $byId = array_column($categories, null, 'id');
+    $id = (string)($product['category_id'] ?? '');
+    $slug = (string)($product['category_slug'] ?? '');
+    $node = $byId[$id] ?? null;
+    if (!$node && $slug !== '') $node = array_column($categories, null, 'slug')[$slug] ?? null;
+    if (!$categories && ($slug !== '' || $id !== '')) {
+        $node = ['id' => $id, 'slug' => $slug, 'name' => $product['category_name'] ?? ''];
+    }
+
+    $trail = [];
+    $visited = [];
+    while ($node && (bool)($node['is_active'] ?? true)) {
+        $nodeId = (string)($node['id'] ?? '');
+        if (isset($visited[$nodeId])) break;
+        $visited[$nodeId] = true;
+        $name = trim((string)($node['name'] ?? ''));
+        if (mb_strlen($name, 'UTF-8') >= 8 && $name === mb_strtoupper($name, 'UTF-8')) {
+            $name = mb_substr($name, 0, 1, 'UTF-8') . mb_strtolower(mb_substr($name, 1, null, 'UTF-8'), 'UTF-8');
+            $name = preg_replace_callback('/\b(pc|usb|tv|led|ssd|psp|dji)\b/', static fn($match) => strtoupper($match[1]), $name);
+        }
+        $key = trim((string)(($node['slug'] ?? '') ?: $nodeId));
+        if ($name !== '' && $key !== '') $trail[] = ['name' => $name, 'href' => '/magazin?category=' . rawurlencode($key)];
+        $node = $byId[$node['parent_id'] ?? ''] ?? null;
+    }
+    if (!$trail) $trail[] = ['name' => 'Magazin', 'href' => '/magazin'];
+    $trail[] = ['name' => 'Acasă', 'href' => '/'];
+    return array_reverse($trail);
+}
+
 function shopProductSeoRender(array $product, array $config): string {
     $root = shopProductSeoWebsiteRoot();
     $templatePath = $root . DIRECTORY_SEPARATOR . 'produs.html';
@@ -408,7 +443,7 @@ function shopProductSeoRender(array $product, array $config): string {
     $websiteBaseUrl = rtrim((string)($config['website_base_url'] ?? 'https://cubisshop.ro'), '/');
     $slug = shopProductSeoSafeSlug((string)($product['slug'] ?? ''));
     $canonical = $websiteBaseUrl . '/magazin/produs/' . rawurlencode($slug) . '/';
-    $name = shopProductSeoText($product['name'] ?? 'Produs G-Trots');
+    $name = shopProductSeoText($product['name'] ?? 'Produs Cubis Shop');
     $sku = shopProductSeoText($product['sku'] ?? '');
     $category = shopProductSeoText($product['category_name'] ?? '');
     $manufacturer = shopProductSeoText($product['manufacturer_name'] ?? '');
@@ -498,7 +533,7 @@ function shopProductSeoRender(array $product, array $config): string {
                 'applicableCountry' => 'RO',
                 'returnPolicyCountry' => 'RO',
                 'returnPolicyCategory' => 'https://schema.org/MerchantReturnFiniteReturnWindow',
-                'merchantReturnDays' => 30,
+                'merchantReturnDays' => 14,
                 'returnMethod' => 'https://schema.org/ReturnByMail',
                 'returnFees' => 'https://schema.org/ReturnFeesCustomerResponsibility',
                 'merchantReturnLink' => $websiteBaseUrl . '/politica-de-retur',
@@ -522,13 +557,13 @@ function shopProductSeoRender(array $product, array $config): string {
     }
     $structuredReviews = [];
     foreach ($publicReviews as $review) {
-        $reviewer = shopProductSeoText($review['customer_name'] ?? 'Client G-Trots');
+        $reviewer = shopProductSeoText($review['customer_name'] ?? 'Client Cubis Shop');
         $reviewBody = shopProductSeoText($review['message'] ?? '');
         $rating = (int)($review['rating'] ?? 0);
         if ($reviewBody === '' || $rating < 1 || $rating > 5) continue;
         $structuredReview = [
             '@type' => 'Review',
-            'author' => ['@type' => 'Person', 'name' => $reviewer !== '' ? $reviewer : 'Client G-Trots'],
+            'author' => ['@type' => 'Person', 'name' => $reviewer !== '' ? $reviewer : 'Client Cubis Shop'],
             'reviewBody' => $reviewBody,
             'reviewRating' => [
                 '@type' => 'Rating',
@@ -561,14 +596,23 @@ function shopProductSeoRender(array $product, array $config): string {
     if ($withConversationEnrichment) {
         $intentCopy .= ' Cubis Shop oferă asistență pentru alegerea piesei potrivite și, atunci când este aplicabil, service sau montaj separat.';
     }
+    $trail = shopProductSeoTrail($product, $config['breadcrumb_categories'] ?? []);
+    $breadcrumbItems = [];
+    $links = '';
+    foreach ($trail as $index => $step) {
+        $links .= '<a href="' . htmlspecialchars($step['href'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">'
+            . htmlspecialchars($step['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a>';
+        $breadcrumbItems[] = [
+            '@type' => 'ListItem', 'position' => $index + 1,
+            'name' => $step['name'], 'item' => $websiteBaseUrl . $step['href'],
+        ];
+    }
+    $html = preg_replace_callback('#(<nav\b[^>]*\bdata-product-breadcrumb[^>]*>).*?</nav>#is',
+        static fn($match) => $match[1] . $links . '</nav>', $html, 1);
     $breadcrumbSchema = [
         '@context' => 'https://schema.org',
         '@type' => 'BreadcrumbList',
-        'itemListElement' => [
-            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Acasă', 'item' => $websiteBaseUrl . '/'],
-            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Magazin', 'item' => $websiteBaseUrl . '/magazin'],
-            ['@type' => 'ListItem', 'position' => 3, 'name' => $name, 'item' => $canonical],
-        ],
+        'itemListElement' => $breadcrumbItems,
     ];
     $organizationSchema = [
         '@context' => 'https://schema.org',
@@ -637,10 +681,10 @@ function shopProductSeoRender(array $product, array $config): string {
             : 'Garanție produs: ' . $legalWarranty . ' luni';
         $warrantyDetail = $legalWarranty > 0 && $commercialWarranty > 0
             ? 'Garanția legală declarată este de ' . $legalWarranty . ' luni.'
-            : 'Detaliile și condițiile aplicabile sunt disponibile în politica de garanție G-Trots.';
+            : 'Detaliile și condițiile aplicabile sunt disponibile în politica de garanție Cubis Shop.';
         $warrantyCard = '<aside class="product-warranty-card" data-product-warranty>'
             . '<span class="product-warranty-card__shield" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5.1-3.4 8.4-8 10-4.6-1.6-8-4.9-8-10V6l8-3Z"></path><path d="m8.5 12 2.2 2.2 4.8-5"></path></svg></span>'
-            . '<div><small>PROTECȚIE G-TROTS</small><strong>' . htmlspecialchars($warrantyTitle, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</strong><p>' . htmlspecialchars($warrantyDetail, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</p></div>'
+            . '<div><small>PROTECȚIE CUBIS SHOP</small><strong>' . htmlspecialchars($warrantyTitle, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</strong><p>' . htmlspecialchars($warrantyDetail, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</p></div>'
             . '</aside>';
     }
     $html = (string)preg_replace('#<span\b[^>]*\bdata-product-warranty-badge\b[^>]*>.*?</span>#is', $warrantyBadge, $html, 1);
@@ -649,7 +693,7 @@ function shopProductSeoRender(array $product, array $config): string {
 
     $staticReviewList = '';
     foreach ($publicReviews as $review) {
-        $reviewer = shopProductSeoText($review['customer_name'] ?? 'Client G-Trots');
+        $reviewer = shopProductSeoText($review['customer_name'] ?? 'Client Cubis Shop');
         $message = shopProductSeoText($review['message'] ?? '');
         $rating = (int)($review['rating'] ?? 0);
         if ($message === '' || $rating < 1 || $rating > 5) continue;
@@ -665,10 +709,10 @@ function shopProductSeoRender(array $product, array $config): string {
             : 'Recenzie client';
         $reply = shopProductSeoText($review['admin_reply'] ?? '');
         $replyHtml = $reply !== ''
-            ? '<div class="review-admin-reply"><strong>Răspuns G-Trots</strong><p>' . htmlspecialchars($reply, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</p></div>'
+            ? '<div class="review-admin-reply"><strong>Răspuns Cubis Shop</strong><p>' . htmlspecialchars($reply, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</p></div>'
             : '';
         $staticReviewList .= '<article class="review-item"><header><div><strong>'
-            . htmlspecialchars($reviewer !== '' ? $reviewer : 'Client G-Trots', ENT_QUOTES | ENT_HTML5, 'UTF-8')
+            . htmlspecialchars($reviewer !== '' ? $reviewer : 'Client Cubis Shop', ENT_QUOTES | ENT_HTML5, 'UTF-8')
             . '</strong>' . $verified . '</div><span>' . str_repeat('★', $rating) . str_repeat('☆', 5 - $rating)
             . '</span></header><p>' . htmlspecialchars($message, ENT_QUOTES | ENT_HTML5, 'UTF-8')
             . '</p><small>' . $dateText . '</small>' . $replyHtml . '</article>';
@@ -705,12 +749,25 @@ function shopProductSeoRender(array $product, array $config): string {
         $staticSpecs .= '<li><strong>' . htmlspecialchars((string)$property['name'], ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</strong><span>' . htmlspecialchars((string)$property['value'], ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</span></li>';
     }
     $staticArticle = '<article class="product-static-seo shell' . ($purchasable ? '' : ' is-unavailable') . '" data-gt-static-product aria-labelledby="gt-static-product-title">'
-        . '<div><p class="product-static-seo__eyebrow">' . ($purchasable ? 'Produs G-Trots' : 'Temporar indisponibil') . '</p><h1 id="gt-static-product-title">' . htmlspecialchars($name, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</h1>'
+        . '<div><p class="product-static-seo__eyebrow">' . ($purchasable ? 'Produs Cubis Shop' : 'Temporar indisponibil') . '</p><h1 id="gt-static-product-title">' . htmlspecialchars($name, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</h1>'
         . '<p>' . htmlspecialchars($description, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</p><p class="product-static-seo__intent">' . htmlspecialchars($intentCopy, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</p><strong class="product-static-seo__price">' . htmlspecialchars($priceText . ' ' . $currency, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</strong>'
         . '<span class="product-static-seo__stock">' . ($purchasable ? ($inStock ? 'În stoc' : 'Stoc epuizat') : 'Produs indisponibil momentan') . '</span>' . ($staticSpecs !== '' ? '<ul>' . $staticSpecs . '</ul>' : '') . '</div>'
         . '<img src="' . htmlspecialchars($images[0], ENT_QUOTES | ENT_HTML5, 'UTF-8') . '" alt="' . htmlspecialchars($name, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '" width="720" height="720" fetchpriority="high">'
         . '</article>' . PHP_EOL;
-    $html = (string)preg_replace('#(<main\b[^>]*id="product-detail"[^>]*>)#i', '$1' . PHP_EOL . $staticArticle, $html, 1);
+    if (str_contains($html, '<noscript data-static-product>')) {
+        // Cubis renders live data in JS. Keep a readable snapshot for clients without scripting.
+        $staticQuestions = '';
+        foreach ($questions as $entry) {
+            $staticQuestions .= '<details><summary>' . htmlspecialchars($entry['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                . '</summary><p>' . htmlspecialchars($entry['acceptedAnswer']['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p></details>';
+        }
+        $snapshot = $staticArticle . '<b data-product-sku>' . $skuEscaped . '</b>' . $warrantyBadge . $warrantyCard
+            . ($staticQuestions !== '' ? '<section class="cs-product-questions"><h2>Întrebări și răspunsuri</h2>' . $staticQuestions . '</section>' : '')
+            . ($staticReviewList !== '' ? '<section><h2>Recenzii <span data-review-count>(' . $reviewCount . ')</span></h2>' . $staticReviewList . '</section>' : '');
+        $html = str_replace('<noscript data-static-product></noscript>', '<noscript data-static-product>' . $snapshot . '</noscript>', $html);
+    } else {
+        $html = (string)preg_replace_callback('#(<main\b[^>]*id="product-detail"[^>]*>)#i', static fn($match) => $match[1] . PHP_EOL . $staticArticle, $html, 1);
+    }
     return $html;
 }
 
@@ -808,7 +865,7 @@ function shopProductSeoStoreCard(array $product, int $index, string $websiteBase
     $escape = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
     $slug = shopProductSeoSafeSlug((string)($product['slug'] ?? ''));
     $route = '/magazin/produs/' . rawurlencode($slug) . '/';
-    $name = shopProductSeoText($product['name'] ?? '') ?: 'Produs G-Trots';
+    $name = shopProductSeoText($product['name'] ?? '') ?: 'Produs Cubis Shop';
     $categoryName = shopProductSeoText($product['category_name'] ?? '') ?: 'Produs';
     $categorySlug = shopProductSeoText($product['category_slug'] ?? '') ?: 'produse';
     $manufacturerName = shopProductSeoText($product['manufacturer_name'] ?? '');
@@ -1245,6 +1302,7 @@ function shopProductSeoSync(PDO $db, array $config, string $productId, ?string $
         if (is_file($dynamicPage)) @unlink($dynamicPage);
         $path = $directory . DIRECTORY_SEPARATOR . 'index.html';
         $renderConfig = $config;
+        $renderConfig['breadcrumb_categories'] ??= shopProductSeoCategories($db);
         $renderConfig['shipping_methods'] = shopProductSeoActiveShippingMethods($db);
         if (file_put_contents($path, shopProductSeoRender($product, $renderConfig), LOCK_EX) === false) throw new RuntimeException('Pagina SEO a produsului nu poate fi scrisă.');
         $redirectPath = null;
@@ -1294,6 +1352,7 @@ function shopProductSeoSyncCatalogBatch(PDO $db, array $config, string $cursor =
     $results = [];
     $generated = 0;
     $failed = 0;
+    if ($productIds) $config['breadcrumb_categories'] = shopProductSeoCategories($db);
     foreach ($productIds as $productId) {
         $result = shopProductSeoSync($db, $config, $productId, null, false, false);
         $results[] = ['product_id' => $productId, ...$result];

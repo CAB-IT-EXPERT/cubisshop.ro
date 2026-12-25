@@ -259,7 +259,7 @@ function previewOrder() {
   const history = mainStatuses.slice(0, completedMain + 1).map((item, index) => ({ to_status: item.value, created_at: `2026-10-${String(10 + index).padStart(2, "0")} ${String(9 + index).padStart(2, "0")}:15:00` }));
   if (exceptionalStatuses[status]) history.push({ to_status: status, created_at: "2026-10-13 14:35:00" });
   return {
-    order_number: "CS-20261013-48BCA417", status, status_label: exceptionalStatuses[status]?.label || mainStatuses.find(item => item.value === status)?.label,
+    order_number: "CS-1000", status, status_label: exceptionalStatuses[status]?.label || mainStatuses.find(item => item.value === status)?.label,
     payment_status: "paid", payment_method: "card", can_cancel: ["new", "confirmed", "processing"].includes(status), can_request_return: status === "completed",
     return_eligibility: status === "completed" ? { eligible: true, policy_type: "b2c_legal", days_remaining: 12, deadline_at: "2026-10-25 23:59:59", initial_shipping_refundable: true } : {},
     cancellation_reason: status === "cancelled" ? "Comanda a fost plasată din greșeală." : "", refund_status: status === "cancelled" ? "pending" : "none", refund_due_at: "2026-10-28",

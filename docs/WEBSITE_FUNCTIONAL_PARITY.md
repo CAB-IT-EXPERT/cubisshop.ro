@@ -76,7 +76,7 @@ Coloana „DOM” enumeră contractele principale, nu fiecare selector decorativ
 | Cupoane client | `cont.js` | coupon cards | `customerCoupons` | listă și copy | păstrat | activ/expirat, clipboard fallback |
 | Tracking comandă | `urmarire-comanda.*` | form, timeline, result | `publicTrackOrder` | token sau comandă+email, timeline | redesign faza D; reguli status păstrate | token, acces manual, statusuri, noindex |
 | Anulare comandă | `urmarire-comanda.js` | modal motiv | `customerCancelOrder` | client numai new/confirmed/processing; API decide | nu se modifică în faza C | toate statusurile, idempotency, fără factură/factură SmartBill |
-| Retur din tracking | `urmarire-comanda.js` | modal linii, cantități, IBAN | `customerRequestReturn` | numai completed eligibil; integral/parțial | nu se modifică în faza C | PF/PJ, 14/30 zile, IBAN, cantități, double-submit |
+| Retur din tracking | `urmarire-comanda.js` | modal linii, cantități, IBAN | `customerRequestReturn` | numai completed eligibil; integral/parțial | nu se modifică în faza C | PF/PJ, 14 zile, IBAN, cantități, double-submit |
 | Formular retur independent | `solicita-retur.*` | verify/configure forms | `publicValidateReturnOrder`, fallback `publicTrackOrder`, `customerRequestReturn` | verificare în doi pași și estimare | redesign faza D | asociere exactă, eligibilitate, parțial, consimțământ |
 | Cookie consent | `cookie-consent.*` | layer și butoane | localStorage + eveniment | necesare/preferințe; analytics blocat implicit | identitate vizuală nouă, aceleași opțiuni | first visit, accept/refuz, reopen, storage blocat |
 | Analytics/Google | `google-integrations.js` | fără DOM obligatoriu | ID-uri public config | dezactivat fără ID Cubis | rămâne dezactivat | contract existent și consimțământ |

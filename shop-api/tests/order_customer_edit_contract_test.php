@@ -21,12 +21,19 @@ foreach (['customer_name', 'customer_phone', 'customer_email'] as $field) {
     $assert(str_contains($desktop, "{$field}: customerEditAllowed"), "Aplicația desktop nu trimite controlat {$field}.");
 }
 
-$assert(str_contains($api, "\$assignedSpvStatus === 'sent'"), 'API-ul nu blochează modificarea după trimiterea facturii în SPV.');
-$assert(str_contains($api, "\$assignedSpvStatus === 'processing'"), 'API-ul nu protejează factura aflată în transmitere la ANAF.');
+// The SmartBill workflow locks identity immediately on invoice issue, including before SPV processing.
+$assert(str_contains($api, 'if ($customerDataChanged || $deliveryDataChanged) {')
+    && str_contains($api, "WHERE order_id = ? AND invoice_type IN ('invoice', 'corrected_invoice')")
+    && str_contains($api, 'if ($assignedInvoice) {')
+    && str_contains($api, 'Datele clientului și livrării nu mai pot fi modificate după emiterea facturii'),
+    'API-ul trebuie să protejeze datele pentru orice factură emisă, inclusiv în timpul și după transmiterea SPV.');
 $assert(str_contains($api, 'GtrotsInvoiceService::refreshUnsentPayloadForOrder($db, $id)'), 'Factura netrimisă nu este regenerată după modificare.');
 $assert(str_contains($api, 'GtrotsShippingNoteService::reviseForOrder($db, $id)'), 'Avizul existent nu este resincronizat după modificare.');
 $assert(str_contains($api, 'GtrotsShippingNoteService::refreshStoredForOrder($db, $id, $config)'), 'PDF-ul avizului nu este regenerat pe server.');
 $assert(str_contains($mobile, "toLocaleUpperCase('ro-RO')") && str_contains($desktop, "toLocaleUpperCase('ro-RO')"), 'Numele clientului nu este afișat și salvat cu majuscule în ambele aplicații.');
-$assert(str_contains($mobile, "['sent', 'processing'].includes") && str_contains($desktop, "['sent', 'processing'].includes"), 'Interfețele nu blochează editorul pentru facturile protejate SPV.');
+$assert(substr_count($mobile, 'canEdit={!selected.invoice}') >= 2 && str_contains($mobile, 'const canEditOrderIdentity = !selected.invoice;')
+    && str_contains($desktop, 'const invoiceLocked = Boolean(order.invoice);')
+    && str_contains($desktop, 'const orderIdentityEditAllowed = !state.editingOrder.invoice;'),
+    'Ambele interfețe trebuie să blocheze datele clientului și ale livrării imediat după facturare.');
 
 echo "order_customer_edit_contract_test: OK\n";

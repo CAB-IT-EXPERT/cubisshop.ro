@@ -53,7 +53,7 @@ if (is_file($nirBundlePath) && filesize($nirBundlePath) > 0) require_once $nirBu
 const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
 require_once __DIR__ . '/category-icons.php';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026122405;
+const CUBIS_SHOP_SCHEMA_VERSION = 2026122501;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 
 final class CubisShopSchemaUnavailable extends RuntimeException {}
@@ -324,6 +324,22 @@ function ensureCategoryIconsSchema(PDO $db): void {
         if (!in_array(explode(' ', $column)[0], $fields, true)) $add[] = 'ADD COLUMN ' . $column;
     }
     if ($add) $db->exec('ALTER TABLE shop_categories ' . implode(', ', $add));
+}
+
+function ensureShopOrderSequence(PDO $db): void {
+    $db->exec(
+        "CREATE TABLE IF NOT EXISTS shop_order_sequences (
+            series VARCHAR(16) NOT NULL PRIMARY KEY,
+            last_number BIGINT UNSIGNED NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    // Only the migration reads past order numbers. Never rewind after a deletion.
+    $db->exec(
+        "INSERT INTO shop_order_sequences (series, last_number)
+         SELECT 'CS', GREATEST(999, COALESCE(MAX(CAST(SUBSTRING(order_number, 4) AS UNSIGNED)), 0))
+         FROM shop_orders WHERE order_number REGEXP '^CS-[0-9]+$'
+         ON DUPLICATE KEY UPDATE last_number = GREATEST(last_number, VALUES(last_number))"
+    );
 }
 
 function ensureShopSchema(PDO $db): void {
@@ -1605,6 +1621,7 @@ function ensureShopSchema(PDO $db): void {
             UNIQUE INDEX idx_shop_orders_tracking_token (tracking_token)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
+    ensureShopOrderSequence($db);
     $stripeOrderColumns = [
         'stripe_checkout_session_id' => 'VARCHAR(255) NULL AFTER currency',
         'stripe_payment_intent_id' => 'VARCHAR(255) NULL AFTER stripe_checkout_session_id',
@@ -5450,6 +5467,15 @@ function publicTrackingOrder(array $order): array {
     ];
 }
 
+function nextShopOrderNumber(PDO $db): string {
+    if (!$db->inTransaction()) throw new LogicException('Numărul se alocă în tranzacția comenzii.');
+    // InnoDB holds the row lock until the order commits or rolls back.
+    if ($db->exec("UPDATE shop_order_sequences SET last_number = last_number + 1 WHERE series = 'CS'") !== 1) {
+        throw new RuntimeException('Seria de comenzi CS nu este inițializată.');
+    }
+    return 'CS-' . $db->query("SELECT last_number FROM shop_order_sequences WHERE series = 'CS'")->fetchColumn();
+}
+
 function createPublicOrder(PDO $db, array $body, array $config): array {
     if (!boolValue($body['accept_terms'] ?? false)) {
         throw new InvalidArgumentException('Acceptă Termenii și condițiile și Politica de retur pentru a plasa comanda.');
@@ -5543,7 +5569,7 @@ function createPublicOrder(PDO $db, array $body, array $config): array {
         $vatTotal = $vatPayer && $vatRate > 0 ? round($total * $vatRate / (100 + $vatRate), 2) : 0.0;
         $netTotal = round(max(0, $total - $vatTotal), 2);
         $orderId = uuidV4();
-        $orderNumber = 'CS-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
+        $orderNumber = nextShopOrderNumber($db);
         // Orice comandă abia primită este nouă; Stripe o confirmă automat numai după plata reușită.
         $initialStatus = 'new';
         $trackingToken = bin2hex(random_bytes(24));
@@ -5558,7 +5584,7 @@ function createPublicOrder(PDO $db, array $body, array $config): array {
             mb_substr(trim((string)($body['county'] ?? '')), 0, 120) ?: null,
             mb_substr(trim((string)($body['postal_code'] ?? '')), 0, 30) ?: null,
             mb_substr(trim((string)($body['customer_notes'] ?? '')), 0, 3000) ?: null,
-            '2026-10-13', '2026-10-13', $newsletterOptIn ? 1 : 0, $newsletterOptIn ? date('Y-m-d H:i:s') : null,
+            '2026-12-25', '2026-12-25', $newsletterOptIn ? 1 : 0, $newsletterOptIn ? date('Y-m-d H:i:s') : null,
             $shippingId, (string)$shipping['name'], max(0.0, round((float)($shipping['return_cost'] ?? 0), 2)),
             $subtotal, $discountTotal, $promotion['id'], $promotion['code'], $promotion['scope'], $shippingCost, $total, $vatPayer ? 1 : 0, $vatRate, $vatTotal, $netTotal, 'RON', $trackingToken
         ]);

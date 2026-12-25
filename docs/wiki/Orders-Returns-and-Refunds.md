@@ -67,7 +67,6 @@ Returul public este disponibil numai pentru o comandă `completed`, în termen �
 | Cumpărător | Perioadă documentată | Regim |
 |---|---:|---|
 | PF/B2C, zilele 1–14 | 14 zile de la livrare | drept legal de retragere |
-| PF/B2C, zilele 15–30 | extensie până la 30 zile | beneficiu comercial |
 | PJ/B2B | 14 zile | beneficiu comercial voluntar |
 
 Garanția/neconformitatea este un flux separat.
@@ -112,7 +111,7 @@ Declarația, data și ora solicitării se păstrează, iar confirmarea prin e-ma
 
 Costul returului se copiază la momentul cererii. Schimbarea ulterioară a metodei de livrare nu modifică cererea existentă.
 
-Livrarea standard inițială se include numai la returul integral B2C comunicat în primele 14 zile, nu la retur parțial, extensia comercială sau B2B.
+Livrarea standard inițială se include numai la returul integral B2C comunicat în primele 14 zile, nu la retur parțial sau B2B.
 
 ## Confirmarea returului
 
@@ -139,7 +138,7 @@ Testează:
 - PF și PJ;
 - anulare în fiecare status relevant;
 - retur integral și parțial;
-- limitele de 14/30 zile;
+- termenul de 14 zile;
 - IBAN invalid/valid;
 - costul returului și livrarea inițială;
 - document SmartBill absent/prezent;

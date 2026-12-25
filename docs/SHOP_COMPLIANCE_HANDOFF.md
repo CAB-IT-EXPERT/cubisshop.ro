@@ -6,7 +6,7 @@ Acest document păstrează regulile funcționale implementate pentru site, aplic
 
 ## Reguli comerciale implementate
 
-- B2C/PF: drept legal de retragere în primele 14 zile calendaristice de la livrare, extins comercial de G-Trots la 30 de zile în total.
+- B2C/PF: drept legal de retragere în primele 14 zile calendaristice de la livrare.
 - B2B/PJ: retur comercial voluntar în 14 zile calendaristice de la livrare, condiționat de verificarea produsului.
 - Solicitarea poate fi integrală sau parțială, pe produs și cantitate.
 - Solicitarea publică este permisă numai pentru o comandă livrată, aflată în termen și care nu este anulată ori deja într-un flux de retur.
@@ -14,7 +14,7 @@ Acest document păstrează regulile funcționale implementate pentru site, aplic
 - IBAN-ul este validat structural; pentru un IBAN românesc sunt cerute 24 de caractere. Titularul contului și acordul expres pentru rambursarea în acel cont sunt obligatorii.
 - La trimiterea retragerii se păstrează conținutul declarației, data și ora, iar clientul primește confirmarea pe e-mail.
 - Rambursarea este comunicată ca fiind efectuată în maximum 14 zile calendaristice, cu posibilitatea legală de reținere până la primirea produselor sau a dovezii expedierii.
-- La retragerea integrală B2C din primele 14 zile se include costul livrării standard inițiale. Pentru retur parțial, extensia comercială B2C și returul B2B, livrarea inițială nu se restituie.
+- La retragerea integrală B2C din primele 14 zile se include costul livrării standard inițiale. Pentru retur parțial și returul B2B, livrarea inițială nu se restituie.
 - Costul returului folosit de site, aplicații și documente este cel configurat pe metoda de livrare.
 - Acceptarea/refuzarea poate fi făcută pe fiecare produs și cantitate în aplicațiile mobilă și desktop.
 - Factura de retur, NIR-ul de retur client, mișcările FIFO și regulile SPV rămân guvernate și de `docs/SPV_ORDER_CANCELLATION_HANDOFF.md`.
@@ -80,6 +80,6 @@ Footerul comun este injectat în toate paginile HTML și folosește datele firme
 
 - Rulează toate testele PHP cu extensiile `zip` și `gd` active.
 - Rulează typecheck și verificările de sintaxă JavaScript/PHP.
-- Testează manual fluxurile PF/PJ, retur integral/parțial, termen 14/30 de zile, IBAN invalid/valid, cost retur, e-mail și acceptare/refuz pe linii.
+- Testează manual fluxurile PF/PJ, retur integral/parțial, termen de 14 zile, IBAN invalid/valid, cost retur, e-mail și acceptare/refuz pe linii.
 - Verifică în Rich Results Test și Merchant Center schema, feedul, livrarea și politica de retur pe URL-urile publicate.
 - Verifică textele finale cu un jurist și un consultant fiscal înainte de lansarea comercială.

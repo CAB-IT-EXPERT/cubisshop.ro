@@ -533,7 +533,7 @@
   }
 
   function orderModal() {
-    return `<div class="shop-commerce-overlay" id="shop-order-modal" hidden><form class="shop-commerce-modal compact" id="shop-order-form" role="dialog" aria-modal="true" aria-labelledby="shop-order-title"><header class="shop-order-modal-header"><span class="shop-order-modal-header-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><div><small>FIȘA COMENZII</small><h2 id="shop-order-title">Comandă</h2><p>Client, produse, documente și evoluție într-un singur loc.</p></div><button type="button" data-commerce-close="shop-order-modal" aria-label="Închide fișa comenzii"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="shop-commerce-modal-scroll" id="shop-order-details"></div><footer class="shop-order-modal-footer"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Modificările se aplică după salvare.</span><button type="button" class="btn-ghost" data-commerce-close="shop-order-modal">Închide</button><button type="submit" class="btn-primary" id="shop-order-save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Salvează comanda</button></footer></form></div>`;
+    return `<div class="shop-commerce-overlay" id="shop-order-modal" hidden><form class="shop-commerce-modal compact" id="shop-order-form" role="dialog" aria-modal="true" aria-labelledby="shop-order-title"><header class="shop-order-modal-header"><span class="shop-order-modal-header-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><div><small>Fișa comenzii</small><h2 id="shop-order-title">Comandă</h2></div><time id="order-date"></time><button type="button" data-commerce-close="shop-order-modal" aria-label="Închide fișa comenzii"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="shop-commerce-modal-scroll" id="shop-order-details"></div><footer class="shop-order-modal-footer"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Modificările se aplică după salvare.</span><button type="button" class="btn-ghost" data-commerce-close="shop-order-modal">Închide</button><button type="submit" class="btn-primary" id="shop-order-save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Salvează comanda</button></footer></form></div>`;
   }
   function invoiceIssueModal() {
     return `<div class="shop-commerce-overlay shop-invoice-issue-overlay" id="shop-invoice-issue-modal" hidden>
@@ -3205,7 +3205,7 @@
     $('shop-invoice-issue-order').textContent = order.order_number;
     $('shop-invoice-issue-client').textContent = orderCustomerDisplayName(order) || 'Client';
     $('shop-invoice-issue-total').textContent = `${new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2 }).format(Number(order.total || 0))} ${order.currency || 'RON'}`;
-    $('shop-invoice-issue-email').textContent = !state.smartBillSettings?.email_enabled ? 'Trimiterea SmartBill este blocată server-side.' : order.customer_email ? `PDF-ul original va fi trimis la ${order.customer_email}` : 'Comanda nu are o adresă de e-mail validă.';
+    $('shop-invoice-issue-email').textContent = !state.smartBillSettings?.email_enabled ? 'Trimiterea prin e-mail este dezactivată în setările SmartBill.' : order.customer_email ? `PDF-ul original va fi trimis la ${order.customer_email}` : 'Comanda nu are o adresă de e-mail validă.';
     $('shop-invoice-issue-email-title').textContent = paired ? 'Trimite factura pozitivă' : 'Trimite și pe e-mail';
     $('shop-invoice-issue-send-email').checked = Boolean(order.customer_email && state.smartBillSettings?.email_enabled);
     $('shop-invoice-issue-send-email').disabled = !order.customer_email || !state.smartBillSettings?.email_enabled;
@@ -3401,38 +3401,59 @@
     $('shop-orders-filter-reset')?.addEventListener('click', () => { clearTimeout(state.orderSearchTimer); state.orderQuery = ''; state.orderStatusFilter = 'all'; state.orderPaymentMethodFilter = 'all'; state.orderPaymentStatusFilter = 'all'; state.pages.orders = 1; renderOrders(); });
     bindPagination('shop-orders-content', 'orders', renderOrders);
   }
+  const orderGlyphs = {
+    note: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 7h6M9 11h6M9 15h4',
+    next: 'm9 6 6 6-6 6',
+    edit: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z',
+    bin: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+    mail: 'M3 5h18v14H3z M3 6l9 7 9-7',
+    lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3',
+    time: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',
+    card: 'M2 5h20v14H2zM2 10h20M6 15h4',
+    check: 'm5 12 4 4L19 6',
+    add: 'M5 12h14M12 5v14'
+  };
+  function orderGlyph(name) {
+    return `<svg class="od-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${orderGlyphs[name]}"/></svg>`;
+  }
   function orderTimeline(order) {
-    const history = Array.isArray(order.status_history) ? order.status_history : [];
-    const terminalCurrent = terminalStatuses.includes(order.status) ? statusDefinitions.find(item => item.value === order.status) : null;
-    const flow = statusDefinitions.filter(item => mainStatusFlow.includes(item.value));
-    const currentFlowIndex = flow.findIndex(item => item.value === order.status);
-    const flowHtml = flow.map((item, index) => {
-      const entry = [...history].reverse().find(historyItem => historyItem.to_status === item.value);
-      const flowIndex = flow.findIndex(flowItem => flowItem.value === item.value);
-      const reached = Boolean(entry) || (!terminalCurrent && (item.value === order.status || (flowIndex >= 0 && currentFlowIndex >= 0 && flowIndex <= currentFlowIndex)));
-      const current = item.value === order.status;
-      const date = entry ? new Date(String(entry.created_at).replace(' ', 'T')).toLocaleString('ro-RO') : '';
-      const stepMeta = date ? date : current ? 'Status actual' : reached ? 'Parcurs' : 'Urmează';
-      return `<div class="shop-order-timeline-step ${reached ? 'reached' : ''} ${current ? 'current' : ''}" style="--status-color:${statusColors[item.value]}"><div class="shop-order-timeline-rail"><span>${statusIcon(item.value)}</span>${index < flow.length - 1 ? '<i></i>' : ''}</div><strong>${esc(statusShortLabels[item.value] || statusLabels[item.value])}</strong><small>${esc(stepMeta)}</small></div>`;
+    const events = [...(order.status_history || [])];
+    if (events.at(-1)?.to_status !== order.status) events.push({ to_status: order.status });
+    const steps = events.reverse().map((entry, index) => {
+      const label = statusLabels[entry.to_status] || entry.to_status;
+      const meta = [entry.created_at && dateTime(entry.created_at), entry.changed_by].filter(Boolean).join(' · ');
+      const mail = entry.email_status === 'failed' ? '<small class="od-error">E-mail netrimis</small>'
+        : entry.customer_notified || entry.email_status === 'sent' ? '<small class="od-ok">Client notificat prin e-mail</small>' : '';
+      return `<li><span>${statusIcon(entry.to_status)}</span><div><b>${esc(label)}</b>${index === 0 ? '<em>Acum</em>' : ''}
+        ${meta ? `<small>${esc(meta)}</small>` : ''}${mail}</div></li>`;
     }).join('');
-    const currentMeta = terminalCurrent || flow.find(item => item.value === order.status) || flow[0];
-    const currentEntry = [...history].reverse().find(historyItem => historyItem.to_status === currentMeta.value);
-    const currentDate = currentEntry ? new Date(String(currentEntry.created_at).replace(' ', 'T')).toLocaleString('ro-RO') : '';
-    const currentState = `<div class="shop-order-current-state ${terminalCurrent ? 'terminal' : ''}" style="--status-color:${statusColors[currentMeta.value]}"><span>${statusIcon(currentMeta.value)}</span><div><small>${terminalCurrent ? 'STATUS FINAL ACTUAL' : 'STATUS ACTUAL'}</small><strong>${esc(statusLabels[currentMeta.value])}</strong><p>${esc(currentMeta.description)}</p>${currentDate ? `<time>${esc(currentDate)}</time>` : ''}</div><em>ACUM</em></div>`;
-    return `<section class="shop-order-timeline"><div class="shop-order-section-title"><span>EVOLUȚIA COMENZII</span><strong>Istoric status</strong></div><div class="shop-order-timeline-flow">${flowHtml}</div>${currentState}</section>`;
+    return `<section class="od-card"><h3>${orderGlyph('time')}Activitate</h3><ol class="od-events">${steps}
+      <li><span>${orderGlyph('note')}</span><div><b>Comandă plasată</b><small>${esc(dateTime(order.created_at))}</small></div></li>
+    </ol></section>`;
   }
   function orderStatusPicker(order) {
-    const historyStatuses = new Set((Array.isArray(order.status_history) ? order.status_history : []).map(item => item.to_status));
-    const progression = [...mainStatusFlow, 'refunded'];
-    const currentProgressIndex = progression.indexOf(order.status);
-    const furthestProgressIndex = Math.max(currentProgressIndex, ...Array.from(historyStatuses, status => progression.indexOf(status)));
-    return `<section class="shop-order-status-section"><div class="shop-order-section-title"><span>ACTUALIZEAZĂ</span><strong>Alege următorul status</strong></div><div class="shop-order-status-picker">${statusDefinitions.map((item, index) => {
+    const choices = statusDefinitions.map(item => {
       const allowed = canChangeOrderStatus(order.status, item.value);
-      const progressIndex = progression.indexOf(item.value);
-      const completed = historyStatuses.has(item.value)
-        || (progressIndex >= 0 && progressIndex < furthestProgressIndex && item.value !== 'return_refused');
-      return `<label class="shop-order-status-option ${order.status === item.value ? 'selected' : ''} ${completed ? 'completed' : ''} ${allowed ? '' : 'locked'}" style="--status-color:${statusColors[item.value]}"><input type="radio" name="shop-order-status" value="${item.value}" ${order.status === item.value ? 'checked' : ''} ${allowed ? '' : 'disabled'}><span class="shop-order-status-icon">${statusIcon(item.value)}<b>${String(index + 1).padStart(2, '0')}</b></span><span><strong>${esc(statusLabels[item.value])}</strong><small>${esc(item.description)}</small></span><i>✓</i></label>`;
-    }).join('')}</div></section>`;
+      return `<label class="od-state ${allowed ? '' : 'locked'}" title="${esc(item.description)}">
+        <input type="radio" name="shop-order-status" value="${item.value}" ${order.status === item.value ? 'checked' : ''} ${allowed ? '' : 'disabled'}>
+        ${statusIcon(item.value)}<span>${esc(statusShortLabels[item.value])}</span>
+        ${allowed ? `<i>${orderGlyph('check')}</i>` : orderGlyph('lock')}
+      </label>`;
+    });
+    const returnsAt = statusDefinitions.findIndex(item => item.value === 'return_requested');
+    return `<div class="od-columns">
+      <section class="od-card"><h3>${statusIcon('shipped')}Procesare și livrare</h3>${choices.slice(0, returnsAt).join('')}</section>
+      <section class="od-card"><h3>${statusIcon('return_requested')}Retur și anulare</h3>${choices.slice(returnsAt).join('')}</section>
+    </div><p id="order-status-help" aria-live="polite"></p>`;
+  }
+
+  function syncOrderOverview() {
+    const status = document.querySelector('input[name="shop-order-status"]:checked')?.value;
+    const payment = $('shop-order-payment-status')?.selectedOptions[0];
+    if (!status || !payment) return;
+    $('order-selected-status').innerHTML = statusIcon(status) + esc(statusShortLabels[status] || status);
+    $('order-selected-payment').textContent = payment.textContent;
+    $('order-status-help').textContent = statusDefinitions.find(item => item.value === status)?.description || '';
   }
   function normalizeWhatsAppPhone(value) {
     let digits = String(value || '').replace(/\D/g, '');
@@ -3467,9 +3488,7 @@
   function syncOrderNotify() {
     const notify = $('shop-order-notify');
     const helper = $('shop-order-notify-helper');
-    const title = document.querySelector('.shop-order-notify-copy > strong');
-    const card = notify?.closest('.shop-order-notify');
-    const stateBadge = $('shop-order-notify-state');
+    const title = notify?.closest('label')?.querySelector('strong');
     const status = document.querySelector('input[name="shop-order-status"]:checked')?.value || state.editingOrder?.status;
     if (!notify || !state.editingOrder) return;
     const hasEmail = Boolean(state.editingOrder.customer_email);
@@ -3488,10 +3507,29 @@
     else if (notify.disabled) notify.checked = false;
     if (helper) helper.textContent = !hasEmail ? 'Comanda nu are o adresă de e-mail.' : isReturnRequest ? `Clientul va primi e-mailul „Am primit solicitarea ta de retur” la ${state.editingOrder.customer_email}.` : isReturnConfirmation ? `Clientul poate primi confirmarea aprobării. Factura de retur, dacă există factura pozitivă, se trimite automat separat.` : isCancellation ? `Confirmarea anulării va fi trimisă automat la ${state.editingOrder.customer_email}.` : !changed ? 'Alege un status diferit, apoi poți trimite automat rezumatul comenzii.' : `Rezumatul și linkul de urmărire vor fi trimise la ${state.editingOrder.customer_email}.`;
     if (title) title.textContent = isReturnRequest ? 'Trimite confirmarea solicitării' : isReturnConfirmation ? 'Trimite confirmarea returului' : isCancellation ? 'Confirmare automată pe e-mail' : 'Trimite actualizarea pe e-mail';
-    if (card) card.dataset.notifyState = !hasEmail ? 'missing' : isCancellation || notify.checked ? 'active' : !changed ? 'waiting' : 'ready';
-    if (stateBadge) stateBadge.textContent = !hasEmail ? 'FĂRĂ E-MAIL' : isCancellation ? 'AUTOMAT' : isReturnRequest || isReturnConfirmation ? 'OPȚIONAL' : !changed ? 'ALEGE STATUS' : notify.checked ? 'ACTIVATĂ' : 'PREGĂTITĂ';
-    document.querySelectorAll('.shop-order-status-option').forEach(label => label.classList.toggle('selected', label.querySelector('input')?.checked));
+    syncOrderOverview();
+    syncReturnEstimate();
   }
+
+  // This is a draft preview. Confirmed amounts always come from the order.
+  function syncReturnEstimate() {
+    const field = $('shop-order-return-field');
+    if (!field || field.hidden) return;
+    const order = state.editingOrder;
+    const rows = [...field.querySelectorAll('.shop-order-return-item')];
+    const locked = ['return_confirmed', 'refunded'].includes(order.status);
+    const refused = rows.length > 0 && rows.every(row => row.dataset.returnStatus === 'refused');
+    const partial = rows.some(row => ['partial', 'refused'].includes(row.dataset.returnStatus));
+    const payer = field.querySelector('[name="shop-order-return-shipping-payer"]:checked')?.value || order.return_shipping_payer;
+    const draft = field.querySelector('[data-return-shipping-cost]')?.value;
+    const cost = Number(String(draft ?? order.return_shipping_cost ?? 0).replace(',', '.'));
+    const deduction = payer === 'company' || refused ? 0 : Math.max(0, cost || 0);
+    const estimate = Math.max(0, Number(order.return_items_gross ?? order.total ?? 0) + Number(order.return_delivery_refund || 0) - deduction);
+    field.querySelector('[data-return-deduction]').textContent = (deduction ? '−' : '') + money(deduction);
+    field.querySelector('[data-return-estimate]').textContent = locked && order.return_refund_amount != null
+      ? money(order.return_refund_amount) : refused ? money(0) : partial ? 'După verificare' : money(estimate);
+  }
+
   async function sendCurrentOrderStatus() {
     const order = state.editingOrder;
     const button = $('shop-order-send-current-status');
@@ -3633,12 +3671,85 @@
     overlay.addEventListener('click', event => { if (event.target === overlay) closeOrderProductPicker(); });
     setTimeout(() => input.focus(), 30);
   }
+  const orderSections = [
+    ['customer', 'Client și livrare', 'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 5a4 4 0 0 1 0 8m2 2a5 5 0 0 1 4 5'],
+    ['items', 'Produse și facturi', 'M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5'],
+    ['status', 'Status și plată', 'M3 4h18v16H3ZM3 9h18M7 15h4'],
+    ['history', 'Istoric și notițe', 'M3 11a9 9 0 1 1 2 7M3 4v7h6M12 7v5l3 2'],
+  ];
+
+  function orderNavigation() {
+    return `<div class="order-navigation" role="tablist" aria-label="Secțiunile comenzii">
+      ${orderSections.map(([id, label, path]) => `<button role="tab" type="button" id="order-tab-${id}" data-order-tab="${id}" aria-controls="order-panel-${id}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${label}</button>`).join('')}
+    </div>`;
+  }
+
+  function bindOrderNavigation(active) {
+    const root = $('shop-order-details');
+    const tabs = [...root.querySelectorAll('[data-order-tab]')];
+    const tablist = root.querySelector('.order-navigation');
+    const syncOrientation = () => tablist.setAttribute('aria-orientation', getComputedStyle(tablist).gridTemplateColumns.split(' ').length === 1 ? 'vertical' : 'horizontal');
+    syncOrientation();
+    tablist.onfocusin = syncOrientation;
+    function select(id, focus = false) {
+      tabs.forEach(tab => {
+        const selected = tab.dataset.orderTab === id;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        $(tab.getAttribute('aria-controls')).hidden = !selected;
+        if (selected && focus) tab.focus({ preventScroll: true });
+      });
+      root.scrollTop = 0;
+    }
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => select(tab.dataset.orderTab));
+      tab.addEventListener('keydown', event => {
+        const keys = { ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 };
+        if (tablist.getAttribute('aria-orientation') === 'vertical') {
+          keys.ArrowDown = keys.ArrowRight;
+          keys.ArrowUp = keys.ArrowLeft;
+        }
+        if (!Object.hasOwn(keys, event.key)) return;
+        event.preventDefault();
+        select(tabs[keys[event.key]].dataset.orderTab, true);
+      });
+    });
+    root.querySelectorAll('[role="tabpanel"]').forEach(panel => {
+      panel.addEventListener('invalid', event => {
+        if (root.querySelector(':invalid') === event.target) select(panel.id.replace('order-panel-', ''));
+      }, true);
+    });
+    root.querySelectorAll('[data-order-jump]').forEach(button => {
+      button.addEventListener('click', () => select(button.dataset.orderJump, true));
+    });
+    select(active);
+  }
+
+  function bindOrderProductRows() {
+    $('shop-order-details').querySelectorAll('[data-order-product-open]').forEach(button => button.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      void openProductDetail(button.dataset.orderProductOpen, { overOrder: true });
+    }));
+    $('shop-order-details').querySelectorAll('[data-order-item-change]').forEach(button => button.addEventListener('click', () => openOrderProductPicker(button.dataset.orderItemChange)));
+    $('shop-order-details').querySelectorAll('[data-order-item-remove]').forEach(button => button.addEventListener('click', () => {
+      const draft = state.orderItemDrafts.find(item => item.order_item_id === button.dataset.orderItemRemove);
+      if (!draft) return;
+      if (state.orderItemDrafts.length <= 1) return toast('Comanda trebuie să păstreze cel puțin un produs.', 'error');
+      if (!draft.is_new && !confirm(`Ștergi „${draft.product_name}” din comandă? Modificarea este permisă numai înainte de emiterea facturii SmartBill.`)) return;
+      state.orderItemDrafts = state.orderItemDrafts.filter(item => item.order_item_id !== button.dataset.orderItemRemove);
+      renderOrderDetails(state.editingOrder, true);
+    }));
+  }
+
   function renderOrderDetails(order, preserveItemDrafts = false) {
     state.editingOrder = order;
     $('shop-order-title').textContent = order.order_number;
+    $('order-date').textContent = dateTime(order.created_at);
     const orderItems = Array.isArray(order.items) ? order.items : [];
     if (!preserveItemDrafts) {
-      state.orderItemDrafts = orderItems.map(item => ({ order_item_id: item.id, product_id: item.product_id || '', product_name: item.product_name, product_sku: item.product_sku || '', image_url: item.image_url || '', unit_of_measure: item.unit_of_measure || 'buc', quantity: Number(item.quantity || 0), unit_price: Number(item.discounted_unit_price ?? item.unit_price ?? 0) }));
+      state.orderItemDrafts = orderItems.map(item => ({ order_item_id: item.id, product_id: item.product_id || '', product_name: item.product_name, product_sku: item.product_sku || '', image_url: item.image_url || '', unit_of_measure: item.unit_of_measure || 'buc', quantity: Number(item.quantity || 0), unit_price: Number(item.discount_total > 0 ? item.discounted_unit_price ?? item.unit_price : item.unit_price ?? 0) }));
       state.orderReplacementTransportConfirmed = false;
       state.orderReplacementShippingCost = Number(order.shipping_cost || 0);
       state.orderReplacementReturnPayer = '';
@@ -3649,51 +3760,90 @@
       && (order.status !== 'completed' || (Boolean(order.invoice) && order.invoice?.spv_status !== 'processing'));
     const canAddOrderItems = !['return_requested', 'return_refused', 'return_confirmed', 'refunded', 'cancelled'].includes(order.status)
       && !invoiceLocked;
-    const isProductPromotion = order.promotion_scope === 'product';
-    const orderDiscount = Math.max(0, Number(order.discount_total || 0));
+    function lineAmount(item) {
+      const original = orderItems.find(entry => entry.id === item.order_item_id);
+      // The exact discounted line may differ from the rounded unit price.
+      if (original?.discount_total > 0 && original.product_id === item.product_id
+        && Number(original.quantity) === item.quantity && Number(original.discounted_unit_price) === item.unit_price
+        && original.discounted_line_total != null) return Number(original.discounted_line_total);
+      return Number(item.unit_price || 0) * Number(item.quantity || 0);
+    }
     const orderItemsHtml = state.orderItemDrafts.map(item => {
-      const productOpen = item.product_id ? `<button type="button" class="shop-order-product-open" data-order-product-open="${esc(item.product_id)}" aria-label="Deschide fișa produsului ${esc(item.product_name)}" title="Deschide fișa produsului"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>` : '';
-      const itemAction = item.is_new
-        ? `<button type="button" class="remove" data-order-item-remove="${esc(item.order_item_id)}">Elimină</button>`
-        : `<span class="shop-order-item-actions"><button type="button" data-order-item-change="${esc(item.order_item_id)}" ${orderItemsEditable ? '' : 'disabled'}>Schimbă produsul</button><button type="button" class="remove" data-order-item-remove="${esc(item.order_item_id)}" ${canAddOrderItems ? '' : 'disabled'}>Șterge</button></span>`;
-      return `<div class="shop-order-product-line editable ${item.is_new ? 'new' : ''}" data-order-item-line="${esc(item.order_item_id)}">${item.image_url ? `<img src="${esc(item.image_url)}" alt="">` : `<b class="shop-order-product-placeholder">${quantity(item.quantity)}×</b>`}<span class="shop-order-product-copy"><strong>${esc(item.product_name)}${item.is_new ? '<i class="shop-order-new-item-badge">NOU</i>' : ''}</strong><span class="shop-order-product-meta"><span><small>CANTITATE</small><b>${quantity(item.quantity)} ${esc(item.unit_of_measure || 'buc')}</b></span><span><small>COD PRODUS</small><b>${esc(item.product_sku || 'Fără cod')}</b></span><span><small>PREȚ UNITAR</small><b>${money(item.unit_price)}</b></span>${itemAction}</span></span><em class="shop-order-line-total">${money(Number(item.unit_price || 0) * Number(item.quantity || 0))}</em>${productOpen}</div>`;
+      const id = esc(item.order_item_id);
+      const change = !item.is_new && orderItemsEditable
+        ? `<button type="button" data-order-item-change="${id}">${orderGlyph('edit')}Schimbă produsul</button>` : '';
+      const remove = canAddOrderItems
+        ? `<button type="button" class="remove" data-order-item-remove="${id}">${orderGlyph('bin')}${item.is_new ? 'Elimină' : 'Șterge'}</button>` : '';
+      const productOpen = item.product_id ? `<button type="button" class="od-open" data-order-product-open="${esc(item.product_id)}" aria-label="Deschide fișa produsului ${esc(item.product_name)}" title="Deschide fișa produsului">${orderGlyph('next')}</button>` : '';
+      return `<article class="od-product" data-order-item-line="${id}">
+        <div class="od-thumb">${item.image_url ? `<img src="${esc(item.image_url)}" alt="">` : statusIcon('processing')}</div>
+        <div class="od-copy"><b>${esc(item.product_name)}${item.is_new ? '<em>Nou</em>' : ''}</b>
+          <small class="shop-order-product-meta">
+            <span title="COD PRODUS">SKU · ${esc(item.product_sku || 'Fără cod')}</span>
+            <span title="CANTITATE">${quantity(item.quantity)} ${esc(item.unit_of_measure || 'buc')}</span>
+            <span title="PREȚ UNITAR">${money(item.unit_price)} / ${esc(item.unit_of_measure || 'buc')}</span>
+          </small>
+          ${change || remove ? `<div class="od-line-actions">${change}${remove}</div>` : ''}
+        </div><b class="od-price shop-order-line-total">${money(lineAmount(item))}</b>${productOpen}</article>`;
     }).join('');
-    const productsTotal = state.orderItemDrafts.reduce((sum, item) => sum + Number(item.unit_price || 0) * Number(item.quantity || 0), 0);
-    const globalDiscount = !isProductPromotion && orderDiscount > 0
-      ? `<small class="shop-order-discount">Reducere${order.promotion_code ? ` · ${esc(order.promotion_code)}` : ''} <b>−${money(orderDiscount)}</b></small>`
-      : '';
+    const productsTotal = state.orderItemDrafts.reduce((sum, item) => sum + lineAmount(item), 0);
+    const discountInfo = Number(order.discount_total) > 0
+      ? `<small class="od-ok">Reducere inclusă în preț${order.promotion_code ? ' · ' + esc(order.promotion_code) : ''} · ${money(order.discount_total)}</small>` : '';
     const contactIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h3l1.2 4-2 1.5a14 14 0 0 0 5.3 5.3l1.5-2L20 14v3c0 1.1-.9 2-2 2C10.8 19 5 13.2 5 6c0-1.1.9-2 2-2Z"/></svg>';
     const whatsappIcon = '<svg class="whatsapp-brand" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.981.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.895 6.99c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.14 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>';
     const editIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
-    const customerIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>';
+
     const deliveryIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6-5.1 6-11a6 6 0 1 0-12 0c0 5.9 6 11 6 11Z"/><circle cx="12" cy="10" r="2"/></svg>';
     const lockIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></svg>';
     const customerKind = orderCustomerKind(order);
-    const customerEditAllowed = !invoiceLocked;
-    const customerEditStatus = 'BLOCATĂ DUPĂ FACTURARE';
-    const customerEditAction = customerEditAllowed
-      ? `<button type="button" data-order-customer-edit>${editIcon}<span>Editează</span></button>`
-      : `<em>${customerEditStatus}</em>`;
+    const initials = orderCustomerDisplayName(order).trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toLocaleUpperCase('ro-RO');
+    const editButton = (target, label) => invoiceLocked
+      ? `<span class="od-locked" title="Datele sunt protejate după facturare">${lockIcon}Facturată</span>`
+      : `<button type="button" class="od-edit" data-order-${target}-edit aria-expanded="false" aria-label="Editează ${label}">${editIcon}<span>Editează</span></button>`;
     const companyRows = customerKind.key === 'company'
-      ? `<div class="shop-order-company-block"><small>DATE FISCALE</small>${orderDetailRow('CUI / CIF', order.company_cui)}${orderDetailRow('Registrul Comerțului', order.company_registration_number)}${orderDetailRow('Sediu social', order.company_address)}</div>`
-      : '';
-    const clientCard = `<section class="shop-order-summary-card client-card"><div class="shop-order-card-head"><div class="shop-order-card-title"><span>${customerIcon}</span><div><small>CLIENT</small><strong>Identitate și contact</strong></div></div><div class="shop-order-card-actions"><div class="shop-order-client-kind">${orderCustomerBadge(order)}<em>${customerKind.label.toUpperCase()}</em></div>${customerEditAction}</div></div>${customerKind.key === 'company' ? orderDetailRow('Denumire firmă', orderCustomerDisplayName(order), true) : ''}${orderCustomerInput(customerKind.key === 'company' ? 'Persoană de contact' : 'Nume', 'shop-order-customer-name', String(order.customer_name || '').toLocaleUpperCase('ro-RO'), customerKind.key !== 'company')}${orderCustomerInput('Telefon', 'shop-order-customer-phone', order.customer_phone, false, 'tel')}${orderCustomerInput('E-mail', 'shop-order-customer-email', order.customer_email, false, 'email')}${companyRows}${customerEditAllowed ? '<p class="shop-order-customer-helper" hidden>Salvează modificările înainte de facturare.</p>' : `<p class="shop-order-customer-locked"><span>${lockIcon}</span>Datele clientului sunt protejate după emiterea facturii.</p>`}<div class="shop-order-contact-actions"><button type="button" data-order-call>${contactIcon}<span>Apelează</span></button><button type="button" class="whatsapp" data-order-whatsapp>${whatsappIcon}<span>WhatsApp</span></button></div></section>`;
-    const paymentMethodCard = order.payment_method === 'card'
-      ? '<div class="shop-order-payment-method card"><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/></svg></span><div><small>METODĂ DE PLATĂ</small><strong>Card online</strong></div></div>'
-      : '<div class="shop-order-payment-method cash"><span><svg viewBox="0 0 24 24"><path d="M4 7h16v11H4z"/><path d="M8 11h.01M16 14h.01"/><circle cx="12" cy="12.5" r="2.2"/></svg></span><div><small>METODĂ DE PLATĂ</small><strong>Ramburs la curier</strong></div></div>';
-    const deliveryEditAction = invoiceLocked
-      ? '<em>BLOCATĂ DUPĂ FACTURARE</em>'
-      : `<button type="button" data-order-delivery-edit>${editIcon}<span>Editează</span></button>`;
-    const deliveryCard = `<section class="shop-order-summary-card delivery-card"><div class="shop-order-card-head"><div class="shop-order-card-title"><span>${deliveryIcon}</span><div><small>LIVRARE</small><strong>Adresă și expediere</strong></div></div><div class="shop-order-card-actions"><em class="complete">DATE COMPLETE</em>${deliveryEditAction}</div></div>${orderDeliveryInput('Adresă completă', 'shop-order-address', order.address, true)}${orderDeliveryInput('Localitate', 'shop-order-city', order.city)}${orderDeliveryInput('Județ', 'shop-order-county', order.county)}${orderDeliveryInput('Cod poștal', 'shop-order-postal-code', order.postal_code)}${orderDetailRow('Metodă livrare', order.shipping_method_name)}${orderDetailRow('Cost livrare', money(order.shipping_cost))}${paymentMethodCard}${invoiceLocked ? `<p class="shop-order-customer-locked"><span>${lockIcon}</span>Datele de livrare sunt protejate după emiterea facturii.</p>` : '<p class="shop-order-delivery-helper" hidden>Modificările se salvează folosind butonul „Salvează comanda”.</p>'}</section>`;
-    const hasVat = Boolean(order.vat_payer);
+      ? `<div class="od-company">${orderDetailRow('CUI / CIF', order.company_cui)}${orderDetailRow('Registrul Comerțului', order.company_registration_number)}${orderDetailRow('Sediu social', order.company_address)}</div>` : '';
+    const clientCard = `<section class="od-card od-client">
+      <div class="od-heading"><div class="od-avatar">${esc(initials)}</div>
+        <div class="od-copy"><b>${esc(orderCustomerDisplayName(order))}</b><small>${customerKind.label}</small></div>
+        ${editButton('customer', 'datele clientului')}</div>
+      <div class="od-read">
+        ${customerKind.key === 'company' ? orderDetailRow('Persoană de contact', order.customer_contact_name || order.customer_name) : ''}
+        <p>${contactIcon}${esc(order.customer_phone || 'Fără telefon')}</p>
+        <p>${orderGlyph('mail')}${esc(order.customer_email || 'Fără e-mail')}</p>
+      </div>
+      <div class="od-edit-fields">
+        ${orderCustomerInput(customerKind.key === 'company' ? 'Persoană de contact' : 'Nume', 'shop-order-customer-name', String(order.customer_name || '').toLocaleUpperCase('ro-RO'), customerKind.key !== 'company')}
+        ${orderCustomerInput('Telefon', 'shop-order-customer-phone', order.customer_phone, false, 'tel')}
+        ${orderCustomerInput('E-mail', 'shop-order-customer-email', order.customer_email, false, 'email')}
+      </div>${companyRows}
+      ${order.customer_phone ? `<div class="od-contact">
+        <button type="button" data-order-call>${contactIcon}Apelează</button>
+        <button type="button" data-order-whatsapp>${whatsappIcon}WhatsApp</button>
+      </div>` : ''}
+    </section>`;
+    const paymentText = order.payment_method === 'card' ? 'Card online' : 'Ramburs la curier';
+    const deliveryCard = `<section class="od-card od-delivery">
+      <div class="od-heading"><h3>${deliveryIcon}Livrare</h3>${editButton('delivery', 'adresa de livrare')}</div>
+      <div class="od-read od-address"><b>${esc(order.address || 'Adresă nespecificată')}</b>
+        <small>${esc([order.city, order.county, order.postal_code].filter(Boolean).join(' · '))}</small></div>
+      <div class="od-edit-fields">
+        ${orderDeliveryInput('Adresă completă', 'shop-order-address', order.address, true)}
+        ${orderDeliveryInput('Localitate', 'shop-order-city', order.city)}
+        ${orderDeliveryInput('Județ', 'shop-order-county', order.county)}
+        ${orderDeliveryInput('Cod poștal', 'shop-order-postal-code', order.postal_code)}
+      </div>
+      <div class="od-services">
+        <div>${statusIcon('shipped')}<span>${esc(order.shipping_method_name || 'Transport')}</span><b>${money(order.shipping_cost)}</b></div>
+        <div>${orderGlyph('card')}<span>${paymentText}</span></div>
+      </div>
+    </section>`;
+
     const invoiceCard = order.invoice
-      ? `<section class="shop-order-invoice-card issued"><span class="shop-order-invoice-icon">✓</span><div><small>FACTURĂ ${order.invoice.provider === 'smartbill' ? 'SMARTBILL' : 'ISTORICĂ'}</small><strong>${esc(order.invoice.display_number)}</strong><p>${order.invoice.status === 'paid' ? 'Plătită' : 'Neplătită'} · ${invoiceMoney(order.invoice.total, order.invoice.currency)} · ${order.invoice.provider === 'smartbill' ? 'stoc descărcat prin SmartBill' : 'document local istoric'}</p></div><aside><button type="button" class="primary issue" data-order-invoice-open="${esc(order.invoice.id)}"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>Vezi factura</button></aside></section>`
-      : `<section class="shop-order-invoice-card"><span class="shop-order-invoice-icon"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg></span><div><small>FACTURĂ SMARTBILL</small><strong>Factura nu este emisă</strong><p>SmartBill alocă seria și numărul, apoi descarcă fiecare produs din gestiunea asociată SKU-ului.</p></div><aside><button type="button" class="primary issue" data-order-invoice-issue="${esc(order.id)}">Emite factura</button></aside></section>`;
+      ? `<section class="od-card od-invoice issued"><span class="od-file">✓</span><div><small>FACTURĂ ${order.invoice.provider === 'smartbill' ? 'SMARTBILL' : 'ISTORICĂ'}</small><strong>${esc(order.invoice.display_number)}</strong><p>${order.invoice.status === 'paid' ? 'Plătită' : 'Neplătită'} · ${invoiceMoney(order.invoice.total, order.invoice.currency)} · ${order.invoice.provider === 'smartbill' ? 'stoc descărcat prin SmartBill' : 'document local istoric'}</p></div><aside><button type="button" class="od-action" data-order-invoice-open="${esc(order.invoice.id)}"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>Vezi factura</button></aside></section>`
+      : `<section class="od-card od-invoice"><span class="od-file"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg></span><div><small>Factură SmartBill</small><strong>În așteptarea emiterii</strong><p>Verifică produsele și datele clientului înainte de emitere.</p></div><aside><button type="button" class="od-action" data-order-invoice-issue="${esc(order.id)}">Emite factura</button></aside></section>`;
     const returnInvoiceCard = order.return_invoice
-      ? `<section class="shop-order-invoice-card issued return"><span class="shop-order-invoice-icon">↩</span><div><small>${order.return_invoice.invoice_type === 'correction_return' ? 'FACTURĂ NEGATIVĂ DE CORECȚIE' : 'FACTURĂ DE RETUR'}</small><strong>${esc(order.return_invoice.display_number)}</strong><p>Referință fiscală și comanda ${esc(order.order_number)}</p></div><aside><button type="button" class="primary issue" data-order-invoice-open="${esc(order.return_invoice.id)}">Vezi returul</button></aside></section>`
+      ? `<section class="od-card od-invoice issued return"><span class="od-file">↩</span><div><small>${order.return_invoice.invoice_type === 'correction_return' ? 'FACTURĂ NEGATIVĂ DE CORECȚIE' : 'FACTURĂ DE RETUR'}</small><strong>${esc(order.return_invoice.display_number)}</strong><p>Referință fiscală și comanda ${esc(order.order_number)}</p></div><aside><button type="button" class="od-action" data-order-invoice-open="${esc(order.return_invoice.id)}">Vezi returul</button></aside></section>`
       : '';
-    const returnCost = Number(order.return_shipping_cost ?? order.configured_return_shipping_cost ?? 0);
-    const returnRefund = Number(order.return_refund_amount ?? Math.max(0, Number(order.total || 0) - returnCost));
     const returnLocked = ['return_confirmed', 'refunded'].includes(order.status);
     const returnShippingPayer = ['customer', 'company'].includes(order.return_shipping_payer) ? order.return_shipping_payer : '';
     const returnShippingCostValue = Number(order.return_shipping_cost ?? order.configured_return_shipping_cost ?? order.shipping_cost ?? 0).toFixed(2);
@@ -3713,7 +3863,7 @@
         <div class="shop-order-return-product"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M4 12v5l8 4 8-4v-5"/></svg></span><div><strong>${esc(item.product_name)}</strong><small>${esc(item.product_sku || 'Fără SKU')} · solicitat ${quantity(requested)}</small></div></div>
         <div class="shop-order-return-decisions"><button type="button" data-return-decision="accepted" class="${decision === 'accepted' ? 'active accepted' : ''}" ${returnLocked ? 'disabled' : ''}><i>✓</i>Acceptă tot</button><button type="button" data-return-decision="refused" class="${decision === 'refused' ? 'active refused' : ''}" ${returnLocked ? 'disabled' : ''}><i>×</i>Refuză tot</button></div>
         <div class="shop-order-return-quantity" ${decision === 'pending' ? 'hidden' : ''}><span class="shop-order-return-split"><em>Acceptată <strong data-return-accepted-label>${quantity(accepted)}</strong></em><em>Refuzată <strong data-return-refused-label>${quantity(refused)}</strong></em></span><button type="button" data-return-qty="minus" ${returnLocked ? 'disabled' : ''}>−</button><b>${accepted}</b><button type="button" data-return-qty="plus" ${returnLocked ? 'disabled' : ''}>+</button></div>
-        <input data-return-refusal-reason value="${esc(item.decision_reason || '')}" placeholder="Motivul refuzului pentru cele ${quantity(refused)} bucăți" ${decision !== 'pending' && refused > 0 ? '' : 'hidden'} ${returnLocked ? 'disabled' : ''}>
+        <input data-return-refusal-reason value="${esc(item.decision_reason || '')}" placeholder="Motivul refuzului pentru ${quantity(refused)} ${refused === 1 ? 'bucată' : 'bucăți'}" ${decision !== 'pending' && refused > 0 ? '' : 'hidden'} ${returnLocked ? 'disabled' : ''}>
       </article>`;
     }).join('');
     const returnSummary = order.return_reason
@@ -3722,24 +3872,90 @@
     const returnPolicyLine = order.return_deadline_at
       ? `<section class="shop-order-return-summary"><small>${order.return_policy_type === 'b2b_commercial' ? 'RETUR COMERCIAL PJ' : 'DREPT DE RETRAGERE PF'}</small><strong>Termenul cererii: ${esc(dateTime(order.return_deadline_at))}</strong></section>`
       : '';
-    const returnRequestCard = `<section id="shop-order-return-field" class="shop-order-return-field" ${['return_requested','return_refused','return_confirmed','refunded'].includes(order.status) ? '' : 'hidden'}><header><span class="shop-order-return-header-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7v5h5"/><path d="M5.6 16a8 8 0 1 0 .2-8.2L4 12"/><path d="m10 12 2 2 4-4"/></svg></span><div><span>RETUR · VERIFICARE PE CANTITATE</span><strong>${returnLocked ? 'Decizia returului' : 'Verifică produsele returnate'}</strong><small>Acceptă sau refuză exact cantitatea recepționată pentru fiecare produs.</small></div><em>${returnLocked ? 'DECIZIE SALVATĂ' : 'ÎN VERIFICARE'}</em></header><label class="shop-order-return-reason"><span>Motivul returului</span><textarea id="shop-order-return-reason" rows="4" maxlength="1000" ${order.return_reason ? 'disabled' : ''} placeholder="Scrie motivul returului...">${esc(order.return_reason || '')}</textarea></label><div class="shop-commerce-columns"><label>Titular cont<input id="shop-order-return-holder" maxlength="180" ${order.return_reason ? 'disabled' : ''} value="${esc(order.return_bank_account_holder || '')}" placeholder="Numele titularului"></label><label>IBAN rambursare<input id="shop-order-return-iban" maxlength="40" ${order.return_reason ? 'disabled' : ''} value="${esc(order.return_bank_iban || '')}" placeholder="RO..." autocomplete="off"></label></div><div class="shop-order-return-guidance"><span>i</span><p>Corecția SmartBill folosește exclusiv cantitatea acceptată. Retururile parțiale care necesită intervenție sunt marcate automat; Cubis nu generează NIR.</p></div><div class="shop-order-return-items">${returnDecisionHtml}</div>${returnLocked ? '' : returnShippingChoice}<footer><span><small>COST RETUR</small><b>−${money(returnCost)}</b></span><span><small>ESTIMARE RESTITUIRE</small><strong>${money(returnRefund)}</strong></span></footer></section>`;
+    const returnRequestCard = `<section id="shop-order-return-field" class="shop-order-return-field" ${['return_requested','return_refused','return_confirmed','refunded'].includes(order.status) ? '' : 'hidden'}><header><span class="shop-order-return-header-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7v5h5"/><path d="M5.6 16a8 8 0 1 0 .2-8.2L4 12"/><path d="m10 12 2 2 4-4"/></svg></span><div><span>RETUR · VERIFICARE PE CANTITATE</span><strong>${returnLocked ? 'Decizia returului' : 'Verifică produsele returnate'}</strong><small>Acceptă sau refuză exact cantitatea recepționată pentru fiecare produs.</small></div><em>${returnLocked ? 'DECIZIE SALVATĂ' : 'ÎN VERIFICARE'}</em></header><label class="shop-order-return-reason"><span>Motivul returului</span><textarea id="shop-order-return-reason" rows="4" maxlength="1000" ${order.return_reason ? 'disabled' : ''} placeholder="Scrie motivul returului...">${esc(order.return_reason || '')}</textarea></label><div class="shop-commerce-columns"><label>Titular cont<input id="shop-order-return-holder" maxlength="180" ${order.return_reason ? 'disabled' : ''} value="${esc(order.return_bank_account_holder || '')}" placeholder="Numele titularului"></label><label>IBAN rambursare<input id="shop-order-return-iban" maxlength="40" ${order.return_reason ? 'disabled' : ''} value="${esc(order.return_bank_iban || '')}" placeholder="RO..." autocomplete="off"></label></div><div class="shop-order-return-guidance"><span>i</span><p>Corecția SmartBill folosește exclusiv cantitatea acceptată. Retururile parțiale care necesită intervenție sunt marcate automat; Cubis nu generează NIR.</p></div><div class="shop-order-return-items">${returnDecisionHtml}</div>${returnLocked ? '' : returnShippingChoice}<footer><span><small>COST RETUR</small><b data-return-deduction></b></span><span><small>ESTIMARE RESTITUIRE</small><strong data-return-estimate></strong></span></footer></section>`;
     const displayedShippingCost = order.status === 'completed' && state.orderReplacementTransportConfirmed ? Number(state.orderReplacementShippingCost || 0) : Number(order.shipping_cost || 0);
     const overviewPaymentLabels = { pending: 'În așteptare', paid: 'Plătită', failed: 'Eșuată', refunded: 'Rambursată' };
     const overviewUnits = state.orderItemDrafts.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-    const orderOverview = `<section class="shop-order-overview" style="--order-status:${statusColors[order.status] || '#087ff5'}"><div class="shop-order-overview-status"><span>${statusIcon(order.status)}</span><div><small>STATUS COMANDĂ</small><strong>${esc(statusLabels[order.status] || order.status)}</strong></div></div><dl><div><dt>Total comandă</dt><dd>${money(order.total)}</dd></div><div><dt>Plată</dt><dd><i class="${esc(order.payment_status || 'pending')}"></i>${esc(overviewPaymentLabels[order.payment_status] || order.payment_status || 'În așteptare')}</dd></div><div><dt>Produse</dt><dd>${quantity(overviewUnits)} ${overviewUnits === 1 ? 'bucată' : 'bucăți'}</dd></div><div><dt>Creată</dt><dd>${esc(dateTime(order.created_at))}</dd></div></dl></section>`;
+    const total = state.orderItemDrafts.length ? productsTotal + displayedShippingCost : Number(order.total || 0);
+    const orderTotal = `<section class="od-card od-totals">
+      <div>Produse${order.vat_payer ? ' (TVA inclus)' : ''}<b data-order-products-total>${money(productsTotal)}</b></div>
+      ${discountInfo}
+      <div>Transport<b data-order-shipping-total>${money(displayedShippingCost)}</b></div>
+      <div>Total de plată<b data-order-grand-total>${money(total)}</b></div>
+    </section>`;
+    const orderOverview = `<section class="od-overview">
+      <span id="order-selected-status"></span><div class="od-amount"><small>Total comandă</small><b>${money(total)}</b></div>
+      <div class="od-facts"><span>Plată <b id="order-selected-payment"></b></span>
+      <span>Produse <b>${quantity(overviewUnits)} ${overviewUnits === 1 ? 'bucată' : 'bucăți'}</b></span></div></section>`;
+    const productPreview = `<span class="od-thumb">${statusIcon('processing')}</span>
+      <span class="od-copy"><b>Produse și facturi</b><small>${esc(state.orderItemDrafts[0]?.product_name || 'Detaliile comenzii')}
+      ${state.orderItemDrafts.length > 1 ? ' + ' + (state.orderItemDrafts.length - 1) : ''}</small></span>
+      <span class="od-more">Vezi produsele ${orderGlyph('next')}</span>`;
+    // Product edits must not reset unsaved changes in any of the other tabs.
+    if (preserveItemDrafts && $('order-panel-items')) {
+      const root = $('shop-order-details');
+      root.querySelector('.shop-order-items').innerHTML = orderItemsHtml;
+      root.querySelector('.od-overview').outerHTML = orderOverview;
+      root.querySelector('.od-totals').outerHTML = orderTotal;
+      root.querySelector('[data-order-jump="items"]').innerHTML = productPreview;
+      syncOrderOverview();
+      bindOrderProductRows();
+      return;
+    }
     $('shop-order-details').innerHTML = `
-      ${orderOverview}
-      <div class="shop-order-grid">${clientCard}${deliveryCard}</div>
-      <div class="shop-order-products-head"><span><small>PRODUSE · PREȚURI DE VÂNZARE</small><strong>${invoiceLocked ? 'Factura a fost emisă. Produsele comenzii nu mai pot fi adăugate, șterse sau înlocuite.' : 'Poți adăuga, înlocui sau șterge produsele comenzii înainte de facturare.'}</strong></span><button type="button" data-order-item-add ${canAddOrderItems ? '' : 'disabled'}><b>+</b> Adaugă produs</button></div>
-      <div class="shop-order-items">${orderItemsHtml}</div>
-      ${order.invoice ? '<p class="shop-order-correction-hint">Factura emisă este un snapshot fiscal: redenumirea produsului în catalog nu o regenerează, iar pozițiile comenzii sunt blocate.</p>' : ''}
-      <div class="shop-order-total"><span>Produse${hasVat ? ' (TVA inclus)' : ''} <b data-order-products-total>${money(productsTotal)}</b> · Transport <b data-order-shipping-total>${money(displayedShippingCost)}</b>${globalDiscount}</span><strong>Total de plată${hasVat ? ' (TVA inclus)' : ''} <b data-order-grand-total>${money(productsTotal + displayedShippingCost)}</b></strong></div>
-      ${invoiceCard}${returnInvoiceCard}${returnSummary}${returnPolicyLine}${orderTimeline(order)}${orderStatusPicker(order)}${returnRequestCard}
+      <aside class="order-sidebar" aria-label="Rezumat și navigare">
+        ${orderOverview}
+        ${orderNavigation()}
+      </aside>
+      <div role="tabpanel" id="order-panel-customer" aria-labelledby="order-tab-customer">
+        <div class="od-columns">${clientCard}${deliveryCard}</div>
+        <button type="button" class="od-card od-jump" data-order-jump="items">${productPreview}</button>
+        ${order.customer_notes ? `<section class="od-card od-message"><h3>${orderGlyph('mail')}Observații client</h3><p>${esc(order.customer_notes)}</p></section>` : ''}
+        <div class="od-shortcuts">
+          <button type="button" class="od-card" data-order-jump="status">${orderGlyph('card')}Status și plată${orderGlyph('next')}</button>
+          <button type="button" class="od-card" data-order-jump="history">${orderGlyph('note')}${order.admin_notes ? 'Vezi notițele interne' : 'Adaugă o notiță'}${orderGlyph('next')}</button>
+        </div>
+      </div>
+      <div role="tabpanel" id="order-panel-items" aria-labelledby="order-tab-items" hidden>
+        <div class="od-heading"><h3>Produse comandate</h3>${canAddOrderItems ? `<button type="button" class="od-action" data-order-item-add>${orderGlyph('add')}Adaugă produs</button>` : ''}</div>
+        <div class="shop-order-items">${orderItemsHtml}</div>
+        ${order.invoice ? '<p class="od-hint">Factura a fost emisă. Produsele comenzii nu mai pot fi adăugate, șterse sau înlocuite.</p>' : ''}
+        <div class="od-breakdown"><div>${invoiceCard}${returnInvoiceCard}</div>${orderTotal}</div>
+        ${returnSummary}${returnPolicyLine}
+      </div>
+      <div role="tabpanel" id="order-panel-status" aria-labelledby="order-tab-status" hidden>
+        <div class="od-card od-payment">
+          <h3>${orderGlyph('card')}${paymentText}</h3>
+          <label for="shop-order-payment-status">Status plată</label>
+          <select id="shop-order-payment-status">${Object.entries(overviewPaymentLabels).map(([value, label]) => `<option value="${value}" ${order.payment_status === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
+        </div>
+      ${orderStatusPicker(order)}${returnRequestCard}
       <label id="shop-order-cancellation-field" class="shop-order-cancellation-field" ${order.status === 'cancelled' ? '' : 'hidden'}><span><b>ANULARE COMANDĂ · MOTIV OBLIGATORIU</b><strong>${order.status === 'cancelled' ? 'Motivul înregistrat' : 'De ce anulăm comanda?'}</strong><small>Clientul va fi notificat automat, iar factura și stocul vor fi corectate după regulile fiscale.</small></span><textarea id="shop-order-cancellation-reason" rows="4" maxlength="1000" placeholder="Scrie motivul transmis clientului...">${esc(order.customer_cancellation_reason || '')}</textarea></label>
-      <label class="shop-order-notify" data-notify-state="waiting"><input id="shop-order-notify" type="checkbox"><span class="shop-order-notify-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m5 8 7 5 7-5"/></svg><i></i></span><span class="shop-order-notify-copy"><span class="shop-order-notify-eyebrow">NOTIFICARE CLIENT <b id="shop-order-notify-state">ALEGE STATUS</b></span><strong>Trimite actualizarea pe e-mail</strong><small id="shop-order-notify-helper"></small></span><span class="shop-order-notify-switch" aria-hidden="true"><i></i></span></label>
-      <button type="button" id="shop-order-send-current-status" class="shop-order-current-status-send" ${order.customer_email ? '' : 'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="m5 7 7 6 7-6"/></svg><span><strong>Trimite statusul curent</strong><small>${order.customer_email ? `Retrimite acum statusul „${esc(statusShortLabels[order.status] || order.status)}” la ${esc(order.customer_email)}` : 'Comanda nu are o adresă de e-mail.'}</small></span><i>TRIMITE</i></button>
-      <div class="shop-commerce-columns"><label>Status plată<select id="shop-order-payment-status">${['pending', 'paid', 'failed', 'refunded'].map(value => `<option value="${value}" ${order.payment_status === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label><label>Metodă de plată<input value="${order.payment_method === 'card' ? 'Card online' : 'Ramburs la curier'}" readonly></label></div>
-      <label>Notițe interne<textarea id="shop-order-admin-notes" rows="4">${esc(order.admin_notes || '')}</textarea></label>${order.customer_notes ? `<div class="shop-order-note"><small>OBSERVAȚII CLIENT</small>${esc(order.customer_notes)}</div>` : ''}`;
+        <label class="od-card od-mail">
+          <input id="shop-order-notify" type="checkbox">${orderGlyph('mail')}
+          <span class="od-copy"><strong>Trimite actualizarea pe e-mail</strong><small id="shop-order-notify-helper"></small></span><i aria-hidden="true"></i>
+        </label>
+        <button type="button" class="od-card od-mail" id="shop-order-send-current-status" ${order.customer_email ? '' : 'disabled'}>
+          ${orderGlyph('mail')}<span class="od-copy"><strong>Retrimite statusul salvat</strong>
+          <small>${order.customer_email ? `Trimite „${esc(statusShortLabels[order.status] || order.status)}” la ${esc(order.customer_email)}` : 'Comanda nu are o adresă de e-mail.'}</small></span>
+          <span class="od-more">Trimite ${orderGlyph('next')}</span>
+        </button>
+      </div>
+      <div role="tabpanel" id="order-panel-history" aria-labelledby="order-tab-history" hidden>
+        <div class="od-columns">
+          <div class="od-notes">
+            <section class="od-card">
+              <h3><label for="shop-order-admin-notes">${orderGlyph('edit')}Notițe interne</label></h3>
+              <textarea id="shop-order-admin-notes" rows="6" placeholder="Adaugă o notiță vizibilă doar în CRM">${esc(order.admin_notes || '')}</textarea>
+            </section>
+            ${order.customer_notes ? `<section class="od-card od-message"><h3>${orderGlyph('mail')}Observații client</h3><p>${esc(order.customer_notes)}</p></section>` : ''}
+          </div>
+          ${orderTimeline(order)}
+        </div>
+      </div>`;
+    bindOrderNavigation('customer');
+    $('shop-order-details').querySelector('[data-order-item-add]')?.addEventListener('click', () => openOrderProductPicker('', 'add'));
+    bindOrderProductRows();
     $('shop-order-details').querySelector('[data-order-call]')?.addEventListener('click', () => void openOrderContact('call', order.customer_phone));
     $('shop-order-details').querySelector('[data-order-whatsapp]')?.addEventListener('click', () => void openOrderContact('whatsapp', order.customer_phone));
     const customerEditButton = $('shop-order-details').querySelector('[data-order-customer-edit]');
@@ -3751,8 +3967,8 @@
       customerInputs.forEach((input, index) => { input.readOnly = !customerEditing; if (!customerEditing) input.value = customerOriginal[index]; });
       customerEditButton.classList.toggle('active', customerEditing);
       customerEditButton.querySelector('span').textContent = customerEditing ? 'Anulează' : 'Editează';
-      const helper = $('shop-order-details').querySelector('.shop-order-customer-helper');
-      if (helper) helper.hidden = !customerEditing;
+
+      customerEditButton.setAttribute('aria-expanded', String(customerEditing));
       if (customerEditing) customerInputs[0]?.focus();
     });
     $('shop-order-customer-name')?.addEventListener('input', event => {
@@ -3763,6 +3979,7 @@
     $('shop-order-details').querySelector('[data-order-invoice-issue]')?.addEventListener('click', () => openInvoiceIssue(order.id));
     $('shop-order-details').querySelectorAll('[data-order-invoice-open]').forEach(button => button.addEventListener('click', event => { event.preventDefault(); navigateToIssuedInvoice(event.currentTarget.dataset.orderInvoiceOpen); }));
     $('shop-order-details').querySelectorAll('[data-return-shipping-choice]').forEach(choice => {
+      choice.addEventListener('input', syncReturnEstimate);
       const refresh = () => {
         const payer = document.querySelector('input[name="shop-order-return-shipping-payer"]:checked')?.value || '';
         const amount = choice.querySelector('.shop-order-return-shipping-amount');
@@ -3776,21 +3993,6 @@
       }));
       refresh();
     });
-    $('shop-order-details').querySelectorAll('[data-order-product-open]').forEach(button => button.addEventListener('click', event => {
-      event.preventDefault();
-      event.stopPropagation();
-      void openProductDetail(button.dataset.orderProductOpen, { overOrder: true });
-    }));
-    $('shop-order-details').querySelectorAll('[data-order-item-change]').forEach(button => button.addEventListener('click', () => openOrderProductPicker(button.dataset.orderItemChange)));
-    $('shop-order-details').querySelector('[data-order-item-add]')?.addEventListener('click', () => openOrderProductPicker('', 'add'));
-    $('shop-order-details').querySelectorAll('[data-order-item-remove]').forEach(button => button.addEventListener('click', () => {
-      const draft = state.orderItemDrafts.find(item => item.order_item_id === button.dataset.orderItemRemove);
-      if (!draft) return;
-      if (state.orderItemDrafts.length <= 1) return toast('Comanda trebuie să păstreze cel puțin un produs.', 'error');
-      if (!draft.is_new && !confirm(`Ștergi „${draft.product_name}” din comandă? Modificarea este permisă numai înainte de emiterea facturii SmartBill.`)) return;
-      state.orderItemDrafts = state.orderItemDrafts.filter(item => item.order_item_id !== button.dataset.orderItemRemove);
-      renderOrderDetails(state.editingOrder, true);
-    }));
     const deliveryEditButton = $('shop-order-details').querySelector('[data-order-delivery-edit]');
     const deliveryInputs = ['shop-order-address', 'shop-order-city', 'shop-order-county', 'shop-order-postal-code'].map(id => $(id)).filter(Boolean);
     const deliveryOriginal = deliveryInputs.map(input => input.value);
@@ -3800,8 +4002,7 @@
       deliveryInputs.forEach((input, index) => { input.readOnly = !deliveryEditing; if (!deliveryEditing) input.value = deliveryOriginal[index]; });
       deliveryEditButton.classList.toggle('active', deliveryEditing);
       deliveryEditButton.querySelector('span').textContent = deliveryEditing ? 'Anulează' : 'Editează';
-      const helper = $('shop-order-details').querySelector('.shop-order-delivery-helper');
-      if (helper) helper.hidden = !deliveryEditing;
+      deliveryEditButton.setAttribute('aria-expanded', String(deliveryEditing));
       if (deliveryEditing) deliveryInputs[0]?.focus();
     });
     document.querySelectorAll('input[name="shop-order-status"]').forEach(input => input.addEventListener('change', () => {
@@ -3810,6 +4011,7 @@
       syncOrderNotify();
     }));
     $('shop-order-notify')?.addEventListener('change', syncOrderNotify);
+    $('shop-order-payment-status').addEventListener('change', syncOrderOverview);
     $('shop-order-send-current-status')?.addEventListener('click', () => void sendCurrentOrderStatus());
     $('shop-order-details').querySelectorAll('.shop-order-return-item').forEach(row => {
       const syncReturnRow = acceptedValue => {
@@ -3829,8 +4031,9 @@
         row.querySelector('[data-return-refused-label]').textContent = quantity(refused);
         const reason = row.querySelector('[data-return-refusal-reason]');
         reason.hidden = refused <= 0;
-        reason.placeholder = `Motivul refuzului pentru cele ${quantity(refused)} bucăți`;
+        reason.placeholder = `Motivul refuzului pentru ${quantity(refused)} ${refused === 1 ? 'bucată' : 'bucăți'}`;
         if (refused <= 0) reason.value = '';
+        syncReturnEstimate();
       };
       row.querySelectorAll('[data-return-decision]').forEach(button => button.addEventListener('click', () => {
         syncReturnRow(button.dataset.returnDecision === 'accepted' ? Number(row.dataset.requested || 0) : 0);
@@ -3846,6 +4049,7 @@
     const summary = state.orders.find(item => item.id === id);
     state.editingOrder = summary || null;
     $('shop-order-title').textContent = summary?.order_number || 'Comandă';
+    $('order-date').textContent = '';
     $('shop-order-details').innerHTML = '<div class="shop-commerce-loading">Se încarcă istoricul comenzii...</div>';
     openModal('shop-order-modal');
     try { renderOrderDetails(await window.SHOP_API.getOrder(id)); }

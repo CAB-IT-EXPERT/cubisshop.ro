@@ -147,7 +147,7 @@ function appendOrganizationSchema(company, logo) {
       applicableCountry: "RO",
       returnPolicyCountry: "RO",
       returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
-      merchantReturnDays: 30,
+      merchantReturnDays: 14,
       returnMethod: "https://schema.org/ReturnByMail",
       returnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
       merchantReturnLink: "https://cubisshop.ro/politica-de-retur",

@@ -123,7 +123,7 @@ function previewValidation() {
   return {
     verified: true,
     order: {
-      order_number: "CS-20261013-48BCA417",
+      order_number: "CS-1000",
       customer_type: "individual",
       customer_display_name: "Alexie Popescu",
       currency: "RON",
@@ -227,7 +227,7 @@ document.querySelectorAll("[data-return-icon]").forEach(host => {
 });
 setProgress("verify");
 if (localPreview && ["configure", "success"].includes(params.get("step"))) {
-  access = { order_number: "CS-20261013-48BCA417", email: "client@exemplu.ro" };
+  access = { order_number: "CS-1000", email: "client@exemplu.ro" };
   verified = previewValidation();
   renderProducts();
   showStep(params.get("step"), false);

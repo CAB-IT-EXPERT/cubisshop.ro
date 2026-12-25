@@ -948,7 +948,32 @@ html.cs-newsletter-modal-open, html.cs-newsletter-modal-open body { overflow: hi
 
 /* Product page */
 .cs-product-main { padding: 0 0 46px; background: radial-gradient(circle at 12% 14%, #edf8ff 0, transparent 28%), linear-gradient(180deg, #fff 0, #fbfdff 72%); }
-.cs-product-page .cs-breadcrumb { padding-block: 18px 15px; }
+.cs-product-page .cs-breadcrumb {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding-block: 14px 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cs-product-page .cs-breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  overflow-wrap: anywhere;
+  color: #486283;
+}
+.cs-product-page .cs-breadcrumb a + a::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-right: 14px;
+  flex: none;
+  border: solid #8da6bf;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.cs-product-page .cs-breadcrumb a:last-child { color: var(--cs-navy-900); font-weight: 750; }
+.cs-product-page .cs-breadcrumb a:is(:hover, :focus-visible) { color: var(--cs-blue-700); text-decoration: underline; text-underline-offset: 3px; }
 .cs-product-loading { display: flex; min-height: 460px; align-items: center; justify-content: center; gap: 18px; }
 .cs-product-loading strong { display: block; font-size: 20px; }
 .cs-product-loading p { margin: 3px 0; color: var(--cs-muted); }
@@ -1653,7 +1678,8 @@ body.cs-cookie-open { overflow: hidden; }
   .cs-pagination-row { flex-direction: column; justify-content: center; gap: 8px; padding: 12px 0; }
   .cs-catalog-trust { grid-template-columns: 1fr; }
   .cs-catalog-trust > span { border-right: 0; }
-  .cs-product-page .cs-breadcrumb { padding-block: 12px 10px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .cs-product-page .cs-breadcrumb { padding-block: 8px; gap: 0 6px; font-size: clamp(12.5px, 3.6vw, 13px); }
+  .cs-product-page .cs-breadcrumb a + a::before { margin-right: 8px; }
   .cs-product-gallery { padding: 8px; border-radius: 18px; }
   .cs-product-stage { min-height: 0; aspect-ratio: 1 / 1; }
   .cs-product-main-image { padding: 18px; }
@@ -1697,6 +1723,72 @@ body.cs-cookie-open { overflow: hidden; }
   .cs-product-facts [data-manufacturer-logo] img { width: 84px; }
   .cs-product-tabs button { font-size: 11px; }
   .cs-product-mini-benefits > span { grid-template-columns: 1fr; gap: 5px; justify-items: center; text-align: center; }
+}
+
+@media (scripting: none) {
+  .cs-product-main:has(noscript[data-static-product]) [data-product-loading] { display: none; }
+  .cs-product-main noscript[data-static-product] img { max-width: 100%; height: auto; }
+  .cs-product-main noscript[data-static-product] svg { width: 24px; height: 24px; }
+}
+.cs-product-questions {
+  margin-top: clamp(18px, 2.2vw, 32px);
+  padding: 0 clamp(16px, 2.2vw, 32px);
+  border: 1px solid var(--cs-line);
+  border-radius: 20px;
+  background: white;
+  color: #0c2854;
+  overflow-wrap: anywhere;
+}
+.cs-product-questions h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 20px 0;
+  font-size: clamp(19px, 2vw, 26px);
+  letter-spacing: -.032em;
+  line-height: 1.25;
+}
+.cs-product-questions :is(h2, summary) > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #eaf4ff;
+  color: #0666da;
+}
+.cs-product-questions h2 .cs-icon { width: 23px; height: 23px; }
+.cs-product-questions details { border-top: 1px solid #e0ebf8; }
+.cs-product-questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  list-style: none;
+  cursor: pointer;
+  padding: 16px 0;
+  font-size: clamp(15px, 1.18vw, 17px);
+  line-height: 1.45;
+  font-weight: 650;
+}
+.cs-product-questions summary::-webkit-details-marker { display: none; }
+.cs-product-questions summary:focus-visible { outline: 2px solid #0673eb; outline-offset: 3px; border-radius: 8px; }
+.cs-product-questions summary > span { width: 29px; height: 29px; border-radius: 50%; }
+.cs-product-questions summary .cs-icon { width: 17px; height: 17px; }
+.cs-product-questions details[open] summary, .cs-product-questions summary:hover { color: #005fc8; }
+.cs-product-questions details[open] summary > span { color: white; background: #0765db; }
+.cs-product-questions details[open] summary .cs-icon { transform: rotate(45deg); }
+.cs-product-questions p { max-width: 90ch; margin: -5px 0 20px; color: #425d80; line-height: 1.65; white-space: pre-line; }
+@media (prefers-reduced-motion: no-preference) {
+  .cs-product-questions summary .cs-icon { transition: transform .2s ease; }
+}
+@media (max-width: 520px) {
+  .cs-product-questions { border-radius: 16px; }
+  .cs-product-questions h2 { gap: 9px; padding: 16px 0; }
+  .cs-product-questions h2 > span { width: 34px; height: 34px; border-radius: 10px; }
+  .cs-product-questions p { font-size: 14px; }
 }
 
 /* Same-category recommendations on product pages. */

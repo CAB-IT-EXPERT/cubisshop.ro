@@ -17,15 +17,14 @@
   <link rel="stylesheet" href="/cubis-guarantees.css">
   <title>Produs | Cubis Shop</title>
 </head>
-<body class="cs-page cs-product-page" data-floating-page="product">
+<body class="cs-page cs-product-page" data-floating-page="product" data-product-id="">
   <div data-site-header class="cs-shell-placeholder"></div>
 
   <main id="main" class="cs-product-main">
     <div class="cs-container">
-      <nav class="cs-breadcrumb" aria-label="Breadcrumb" data-product-breadcrumb>
-        <a href="/">Acasă</a><span>›</span><a href="/magazin">Magazin</a><span>›</span><span>Produs</span>
-      </nav>
+      <nav class="cs-breadcrumb" aria-label="Navigare în categorii" data-product-breadcrumb></nav>
 
+      <noscript data-static-product></noscript>
       <section class="cs-product-loading" data-product-loading aria-live="polite">
         <span class="cs-spinner" aria-hidden="true"></span>
         <div><strong>Încărcăm produsul din catalog</strong><p>Verificăm imaginile, prețul și disponibilitatea actuală.</p></div>
@@ -145,6 +144,6 @@
   </section>
 
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-product.mjs?v=20261225-4"></script>
+  <script type="module" src="/cubis-product.mjs?v=20261225-5"></script>
 </body>
 </html>

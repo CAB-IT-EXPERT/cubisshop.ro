@@ -69,20 +69,17 @@ final class GtrotsOrderReturnRequest
     /**
      * Public return eligibility is deliberately stricter than the internal
      * workflow. A customer can open a new request only from Delivered and for
-     * 30 calendar days for B2C (14 statutory + 16 commercial extension) or
-     * 14 calendar days for the voluntary B2B return policy.
+     * 14 calendar days after delivery. Only B2C is a statutory withdrawal.
      */
     public static function eligibility(PDO $db, array $order): array
     {
         $completedAt = self::completedAt($db, (string)($order['id'] ?? ''), $order);
         $policyType = (($order['customer_type'] ?? 'individual') === 'company') ? 'b2b_commercial' : 'b2c_withdrawal';
-        $returnWindowDays = $policyType === 'b2c_withdrawal' ? 30 : 14;
+        $returnWindowDays = 14;
         // Ziua primirii nu scurtează termenul: cererea rămâne disponibilă până
         // la sfârșitul ultimei zile calendaristice oferite de politica aplicabilă.
         $deadline = $completedAt ? $completedAt->modify('+' . $returnWindowDays . ' days')->setTime(23, 59, 59) : null;
-        $statutoryDeadline = $policyType === 'b2c_withdrawal' && $completedAt
-            ? $completedAt->modify('+14 days')->setTime(23, 59, 59)
-            : null;
+        $statutoryDeadline = $policyType === 'b2c_withdrawal' ? $deadline : null;
         $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Bucharest'));
         $statusAllowed = self::canRequestStatus((string)($order['status'] ?? ''));
         $withinDeadline = $deadline !== null && $now <= $deadline;
