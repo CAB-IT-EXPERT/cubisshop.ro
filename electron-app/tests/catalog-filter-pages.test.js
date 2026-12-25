@@ -18,6 +18,7 @@ function editor(settings, products = [
     return elements.get(key);
   };
   element('by-page').hidden = true;
+  element('options').children = [{offsetLeft:0}];
   for (const id of ['edit','visibility']) element(id).querySelector = () => element('scroll');
   const handlers = {};
   const context = vm.createContext({
@@ -90,6 +91,99 @@ function imported() {
   ui.action('apply');
   return ui;
 }
+
+function chooseSimple(ui,label) {
+  ui.action('add');
+  assert.equal(ui.element('simple-picker').open,true);
+  const index = ui.run(`simpleChoices.findIndex(item => item.title === ${JSON.stringify(label)})`);
+  assert.ok(index >= 0,label);
+  ui.action('simple-choose',index);
+}
+
+test('Simplificare adds existing filters without duplicates and saves scopes independently', () => {
+  const seed = imported().read();
+  const ui = editor(structuredClone(seed));
+  chooseSimple(ui,'Preț (RON)');
+  chooseSimple(ui,'Disponibilitate');
+  chooseSimple(ui,'Specificații automate');
+  assert.equal(ui.read().global.length,seed.global.length);
+  assert.equal(ui.element('simple-rows').innerHTML.match(/role="switch"/g).length,6);
+  ui.action('simplify',null,'price');
+  assert.equal(ui.read().global[3].valueScope,'catalog');
+  assert.equal(ui.read().global[4].valueScope,'category');
+  assert.equal(ui.read().global[5].valueScope,'category');
+  const reopened = editor(ui.read());
+  reopened.action('simple-add');
+  assert.ok(!reopened.run('simpleChoices.some(choice => choice.row)'));
+  reopened.action('simple-remove',null,'price');
+  reopened.action('proceed');
+  assert.deepEqual(reopened.read().global[3],seed.global[3]);
+  assert.equal(reopened.read().global[4].valueScope,'category');
+});
+
+test('A single attribute from a group follows products across branches, including future values', () => {
+  const ui = editor(imported().read());
+  chooseSimple(ui,'Material');
+  const item = ui.read().global.at(-1);
+  assert.equal(item.attribute,'Material');
+  assert.equal(item.valueScope,'category');
+  assert.equal(item.choices,undefined);
+  assert.equal(ui.element('sample').innerHTML.match(/>Material</g).length,1);
+  assert.match(ui.element('simple-rows').innerHTML,/Cupru/);
+  assert.doesNotMatch(ui.element('simple-rows').innerHTML,/Plastic/);
+  ui.action('simplify',null,item.id);
+  assert.match(ui.element('sample').innerHTML,/aria-disabled="true".*Plastic/);
+  ui.action('simplify',null,item.id);
+  ui.action('simple-add');
+  assert.equal(ui.run('simpleChoices.some(o=>o.title==="Material")'),false);
+  const next = editor(ui.read(),[{category_id:'child',specifications:[{label:'Material',value:'Aluminiu'}]}]);
+  assert.match(next.visit('root'),/Aluminiu/);
+  assert.doesNotMatch(next.visit('other'),/Material/);
+  assert.doesNotMatch(next.visit(''),/Material/);
+});
+
+test('Any manual filter and independent attributes can be created from Simplificare', () => {
+  const ui = editor();
+  chooseSimple(ui,'Material');
+  ui.action('simple-add');
+  ui.action('simple-new');
+  ui.run('changeSource("manual");example(1)');
+  ui.action('apply');
+  const row = ui.read().global.at(-1);
+  assert.equal(row.label,'Buget');
+  assert.equal(row.valueScope,'category');
+  assert.deepEqual(row.visibility,{shop:false,categories:true,rules:[]});
+  const reopened = editor(ui.read(),[{category_id:'child',price:35},{category_id:'other',price:500}]);
+  assert.match(reopened.visit('root'),/Până la 100/);
+  assert.doesNotMatch(reopened.visit('root'),/Peste 100/);
+  assert.match(reopened.visit('other'),/Peste 100/);
+  assert.doesNotMatch(reopened.visit(''),/Buget/);
+});
+
+test('Adding in a separate inherited list leaves global filters unchanged', () => {
+  const seed = editor().read();
+  seed.categories.root = structuredClone(seed.global);
+  const ui = editor(seed);
+  ui.run('selectScope("child");render()');
+  chooseSimple(ui,'Material');
+  chooseSimple(ui,'Disponibilitate');
+  assert.deepEqual(ui.read().global,seed.global);
+  assert.equal(ui.read().categories.root.at(-1).attribute,'Material');
+  assert.equal(ui.read().categories.root[4].valueScope,'category');
+});
+
+test('Price and stock previews match the active branch and hide empty groups in both previews', () => {
+  const ui = editor(undefined, [{category_id:'child',price:27,inStock:true},{category_id:'root',price:42,inStock:true}]);
+  chooseSimple(ui,'Preț (RON)');
+  chooseSimple(ui,'Disponibilitate');
+  const child = ui.visit('child');
+  assert.match(child,/0 – 30 lei/);
+  assert.equal((child.match(/În stoc|Stoc epuizat/g)||[]).length,1);
+  assert.match(ui.visit('root'),/0 – 50 lei/);
+  assert.doesNotMatch(ui.visit('other'),/data-id="(availability|price)"/);
+  assert.ok(ui.run('config.global.slice(3).every(row=>!hasFilterOptions(row,"other",pageData("other")))'));
+  assert.match(ui.visit(''),/0 – 100 lei/);
+});
 
 test('Import preserves existing rules and persists only one source, including for future products', () => {
   const ui = editor();

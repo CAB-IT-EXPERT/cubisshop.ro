@@ -364,7 +364,26 @@ footer { justify-content:flex-end; border:0; border-top:1px solid var(--line); p
 .simple-row { display:grid; grid-template-columns:36px minmax(0,1fr) 44px; column-gap:12px; align-items:start; padding:15px 2px 12px; border-bottom:1px solid #e8eff7 }
 .simple-row .title strong { font-size:15px; line-height:1.55 }
 .simple-row .tile { margin-top:3px }
-.simple-row .value-sample { grid-column:2/-1; min-width:0 }
+.simple-row .value-sample { grid-column:2/-1; min-width:0; display:flex; align-items:center; gap:8px }
+.simple-row .edit-name { gap:7px; max-width:100%; min-height:28px; padding:0; border:0; background:none; text-align:left; overflow-wrap:anywhere; align-items:center }
+.simple-row .edit-name:hover { color:var(--blue) }
+.simple-row { scroll-margin-block:85px 20px }
+.simple-row .edit-name svg { width:13px; height:13px; color:#627fa0 }
+.simple-row .value-sample .unpin { margin-left:auto; color:var(--text); padding:0 3px; flex:none; gap:3px; font-size:12px }
+.simple-row .unpin svg { width:14px; height:14px }
+#simple [data-action=simple-add] { width:100%; margin-top:14px; min-height:42px; border-style:dashed; color:var(--blue) }
+#simple-picker { width:min(520px,100%); max-height:min(740px,94dvh) }
+#simple-picker .simple-search { padding:14px 18px 10px; border-bottom:1px solid var(--line) }
+#simple-picker .simple-search small { display:block; margin-top:8px }
+#simple-choices { padding:4px 10px 12px; min-height:88px }
+#simple-choices h3 { margin:13px 10px 6px; font-size:13px; color:var(--text) }
+#simple-choices button { width:100%; padding:10px; border:0; text-align:left; gap:12px; justify-content:start }
+#simple-choices button:hover, #simple-choices button:focus-visible { background:var(--soft) }
+#simple-choices .title { flex:1; min-width:0; overflow-wrap:anywhere; font-size:14px }
+#simple-choices small { font-weight:400; margin-top:2px; line-height:1.4 }
+#simple-choices button > svg { color:var(--blue) }
+#simple-choices p { padding:16px 10px }
+#simple-picker footer button { width:100% }
 .value-sample small { display:block; font-size:12px; margin:6px 0 3px }
 .simple-row button.sample-link { justify-content:start; font-weight:500; text-align:left; min-width:0; max-width:100%; min-height:32px; padding:3px 0; gap:7px }
 .sample-link span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
@@ -387,7 +406,11 @@ footer { justify-content:flex-end; border:0; border-top:1px solid var(--line); p
   #simple-example .title { font-size:13px }
   .simple-row { padding:12px 0 9px; column-gap:8px; grid-template-columns:30px minmax(0,1fr) 42px }
   .simple-row .title strong { font-size:14px }
-  .simple-row button.sample-link { width:100%; min-height:40px; font-size:12px; gap:4px }
+  .simple-row button.sample-link { min-width:0; min-height:40px; font-size:12px; gap:4px }
+  .simple-row .value-sample:has(.unpin) { grid-column:1/-1 }
+  .simple-row .value-sample .unpin { min-height:40px }
+  #simple-picker { width:100%; max-height:94dvh }
+  #simple-choices button { padding:10px 6px; gap:9px }
   .simple-row .sample-link span { flex:1 }
   .next-steps { grid-template-columns:1fr; gap:7px; margin-top:8px }
   .settings .view-switch { margin-inline:8px; gap:2px }

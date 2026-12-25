@@ -4,9 +4,18 @@ export const standardFilters = {
   price: "Preț (RON)", availability: "Disponibilitate",
 };
 
-// Existing catalogs already use local options. Persist only an explicit opt-out.
+// The three navigation filters default to local values in older configurations.
 export function catalogOptions(filters, id, categoryId) {
   return Boolean(categoryId) && filters.find(row => row.id === id)?.valueScope === "catalog";
+}
+
+export function limitedOptions(filters, id, categoryId) {
+  return Boolean(categoryId) && filters.some(row => row.id === id && row.enabled && row.valueScope === "category");
+}
+
+export function filterPriceCeiling(products, local = false) {
+  const maximum = products.reduce((max, p) => Math.max(max, Number(p.price) || 0), local ? 0 : 100);
+  return Math.max(1, Math.ceil(maximum / 10) * 10);
 }
 
 // Keep the current category as the navigation anchor, never as a subcategory.
@@ -134,7 +143,7 @@ export function filtersForPage(filters, categoryId, categories, products, facts)
       if (excluded.has(key) || claimed.has(key)) continue;
       claimed.add(key);
       generated.push({ id:"spec-" + i + "-" + generated.length, enabled:true, label,
-        attribute:label, icon:row.icon, origin:row.id });
+        attribute:label, icon:row.icon, origin:row.id, ...(row.valueScope && {valueScope:row.valueScope}) });
     }
     return generated;
   });
@@ -252,15 +261,28 @@ export function compileChoice(choice) {
 }
 
 // Calculate once per category, not on each keystroke or sort operation.
-export function customOptions(filters, products, categories, facts) {
+export function customOptions(filters, products, categories, facts, loadCatalog) {
   const custom = filters.filter(row => row.enabled && (row.attribute || Array.isArray(row.choices)));
   if (!custom.length) return new Map();
   const names = !facts && new Map(categories.map(row => [String(row.id), row.name]));
   const data = facts || products.map(product => productFacts(product, names));
-  return new Map(custom.map(filter => [filter.id, filter.attribute ? attributeOptions(filter, products, data) : filter.choices.map((choice, index) => {
+  const options = new Map(custom.map(filter => [filter.id, filter.attribute ? attributeOptions(filter, products, data) : filter.choices.map((choice, index) => {
     const test = compileChoice(choice);
     const matches = new Set();
     data.forEach((facts, i) => { if (test(facts)) matches.add(products[i]); });
     return { value: String(index), label: choice.label, matches };
   }).filter(item => item.matches.size)]));
+  // An expanded list may show unavailable values, but never include products from another branch.
+  const expanded = custom.filter(row => row.valueScope === "catalog" && options.get(row.id).length);
+  if (loadCatalog && expanded.length) {
+    const catalog = loadCatalog();
+    const full = customOptions(expanded, catalog.products, categories, catalog.facts);
+    for (const row of expanded) {
+      // Attribute option indices depend on the local sort order. Match by normalized value.
+      const key = row.attribute ? item => attributeKey(item.label) : item => item.value;
+      const local = new Map(options.get(row.id).map(item => [key(item),item.matches]));
+      options.set(row.id, full.get(row.id).map(item => ({ ...item, matches: local.get(key(item)) || new Set() })));
+    }
+  }
+  return options;
 }

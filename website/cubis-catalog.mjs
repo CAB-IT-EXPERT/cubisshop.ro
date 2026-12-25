@@ -1,7 +1,7 @@
 import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-8";
 import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 import { normalize } from "./cubis-search-normalize.mjs";
-import { catalogOptions, categoryOptions, customOptions, defaultFilters, filterScope, filtersForPage, productFacts, standardFilters } from "./cubis-filter-rules.mjs";
+import { catalogOptions, categoryOptions, customOptions, defaultFilters, filterPriceCeiling, filterScope, filtersForPage, limitedOptions, productFacts, standardFilters } from "./cubis-filter-rules.mjs";
 import { bindGuarantees } from "./cubis-guarantees.mjs?v=20261225-8";
 
 const state = {
@@ -149,6 +149,34 @@ function paintFilterIcon(fieldset, key) {
   image.src = filterEndpoint + "?icon=" + encodeURIComponent(key);
 }
 
+function adaptRangeAndStock(groups, filters, categoryId, products) {
+  const localPrice = limitedOptions(filters, "price", categoryId);
+  if (localPrice || state.localPrice) {
+    const ceiling = filterPriceCeiling(localPrice ? products : state.products, localPrice);
+    if (ceiling !== state.priceCeiling || String(categoryId || "") !== lastCategory) {
+      state.priceCeiling = ceiling;
+      groups.price.querySelectorAll("input[type=range]").forEach(input => { input.max = String(ceiling); });
+      resetPrice();
+    }
+    groups.price.querySelectorAll("[data-price-preset]").forEach(button => {
+      const [min, max] = button.dataset.pricePreset.split(":");
+      button.hidden = localPrice && !products.some(p => p.price >= Number(min) && (!max || p.price <= Number(max)));
+    });
+    groups.price.hidden = localPrice && !products.length;
+  }
+  state.localPrice = localPrice;
+  const localStock = limitedOptions(filters, "availability", categoryId);
+  groups.availability.querySelectorAll("input[name=availability]").forEach(input => {
+    const unavailable = localStock && !products.some(p => Boolean(p.inStock) === (input.value === "in_stock"));
+    input.closest("label").hidden = unavailable;
+    if (unavailable) {
+      input.checked = false;
+      state.availability.delete(input.value);
+    }
+  });
+  groups.availability.hidden = localStock && !products.length;
+}
+
 function arrangeFilters(selected, products, preserve = false) {
   const panel = document.querySelector("[data-filter-panel]");
   const help = panel.querySelector(".cs-filter-help");
@@ -172,12 +200,15 @@ function arrangeFilters(selected, products, preserve = false) {
     price: panel.querySelector("[name=price_min]").closest("fieldset"),
     availability: panel.querySelector("[name=availability]").closest("fieldset"),
   };
-  groups.price.hidden = groups.availability.hidden = false;
+  groups.price.hidden = false;
   const list = filterScope(state.filterConfig, selected?.id, state.filters.categories);
+  const readFacts = p => productFacts(p, state.categoryNames, state.filterConfig.specifications?.[p.apiId]);
   const facts = list.filters.some(f => f.enabled && (f.attribute || f.allAttributes || f.choices || f.visibility?.criteria))
-    ? products.map(p => productFacts(p, state.categoryNames, state.filterConfig.specifications?.[p.apiId])) : undefined;
+    ? products.map(readFacts) : undefined;
   const filters = filtersForPage(list.filters, selected?.id, state.filters.categories, products, facts);
-  state.custom = customOptions(filters, products, state.filters.categories, facts);
+  adaptRangeAndStock(groups, filters, selected?.id, products);
+  state.custom = customOptions(filters, products, state.filters.categories, facts,
+    selected && (() => ({products:state.products, facts:state.products.map(readFacts)})));
   state.selections.clear();
   for (const { id, label, enabled, icon: symbol, origin, attribute } of filters) {
     if (Object.hasOwn(standardFilters, id)) {
@@ -198,7 +229,7 @@ function arrangeFilters(selected, products, preserve = false) {
     if (!options?.length) continue;
     const source = JSON.stringify([origin || id, attribute]);
     const prior = previous.get(source);
-    const checked = new Set(options.filter(option => prior?.labels.has(option.label)).map(option => option.value));
+    const checked = new Set(options.filter(option => option.matches.size && prior?.labels.has(option.label)).map(option => option.value));
     state.selections.set(id, checked);
     const fieldset = document.createElement("fieldset");
     fieldset.className = prior?.expanded ? "cs-filter-group" : "cs-filter-group is-collapsed";
@@ -207,7 +238,7 @@ function arrangeFilters(selected, products, preserve = false) {
     fieldset.innerHTML = `<legend><button type="button" data-filter-group-toggle aria-expanded="${!!prior?.expanded}">
       <span>${icon("filter")}</span><span>${escapeHtml(label)}</span><span class="cs-filter-group__chevron" aria-hidden="true">${icon("chevron")}</span>
       </button></legend><div class="cs-filter-group__body"><div class="cs-filter-options">
-      ${options.map(option => filterOption(id, option.value, option.label, option.matches.size, checked.has(option.value))).join("")}
+      ${options.map(option => filterOption(id, option.value, option.label, option.matches.size, checked.has(option.value), 0, null, !option.matches.size)).join("")}
       </div></div>`;
     paintFilterIcon(fieldset, symbol);
     panel.insertBefore(fieldset, help);
@@ -658,8 +689,7 @@ async function initialize() {
     state.filters = filters;
     state.categoryNames = new Map(filters.categories.map(c => [String(c.id), c.name]));
     state.products = products;
-    const prices = products.map(product => product.price).filter(Number.isFinite);
-    state.priceCeiling = Math.max(1, Math.ceil(Math.max(...prices, 100) / 10) * 10);
+    state.priceCeiling = filterPriceCeiling(products);
     state.max = state.priceCeiling;
     const panel = document.querySelector("[data-filter-panel]");
     panel.querySelector('[name="price_min"]').value = "0";

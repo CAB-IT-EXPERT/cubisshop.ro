@@ -102,11 +102,14 @@ final class CubisCatalogFilters
             $names[$key] = true;
             $result[$id] = compact('id', 'label', 'enabled');
             if (array_key_exists('valueScope', $item)) {
-                if (!in_array($id, ['category','brand','manufacturer'], true)
-                    || !in_array($item['valueScope'], ['category','catalog'], true)) {
+                if (!in_array($item['valueScope'], ['category','catalog'], true)) {
                     throw new InvalidArgumentException('Alege opțiunile din categorie sau din tot magazinul.');
                 }
-                if ($item['valueScope'] === 'catalog') $result[$id]['valueScope'] = 'catalog';
+                // The original navigation filters are local by default. For every other
+                // source an explicit scope also records its inclusion in Simplificare.
+                if ($item['valueScope'] === 'catalog' || !in_array($id, ['category','brand','manufacturer'], true)) {
+                    $result[$id]['valueScope'] = $item['valueScope'];
+                }
             }
             if (array_key_exists('visibility', $item)) {
                 $result[$id]['visibility'] = self::visibility($item['visibility']);

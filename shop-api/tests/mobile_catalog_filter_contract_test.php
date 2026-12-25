@@ -22,9 +22,11 @@ mobileCatalogFilterAssert(
     is_string($liveShop)
     && str_contains($liveShop, 'publicProductsPage')
     && str_contains($liveShop, 'data.catalog().then(rows => catalogSearch.init(rows))')
-    && str_contains($script, 'products.map(p => productFacts(p, state.categoryNames, state.filterConfig.specifications?.[p.apiId]))')
+    && str_contains($script, 'const readFacts = p => productFacts(p, state.categoryNames, state.filterConfig.specifications?.[p.apiId])')
+    && str_contains($script, 'products.map(readFacts)')
     && str_contains($script, 'filtersForPage(list.filters, selected?.id, state.filters.categories, products, facts)')
-    && str_contains($script, 'customOptions(filters, products, state.filters.categories, facts)'),
+    && str_contains($script, 'customOptions(filters, products, state.filters.categories, facts,')
+    && str_contains($script, 'products:state.products, facts:state.products.map(readFacts)'),
     'Produsele noi din API trebuie încărcate automat în catalogul și căutarea magazinului.'
 );
 mobileCatalogFilterAssert(

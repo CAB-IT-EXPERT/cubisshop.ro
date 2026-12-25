@@ -36,9 +36,10 @@
           </div>
           <section id="simple" aria-labelledby="simple-title">
             <h2 id="simple-title">Filtre simplificate în categorii</h2>
-            <p>Cu un comutator pornit, clientul vede doar opțiunile din categoria vizitată. Dacă îl oprești, vede lista din tot magazinul.</p>
+            <p>Activează un filtru ca să arate doar opțiunile categoriei și ale subcategoriilor ei. Oprește simplificarea pentru lista din tot magazinul.</p>
             <button id="simple-example" data-action="simple-page" aria-haspopup="dialog"></button>
             <div id="simple-rows"></div>
+            <button class="secondary" data-action="simple-add" aria-haspopup="dialog"><i data-icon="plus"></i>Adaugă în Simplificare</button>
             <p id="simple-help"></p>
             <button class="quiet short-preview" data-action="simple-preview"><i data-icon="eye"></i>Vezi cum arată în magazin</button>
             <div class="next-steps">
@@ -89,6 +90,15 @@
       </div>
     </div>
   </main>
+  <dialog id="simple-picker" aria-labelledby="simple-picker-title">
+    <div class="bar"><h2 id="simple-picker-title">Adaugă în Simplificare</h2><button class="icon" data-action="close" aria-label="Închide"><i data-icon="close"></i></button></div>
+    <div class="simple-search">
+      <input id="simple-search" type="search" aria-label="Caută un filtru sau atribut" placeholder="Caută un filtru sau atribut…">
+      <small id="simple-context"></small>
+    </div>
+    <div id="simple-choices" class="scroll"></div>
+    <footer><button data-action="simple-new" class="primary"><i data-icon="plus"></i>Creează filtru nou</button></footer>
+  </dialog>
   <dialog id="scope-dialog" aria-labelledby="scope-title">
     <div class="bar"><h2 id="scope-title">Alege pagina de previzualizat</h2><button class="icon" data-action="close" aria-label="Închide"><i data-icon="close"></i></button></div>
     <input id="find" type="search" aria-label="Caută o categorie" placeholder="Caută o categorie sau subcategorie…">

@@ -50,7 +50,19 @@ foreach ([0, 1, 2] as $i) {
 $validated = CubisCatalogFilters::validate($scoped);
 checkFilterTest($validated['global'] === $scoped['global'], 'Preserve independent catalog options');
 checkFilterTest(!isset($validated['categories']->scooters[0]['valueScope']), 'Default category scope must stay backward-compatible');
-foreach ([[0,'wrong'],[1,null],[2,[]],[3,'catalog'],[4,'category'],[5,'catalog']] as [$index,$scope]) {
+foreach (['category','catalog'] as $scope) {
+    $rules = $settings;
+    $rules['global'][] = ['id'=>'custom-attr-test','label'=>'Material','enabled'=>true,'attribute'=>'Material'];
+    $rules['global'][] = ['id'=>'custom-all','label'=>'Alte atribute','enabled'=>true,'allAttributes'=>true];
+    foreach ($rules['global'] as $i => $filter) $rules['global'][$i]['valueScope'] = $scope;
+    $rules['categories']['scooters'][5]['valueScope'] = $scope;
+    $result = CubisCatalogFilters::validate($rules);
+    foreach (array_slice($result['global'], 3) as $filter) {
+        checkFilterTest($filter['valueScope'] === $scope, 'Preserve scope on price, stock and attributes');
+    }
+    checkFilterTest($result['categories']->scooters[5]['valueScope'] === $scope, 'Preserve custom rule scope');
+}
+foreach ([[0,'wrong'],[1,null],[2,[]],[3,'all'],[4,true],[5,'']] as [$index,$scope]) {
     $badScope = $settings;
     $badScope['categories']['scooters'][$index]['valueScope'] = $scope;
     expectInvalidFilter($badScope);

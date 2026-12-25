@@ -154,6 +154,7 @@ function receive(event) {
   if (data.type === "icon") return applyIcon(data);
   if (data.type === "back") {
     if ($("confirm").open) $("confirm").close();
+    else if ($("simple-picker").open) $("simple-picker").close();
     else if ($("scope-dialog").open) $("scope-dialog").close();
     else if ($("visibility").open) cancelVisibility();
     else if ($("edit").open) cancelEdit();
@@ -199,7 +200,7 @@ function receive(event) {
       }
     }
     refreshAttributes(data);
-    priceCeiling = Math.ceil(catalogFacts.reduce((max,p) => Math.max(max, p.price), 100) / 10) * 10;
+    priceCeiling = filterPriceCeiling(catalogFacts);
     if (!config && !$("simple").hidden) {
       // Start with a useful example from this shop, never a saved category restriction.
       scope = categories.filter(c => !c.parent_id && pageCounts.has(c.id))
@@ -328,17 +329,20 @@ function render() {
 function preview(filters,options) {
   const visible = new Map();
   $("products").textContent = countLabel(subset.length);
-  const custom = customOptions(filters, subset, categories, facts);
+  const custom = customOptions(filters, subset, categories, facts, scope && (() => pageData("")));
+  for (const [id,values] of custom) options[id] = values.map(c => [c.label,c.matches.size]);
   const open = new Set([...$("sample").querySelectorAll("details[open]")].map(el => el.dataset.id));
   const inStock = facts.filter(p => p.stock === "yes").length;
   options.availability = [["În stoc", inStock],["Stoc epuizat", facts.length - inStock]];
-  options.price = [["0 – " + priceCeiling + " lei", ""]];
+  if (limitedOptions(filters,"availability",scope)) options.availability = options.availability.filter(([,n]) => n);
+  const localPrice = limitedOptions(filters,"price",scope);
+  options.price = localPrice && !facts.length ? [] : [["0 – " + (localPrice ? filterPriceCeiling(facts,true) : priceCeiling) + " lei", ""]];
   $("sample").innerHTML = filters.filter(row => row.enabled).map(row => {
-    const items = options[row.id] || custom.get(row.id)?.map(c => [c.label,c.matches.size]);
+    const items = options[row.id];
     if (!items?.length) return "";
     visible.set(row.origin ? "attr:" + folded(row.attribute) : row.id, items.length);
     return `<details data-id="${esc(row.id)}" ${open.has(row.id) ? "open" : ""}><summary>${artwork(row)}${esc(row.label)}${icon("down")}</summary>${items.map(([name,n]) =>
-      `<div class="example"${n === 0 && scope && ["brand","manufacturer"].includes(row.id) ? ' aria-disabled="true"' : ""}>${row.id === "price" ? "" : '<span class="box"></span>'}${esc(name)}<small>${n}</small></div>`).join("")}</details>`;
+      `<div class="example"${n === 0 && scope && row.valueScope === "catalog" ? ' aria-disabled="true"' : ""}>${row.id === "price" ? "" : '<span class="box"></span>'}${esc(name)}<small>${n}</small></div>`).join("")}</details>`;
   }).join("") || "<p>Niciun filtru vizibil aici.</p>";
   return visible;
 }
@@ -364,12 +368,15 @@ function example(index) {
     confirmAction("Folosești exemplul?", "Numele și opțiunile din acest formular vor fi înlocuite. Iconița aleasă se păstrează.", "Folosește exemplul", insert);
   } else insert();
 }
-function openFilter(index) {
+function openFilter(index, simplified = false) {
   editingIndex = index;
   editing = index === -1
     ? { id:"custom-" + Date.now().toString(36), enabled:true, label:"", attribute:"", separator:"whole" }
     : copy(resolved().filters[index]);
-  if (index === -1 && !$("by-page").hidden) {
+  if (index === -1 && simplified) {
+    editing.valueScope = "category";
+    editing.visibility = {shop:false, categories:true, rules:[]};
+  } else if (index === -1 && !$("by-page").hidden) {
     editing.visibility = {shop:!scope, categories:false, rules:scope ? [{id:scope,scope:"page",show:true}] : []};
   }
   current = 0;
@@ -489,6 +496,7 @@ function apply() {
   $("edit").close();
   if (JSON.stringify(editing) === original) return;
   change(rows => editingIndex < 0 ? rows.push(editing) : rows.splice(editingIndex,1,editing));
+  if (!$("simple").hidden) focusSimple(editing.id);
   if (editing.choices || editing.attribute) {
     const details = $("sample").querySelector(`[data-id="${editing.id}"]`);
     if (details) details.open = true;
@@ -560,6 +568,11 @@ document.addEventListener("click", event => {
       document.querySelector(".view-switch").scrollIntoView({block:"start"});
       break;
     case "simplify": switchSimplification(b.dataset.key); break;
+    case "simple-add": openSimplePicker(); break;
+    case "simple-choose": chooseSimple(i); break;
+    case "simple-new": createSimple(); break;
+    case "simple-remove": removeSimple(b.dataset.key); break;
+    case "simple-edit": editSimple(b.dataset.key); break;
     case "edit-simplify": toggleLimit(editing); paintEditLimit(); break;
     case "see-values": revealOptions(b.dataset.key); break;
     case "show-attributes": case "inspect-page":
@@ -630,6 +643,7 @@ document.addEventListener("click", event => {
       break;
     }
     case "import": case "add":
+      if (b.dataset.action === "add" && !$("simple").hidden) return openSimplePicker();
       if (resolved().filters.length >= 40) return update("Ai atins limita de 40 de filtre.", "error");
       openFilter(-1);
       if (b.dataset.action === "import") {

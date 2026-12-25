@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { catalogOptions, categoryOptions, compileChoice, customOptions, defaultFilters, filterScope, filtersForPage, productFacts } from "../cubis-filter-rules.mjs";
+import { catalogOptions, categoryOptions, compileChoice, customOptions, defaultFilters, filterPriceCeiling, filterScope, filtersForPage, limitedOptions, productFacts } from "../cubis-filter-rules.mjs";
 
 const categories = [
   { id: "scooters", name: "Trotinete" },
@@ -8,6 +8,45 @@ const categories = [
   { id: "levers", name: "Manete", parent_id: "parts" },
   { id: "cameras", name: "Camere" },
 ];
+test("Only expanded custom sources need a second pass. Counts and matches always stay local", () => {
+  const local = {name:"Lung", price:35, specifications:[{label:"Lungime",value:"2,0 m"}]};
+  const other = {name:"Scurt", price:190, specifications:[{label:"Lungime",value:"1 m"}]};
+  const similar = {name:"Lung", price:65, specifications:[{label:"Lungime",value:"2 m"},{label:"Lățime",value:"3 cm"}]};
+  const group = {enabled:true,id:"custom-all",allAttributes:true,valueScope:"category"};
+  const manual = {enabled:true,id:"custom-price",valueScope:"category",choices:[
+    {label:"Peste 100",conditions:[{field:"price",op:"above",value:100}]},
+    {label:"Sub 100",conditions:[{field:"price",op:"below",value:100}]},
+  ]};
+  let loads = 0;
+  const read = () => { loads++; return {products:[similar,other,local]}; };
+  const preview = () => {
+    const filters = filtersForPage([group,manual],"parts",categories,[local]);
+    assert.deepEqual(filters.map(f=>f.attribute).filter(Boolean),["Lungime"]);
+    return [...customOptions(filters,[local],categories,null,read).values()];
+  };
+  assert.deepEqual(preview().map(rows=>rows.length),[1,1]);
+  assert.equal(loads,0);
+  group.valueScope = manual.valueScope = "catalog";
+  const expanded = preview();
+  assert.equal(loads,1);
+  for (const options of expanded) {
+    assert.deepEqual(options.map(row=>row.matches.size),[0,1]);
+    assert.ok(options[1].matches.has(local));
+  }
+  assert.equal(customOptions([manual],[{price:100}],categories,null,read).get(manual.id).length,0);
+  assert.equal(loads,1);
+});
+
+test("Price and stock simplification only applies on category pages with the individual switch enabled", () => {
+  const filters = defaultFilters().global;
+  filters.find(f=>f.id==="price").valueScope = "category";
+  assert.equal(limitedOptions(filters,"price",""),false);
+  assert.equal(limitedOptions(filters,"price","parts"),true);
+  assert.equal(limitedOptions(filters,"availability","parts"),false);
+  assert.equal(filterPriceCeiling([{price:38.7}],true),40);
+  assert.equal(filterPriceCeiling([{price:38.7}]),100);
+});
+
 test("Category lists follow API order, exclude empty children and keep the shop roots unchanged", () => {
   const rows = [...categories, {id:"empty",parent_id:"scooters"}, {id:"batteries",parent_id:"scooters"}];
   const list = (id, all) => categoryOptions(rows,id,all,row => row.id === "empty" ? 0 : 1).map(row=>row.id);

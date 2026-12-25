@@ -5,6 +5,7 @@ const draftOrigins = new WeakMap();
 const attributeCount = n => n === 1 ? "1 atribut" : n + " atribute";
 
 function sourceHint(row) {
+  if (row.valueScope === "category") return "Opțiuni adaptate automat la fiecare categorie";
   if (row.valueScope === "catalog") return row.id === "category" ? "Toate categoriile cu produse" : "Toate opțiunile din magazin";
   if (row.allAttributes) return "Include automat și specificațiile noi";
   if (row.attribute != null) return "Valori din produse · " + (row.attribute || "Alege o specificație");
@@ -143,6 +144,7 @@ function individualRule({item,owner}) {
     return null;
   }
   return {id:"custom-attr-" + Date.now().toString(36), enabled:owner.enabled, label, attribute:item.attribute, separator:"whole",
+    ...(owner.valueScope && {valueScope:owner.valueScope}),
     ...(owner.visibility && {visibility:copy(owner.visibility)}), ...(owner.icon && {icon:owner.icon})};
 }
 
