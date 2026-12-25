@@ -887,7 +887,15 @@ html.cs-newsletter-modal-open, html.cs-newsletter-modal-open body { overflow: hi
 .cs-product-summary { display: flex; min-width: 0; flex-direction: column; padding: 30px; border: 1px solid #dbeafb; border-radius: 26px; background: rgba(255,255,255,.94); box-shadow: 0 22px 55px rgba(19,66,112,.1); animation: cs-product-enter-right .58s .06s cubic-bezier(.2,.75,.25,1) both; }
 .cs-product-summary__topline { display: flex; min-height: 31px; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 8px; color: #57708e; font-size: 10px; font-weight: 700; letter-spacing: .015em; }
 .cs-product-summary__topline span:not(:empty) { padding: 6px 10px; border: 1px solid #d9e9f9; border-radius: 999px; background: #f4f9ff; }
-.cs-product-summary h1 { max-width: 700px; margin: 13px 0 0; font-size: clamp(32px, 3vw, 47px); line-height: 1.08; letter-spacing: -.045em; text-wrap: balance; }
+.cs-product-summary h1 {
+  width: 100%;
+  margin: 13px 0 0;
+  font-size: clamp(22px, 16px + 1vw, 32px);
+  line-height: 1.22;
+  letter-spacing: -.03em;
+  text-wrap: wrap;
+  overflow-wrap: anywhere;
+}
 .cs-product-subtitle { margin: 10px 0 12px; color: #58708e; font-size: 15px; line-height: 1.65; }
 .cs-product-rating { display: flex; align-items: center; gap: 9px; min-height: 31px; font-size: 12px; }
 .cs-product-rating a { color: var(--cs-blue-700); }
@@ -1547,7 +1555,7 @@ body.cs-cookie-open { overflow: hidden; }
   .cs-gallery-nav.is-next { right: 9px; }
   .cs-zoom-button { right: 10px; bottom: 10px; min-height: 40px; padding: 8px 12px; }
   .cs-product-summary { padding: 18px; border-radius: 18px; }
-  .cs-product-summary h1 { margin-top: 10px; font-size: 28px; line-height: 1.12; }
+  .cs-product-summary h1 { margin-top: 10px; font-size: clamp(20px, 5.65vw, 22px); }
   .cs-product-subtitle { font-size: 14px; }
   .cs-product-buy-row { min-height: 80px; gap: 10px; padding: 14px; }
   .cs-product-price strong { font-size: 27px; }

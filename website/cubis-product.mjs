@@ -333,7 +333,7 @@ function purchaseBar() {
   if (existing) return existing;
   document.querySelector("[data-delivery-card]")?.remove();
   const oldStyle = document.querySelector('link[href="/cubis-storefront.css?v=20261012-product-modern-6"]');
-  if (oldStyle) oldStyle.href = "/cubis-storefront.css?v=20261224-9";
+  if (oldStyle) oldStyle.href = "/cubis-storefront.css?v=20261225-title";
   const bar = document.createElement("aside");
   bar.hidden = true;
   bar.className = "cs-sticky-purchase";
