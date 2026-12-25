@@ -128,8 +128,12 @@ foreach ([
 ] as $label => $needle) {
     $expect(str_contains($service, $needle), $label);
 }
+$expect(
+    preg_match('/^const CUBIS_SHOP_SCHEMA_VERSION = ([0-9]{10});/m', $api, $schema) === 1
+        && (int)$schema[1] >= 2026090601,
+    'versiunea schemei include migrarea pentru storno NIR'
+);
 foreach ([
-    'versiune de schemă ridicată pentru migrare' => '$schemaVersion = 2026090601',
     'endpoint nou și alias legacy' => "['reverseNir', 'stornoNir']",
     'normalizare status legacy' => "status = 'confirmed', reversed_at = NULL, reversed_by = NULL WHERE status = 'reversed'",
     'normalizare serie REV/STO' => "d.nir_number LIKE 'REV-%' OR d.nir_number LIKE 'STO-%'",
