@@ -32,6 +32,7 @@ const button = (key, glyph, hint, index, disabled = false) => `<button type="but
 const countLabel = n => n === 1 ? "1 produs" : n + " produse";
 let config, saved, version, busy, conflict, categories, byId, products, priceCeiling, scope = "", subset, facts, editing, original, editingIndex, current, onConfirm;
 const pageCache = new Map();
+const pageCounts = new Map();
 let parentIds;
 // Older drafts may have separate lists. Changing the preview never creates or selects a list to edit.
 let listId = "";
@@ -179,6 +180,13 @@ function receive(event) {
     const names = new Map(categories.map(c=>[c.id,c.name]));
     const catalogFacts = products.map(p=>productFacts(p,names));
     pageCache.set("", {products, facts:catalogFacts});
+    pageCounts.clear();
+    for (const product of products) {
+      const membership = [product.category_id,...(product.category_ids || [])];
+      for (const id of new Set(membership.flatMap(key => lineage(String(key))))) {
+        pageCounts.set(id, (pageCounts.get(id) || 0) + 1);
+      }
+    }
     refreshAttributes(data);
     priceCeiling = Math.ceil(catalogFacts.reduce((max,p) => Math.max(max, p.price), 100) / 10) * 10;
     if (!byId.has(scope)) scope = "";
@@ -228,7 +236,7 @@ let choosing = "preview", selectedTargets;
 function openPages(purpose) {
   choosing = purpose;
   selectedTargets = new Set();
-  $("scope-title").textContent = purpose === "targets" ? "Alege categoriile" : "Alege pagina de previzualizat";
+  $("scope-title").textContent = purpose === "targets" ? "Alege categoriile" : purpose === "rules" ? "Alege pagina pentru reguli" : "Alege pagina de previzualizat";
   $("choose-footer").hidden = purpose !== "targets";
   $("find").value = "";
   chooseCategory();
@@ -249,6 +257,7 @@ function chooseCategory() {
     const active = multi ? selectedTargets.has(c.id) : (choosing === "test" ? testId : scope) === c.id;
     return `<button data-action="choose" data-id="${esc(c.id)}" ${multi ? "aria-pressed" : "aria-current"}="${active}" ${used.has(c.id)?"disabled":""}>${tile(c.id ? "category" : "global")}
       <span class="title">${esc(c.name)}<small>${esc(c.parent || "Categorie principală")}${used.has(c.id) ? " · Regulă adăugată" : ""}</small></span>
+      <small class="page-size">${countLabel(c.id ? pageCounts.get(c.id) || 0 : products.length)}</small>
       ${active || used.has(c.id) ? icon("check") : multi ? '<span class="box"></span>' : ""}</button>`;
   }).join("") || "<p>Nu am găsit categoria.</p>";
   if (multi) updateTargetCount();
@@ -274,12 +283,15 @@ function render() {
   }
   const { filters } = resolved();
   $("pick").innerHTML = icon(scope ? "category" : "global") + "<span>" + esc(byId.get(scope)?.name || "Pagina Magazin") + "</span>" + icon("down");
-  $("count").textContent = filters.filter(row => row.enabled).length + " din " + filters.length + " filtre active";
+  const active = filters.filter(row => row.enabled && !row.allAttributes).length;
+  $("count").textContent = (active === 1 ? "1 filtru activ" : active + " filtre active") +
+    (filters.some(row=>row.allAttributes && row.enabled) ? " · " + attributeCount(knownAttributes.length) + " în catalog" : "");
   $("rows").innerHTML = filters.map((row,i) => {
     return `<div class="row ${row.enabled ? "" : "off"}">
       <button class="pick-icon" title="Schimbă iconița" aria-label="Schimbă iconița pentru ${esc(row.label)}" data-action="row-icon" data-index="${i}">${artwork(row,true)}<i>${icon("edit")}</i></button>
       <div class="title"><button class="edit-name" data-action="edit-name" data-index="${i}" aria-label="Deschide filtrul ${esc(row.label)}"><strong>${esc(row.label)}</strong></button>
-        ${row.allAttributes ? '<small>Atribute și valori noi incluse automat</small>' : row.attribute ? '<small>Din specificații · ' + esc(row.attribute) + '</small>' : ""}
+        <small>${esc(sourceHint(row))}</small>
+        ${row.allAttributes ? `<button class="quiet" data-action="show-attributes">Vezi atributele pe categorii ${icon("left")}</button>` : ""}
         <button class="where" data-action="visibility" data-index="${i}" aria-label="Unde apare ${esc(row.label)}" aria-haspopup="dialog">
           ${icon("branch")}<span>Unde apare</span><small>${row.enabled ? esc(visibilitySummary(row.visibility)) : "Dezactivat"}</small>
         </button></div>
@@ -287,11 +299,13 @@ function render() {
       ${button("edit","edit","Editează " + row.label,i)}</div>
       <button role="switch" aria-label="${esc(row.label)}" aria-checked="${row.enabled}" data-action="toggle" data-index="${i}"><span></span></button></div>`;
   }).join("");
-  const pageList = filterScope(config,scope,categories).filters;
-  preview(filtersForPage(pageList,scope,categories,subset,facts));
+  const pageList = filterScope(config,scope,categories);
+  const visible = preview(filtersForPage(pageList.filters,scope,categories,subset,facts));
+  renderPageRules(filters,pageList,visible);
   update();
 }
 function preview(filters) {
+  const visible = new Map();
   $("products").textContent = countLabel(subset.length);
   const custom = customOptions(filters, subset, categories, facts);
   const open = new Set([...$("sample").querySelectorAll("details[open]")].map(el => el.dataset.id));
@@ -302,7 +316,7 @@ function preview(filters) {
     options[key] = [...counts].sort((a,b) => a[0].localeCompare(b[0],"ro"));
   }
   options.category = categories.filter(c => (c.parent_id || "") === scope).map(c => {
-    return [c.name, pageData(c.id).products.length];
+    return [c.name, pageCounts.get(c.id) || 0];
   }).filter(([,n]) => !scope || n);
   const inStock = facts.filter(p => p.stock === "yes").length;
   options.availability = [["În stoc", inStock],["Stoc epuizat", facts.length - inStock]];
@@ -310,9 +324,11 @@ function preview(filters) {
   $("sample").innerHTML = filters.filter(row => row.enabled).map(row => {
     const items = options[row.id] || custom.get(row.id)?.map(c => [c.label,c.matches.size]);
     if (!items?.length) return "";
+    visible.set(row.origin ? "attr:" + folded(row.attribute) : row.id, items.length);
     return `<details data-id="${esc(row.id)}" ${open.has(row.id) ? "open" : ""}><summary>${artwork(row)}${esc(row.label)}${icon("down")}</summary>${items.map(([name,n]) =>
       `<div class="example">${row.id === "price" ? "" : '<span class="box"></span>'}${esc(name)}<small>${n}</small></div>`).join("")}</details>`;
   }).join("") || "<p>Niciun filtru vizibil aici.</p>";
+  return visible;
 }
 
 const newCondition = () => ({ field:"name", op:"contains", value:"" });
@@ -341,6 +357,9 @@ function openFilter(index) {
   editing = index === -1
     ? { id:"custom-" + Date.now().toString(36), enabled:true, label:"", attribute:"", separator:"whole" }
     : copy(resolved().filters[index]);
+  if (index === -1 && !$("by-page").hidden) {
+    editing.visibility = {shop:!scope, categories:false, rules:scope ? [{id:scope,scope:"page",show:true}] : []};
+  }
   current = 0;
   original = JSON.stringify(editing);
   $("edit-title").textContent = index === -1 ? "Filtru nou" : "Editează filtrul";
@@ -522,6 +541,16 @@ document.addEventListener("click", event => {
       else transact("load");
       break;
     case "save": transact("save"); break;
+    case "general": case "by-page": setRulesView(b.dataset.action === "by-page"); break;
+    case "show-attributes": case "inspect-page":
+      setRulesView(true);
+      $("rule-page").scrollIntoView({block:"center"});
+      $("rule-page").focus({preventScroll:true});
+      break;
+    case "rule-page": openPages("rules"); break;
+    case "page-list": listId = filterScope(config,scope,categories).id; render(); break;
+    case "rule-details": editPageRule(i); break;
+    case "reset-attribute": restoreAutomatic(i); break;
     case "refresh-catalog": transact("refresh"); break;
     case "source": changeSource(b.dataset.source); break;
     case "use-attribute": chooseAttribute(b.dataset.name); break;
@@ -544,7 +573,16 @@ document.addEventListener("click", event => {
     case "default-icon": delete editing.icon; paintSymbol(); break;
     case "discard": confirmAction("Renunți la modificări?", "Vei reveni la ultima configurație salvată.", "Renunță", () => { config = JSON.parse(saved); render(); }); break;
     case "inherit": confirmAction("Revii la filtrele moștenite?", "Setările proprii acestei categorii vor fi eliminate după salvare.", "Continuă", () => { delete config.categories[listId]; render(); }); break;
-    case "preview": $("pick").scrollIntoView({block:"center"}); $("pick").focus({preventScroll:true}); break;
+    case "preview":
+      $("preview").scrollIntoView({block:"start"});
+      $("pick").focus({preventScroll:true});
+      break;
+    case "return-editor": {
+      const target = $("by-page").hidden ? action("general") : $("rule-page");
+      target.scrollIntoView({block:"center"});
+      target.focus({preventScroll:true});
+      break;
+    }
     case "pick": openPages("preview"); break;
     case "choose": {
       const id = b.dataset.id;
@@ -567,9 +605,16 @@ document.addEventListener("click", event => {
       change(rows => rows.splice(next,0,rows.splice(i,1)[0]));
       break;
     }
-    case "add":
+    case "import": case "add":
       if (resolved().filters.length >= 40) return update("Ai atins limita de 40 de filtre.", "error");
-      openFilter(-1); break;
+      openFilter(-1);
+      if (b.dataset.action === "import") {
+        editing.visibility = {shop:false, categories:true, rules:[]};
+        $("edit-summary").textContent = visibilitySummary(editing.visibility);
+        changeSource("all");
+        $("edit-title").textContent = "Importă specificațiile";
+      }
+      break;
     case "edit-name": case "edit": openFilter(i); break;
     case "cancel": cancelEdit(); break;
     case "option": current = i; renderChoice(); break;

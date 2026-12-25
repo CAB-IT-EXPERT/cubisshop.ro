@@ -1,12 +1,13 @@
 // The display rules have their own draft, including when opened inside an unsaved filter.
 let displayDraft, displayIndex, displayOriginal, testId, categoryMode, previousCriteria;
 const defaultVisibility = () => ({shop:true, categories:true, rules:[]});
-const displayRow = () => displayIndex == null ? editing : resolved().filters[displayIndex];
+let pendingSource;
+const displayRow = () => pendingSource || (displayIndex == null ? editing : resolved().filters[displayIndex]);
 
 function visibilitySummary(settings = defaultVisibility()) {
   const { shop, categories:all, rules, criteria } = settings;
   const shown = rules.filter(rule => rule.show);
-  let summary = all ? (shop ? "Peste tot" : "Toate categoriile") : shop ? "Magazin" : "";
+  let summary = all ? (shop ? "Magazin și categorii" : "Categorii cu rezultate") : shop ? "Magazin" : "";
   if (!all && shown.length) {
     const target = shown.length === 1 ? byId.get(shown[0].id)?.name : "";
     summary += (shop ? " + " : "") + (target || (shown.length === 1 ? "O categorie" : shown.length + " categorii"));
@@ -19,8 +20,9 @@ function visibilitySummary(settings = defaultVisibility()) {
   return summary;
 }
 
-function openVisibility(index) {
+function openVisibility(index, source = null) {
   displayIndex = index;
+  pendingSource = source;
   const row = displayRow();
   displayDraft = copy(row.visibility || defaultVisibility());
   categoryMode = displayDraft.categories ? "all" : displayDraft.rules.length ? "chosen" : "none";
@@ -28,6 +30,9 @@ function openVisibility(index) {
   displayOriginal = JSON.stringify(displayDraft);
   testId = scope;
   $("visibility-name").textContent = row.label || "Filtru nou";
+  $("rule-explainer").textContent = source
+    ? "Acest atribut urmează regulile grupului. Dacă le modifici, va avea reguli proprii. Valorile se actualizează în continuare din produse."
+    : sourceHint(row) + ". Filtrul apare numai când există opțiuni cu rezultate.";
   renderVisibility();
   renderCriteria();
   $("visibility").showModal();
@@ -45,6 +50,8 @@ function renderVisibility() {
     none:"Ascuns în toate categoriile.",
   }[categoryMode];
   $("page-rules").hidden = categoryMode === "none";
+  $("rule-example").textContent = categoryMode === "all" ? "Pentru o excepție, alege categoria și folosește „Ascunde”." :
+    "Alege o categorie, apoi „Cu subcategorii” dacă vrei să incluzi și paginile din interiorul ei.";
   const rules = displayDraft.rules;
   $("targets").innerHTML = rules.map(({id,scope,show},i) => {
     const label = byId.get(id)?.name || "Categorie indisponibilă";
@@ -56,8 +63,8 @@ function renderVisibility() {
       ${how}${where}${button("delete-target","trash","Elimină regula pentru " + label,i)}</div>`;
   }).join("");
   action("add-target").disabled = rules.length >= 500;
-  $("priority").textContent = rules.length ? "Dacă două reguli se suprapun, are prioritate categoria cea mai apropiată de pagina vizitată." :
-    categoryMode === "all" ? "Poți ascunde filtrul în anumite categorii sau subcategorii." : "Poți alege mai multe categorii deodată.";
+  $("priority").textContent = rules.length > 1 ? "Dacă două reguli se suprapun, are prioritate categoria cea mai apropiată de pagina vizitată." : "";
+  $("priority").hidden = rules.length <= 1;
   testVisibility();
 }
 
@@ -136,13 +143,16 @@ function testVisibility() {
   }
   if (!hasFilterOptions({...row,visibility:settings}, testId, page)) { result.textContent = "Pagina este inclusă, dar filtrul nu are opțiuni cu rezultate."; return; }
   result.dataset.state = "on";
-  result.textContent = "Vizibil · " + countLabel(count) + (settings.criteria?.conditions.length ? " conform condițiilor." : " pe pagină.");
+  if (row.attribute && !settings.criteria) {
+    const key = folded(row.attribute);
+    result.textContent = "Vizibil · " + countLabel(page.facts.filter(f=>f.attributes.has(key)).length) + " cu această specificație.";
+  } else result.textContent = "Vizibil · " + countLabel(count) + (settings.criteria?.conditions.length ? " conform condițiilor." : " pe pagină.");
 }
 
 function hasFilterOptions(row,id,page) {
   if (row.allAttributes) return dynamicRows(row,id,page).length > 0;
   if (row.choices || row.attribute != null) return !!customOptions([row],page.products,categories,page.facts).get(row.id)?.length;
-  if (row.id === "category") return categories.some(c => (c.parent_id || "") === id && (!id || pageData(c.id).products.length));
+  if (row.id === "category") return categories.some(c => (c.parent_id || "") === id && (!id || pageCounts.get(c.id)));
   if (row.id === "manufacturer" || row.id === "brand") return page.facts.some(f=>f[row.id].some(Boolean));
   return true;
 }
@@ -163,13 +173,21 @@ function applyVisibility() {
   const data = visibilitySettings();
   for (const condition of data.criteria?.conditions || []) condition.value = condition.value.trim();
   const row = displayRow();
-  if (data.shop && data.categories && !data.rules.length && !data.criteria) delete row.visibility;
-  else row.visibility = data;
+  if (!pendingSource || JSON.stringify(data) !== displayOriginal) {
+    setVisibility(row, data);
+    if (pendingSource) resolved().filters.push(row);
+  }
+  pendingSource = null;
   $("visibility").close();
   if (displayIndex == null) {
     $("edit-summary").textContent = visibilitySummary(row.visibility);
     if (row.allAttributes) showDynamicMatches();
   } else render();
+}
+
+function setVisibility(row, data) {
+  if (data.shop && data.categories && !data.rules.length && !data.criteria) delete row.visibility;
+  else row.visibility = data;
 }
 
 $("category-default").onchange = e => {

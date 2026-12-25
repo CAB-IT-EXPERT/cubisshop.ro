@@ -29,20 +29,49 @@
             <div><h2>Filtre în magazin</h2><p id="count"></p></div>
             <button data-action="add" class="secondary"><i data-icon="plus"></i>Adaugă filtru</button>
           </div>
-          <div class="hint"><i data-icon="branch"></i><span>Apasă pe „Unde apare” pentru a alege paginile și condițiile fiecărui filtru.</span></div>
+          <div class="view-switch" role="group" aria-label="Organizează filtrele">
+            <button data-action="general" aria-pressed="true" aria-controls="rows"><i data-icon="filter"></i>Toate filtrele</button>
+            <button data-action="by-page" aria-pressed="false" aria-controls="by-page"><i data-icon="branch"></i>Pe categorii</button>
+          </div>
+          <div class="guide-bar">
+          <button class="quiet short-preview" data-action="preview"><i data-icon="eye"></i>Previzualizare</button>
+          <details class="quick-guide">
+            <summary><i data-icon="info"></i><span id="guide-title">Cum aleg ce vede clientul?</span><span class="short-guide">Ghid rapid</span><i data-icon="down"></i></summary>
+            <ol>
+              <li><strong>Ce poate alege clientul?</strong> Specificațiile din produse devin filtre. De exemplu, la „Material” apar valorile „Plastic” și „Metal” dacă există în catalog.</li>
+              <li><strong>Unde apare?</strong> Alege „Pe categorii”, deschide o pagină și schimbă vizibilitatea. Din „Reguli” poți include subcategorii sau cere un număr minim de produse.</li>
+              <li><strong>Verifică și salvează.</strong> Previzualizarea folosește produsele din pagina aleasă. „Aplică” actualizează previzualizarea, iar „Salvează” trimite modificările în magazin.</li>
+            </ol>
+          </details>
+          </div>
           <div id="legacy" hidden><label for="list">Liste configurate anterior</label><select id="list"></select>
             <button data-action="inherit" class="quiet" hidden><i data-icon="undo"></i>Revino la filtrele moștenite</button>
           </div>
+          <div id="import-attributes" hidden>
+            <span class="title"><strong>Specificații din produse</strong><small id="import-help"></small></span>
+            <button class="secondary" data-action="import" aria-haspopup="dialog"><i data-icon="plus"></i>Importă</button>
+          </div>
           <div id="rows"></div>
+          <div id="by-page" hidden>
+            <div class="page-tools">
+              <button id="rule-page" data-action="rule-page" aria-haspopup="dialog"></button>
+              <input id="find-rule" type="search" placeholder="Caută un filtru sau atribut…" aria-label="Caută un filtru sau atribut">
+              <p id="page-count" aria-live="polite"></p>
+            </div>
+            <p class="page-note" id="page-note"></p>
+            <div id="page-results"></div>
+          </div>
           <button class="quiet jump" data-action="preview"><i data-icon="eye"></i>Vezi previzualizarea</button>
         </section>
-        <aside class="card preview">
+        <aside class="card preview" id="preview">
+          <button class="quiet return-editor" data-action="return-editor"><i data-icon="left"></i>Înapoi la filtre</button>
           <div class="section-title"><h2><i data-icon="eye"></i>Previzualizare</h2><small id="products"></small>
             <button type="button" class="icon" data-action="refresh-catalog" aria-label="Actualizează catalogul" title="Actualizează catalogul"><i data-icon="refresh"></i></button></div>
           <label for="pick">Pagina pe care o verifici</label>
           <button id="pick" data-action="pick" aria-haspopup="dialog"></button>
           <div id="sample"></div>
-          <p>Schimbă pagina pentru a testa regulile. Opțiunile fără produse se ascund automat.</p>
+          <p>Valorile provin din produsele paginii și ale subcategoriilor. Numerele arată câte produse corespund fiecărei opțiuni.</p>
+          <button class="quiet" data-action="inspect-page"><i data-icon="branch"></i>Verifică regulile acestei pagini</button>
         </aside>
       </div>
     </div>
@@ -57,6 +86,7 @@
     <div class="bar"><i class="tile" data-icon="custom"></i><div class="title"><h2 id="edit-title">Filtru nou</h2><small id="edit-scope"></small></div><button class="icon" data-action="cancel" aria-label="Închide"><i data-icon="close"></i></button></div>
     <div class="scroll">
       <div id="sources" hidden>
+        <h3 class="source-title">De unde vin opțiunile filtrului?</h3>
         <div class="sources" role="group" aria-label="Cum apar opțiunile">
           <button data-action="source" data-source="all"><i data-icon="category"></i>Toate atributele</button>
           <button data-action="source" data-source="single"><i data-icon="tag"></i>Un atribut</button>
@@ -65,12 +95,13 @@
         <p id="source-explainer"></p>
         <p id="attribute-warning" hidden>Nu s-au încărcat toate specificațiile. Actualizează catalogul din previzualizare.</p>
         <section id="single-source" hidden>
-          <label for="attribute">Denumire din fișa produsului</label>
-          <input id="attribute" maxlength="160" placeholder="Caută sau scrie un atribut nou…" autocomplete="off">
+          <label for="attribute">Specificația din fișa produsului</label>
+          <input id="attribute" maxlength="160" placeholder="Ex. Material, Tensiune sau un atribut nou" autocomplete="off">
           <div id="attribute-list" aria-label="Atribute din catalog"></div>
           <div class="split separator"><label for="separator">Cum separi valorile?</label>
             <select id="separator"><option value="whole">Valoare întreagă</option><option value="semicolon">Punct și virgulă ( ; )</option><option value="comma">Virgulă ( , )</option><option value="slash">Bară cu spații ( / )</option><option value="pipe">Bară verticală ( | )</option></select>
           </div>
+          <p id="separator-example"></p>
         </section>
       </div>
       <div id="examples" hidden>
@@ -92,9 +123,10 @@
       <p class="standard-note" id="standard-note"></p>
       <section id="all-source" hidden>
         <div class="split"><strong>Ce atribute apar?</strong><button class="quiet" data-action="allow-all">Include toate</button></div>
+        <p id="inclusion-summary"></p>
         <input id="find-attribute" type="search" maxlength="160" aria-label="Caută specificații" placeholder="Caută o specificație…">
         <div id="all-attributes"></div>
-        <p>Debifează ce vrei să excluzi. Un atribut cu filtru propriu respectă setările acelui filtru.</p>
+        <p>Debifează ce nu vrei să apară. Atributele cu reguli proprii se modifică separat din „Toate filtrele”.</p>
       </section>
       <div id="builder">
         <div class="split"><strong>Ce poate alege clientul?</strong><button class="quiet" data-action="add-option"><i data-icon="plus"></i>Adaugă opțiune</button></div>
@@ -123,6 +155,7 @@
       <button class="icon" data-action="cancel-visibility" aria-label="Închide regulile"><i data-icon="close"></i></button>
     </div>
     <div class="scroll">
+      <p class="hint" id="rule-explainer"></p>
       <section class="destinations">
         <div><i data-icon="global"></i><div class="title"><strong>Pagina Magazin</strong><small>Lista generală de produse</small></div>
           <button role="switch" aria-label="Pagina Magazin" data-action="shop"><span></span></button></div>
@@ -131,11 +164,12 @@
       </section>
       <section id="page-rules">
         <div class="split"><strong>Reguli pe categorii</strong><button class="secondary" data-action="add-target"><i data-icon="plus"></i>Adaugă regulă</button></div>
+        <p id="rule-example"></p>
         <div id="targets"></div>
         <p id="priority"></p>
       </section>
       <section class="criteria">
-        <div class="split"><div class="title"><strong>Condiții pentru produse</strong><small>Arată filtrul numai dacă există suficiente produse potrivite.</small></div>
+        <div class="split"><div class="title"><strong>Condiții pentru produse</strong><small>De exemplu, afișează filtrul numai dacă există cel puțin două produse în stoc.</small></div>
           <button role="switch" aria-label="Condiții pentru produse" data-action="criteria"><span></span></button></div>
         <div id="requirements" hidden>
           <div class="threshold"><label for="minimum">Cel puțin</label><input id="minimum" type="number" min="1" max="999999" step="1" inputmode="numeric"><span id="minimum-unit">produse</span>

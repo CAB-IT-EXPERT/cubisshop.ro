@@ -52,14 +52,15 @@ function renderSource() {
   if (standard) return;
   document.querySelectorAll("[data-source]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.source === type)));
   $("source-explainer").textContent = {
-    all:"Fiecare specificație devine un filtru. Atributele și valorile noi apar automat, doar pe paginile cu produse potrivite.",
-    single:"Alege o specificație sau scrie una nouă. Completezi valorile la Produse → Specificații, iar filtrul le preia automat.",
-    manual:"Definește opțiunile și regulile lor. Produsele noi care îndeplinesc condițiile intră automat în opțiunile potrivite.",
+    all:"O singură regulă pentru toate specificațiile. Dacă adaugi mâine un produs cu „Tensiune”, filtrul apare automat pe paginile potrivite.",
+    single:"Alege o specificație sau scrie una nouă. Valorile se preiau automat din Produse → Specificații. Numărul de lângă fiecare nume indică produsele găsite.",
+    manual:"Tu denumești opțiunile și alegi produsele prin condiții. Încearcă „Buget” pentru a crea două intervale de preț pe care le poți modifica.",
   }[type];
   if (type === "manual") return renderChoice();
   if (type === "single") {
     $("attribute").value = editing.attribute;
     $("separator").value = editing.separator || "whole";
+    separatorExample();
     suggestAttributes();
   } else renderExclusions();
   showDynamicMatches();
@@ -92,8 +93,12 @@ function renderExclusions() {
     if (!rows.has(key)) rows.set(key,{label,key,count:0});
   }
   const query = folded($("find-attribute").value);
+  const separate = new Set(resolved().filters.filter(r=>!r.allAttributes && r.id!==editing.id).flatMap(r=>[r.attribute,r.label]).filter(Boolean).map(folded));
+  const available = knownAttributes.filter(a=>!separate.has(a.key));
+  const included = available.filter(a=>!excluded.has(a.key)).length;
+  $("inclusion-summary").textContent = included + " din " + available.length + " incluse automat. Numerele indică produsele găsite.";
   const html = [...rows.values()].filter(a => a.key.includes(query)).map(({key,label,count}) =>
-    `<label><input type="checkbox" value="${esc(label)}" ${excluded.has(key) ? "" : "checked"}><span>${esc(label)}</span><small>${count}</small></label>`
+    `<label><input type="checkbox" value="${esc(label)}" ${separate.has(key) ? "disabled" : excluded.has(key) ? "" : "checked"}><span>${esc(label)}</span><small>${separate.has(key) ? "Separat" : count}</small></label>`
   ).join("");
   const future = query && !rows.has(query) ? `<button type="button" class="quiet" data-action="exclude-future">${icon("none")}Exclude „${esc($("find-attribute").value.trim())}”</button>` : "";
   $("all-attributes").innerHTML = html + future || "<p>Atributele vor apărea aici când completezi specificațiile produselor.</p>";
@@ -107,8 +112,11 @@ function showDynamicMatches() {
     const excluded = editing.excluded.length;
     const note = excluded === 0 ? "Atributele noi se includ automat" :
       excluded === 1 ? "Un atribut exclus manual" : excluded + " atribute excluse manual";
-    box.innerHTML = `<strong>${icon("eye")}${count === 1 ? "1 filtru" : count + " filtre"} în previzualizare</strong>` +
-      `<small>${esc(byId.get(scope)?.name || "Pagina Magazin")} · ${note}</small>`;
+    const categoriesOnly = !scope && editing.visibility?.shop === false;
+    const headline = categoriesOnly ? "Doar în categoriile cu valori" :
+      (count === 1 ? "1 filtru" : count + " filtre") + " în previzualizare";
+    box.innerHTML = `<strong>${icon("eye")}${headline}</strong>` +
+      `<small>${categoriesOnly ? "Ascuns pe pagina Magazin" : esc(byId.get(scope)?.name || "Pagina Magazin")} · ${note}</small>`;
     return;
   }
   const options = attributeOptions(editing,subset,facts);
@@ -116,7 +124,10 @@ function showDynamicMatches() {
     box.textContent = folded(editing.attribute) ? "Nu există încă valori pe pagina din previzualizare. Filtrul rămâne ascuns aici." : "Alege denumirea pentru a vedea valorile găsite.";
     return;
   }
-  box.innerHTML = `<details><summary><strong>${icon("eye")}${options.length === 1 ? "O valoare" : options.length + " valori"} · ${esc(options.slice(0,3).map(o=>o.label.slice(0,24)).join(", "))}${options.length>3 ? "…" : ""}</strong>${icon("down")}</summary><div class="results">${options.map(o=>`<p>${esc(o.label)} <small> · ${countLabel(o.matches.size)}</small></p>`).join("")}</div></details>`;
+  const takeover = resolved().filters.some(row=>row.allAttributes && row.id !== editing.id &&
+    !row.excluded.some(label=>folded(label)===folded(editing.attribute)));
+  box.innerHTML = `<details><summary><strong>${icon("eye")}${options.length === 1 ? "O valoare" : options.length + " valori"} · ${esc(options.slice(0,3).map(o=>o.label.slice(0,24)).join(", "))}${options.length>3 ? "…" : ""}</strong>${icon("down")}</summary><div class="results">${options.map(o=>`<p>${esc(o.label)} <small> · ${countLabel(o.matches.size)}</small></p>`).join("")}</div></details>` +
+    (takeover ? '<p class="source-owner">Acest filtru înlocuiește regula automată pentru atribut pe toate paginile. Verifică „Unde apare”.</p>' : "");
 }
 
 function dynamicRows(row, id, page) {
@@ -132,8 +143,22 @@ function excludeAttribute(label, exclude) {
   showDynamicMatches();
 }
 
-$("all-attributes").onchange = e => excludeAttribute(e.target.value,!e.target.checked);
+function separatorExample() {
+  const delimiter = {comma:", ",semicolon:"; ",slash:" / ",pipe:" | "}[$("separator").value];
+  $("separator-example").textContent = delimiter
+    ? "Exemplu „USB" + delimiter + "HDMI” devine două opțiuni, „USB” și „HDMI”."
+    : "„USB, HDMI” rămâne o singură opțiune. Alege virgulă dacă vrei două opțiuni.";
+}
+$("all-attributes").onchange = e => {
+  const box = $("all-attributes");
+  const top = box.scrollTop;
+  const index = [...box.querySelectorAll("input")].indexOf(e.target);
+  excludeAttribute(e.target.value,!e.target.checked);
+  renderExclusions();
+  box.scrollTop = top;
+  box.querySelectorAll("input")[index]?.focus({preventScroll:true});
+};
 $("find-attribute").oninput = renderExclusions;
 $("attribute").oninput = e => chooseAttribute(e.target.value);
-$("separator").onchange = e => { editing.separator = e.target.value; showDynamicMatches(); };
+$("separator").onchange = e => { editing.separator = e.target.value; separatorExample(); showDynamicMatches(); };
 action("allow-all").onclick = () => { editing.excluded = []; renderExclusions(); showDynamicMatches(); };
