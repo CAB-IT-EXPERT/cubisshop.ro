@@ -1,4 +1,4 @@
-import { icon, initShell } from "./cubis-storefront.mjs?v=20261224-9";
+import { icon, initShell } from "./cubis-storefront.mjs?v=20261225-4";
 import { commerceApiRequest } from "./cubis-commerce-api.mjs";
 
 import { dialNumber } from "./cubis-phone.mjs";

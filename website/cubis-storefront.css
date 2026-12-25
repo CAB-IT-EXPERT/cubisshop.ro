@@ -72,11 +72,117 @@ main [id] { scroll-margin-top: 210px; }
 .cs-search-results small { margin-top: 2px; color: var(--cs-muted); font-size: 11px; }
 .cs-search-results b { color: var(--cs-blue-700); font-size: 13px; }
 .cs-search-results__empty { padding: 16px; color: var(--cs-muted); text-align: center; }
-.cs-account-nav { display: flex; align-items: stretch; }
-.cs-account-nav > a { position: relative; display: flex; min-width: 82px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 5px 17px; border-left: 1px solid #edf2f8; color: #06275d; font-size: 11px; font-weight: 700; }
-.cs-account-nav .cs-icon { width: 25px; height: 25px; }
-.cs-nav-badge > b { position: absolute; top: 0; right: 11px; min-width: 20px; height: 20px; padding: 1px 5px; border: 2px solid #fff; border-radius: 99px; color: #fff; background: var(--cs-blue-700); font-size: 10px; text-align: center; }
-.cs-mobile-menu { display: none; border: 0; background: transparent; }
+.cs-account-nav { display: flex; align-items: center; gap: 9px; }
+.cs-nav-action {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 48px;
+  min-height: 44px;
+  border-radius: 14px;
+  color: var(--cs-navy-900);
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+.cs-nav-action__label { white-space: nowrap; }
+/* The label stays in the link's accessible name, even when the tooltip is transparent. */
+.cs-account-nav .cs-nav-action__label {
+  position: absolute;
+  z-index: 90;
+  top: calc(100% + 6px);
+  left: 50%;
+  width: max-content;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: var(--cs-navy-900);
+  color: white;
+  box-shadow: 0 4px 12px #05265420;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0;
+  transform: translateX(-50%);
+}
+.cs-account-nav .cs-nav-action::after {
+  content: "";
+  position: absolute;
+  z-index: 90;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom-color: var(--cs-navy-900);
+}
+.cs-account-nav .cs-nav-action::after,
+.cs-account-nav .cs-nav-action__label {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .12s ease;
+}
+@media (hover: hover) {
+  .cs-account-nav .cs-nav-action:hover:not(.tooltip-dismissed)::after,
+  .cs-account-nav .cs-nav-action:hover:not(.tooltip-dismissed) .cs-nav-action__label {
+    opacity: 1;
+    pointer-events: auto;
+    transition-delay: .22s;
+  }
+}
+.cs-account-nav .cs-nav-action:focus-visible:not(.tooltip-dismissed)::after,
+.cs-account-nav .cs-nav-action:focus-visible:not(.tooltip-dismissed) .cs-nav-action__label {
+  opacity: 1;
+  transition-delay: 0s;
+}
+.cs-nav-action__icon {
+  display: grid;
+  position: relative;
+  place-items: center;
+  width: 41px;
+  height: 41px;
+  border-radius: 14px;
+  color: #0069db;
+  background: #eaf4ff;
+}
+.cs-nav-action .cs-icon { width: 24px; height: 24px; stroke-width: 1.95; }
+.cs-nav-action--account circle { fill: currentColor; fill-opacity: .18; }
+.cs-nav-action:is(:hover, :focus-visible, [aria-current]) { color: #005fcf; }
+.cs-nav-action:is(:hover, :focus-visible, [aria-current]) .cs-nav-action__icon { background: #dcedff; }
+.cs-nav-action--favorites:is(:hover, :focus-visible) { color: #d51436; }
+.cs-nav-action--favorites:is(:hover, :focus-visible, :has([data-favorite-count]:not([hidden]))) .cs-nav-action__icon { background: #fff0f2; color: #d51436; }
+.cs-nav-action--favorites:is(:hover, :focus-visible, :has([data-favorite-count]:not([hidden]))) .cs-icon { fill: currentColor; }
+.cs-nav-action b {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 4px;
+  border-radius: 20px;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--cs-blue-700);
+  color: white;
+  box-shadow: 0 0 0 2px white;
+}
+.cs-nav-action [data-favorite-count] { background: #d51436; }
+@media (prefers-reduced-motion: no-preference) {
+  .cs-nav-action, .cs-nav-action__icon, .cs-nav-action .cs-icon { transition: transform .18s ease, color .18s ease, background-color .18s ease; }
+  .cs-nav-action:hover .cs-icon { transform: translateY(-1px) scale(1.06); }
+  .cs-nav-action:active { transform: scale(.97); }
+}
+.cs-mobile-menu { display: none; padding: 0; border: 0; background: transparent; }
 .cs-category-bar { position: relative; min-height: 44px; overflow: visible; border-top: 1px solid #eef3f8; background: #f8fbff; }
 .cs-category-bar nav { display: flex; align-items: stretch; justify-content: flex-start; min-height: 44px; overflow: visible; }
 .cs-category-menu { position: relative; z-index: 80; flex: 0 0 auto; }
@@ -230,10 +336,8 @@ body:has(.cs-category-flyout:not([hidden]))::before {
   .cs-mobile-category-list.is-submenu { margin-inline: 12px 0; padding-left: 10px; }
   .cs-mobile-category-list.is-submenu .cs-mobile-category-list.is-submenu { margin-left: 0; }
 }
-.cs-mobile-drawer__quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 20px; }
-.cs-mobile-drawer__quick a { display: flex; min-width: 0; min-height: 82px; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 10px 3px; border: 1px solid #d9e6f9; border-radius: 12px; color: #062a70; font-size: 11px; font-weight: 700; transition: background .2s ease, border-color .2s ease; }
-.cs-mobile-drawer__quick .cs-icon { width: 28px; height: 28px; stroke-width: 1.9; }
-.cs-mobile-drawer__quick a:hover { border-color: #9dcfff; background: #f3f9ff; }
+.cs-mobile-drawer__quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+.cs-mobile-drawer__quick .cs-nav-action { min-width: 0; min-height: 76px; gap: 6px; padding: 6px 0; }
 .cs-mobile-drawer__support { display: grid; margin-top: 20px; border-top: 1px solid #dce6f6; }
 .cs-mobile-drawer__support a { display: grid; grid-template-columns: 25px minmax(0, 1fr) 18px; min-height: 54px; align-items: center; gap: 14px; padding: 12px 8px; border-bottom: 1px solid #dce6f6; font-size: 15px; }
 .cs-mobile-drawer__support .cs-icon:first-child { width: 25px; height: 25px; }
@@ -791,9 +895,6 @@ html.cs-newsletter-modal-open, html.cs-newsletter-modal-open body { overflow: hi
     box-shadow: 0 5px 15px rgba(12, 145, 238, .2);
   }
   .cs-header__main .cs-search > button .cs-icon { width: 24px; height: 24px; stroke-width: 1.9; }
-  .cs-header__main .cs-account-nav > a { min-width: 90px; gap: 3px; padding: 5px 12px; font-size: 13px; }
-  .cs-header__main .cs-account-nav .cs-icon { width: 28px; height: 28px; }
-  .cs-header__main .cs-nav-badge > b { top: 1px; right: 11px; }
   .cs-category-bar { display: block; min-height: 70px; margin-top: 10px; overflow: visible; border: 1px solid #dce7f4; border-radius: 20px; background: #fff; box-shadow: 0 10px 28px rgba(17, 58, 99, .08); }
   .cs-category-bar nav { width: 100%; max-width: none; min-height: 70px; gap: 0; padding: 8px 12px; overflow: visible; }
   .cs-primary-categories > a { min-height: 52px; gap: 10px; padding: 10px 22px; border-left: 1px solid #e2ebf5; color: #052654; font-size: 13px; }
@@ -1319,7 +1420,6 @@ body.cs-cookie-open { overflow: hidden; }
   :root { --cs-page-width: min(calc(100% - 34px), var(--cs-container)); }
   .cs-header__main { grid-template-columns: 205px minmax(270px, 1fr) auto; gap: 18px; }
   .cs-brand > span { font-size: 24px; }
-  .cs-account-nav > a { min-width: 68px; padding-inline: 10px; }
   .cs-primary-categories > a { padding-inline: 12px; font-size: 10px; }
   .cs-hero__grid { grid-template-columns: 1fr 1fr; }
   .cs-hero__benefits { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-inline: 12px; }
@@ -1346,7 +1446,6 @@ body.cs-cookie-open { overflow: hidden; }
   .cs-header__main .cs-brand img { width: 50px; height: 50px; }
   .cs-header__main .cs-brand > span { font-size: 25px; }
   .cs-header__main .cs-search > button { width: 88px; }
-  .cs-header__main .cs-account-nav > a { min-width: 76px; padding-inline: 10px; }
 }
 
 @media (min-width: 901px) and (max-height: 820px) {
@@ -1363,12 +1462,14 @@ body.cs-cookie-open { overflow: hidden; }
   .cs-shell-placeholder { min-height: 100px; }
   main [id] { scroll-margin-top: 120px; }
   .cs-header__main { grid-template-columns: 44px 175px 1fr auto; min-height: 100px; }
-  .cs-mobile-menu { display: grid; place-items: center; width: 42px; height: 42px; }
+  .cs-mobile-menu { display: inline-flex; justify-self: start; }
+  .cs-account-nav { gap: 8px; }
+  .cs-header__main .cs-nav-action { min-width: 44px; }
+  .cs-header__main .cs-nav-action__icon { width: 36px; height: 36px; border-radius: 12px; }
+  .cs-header__main .cs-nav-action .cs-icon { width: 22px; height: 22px; }
   .cs-brand img { width: 48px; height: 48px; }
   .cs-brand > span { font-size: 22px; }
   .cs-search { grid-column: 3; }
-  .cs-account-nav > a { min-width: 48px; padding-inline: 7px; }
-  .cs-account-nav > a span { display: none; }
   .cs-category-bar { display: none; }
   .cs-hero__grid { grid-template-columns: 1.05fr .95fr; min-height: 520px; }
   .cs-hero__copy { padding-left: 0; }
@@ -1393,15 +1494,26 @@ body.cs-cookie-open { overflow: hidden; }
 
 @media (max-width: 768px) {
   .cs-container { width: min(calc(100% - 28px), var(--cs-container)); }
-  .cs-header__main { grid-template-columns: 1fr auto 1fr; gap: 8px; min-height: 118px; padding-top: 8px; padding-bottom: 8px; }
-  .cs-header__main > .cs-brand { justify-self: center; }
-  .cs-header__main > .cs-account-nav { justify-self: end; }
-  .cs-brand img { width: 44px; height: 44px; }
-  .cs-brand > span { font-size: 21px; }
+  /* Center the brand between the menu and the visible account shortcuts. */
+  .cs-header__main {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    min-height: 118px;
+    padding-block: 10px;
+  }
+  .cs-header__main > .cs-brand {
+    --brand-mark-size: clamp(36px, 10.5vw, 44px);
+    justify-self: center;
+    max-width: 100%;
+    height: 44px;
+    gap: 4px;
+  }
+  .cs-header__main .cs-brand img:not(.cs-brand__logo) { width: var(--brand-mark-size); height: auto; min-width: 0; aspect-ratio: 1; }
+  /* Only the built-in cube has this blank margin inside the image. */
+  .cs-header__main .cs-brand img[src="/assets/cubis-shop-icon.png"] { margin-inline-start: calc(var(--brand-mark-size) * -.14); }
+  .cs-header__main .cs-brand > span { font-size: clamp(17px, 5vw, 21px); line-height: 1.15; }
   .cs-search { grid-column: 1 / -1; grid-row: 2; height: 48px; }
   .cs-search > button { background: linear-gradient(100deg, #087cf4 0%, #109cf2 56%, #17d2e5 100%); box-shadow: 0 4px 12px rgba(12, 145, 238, .18); }
-  .cs-account-nav > a { min-width: 43px; border: 0; }
-  .cs-account-nav .cs-icon { width: 23px; }
   .cs-shell-placeholder { min-height: 118px; }
   .cs-section { padding: 22px 0; }
   .cs-hero { background-color: #eef8ff; background-image: url("/assets/cubis-home-hero-background.png"); background-position: center; background-size: cover; }
@@ -1500,12 +1612,8 @@ body.cs-cookie-open { overflow: hidden; }
   body { font-size: 14px; }
   .cs-container { width: min(calc(100% - 22px), var(--cs-container)); }
   .cs-demo-banner { justify-content: flex-start; gap: 7px; overflow-x: auto; white-space: nowrap; }
-  .cs-header__main { grid-template-columns: 1fr auto 1fr; }
-  .cs-mobile-menu { width: 36px; }
-  .cs-brand img { width: 41px; height: 41px; }
-  .cs-brand > span { font-size: 19px; }
-  .cs-account-nav > a:first-of-type { display: none; }
-  .cs-account-nav > a { min-width: 36px; padding-inline: 4px; }
+  .cs-account-nav { gap: 5px; }
+  .cs-account-nav .cs-nav-action--account { display: none; }
   .cs-hero__copy { padding-top: 0; }
   .cs-hero__actions { display: block; }
   .cs-hero__visual { min-height: 170px; }
@@ -1796,7 +1904,8 @@ body.cs-cookie-open { overflow: hidden; }
 .cs-brand.is-footer > img.cs-brand__logo.is-wide { width: 260px; height: auto; }
 @media (max-width: 768px) {
   .cs-header__main .cs-brand > .cs-brand__logo.is-wide {
-    width: min(208px, calc(100vw - 194px));
+    width: 208px;
+    max-width: 100%;
     object-position: center;
   }
 }
@@ -1975,7 +2084,7 @@ i[data-category-icon][data-icon-color="blue"] > img { filter:url(#cs-icon-blue);
 .cs-call.is-open .cs-call__week small { color:#058051; }
 .cs-call__week .is-today { background:#ebf5ff; color:#065fcb; }
 .cs-call__week footer { margin:6px 9px 0; color:#56708e; font-size:11px; }
-.cs-call--desktop { display:none; margin-right:18px; }
+.cs-call--desktop { display:none; margin-right:2px; }
 .cs-call--desktop .cs-call__week { position:absolute; z-index:130; width:300px; top:calc(100% + 10px); left:-16px; box-shadow:0 12px 40px #07305c20; }
 .cs-call--menu { margin:14px 0 0; background:#f0f7ff; border:1px solid #d7eaff; border-radius:16px; padding:12px 9px 10px 60px; }
 .cs-call--menu .cs-call__link i { top:15px; left:12px; transform:none; background:white; }
@@ -1993,12 +2102,11 @@ i[data-category-icon][data-icon-color="blue"] > img { filter:url(#cs-icon-blue);
   .cs-header__main:has(.cs-call--desktop) .cs-search input { font-size:14px; }
 }
 @media (min-width:901px) and (max-width:1120px) {
-  .cs-header__main:has(.cs-call--desktop) { grid-template-columns:182px minmax(0,1fr) auto; padding-inline:6px; gap:12px; }
-  .cs-call--desktop { margin-right:10px; padding-left:39px; }
+  .cs-header__main:has(.cs-call--desktop) { grid-template-columns:196px minmax(0,1fr) auto; padding-inline:6px; gap:12px; }
+  .cs-call--desktop { margin-right:2px; padding-left:39px; }
   .cs-call--desktop .cs-call__link i { width:32px; height:32px; border-radius:11px; }
   .cs-call--desktop .cs-call__link strong { font-size:14px; }
   .cs-call--desktop .cs-call__hours { font-size:10px; }
-  .cs-header__main:has(.cs-call--desktop) .cs-account-nav > a { min-width:62px; padding-inline:8px; font-size:11px; }
   .cs-header__main:has(.cs-call--desktop) .cs-search > button { width:44px; }
   .cs-header__main:has(.cs-call--desktop) .cs-search__icon { width:36px; }
 }

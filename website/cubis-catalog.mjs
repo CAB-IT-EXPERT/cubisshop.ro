@@ -1,7 +1,7 @@
-import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261224-9";
+import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-4";
 import { searchProducts } from "./cubis-product-search.mjs";
 import { normalize } from "./cubis-search-normalize.mjs";
-import { bindGuarantees } from "./cubis-guarantees.mjs";
+import { bindGuarantees } from "./cubis-guarantees.mjs?v=20261225-4";
 
 const state = {
   products: [],

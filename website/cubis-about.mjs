@@ -1,4 +1,4 @@
-import { icon, initShell, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261224-9";
+import { icon, initShell, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261225-4";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 import "./cubis-about-view.js?v=20261224-5";
 

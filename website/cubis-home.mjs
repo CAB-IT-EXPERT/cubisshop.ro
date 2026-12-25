@@ -1,4 +1,4 @@
-import { renderCategoryCard, data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261224-9";
+import { renderCategoryCard, data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261225-4";
 import { startHero } from "./cubis-hero.mjs?v=20261223-2";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 

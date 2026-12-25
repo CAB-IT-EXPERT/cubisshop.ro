@@ -1,8 +1,8 @@
 import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
 import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261013-checkout";
-import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261224-9";
+import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261225-4";
 
-import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs";
+import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-4";
 
 migrateHistoricalStorage();
 

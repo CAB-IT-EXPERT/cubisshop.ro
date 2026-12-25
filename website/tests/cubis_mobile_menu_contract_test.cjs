@@ -60,9 +60,15 @@ assert.match(mobileMarkup, /aria-controls="cs-mobile-category-1-accessories%20%2
 assert.match(mobileMarkup, /id="cs-mobile-category-1-accessories%20%26%20more" hidden/);
 assert.match(mobileMarkup, /role="dialog" aria-modal="true"/);
 assert.match(mobileMarkup, /class="cs-mobile-drawer__scroll" data-mobile-menu-scroll/, 'scrollable content must be isolated below the fixed drawer header');
-for (const route of ['/login', '/favorite', '/cos', '/urmarire-comanda', '/contact', '/#newsletter-title']) {
+for (const route of ['/login', '/favorite', '/cos', '/despre-noi', '/urmarire-comanda', '/contact', '/#newsletter-title']) {
   assert.ok(mobileMarkup.includes(`href="${route}"`), `mobile menu preserves ${route}`);
 }
+const support = mobileMarkup.split('class="cs-mobile-drawer__support"')[1].split('</nav>')[0];
+assert.deepEqual([...support.matchAll(/href="([^"]+)"/g)].map(m => m[1]).slice(0, 2), ['/despre-noi', '/urmarire-comanda']);
+const accountNav = vm.runInContext('shellHeader("favorites", filters, {})', context).split('class="cs-account-nav"')[1].split('</nav>')[0];
+assert.match(accountNav, /href="\/favorite" aria-current="true"/);
+assert.match(accountNav, /data-favorite-count hidden/);
+assert.match(accountNav, /data-cart-count hidden/);
 const desktopMarkup = header.slice(0, header.indexOf('<div class="cs-mobile-drawer"'));
 assert.doesNotMatch(desktopMarkup, /data-mobile-category-image|cs-mobile-category-image/);
 assert.match(desktopMarkup, /aria-controls="cs-mega-menu"/);

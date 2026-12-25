@@ -1,4 +1,4 @@
-import { cartProductId, cartSelection, commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute } from "./cubis-storefront.mjs?v=20261224-9";
+import { cartProductId, cartSelection, commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute } from "./cubis-storefront.mjs?v=20261225-4";
 import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
 
 const state = { products: [], config: null, toastTimer: 0 };

@@ -808,7 +808,23 @@ function freeShippingBanner(rows) {
 function shellHeader(active, filters, config, freeShippingMethods = []) {
   const categoryRoots = categoryTree(filters?.categories);
   const customer = readJson(STORAGE.customerProfile, null);
+  const accountHref = customer ? "/cont" : "/login";
+  const accountLabel = String(customer?.full_name || "").trim().split(/\s+/)[0] || "Contul meu";
   const favoritesHref = "/favorite";
+  const current = section => active === section ? ' aria-current="true"' : "";
+  const shortcuts = label => `
+    <a class="cs-nav-action cs-nav-action--account" href="${accountHref}"${current("account")}>
+      <span class="cs-nav-action__icon">${icon("user")}</span>
+      <span class="cs-nav-action__label">${escapeHtml(label)}</span>
+    </a>
+    <a class="cs-nav-action cs-nav-action--favorites" href="${favoritesHref}"${current("favorites")}>
+      <span class="cs-nav-action__icon">${icon("heart")}<b data-favorite-count hidden>0</b></span>
+      <span class="cs-nav-action__label">Favorite</span>
+    </a>
+    <a class="cs-nav-action cs-nav-action--cart" href="/cos"${current("cart")}>
+      <span class="cs-nav-action__icon">${icon("cart")}<b data-cart-count hidden>0</b></span>
+      <span class="cs-nav-action__label">Coș</span>
+    </a>`;
   return `<a class="cs-skip-link" href="#main">Sari la conținut</a>
     <svg class="cs-category-ink" width="0" height="0" aria-hidden="true" focusable="false">
       <defs><filter id="cs-icon-blue" color-interpolation-filters="sRGB">
@@ -819,7 +835,9 @@ function shellHeader(active, filters, config, freeShippingMethods = []) {
     ${freeShippingBanner(freeShippingMethods)}
     <header class="cs-header">
       <div class="cs-container cs-header__main">
-        <button class="cs-mobile-menu" type="button" data-mobile-menu-open aria-label="Deschide meniul" aria-expanded="false" aria-haspopup="dialog" aria-controls="cs-mobile-menu-panel">${icon("menu")}</button>
+        <button class="cs-mobile-menu cs-nav-action" type="button" data-mobile-menu-open aria-label="Deschide meniul" aria-expanded="false" aria-haspopup="dialog" aria-controls="cs-mobile-menu-panel">
+          <span class="cs-nav-action__icon">${icon("menu")}</span>
+        </button>
         <a class="cs-brand" href="/" aria-label="Cubis Shop - Acasă"><img src="/assets/cubis-shop-icon.png" alt="" width="72" height="72"><span><b>Cubis</b> <em>Shop</em></span></a>
         <form class="cs-search" role="search" data-global-search autocomplete="off">
           <label class="sr-only" for="global-search-input">Caută produse</label>
@@ -829,9 +847,7 @@ function shellHeader(active, filters, config, freeShippingMethods = []) {
           <div class="cs-search-results" id="global-search-results" role="listbox" hidden></div>
         </form>
         <nav class="cs-account-nav" aria-label="Cont și cumpărături">
-          <a href="${customer ? "/cont" : "/login"}">${icon("user")}<span>${customer ? escapeHtml(String(customer.full_name || "Contul meu").split(/\s+/)[0]) : "Contul meu"}</span></a>
-          <a href="${favoritesHref}" class="cs-nav-badge">${icon("heart")}<span>Favorite</span><b data-favorite-count hidden>0</b></a>
-          <a href="/cos" class="cs-nav-badge">${icon("cart")}<span>Coș</span><b data-cart-count hidden>0</b></a>
+          ${shortcuts(accountLabel)}
         </nav>
       </div>
       <div class="cs-category-bar"><nav class="cs-container" aria-label="Categorii principale">
@@ -849,8 +865,13 @@ function shellHeader(active, filters, config, freeShippingMethods = []) {
         <div class="cs-mobile-drawer__scroll" data-mobile-menu-scroll>
           <h2 id="cs-mobile-menu-title">Toate categoriile</h2>
           <nav class="cs-mobile-categories" aria-label="Categorii produse"><a class="cs-mobile-categories__all" href="${previewUrl("/magazin#catalog")}">${icon("grid")}<span>Toate produsele</span>${icon("chevron")}</a>${mobileCategoryBranch(categoryRoots)}</nav>
-          <nav class="cs-mobile-drawer__quick" aria-label="Cont și cumpărături"><a href="${customer ? "/cont" : "/login"}">${icon("user")}<span>Contul meu</span></a><a href="${favoritesHref}">${icon("heart")}<span>Favorite</span></a><a href="/cos">${icon("cart")}<span>Coș</span></a></nav>
-          <nav class="cs-mobile-drawer__support" aria-label="Linkuri utile"><a href="/urmarire-comanda">${icon("package")}<span>Urmărire comandă</span>${icon("chevron")}</a><a href="/contact">${icon("headset")}<span>Contact</span>${icon("chevron")}</a><a href="${previewUrl("/#newsletter-title")}">${icon("mail")}<span>Newsletter</span>${icon("chevron")}</a></nav>
+          <nav class="cs-mobile-drawer__quick" aria-label="Cont și cumpărături">${shortcuts("Contul meu")}</nav>
+          <nav class="cs-mobile-drawer__support" aria-label="Linkuri utile">
+            <a href="/despre-noi">${icon("info")}<span>Despre noi</span>${icon("chevron")}</a>
+            <a href="/urmarire-comanda">${icon("package")}<span>Urmărire comandă</span>${icon("chevron")}</a>
+            <a href="/contact">${icon("headset")}<span>Contact</span>${icon("chevron")}</a>
+            <a href="${previewUrl("/#newsletter-title")}">${icon("mail")}<span>Newsletter</span>${icon("chevron")}</a>
+          </nav>
           <a class="cs-mobile-drawer__newsletter" href="${previewUrl("/#newsletter-title")}">${icon("tag")}<span>Oferte și noutăți direct în inbox<small>Abonează-te la newsletter</small></span>${icon("chevron")}</a>
         </div>
       </aside>
@@ -1373,6 +1394,18 @@ function bindMobileDrawer() {
 
 function bindShellInteractions() {
   bindMobileDrawer();
+  const shortcuts = document.querySelectorAll(".cs-account-nav .cs-nav-action");
+  shortcuts.forEach(link => {
+    const reset = () => link.classList.remove("tooltip-dismissed");
+    link.addEventListener("pointerenter", reset);
+    link.addEventListener("focus", reset);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    shortcuts.forEach(link => {
+      if (link.matches(":hover, :focus-visible")) link.classList.add("tooltip-dismissed");
+    });
+  });
   if (PREVIEW_DEMO) {
     document.addEventListener("click", event => {
       const link = event.target.closest("a[href]");
