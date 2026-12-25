@@ -1,6 +1,7 @@
 /* Catalog page only. Shared header, footer and commerce components remain untouched. */
 .cs-catalog-page { background: linear-gradient(180deg, #fff 0, #fbfdff 58%, #fff 100%); }
-.cs-catalog-page .cs-catalog-main { padding-bottom: 28px; }
+.cs-catalog-page .cs-catalog-main { --cs-filter-top: calc(var(--cs-header-height, 184px) + 14px); padding-bottom: 28px; }
+.cs-catalog-page :is(#catalog, [data-catalog-grid]) { scroll-margin-top: var(--cs-filter-top); }
 .cs-catalog-page .cs-breadcrumb { min-height: 40px; font-size: 12px; }
 
 .cs-catalog-page .cs-catalog-intro { margin-bottom: 16px; }
@@ -267,7 +268,17 @@
   .cs-catalog-page .cs-product-grid--catalog[data-visible-count="2"] .cs-product-card__description { max-width: 660px; margin-top: 9px; font-size: 14px; }
   .cs-catalog-page .cs-product-grid--catalog[data-visible-count="1"] .cs-product-card__price strong,
   .cs-catalog-page .cs-product-grid--catalog[data-visible-count="2"] .cs-product-card__price strong { font-size: 25px; }
-  .cs-catalog-page .cs-filter-panel { position: sticky; top: 112px; max-height: calc(100vh - 124px); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #bdd8ee transparent; scrollbar-width: thin; }
+  .cs-catalog-page .cs-filter-panel {
+    position: sticky;
+    top: var(--cs-filter-top);
+    max-height: calc(100vh - var(--cs-filter-top) - 14px);
+    max-height: calc(100dvh - var(--cs-filter-top) - 14px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #bdd8ee transparent;
+    scrollbar-width: thin;
+  }
   .cs-catalog-page .cs-filter-panel::-webkit-scrollbar { width: 5px; }
   .cs-catalog-page .cs-filter-panel::-webkit-scrollbar-thumb { border-radius: 999px; background: #bdd8ee; }
   .cs-catalog-page .cs-filter-panel__head button:hover { border-color: #acd3f5; background: #e7f4ff; }
@@ -282,10 +293,6 @@
   .cs-catalog-page .cs-product-grid--catalog .cs-product-card.is-wide-card .cs-product-card__title { min-height: 0; font-size: 20px; }
   .cs-catalog-page .cs-product-grid--catalog .cs-product-card.is-wide-card .cs-product-card__description { max-width: 660px; margin-top: 9px; font-size: 14px; }
   .cs-catalog-page .cs-product-grid--catalog .cs-product-card.is-wide-card .cs-product-card__price strong { font-size: 25px; }
-}
-
-@media (min-width: 901px) {
-  .cs-catalog-page .cs-filter-panel { top: 220px; max-height: calc(100vh - 232px); }
 }
 
 @media (max-width: 1360px) {

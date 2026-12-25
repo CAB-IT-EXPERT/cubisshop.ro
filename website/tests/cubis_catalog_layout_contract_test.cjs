@@ -110,8 +110,11 @@ assert.match(script, /void panel\.offsetWidth;[\s\S]*openFrame = requestAnimatio
 assert.match(css, /cs-filter-option-in/, 'opening a filter group must animate its options');
 assert.match(css, /\[data-filter-categories\] label\.is-root/, 'category roots must be visually distinct from subcategories');
 assert.match(css, /cs-filter-group\.is-collapsed/, 'filter groups must be collapsible');
-assert.match(css, /@media \(min-width: 769px\)[\s\S]*\.cs-catalog-page \.cs-filter-panel \{[^}]*position:\s*sticky[^}]*top:\s*112px[^}]*max-height:\s*calc\(100vh - 124px\)/, 'desktop filters must remain compact and sticky while products scroll');
-assert.match(css, /@media \(min-width: 901px\)[\s\S]*\.cs-catalog-page \.cs-filter-panel \{[^}]*top:\s*220px[^}]*max-height:\s*calc\(100vh - 232px\)/, 'wide desktop filters must stop below the sticky header');
+assert.match(storefront, /new ResizeObserver\(measureHeader\)\.observe\(header\)/, 'the catalog must respond to late header changes');
+assert.match(storefront, /setProperty\("--cs-header-height", Math\.ceil\(header\.getBoundingClientRect\(\)\.height\)/);
+assert.match(css, /--cs-filter-top:\s*calc\(var\(--cs-header-height, \d+px\) \+ 14px\)/);
+assert.match(css, /@media \(min-width: 769px\)[\s\S]*\.cs-catalog-page \.cs-filter-panel \{[^}]*position:\s*sticky[^}]*top:\s*var\(--cs-filter-top\)[^}]*max-height:\s*calc\(100dvh - var\(--cs-filter-top\) - 14px\)/, 'filters must fit between the actual header and viewport bottom');
+assert.doesNotMatch(css, /\.cs-catalog-page \.cs-filter-panel \{[^}]*\btop:\s*[1-9]\d*px/, 'desktop rules must not restore a fixed offset');
 assert.equal((html.match(/class="cs-filter-group is-collapsed"/g) || []).length, 5, 'every filter group must start collapsed');
 assert.equal((html.match(/data-filter-group-toggle aria-expanded="false"/g) || []).length, 5, 'all collapsed filter groups must expose the correct accessibility state');
 assert.doesNotMatch(html, /cs-filter-group__chevron">[⌃^]/, 'filter expand controls must use SVG icons instead of text glyphs');

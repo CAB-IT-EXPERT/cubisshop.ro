@@ -1,4 +1,4 @@
-import { commerce, data, escapeHtml, icon, initShell, money, productRoute } from "./cubis-storefront.mjs?v=20261225-4";
+import { commerce, data, escapeHtml, icon, initShell, money, productRoute } from "./cubis-storefront.mjs?v=20261225-7";
 
 const state = {
   products: [],
@@ -126,8 +126,7 @@ function addProductsToCart(products) {
     added += 1;
   });
   if (products.some(product => product.variants?.length)) showToast(`${added ? "Am adăugat produsele simple. " : ""}Alege opțiunile din pagina fiecărui produs.`);
-  else if (added) showToast(`${added} ${added === 1 ? "produs a fost adăugat" : "produse au fost adăugate"} în coș.`);
-  else showToast(available.length ? "Produsele selectate sunt deja în coș." : "Produsele selectate nu sunt disponibile momentan.");
+  else if (!added) showToast(available.length ? "Produsele selectate sunt deja în coș." : "Produsele selectate nu sunt disponibile momentan.");
 }
 
 function bindActions() {

@@ -11,8 +11,8 @@
   <link rel="icon" href="/assets/cubis-shop-icon.png?v=20261012" type="image/png">
   <link rel="apple-touch-icon" href="/assets/cubis-shop-icon.png?v=20261012">
   <link rel="preload" href="/assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/cubis-storefront.css?v=20261225-4">
-  <link rel="stylesheet" href="/cubis-cart.css?v=20261225-2">
+  <link rel="stylesheet" href="/cubis-storefront.css?v=20261225-7">
+  <link rel="stylesheet" href="/cubis-cart.css?v=20261225-7">
   <link rel="stylesheet" href="/cubis-order-banner.css?v=20261225-2">
   <title>Coșul meu | Cubis Shop</title>
 </head>
@@ -64,11 +64,14 @@
           <dl class="cs-cart-totals">
             <div><dt>Subtotal</dt><dd data-cart-subtotal>0,00 RON</dd></div>
             <div data-cart-savings-row hidden><dt>Economisești</dt><dd data-cart-savings>0,00 RON</dd></div>
-            <div data-cart-delivery-row hidden><dt><span data-cart-delivery-name>Livrare</span><small data-cart-method></small></dt><dd data-cart-delivery></dd></div>
           </dl>
 
+          <div class="cs-shipping-progress" data-cart-progress role="status" hidden></div>
+          <dl class="cs-cart-totals cs-cart-totals--delivery" data-cart-delivery-row hidden>
+            <div><dt><span data-cart-delivery-name>Livrare</span><small data-cart-method></small></dt><dd data-cart-delivery></dd></div>
+          </dl>
           <div class="cs-cart-grand-total">
-            <span data-cart-total-label>Total produse</span>
+            <span data-cart-total-label>Total</span>
             <strong data-cart-total>0,00 RON</strong>
           </div>
 
@@ -91,6 +94,6 @@
 
   <div class="cs-cart-toast" data-cart-toast role="status" aria-live="polite" aria-atomic="true" hidden></div>
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-cart.mjs?v=20261225-4"></script>
+  <script type="module" src="/cubis-cart.mjs?v=20261225-7"></script>
 </body>
 </html>

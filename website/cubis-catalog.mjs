@@ -1,8 +1,8 @@
-import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-4";
+import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-7";
 import { searchProducts } from "./cubis-product-search.mjs";
 import { normalize } from "./cubis-search-normalize.mjs";
 import { customOptions, defaultFilters, filterScope, filtersForPage, productFacts, standardFilters } from "./cubis-filter-rules.mjs";
-import { bindGuarantees } from "./cubis-guarantees.mjs?v=20261225-4";
+import { bindGuarantees } from "./cubis-guarantees.mjs?v=20261225-7";
 
 const state = {
   products: [],
@@ -561,6 +561,7 @@ function bindFilterDrawer() {
   const panel = document.querySelector("[data-filter-panel]");
   const scrim = document.querySelector("[data-filter-scrim]");
   const trigger = document.querySelector("[data-filter-open]");
+  const mobile = matchMedia("(max-width: 768px)");
   const panelAnchor = document.createComment("filter-panel-anchor");
   const scrimAnchor = document.createComment("filter-scrim-anchor");
   panel.before(panelAnchor);
@@ -575,7 +576,7 @@ function bindFilterDrawer() {
   const open = () => {
     window.clearTimeout(closeTimer);
     window.cancelAnimationFrame(openFrame);
-    if (matchMedia("(max-width: 768px)").matches) document.body.append(scrim, panel);
+    if (mobile.matches) document.body.append(scrim, panel);
     scrim.hidden = false;
     document.body.classList.add("cs-filter-open");
     trigger.setAttribute("aria-expanded", "true");
@@ -602,6 +603,13 @@ function bindFilterDrawer() {
     }, 360);
   };
   trigger.addEventListener("click", open);
+  mobile.addEventListener("change", () => {
+    if (mobile.matches) return;
+    close();
+    window.clearTimeout(closeTimer);
+    scrim.hidden = true;
+    restoreDrawer();
+  });
   panel.addEventListener("change", event => {
     if (event.target.name === "category" && event.target.checked && panel.classList.contains("is-open")) close();
   });

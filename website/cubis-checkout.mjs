@@ -1,8 +1,8 @@
 import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
 import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261013-checkout";
-import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261225-4";
+import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261225-7";
 
-import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-4";
+import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-7";
 
 migrateHistoricalStorage();
 
@@ -167,6 +167,11 @@ function renderTotals() {
   elements.shipping.textContent = currentShipping() ? (delivery <= 0 ? "Gratuit" : money(delivery)) : "—";
   elements.total.textContent = money(total);
   elements.bottomTotal.textContent = elements.total.textContent;
+  // The read-only header preview must reflect the selected carrier and applied coupon.
+  const method = currentShipping();
+  document.dispatchEvent(new CustomEvent("cubis:checkout-totals", { detail: {
+    methods: method ? [method] : [], subtotal, discount, delivery: method ? delivery : null, total,
+  } }));
 }
 
 function updateSubmitButton() {

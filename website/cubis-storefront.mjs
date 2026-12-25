@@ -5,6 +5,8 @@ import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cu
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-3";
 import { applyBranding } from "./cubis-branding.mjs?v=20261223-3";
+import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
+import { bindMiniCart } from "./cubis-mini-cart.mjs?v=20261225-7";
 
 export const API_URL = "/shop-api/api-v2.php";
 export { categoryIcon, renderCategoryCard };
@@ -439,7 +441,8 @@ function writeJson(key, value) {
 }
 
 class CommerceStore extends EventTarget {
-  products = {};
+  products = Object.create(null);
+  #productKeys = new Map();
 
   favorites() {
     const rows = readJson(STORAGE.favorites, []);
@@ -449,15 +452,43 @@ class CommerceStore extends EventTarget {
   cart() {
     const rows = readJson(STORAGE.cart, []);
     if (!Array.isArray(rows)) return [];
-    return rows.map(row => ({ id: String(row?.id || ""), quantity: Math.max(1, Number(row?.quantity || 1)) })).filter(row => row.id);
+    return rows.map(row => ({ id: String(row?.id || ""), quantity: Math.max(1, Math.trunc(Number(row?.quantity)) || 1) })).filter(row => row.id);
   }
 
   registerProducts(rows) {
     (rows || []).forEach(product => {
       const normalizedProduct = product?.apiId ? product : normalizeProduct(product);
       if (normalizedProduct.id) this.products[normalizedProduct.id] = normalizedProduct;
+      // Older carts may use the API id or SKU instead of the current slug.
+      for (const key of [normalizedProduct.apiId, normalizedProduct.sku]) {
+        if (key) this.#productKeys.set(String(key), normalizedProduct);
+      }
     });
     this.sync();
+  }
+
+  #cartItem(key) {
+    const id = cartProductId(key);
+    const product = cartSelection(this.products[id] || this.#productKeys.get(id), key);
+    const maxQuantity = product?.stockMode === "tracked" && product.stockQuantity > 0
+      ? Math.min(99, product.stockQuantity) : 99;
+    return { product, maxQuantity };
+  }
+
+  // Both cart surfaces use the same variant prices, stock and default shipping quote.
+  cartSummary(config) {
+    const rows = this.cart().map(row => ({ ...row, ...this.#cartItem(row.id) }));
+    const known = rows.filter(row => row.product);
+    const subtotal = known.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
+    const oldSubtotal = known.reduce((sum, { product, quantity }) => sum + (product.oldPrice || product.price) * quantity, 0);
+    const methods = activeShippingMethods(config);
+    const delivery = shippingAmount(methods[0], subtotal);
+    return {
+      rows, methods, subtotal, delivery, total: subtotal + (delivery ?? 0),
+      currency: known[0]?.product.currency || "RON",
+      savings: Math.max(0, oldSubtotal - subtotal),
+      canCheckout: rows.length > 0 && rows.every(row => row.product?.inStock && row.quantity <= row.maxQuantity),
+    };
   }
 
   toggleFavorite(id) {
@@ -472,11 +503,15 @@ class CommerceStore extends EventTarget {
   add(id, quantity = 1) {
     const key = String(id || "");
     const rows = this.cart();
+    const { product, maxQuantity } = this.#cartItem(key);
+    if (!key || product?.inStock === false) return rows;
     const found = rows.find(row => row.id === key);
-    if (found) found.quantity += Math.max(1, Number(quantity || 1));
-    else rows.push({ id: key, quantity: Math.max(1, Number(quantity || 1)) });
-    writeJson(STORAGE.cart, rows);
-    this.#changed("cart", rows);
+    const requested = Math.max(1, Math.trunc(Number(quantity)) || 1);
+    const added = Math.max(0, Math.min(requested, maxQuantity - (found?.quantity || 0)));
+    if (found) found.quantity += added;
+    else rows.push({ id: key, quantity: added });
+    if (!writeJson(STORAGE.cart, rows)) return this.cart();
+    this.#changed("cart", rows, { addedId: key, limited: added < requested });
     return rows;
   }
 
@@ -496,7 +531,12 @@ class CommerceStore extends EventTarget {
     const rows = this.cart();
     const found = rows.find(row => row.id === key);
     if (!found) return rows;
-    found.quantity = Math.max(0, found.quantity + Number(change || 0));
+    const delta = Math.trunc(Number(change)) || 0;
+    if (delta > 0) {
+      const { product, maxQuantity } = this.#cartItem(key);
+      if (!product?.inStock || found.quantity >= maxQuantity) return rows;
+      found.quantity = Math.min(maxQuantity, found.quantity + delta);
+    } else found.quantity = Math.max(0, found.quantity + delta);
     const next = rows.filter(row => row.quantity > 0);
     writeJson(STORAGE.cart, next);
     this.#changed("cart", next);
@@ -510,8 +550,8 @@ class CommerceStore extends EventTarget {
     return next;
   }
 
-  #changed(type, detail) {
-    this.dispatchEvent(new CustomEvent("change", { detail: { type, value: detail } }));
+  #changed(type, detail, action) {
+    this.dispatchEvent(new CustomEvent("change", { detail: { type, value: detail, ...action } }));
     document.dispatchEvent(new CustomEvent(`cubis:${type}-changed`, { detail }));
     this.sync({ animate: type === "cart" });
   }
@@ -570,6 +610,37 @@ class CommerceStore extends EventTarget {
 }
 
 export const commerce = new CommerceStore();
+
+export function renderShippingProgress(host, { methods, subtotal, delivery, currency, canCheckout }) {
+  const method = methods[0];
+  const threshold = Math.round(Number(method?.free_above) * 100);
+  const value = Math.round(subtotal * 100);
+  host.hidden = !(canCheckout && threshold > 0 && Number(method?.cost) > 0);
+  if (host.hidden) return;
+  // Keep the truck and the track mounted across quantity changes so motion stays continuous.
+  if (!host.firstElementChild) {
+    host.innerHTML = `<div class="cs-van" aria-hidden="true">
+        <svg class="cs-van__wind" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M10 2h5"/><path d="M4 7h10"/><path d="M9 12h6"/>
+        </svg>
+        ${icon("truck")}
+      </div>
+      <span></span>
+      <div class="cs-shipping-meter" role="progressbar" aria-label="Progres pentru livrare gratuită">
+        <div class="cs-shipping-track"><i></i></div>
+        <b class="cs-shipping-percent"></b>
+      </div>`;
+  }
+  host.classList.toggle("is-free", delivery === 0);
+  host.querySelector("span").innerHTML = delivery === 0
+    ? "<strong>Ai livrare gratuită!</strong>"
+    : `Încă <strong>${escapeHtml(money((threshold - value) / 100, currency))}</strong> pentru livrare gratuită`;
+  const progress = 100 * value / threshold;
+  const percent = delivery === 0 ? 100 : Math.min(99, Math.round(progress));
+  host.style.setProperty("--progress", Math.min(100, progress) + "%");
+  host.querySelector(".cs-shipping-meter").setAttribute("aria-valuenow", String(percent));
+  host.querySelector(".cs-shipping-percent").textContent = percent + "%";
+}
 
 export function productRoute(product) {
   const query = product?.variantId ? `?optiune=${encodeURIComponent(product.variantId)}` : "";
@@ -1433,7 +1504,7 @@ function bindShellInteractions() {
     }
   });
   addEventListener("storage", event => {
-    if ([STORAGE.favorites, STORAGE.cart, STORAGE.customerProfile, STORAGE.customerToken].includes(event.key)) commerce.sync();
+    if (!event.key || [STORAGE.favorites, STORAGE.cart, STORAGE.customerProfile, STORAGE.customerToken].includes(event.key)) commerce.sync();
   });
 }
 
@@ -1481,6 +1552,18 @@ export function renderWhatsApp(company, showFloating, device = "both") {
   stopWhatsAppWatch = () => media.removeEventListener("change", sync);
 }
 
+// Shipping, branding and the responsive navigation can all resize the sticky header.
+function bindHeaderHeight(header) {
+  const main = document.querySelector(".cs-catalog-main, .cs-cart-main");
+  if (!header || !main) return;
+  const measureHeader = () => {
+    main.style.setProperty("--cs-header-height", Math.ceil(header.getBoundingClientRect().height) + "px");
+  };
+  measureHeader();
+  if ("ResizeObserver" in window) new ResizeObserver(measureHeader).observe(header);
+  else window.addEventListener("resize", measureHeader);
+}
+
 export async function initShell({ active = "", preview = false } = {}) {
   const phone = phonePreferences(PREVIEW_DEMO);
   if (!preview) initCookieConsent();
@@ -1518,10 +1601,16 @@ export async function initShell({ active = "", preview = false } = {}) {
     mountPhone(config?.company, settings, icon, visible.phone);
   });
   if (preview) return { filters, config };
+  bindHeaderHeight(header);
   bindFooterSections();
   bindShellInteractions();
   bindMegaMenu(header, filters.categories);
   bindGlobalSearch();
+  const cartLink = header?.querySelector(".cs-account-nav .cs-nav-action--cart");
+  if (cartLink) bindMiniCart(cartLink, {
+    commerce, config, data, cartKey: STORAGE.cart, escapeHtml, icon, money, productCountLabel, productRoute,
+    renderShippingProgress, checkout: document.body.dataset.floatingPage === "checkout",
+  });
   bindNewsletter({ previewDemo: PREVIEW_DEMO });
   commerce.sync();
   return { filters, config };

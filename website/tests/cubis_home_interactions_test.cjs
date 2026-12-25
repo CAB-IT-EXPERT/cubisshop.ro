@@ -34,7 +34,7 @@ const context = vm.createContext({
   EventTarget, CustomEvent,
   STORAGE: { cart: 'cart', favorites: 'favorites' },
   readJson: (key, fallback) => storage.has(key) ? structuredClone(storage.get(key)) : fallback,
-  writeJson: (key, value) => storage.set(key, structuredClone(value)),
+  writeJson: (key, value) => { storage.set(key, structuredClone(value)); return true; },
   icon: name => `<svg>${name}</svg>`,
   document: {
     querySelectorAll: selector => selector === '[data-product-add]' ? [button] : [],
@@ -43,7 +43,8 @@ const context = vm.createContext({
   },
   CSS: { escape: value => value },
 });
-const storeSource = core.slice(core.indexOf('class CommerceStore'), core.indexOf('export const commerce'));
+const selectionSource = core.slice(core.indexOf('export function cartProductId'), core.indexOf('class StorefrontData')).replaceAll('export function', 'function');
+const storeSource = selectionSource + core.slice(core.indexOf('class CommerceStore'), core.indexOf('export const commerce'));
 vm.runInContext(`${storeSource}\nconst commerce = new CommerceStore(); commerce.products.sample = { inStock: true };`, context);
 const handlerStart = core.indexOf('document.addEventListener("click", event => {\n    const favorite');
 const handlerEnd = core.indexOf('  addEventListener("storage"', handlerStart);
@@ -72,6 +73,7 @@ click();
 assert.deepEqual(storage.get('cart'), []);
 assert.equal(button.disabled, true);
 
+vm.runInContext('commerce.products.sample.inStock = true;', context);
 button.disabled = false;
 button.closest = () => null;
 click();

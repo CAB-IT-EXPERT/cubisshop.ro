@@ -1,7 +1,6 @@
-import { cartProductId, cartSelection, commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute } from "./cubis-storefront.mjs?v=20261225-4";
-import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
+import { commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute, renderShippingProgress } from "./cubis-storefront.mjs?v=20261225-7";
 
-const state = { products: [], config: null, toastTimer: 0 };
+const state = { config: null, toastTimer: 0 };
 const elements = {
   loading: document.querySelector("[data-cart-loading]"),
   empty: document.querySelector("[data-cart-empty]"),
@@ -11,10 +10,9 @@ const elements = {
   listCount: document.querySelector("[data-cart-list-count]"),
   subtotal: document.querySelector("[data-cart-subtotal]"),
   total: document.querySelector("[data-cart-total]"),
-  totalLabel: document.querySelector("[data-cart-total-label]"),
   deliveryRow: document.querySelector("[data-cart-delivery-row]"),
-  deliveryName: document.querySelector("[data-cart-delivery-name]"),
   delivery: document.querySelector("[data-cart-delivery]"),
+  progress: document.querySelector("[data-cart-progress]"),
   method: document.querySelector("[data-cart-method]"),
   methodNote: document.querySelector("[data-cart-method-note]"),
   payment: document.querySelector("[data-cart-payment]"),
@@ -40,18 +38,7 @@ function productImage(product) {
     : `<span class="cs-cart-item__placeholder">${icon("package")}</span>`;
 }
 
-function cartRows() {
-  const byId = new Map();
-  state.products.forEach(product => {
-    [product.id, product.slug, product.apiId, product.sku].filter(Boolean).forEach(key => byId.set(String(key), product));
-  });
-  return commerce.cart().map(row => {
-    const id = cartProductId(row.id);
-    return { ...row, product: cartSelection(byId.get(id) || commerce.products[id], row.id) };
-  });
-}
-
-function cartItem({ id, quantity, product }) {
+function cartItem({ id, quantity, product, maxQuantity }) {
   if (!product) {
     return `<article class="cs-cart-item is-unavailable" data-cart-item="${escapeHtml(id)}">
       <span class="cs-cart-item__placeholder">${icon("package")}</span>
@@ -62,7 +49,6 @@ function cartItem({ id, quantity, product }) {
 
   const itemTotal = product.price * quantity;
   const oldTotal = product.oldPrice ? product.oldPrice * quantity : 0;
-  const maxQuantity = product.stockMode === "tracked" && product.stockQuantity > 0 ? Math.min(99, product.stockQuantity) : 99;
   return `<article class="cs-cart-item" data-cart-item="${escapeHtml(id)}">
     <a class="cs-cart-item__media" href="${productRoute(product)}" aria-label="Vezi ${escapeHtml(product.name)}">
       ${productImage(product)}
@@ -93,16 +79,12 @@ function showToast(message, variant = "") {
   state.toastTimer = window.setTimeout(() => { elements.toast.hidden = true; }, 2800);
 }
 
-function renderSummary(subtotal, currency) {
-  const methods = activeShippingMethods(state.config);
-  const delivery = shippingAmount(methods[0], subtotal);
+function renderSummary({ methods, delivery, total, currency }) {
   elements.deliveryRow.hidden = delivery === null;
   elements.methodNote.hidden = methods.length < 2;
   elements.method.textContent = methods[0]?.name || "";
-  elements.deliveryName.textContent = methods.length > 1 ? "Livrare estimată" : "Livrare";
   if (delivery !== null) elements.delivery.textContent = delivery === 0 ? "Gratuită" : money(delivery, currency);
-  elements.totalLabel.textContent = delivery === null ? "Total produse" : "Total estimat";
-  elements.total.textContent = money(subtotal + (delivery ?? 0), currency);
+  elements.total.textContent = money(total, currency);
 
   const { card_enabled: card, cash_on_delivery_enabled: cash } = state.config?.payments || {};
   elements.payment.hidden = !card && !cash;
@@ -111,13 +93,9 @@ function renderSummary(subtotal, currency) {
 }
 
 function renderCart() {
-  const rows = cartRows();
-  const validRows = rows.filter(row => row.product);
+  const summary = commerce.cartSummary(state.config);
+  const { rows, subtotal, savings, currency } = summary;
   const countLabel = productCountLabel(rows);
-  const subtotal = validRows.reduce((sum, row) => sum + row.product.price * row.quantity, 0);
-  const oldSubtotal = validRows.reduce((sum, row) => sum + (row.product.oldPrice || row.product.price) * row.quantity, 0);
-  const savings = Math.max(0, oldSubtotal - subtotal);
-  const currency = validRows[0]?.product?.currency || "RON";
 
   elements.loading.hidden = true;
   elements.empty.hidden = rows.length > 0;
@@ -126,10 +104,11 @@ function renderCart() {
   elements.listCount.textContent = countLabel;
   elements.items.innerHTML = rows.map(cartItem).join("");
   elements.subtotal.textContent = money(subtotal, currency);
-  renderSummary(subtotal, currency);
+  renderSummary(summary);
+  renderShippingProgress(elements.progress, summary);
   elements.savingsRow.hidden = savings <= 0;
   elements.savings.textContent = savings > 0 ? `−${money(savings, currency)}` : money(0, currency);
-  elements.checkout.disabled = rows.length === 0 || validRows.length !== rows.length || validRows.some(row => !row.product.inStock);
+  elements.checkout.disabled = !summary.canCheckout;
   commerce.sync();
 }
 
@@ -173,10 +152,8 @@ addEventListener("storage", event => {
 });
 
 try {
-  const [{ config }, products] = await Promise.all([shellPromise, data.catalog()]);
+  const [{ config }] = await Promise.all([shellPromise, data.catalog()]);
   state.config = config;
-  state.products = products;
-  commerce.registerProducts(products);
   renderCart();
 } catch {
   await shellPromise;
