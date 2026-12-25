@@ -43,6 +43,17 @@ if (PHP_SAPI !== 'cli' || !defined('CUBIS_SHOP_LIBRARY_ONLY') || !isset($db) || 
     verifyFlow($matches(['status'=>'active','stock'=>'low','category_id'=>'pm-root','manufacturer_id'=>'pm-m','brand_id'=>'pm-b',
         'source_id'=>'pm-s','featured'=>'yes','smartbill'=>'linked']) === 1, 'All filters together');
     verifyFlow($matches(['source_id'=>'__unassigned']) === 12, 'Unassigned source');
+    verifyFlow($matches(['category_id'=>[]]) === 13, 'Clearing the checkbox tree resets the list');
+    verifyFlow($matches(['category_id'=>['pm-root']]) === 0, 'An explicit list never expands unchecked children');
+    verifyFlow($matches(['category_id'=>['pm-root','pm-child','pm-child']]) === 4, 'Duplicate ID and secondary links');
+    verifyFlow($matches(['category_id'=>['pm-other','pm-child']]) === 13, 'Multiple branches have no duplicates');
+    $treeArgs = ['q'=>'foto', 'sort'=>'name_asc', 'filters'=>['category_id'=>['pm-child','pm-other'], 'status'=>'active']];
+    verifyFlow($ids($treeArgs + ['page'=>2]) === ['pm-11','pm-13'], 'Filtered checkbox results span pages');
+    verifyFlow($matches(['category_id'=>['pm-child'], 'stock'=>'low', 'source_id'=>'pm-s']) === 1, 'Multi-select combined with stock and source');
+    foreach ([['pm-root', ''], ['pm-child', ['bad']], ['bad'=>'pm-child'], [str_repeat('x',65)], [3]] as $invalid) {
+        try { $matches(['category_id'=>$invalid]); throw new RuntimeException('Invalid category list accepted'); }
+        catch (InvalidArgumentException $expected) {}
+    }
     foreach (['stock'=>['low'=>2,'available'=>12,'out'=>1,'unlimited'=>1], 'category_id'=>['pm-root'=>4,'pm-child'=>4],
         'featured'=>['yes'=>1,'no'=>12], 'smartbill'=>['linked'=>1,'unlinked'=>12], 'status'=>['active'=>7,'inactive'=>6]] as $filter=>$cases) {
         foreach ($cases as $value=>$expected) verifyFlow($matches([$filter=>$value]) === $expected, "Filter $filter/$value");

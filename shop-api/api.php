@@ -3549,20 +3549,33 @@ function productManagerWhere(PDO $db, array $filters): array {
     foreach (['manufacturer_id', 'source_id', 'brand_id', 'category_id'] as $key) {
         $id = $filters[$key] ?? '';
         if ($id === '') continue;
-        if (!is_string($id) || strlen($id) > 64) throw new InvalidArgumentException('Identificator de filtru invalid.');
+        $explicitCategories = $key === 'category_id' && is_array($id);
+        if (!$explicitCategories && (!is_string($id) || strlen($id) > 64)) throw new InvalidArgumentException('Identificator de filtru invalid.');
         if ($key === 'category_id') {
-            // A parent includes all descendants and every secondary assignment.
-            $children = [];
-            foreach ($db->query('SELECT id, parent_id FROM shop_categories') as $category) {
-                $children[$category['parent_id']][] = $category['id'];
-            }
-            $ids = [$id];
-            $seen = [$id => true];
-            for ($i = 0; $i < count($ids); $i++) {
-                foreach ($children[$ids[$i]] ?? [] as $child) {
-                    if (isset($seen[$child])) continue;
-                    $seen[$child] = true;
-                    $ids[] = $child;
+            if ($explicitCategories) {
+                // The checkbox tree already expanded the selection and may have excluded children.
+                if (!$id) continue;
+                if (count($id) > 10000 || array_values($id) !== $id) throw new InvalidArgumentException('Lista de categorii este invalidă.');
+                foreach ($id as $categoryId) {
+                    if (!is_string($categoryId) || trim($categoryId) === '' || strlen($categoryId) > 64) {
+                        throw new InvalidArgumentException('Identificator de categorie invalid.');
+                    }
+                }
+                $ids = array_values(array_unique($id));
+            } else {
+                // Older clients send one parent and expect all its descendants.
+                $children = [];
+                foreach ($db->query('SELECT id, parent_id FROM shop_categories') as $category) {
+                    $children[$category['parent_id']][] = $category['id'];
+                }
+                $ids = [$id];
+                $seen = [$id => true];
+                for ($i = 0; $i < count($ids); $i++) {
+                    foreach ($children[$ids[$i]] ?? [] as $child) {
+                        if (isset($seen[$child])) continue;
+                        $seen[$child] = true;
+                        $ids[] = $child;
+                    }
                 }
             }
             $marks = implode(',', array_fill(0, count($ids), '?'));
@@ -3650,7 +3663,7 @@ function productManagerPage(PDO $db, array $options, array $config): array {
             usort($products, static fn($a, $b) => $positions[$a['id']] <=> $positions[$b['id']]);
         }
     }
-    return ['products' => $products, 'total' => $total, 'page' => $page, 'page_size' => $pageSize, 'product_filters_version' => 1];
+    return ['products' => $products, 'total' => $total, 'page' => $page, 'page_size' => $pageSize, 'product_filters_version' => 2];
 }
 
 function reviewRow(array $row): array {

@@ -17,18 +17,97 @@ function catalogSorts(view) {
     ['detail_asc', title + ' A–Z'], ['detail_desc', title + ' Z–A']];
 }
 
+// Build branches from IDs, including leaves as context in the parent filter.
+// The label is for searching and tooltips only. It never determines the hierarchy.
+function categoryFilterGroup(rows, parentsOnly) {
+  const nodes = new Map(rows.map(({ item }) => [String(item.id), {
+    id: String(item.id), name: item.name, parent: item.parent_id == null ? null : String(item.parent_id), children: [],
+  }]));
+  const roots = [];
+  for (const node of nodes.values()) {
+    const parent = nodes.get(node.parent);
+    if (parent && parent !== node) parent.children.push(node);
+    else roots.push(node);
+  }
+  const tree = [], seen = new Set();
+  const byName = (a, b) => compare(a.name, b.name);
+  function visit(node, ancestors, path) {
+    if (seen.has(node.id)) return;
+    seen.add(node.id);
+    const label = path ? path + ' › ' + node.name : node.name;
+    const children = node.children.filter(child => !seen.has(child.id)).sort(byName);
+    tree.push({ id: node.id, name: node.name, label, ancestors, count: children.length });
+    for (const child of children) visit(child, [...ancestors, node.id], label);
+  }
+  for (const node of roots.sort(byName)) visit(node, [], '');
+  // Orphaned cycles must not hang the picker or hide the rest of the catalog.
+  for (const node of nodes.values()) if (!seen.has(node.id)) visit(node, [], '');
+  return {
+    key: parentsOnly ? 'parent_id' : 'category_id',
+    label: parentsOnly ? 'Categorie părinte' : 'Categorie',
+    options: tree.filter(node => !parentsOnly || node.count).map(node => [node.id, node.label]),
+    tree,
+  };
+}
+
+function initialBranches(tree, selected) {
+  const ids = new Set(Array.isArray(selected) ? selected : [selected]);
+  const open = partialBranches(tree, ids);
+  const first = tree.find(node => ids.has(node.id) && node.count) || (!open.size && tree.find(node => node.count));
+  if (first) open.add(first.id);
+  return open;
+}
+
+// A partial parent is never sent as a match: products can be linked to
+// both the leaf and its ancestors. Otherwise an unchecked child would leak back in.
+function branchSelection(tree, ids, changedId, checked) {
+  const next = new Set(ids);
+  const target = tree.find(node => node.id === changedId);
+  if (!target) return next;
+  for (const node of tree) {
+    if (node.id !== changedId && !node.ancestors.includes(changedId)) continue;
+    if (checked) next.add(node.id);
+    else next.delete(node.id);
+  }
+  for (const ancestor of [...target.ancestors].reverse()) {
+    if (checked && tree.every(node => node.ancestors.at(-1) !== ancestor || next.has(node.id))) next.add(ancestor);
+    else next.delete(ancestor);
+  }
+  return next;
+}
+
+function partialBranches(tree, ids) {
+  const partial = new Set();
+  for (const node of tree) {
+    if (ids.has(node.id)) for (const id of node.ancestors) if (!ids.has(id)) partial.add(id);
+  }
+  return partial;
+}
+
+// Track which vertical lines continue past a row, even across nested subtrees.
+function branchGuides(rows) {
+  const last = new Map(rows.map(node => [node.ancestors.at(-1), node.id]));
+  return rows.map(({ancestors, id}) => ancestors.map((parent, level) =>
+    last.get(parent) !== (ancestors[level + 1] ?? id)));
+}
+
+function visibleBranches(tree, expanded, query) {
+  if (!query.trim()) return tree.filter(node => node.ancestors.every(id => expanded.has(id)));
+  const matches = new Set(productChoices(tree.map(node => [node.id, node.label]), query).map(([id]) => id));
+  for (const node of tree) {
+    if (matches.has(node.id)) for (const id of node.ancestors) matches.add(id);
+  }
+  return tree.filter(node => matches.has(node.id));
+}
+
 function catalogFilterGroups(view, rows, selectedDomain = '') {
   const groups = [{ key: 'status', label: 'Stare', options: statuses.slice(1) }];
   const presence = (key, label, withLabel, withoutLabel) =>
     ({ key, label, options: [['yes', withLabel], ['no', withoutLabel]] });
   if (view === 'categories') {
-    const parents = new Set(rows.map(({ item }) => item.parent_id).filter(Boolean));
-    const choices = rows.filter(({ item }) => parents.has(item.id))
-      .map(({ item, path }) => [item.id, path ? path + ' › ' + item.name : item.name])
-      .sort((a, b) => compare(a[1], b[1]));
     groups.push(
       { key: 'level', label: 'Tip categorie', options: [['root', 'Principale'], ['child', 'Subcategorii']] },
-      { key: 'parent_id', label: 'Categorie părinte', options: choices },
+      categoryFilterGroup(rows, true),
       { key: 'icon', label: 'Iconiță', options: [['library', 'Din bibliotecă'], ['custom', 'Încărcată'], ['none', 'Fără iconiță']] },
       presence('thumbnail', 'Imagine', 'Cu imagine', 'Fără imagine'),
       presence('description', 'Descriere', 'Cu descriere', 'Fără descriere'),
@@ -73,7 +152,8 @@ function catalogMatches({ item, domain }, filters) {
   const present = value => String(value || '').trim() ? 'yes' : 'no';
   if (filters.status && filters.status !== 'all' && !!item.is_active !== (filters.status === 'active')) return false;
   if (filters.level && (item.parent_id ? 'child' : 'root') !== filters.level) return false;
-  if (filters.parent_id && item.parent_id !== filters.parent_id) return false;
+  if (filters.parent_id instanceof Set ? !filters.parent_id.has(String(item.id))
+    : filters.parent_id && item.parent_id !== filters.parent_id) return false;
   if (filters.icon && (item.icon_key ? 'library' : item.icon_url ? 'custom' : 'none') !== filters.icon) return false;
   if (filters.thumbnail && present(item.thumbnail_url) !== filters.thumbnail) return false;
   if (filters.description && present(item.description) !== filters.description) return false;
@@ -84,6 +164,9 @@ function catalogMatches({ item, domain }, filters) {
 
 function filterCatalog(rows, query = '', filters = {}, order = 'default') {
   if (typeof filters === 'string') filters = { status: filters };
+  if (Array.isArray(filters.parent_id)) {
+    filters = { ...filters, parent_id: filters.parent_id.length ? new Set(filters.parent_id) : null };
+  }
   const term = normalize(withoutProtocol(query));
   if (!term && query.trim()) return [];
   const words = term.split(' ').filter(Boolean);
@@ -247,14 +330,12 @@ const productSorts = [
 ];
 function productFilterGroups({ categories, brands, manufacturers, sources }) {
   const entries = items => (items || []).map(item => [String(item.id), item.name]);
-  const paths = indexCatalog(categories || []).map(({ item, path }) =>
-    [String(item.id), path ? path + ' › ' + item.name : item.name]);
   return [
     { key: 'status', label: 'Stare', options: [['active', 'Active'], ['inactive', 'Inactive']] },
     { key: 'stock', label: 'Stoc online', options: [
       ['available', 'În stoc'], ['low', 'Stoc redus'], ['out', 'Stoc epuizat'], ['unlimited', 'Stoc nelimitat'],
     ] },
-    { key: 'category_id', label: 'Categorie', options: paths.sort((a, b) => compare(a[1], b[1])) },
+    categoryFilterGroup(indexCatalog(categories || []), false),
     { key: 'manufacturer_id', label: 'Producător', options: entries(manufacturers) },
     { key: 'brand_id', label: 'Compatibilitate', options: entries(brands) },
     { key: 'source_id', label: 'Sursă', options: [...entries(sources), ['__unassigned', 'Fără sursă asociată']] },
@@ -264,9 +345,17 @@ function productFilterGroups({ categories, brands, manufacturers, sources }) {
 }
 function productFilterLabel(group, filters, compact = false) {
   const id = filters[group.key];
+  if (Array.isArray(id)) {
+    if (!id.length) return 'Toate';
+    const ids = new Set(id);
+    const matches = group.tree?.filter(node => ids.has(node.id)) || [];
+    if (!matches.length) return 'Indisponibil';
+    if (!compact) return matches.map(node => node.label).join(', ');
+    return matches.length === 1 ? matches[0].name : matches.length + ' categorii';
+  }
   if (!id) return 'Toate';
   const name = group.options.find(item => item[0] === id)?.[1] || 'Indisponibil';
-  return compact && ['category_id', 'parent_id'].includes(group.key) ? name.split(' › ').pop() : name;
+  return compact && group.tree ? group.tree.find(node => node.id === id)?.name || name : name;
 }
 function productChoices(options, query) {
   const words = normalize(withoutProtocol(query)).split(' ').filter(Boolean);
@@ -279,5 +368,5 @@ function productChoices(options, query) {
   });
 }
 module.exports = { definitions, sorting, statuses, catalogSorts, catalogFilterGroups, indexCatalog, filterCatalog, deletionNote,
-  productSorts, productFilterGroups, productFilterLabel, productChoices,
+  productSorts, productFilterGroups, productFilterLabel, productChoices, initialBranches, visibleBranches, branchSelection, partialBranches, branchGuides,
   iconGroups, iconMotions, iconColors, iconSearchQuery, iconName, iconLabel, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp };

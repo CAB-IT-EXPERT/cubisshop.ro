@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   indexCatalog, filterCatalog, deletionNote, productFilterGroups, productChoices, productFilterLabel, productSorts,
-  catalogFilterGroups, catalogSorts,
+  catalogFilterGroups, catalogSorts, initialBranches, visibleBranches, branchSelection, partialBranches, branchGuides,
 } = require('../../shared/catalog');
 
 const data = [
@@ -12,6 +12,46 @@ const data = [
 ];
 const rows = indexCatalog(data);
 const ids = (...args) => filterCatalog(rows, ...args).map(row => row.item.id);
+
+const nested = [
+  { id: 'root', name: 'Foto' },
+  { id: 'bat', name: 'Acumulatori', parent_id: 'root' },
+  { id: 'a', name: 'Canon', parent_id: 'bat' },
+  { id: 'b', name: 'Sony', parent_id: 'bat' },
+  { id: 'c', name: 'Încărcătoare', parent_id: 'root' },
+  { id: 'other', name: 'Video' },
+];
+const indexed = indexCatalog(nested);
+const parent = catalogFilterGroups('categories', indexed).find(g => g.key === 'parent_id');
+const tree = parent.tree;
+
+test('Același arbore păstrează traseul rezultatului și trasează doar ramurile vizibile', () => {
+  const product = productFilterGroups({ categories: nested }).find(g => g.key === 'category_id');
+  assert.deepEqual(tree, product.tree);
+  assert.deepEqual(visibleBranches(tree, initialBranches(tree), '').map(n => n.id), ['root', 'bat', 'c', 'other']);
+  const results = visibleBranches(tree, new Set(), 'incarcatoare');
+  assert.deepEqual(results.map(n => n.id), ['root', 'c']);
+  assert.deepEqual(branchGuides(results), [[], [false]]);
+  assert.deepEqual(branchGuides(tree), [[], [true], [true, true], [true, false], [false], []]);
+  assert.equal(productFilterLabel(product, { category_id: ['b'] }), 'Foto › Acumulatori › Sony');
+  assert.equal(productFilterLabel(parent, { parent_id: ['b', 'c'] }, true), '2 categorii');
+});
+
+test('Bifarea se propagă inclusiv copiilor ascunși, debifarea marchează părinții parțial', () => {
+  const original = new Set(['other']);
+  const checked = branchSelection(tree, original, 'root', true);
+  assert.deepEqual(checked, new Set(nested.map(item => item.id)));
+  assert.deepEqual(original, new Set(['other']));
+  const partial = branchSelection(tree, checked, 'a', false);
+  assert.deepEqual(partial, new Set(['b', 'c', 'other']));
+  assert.deepEqual(partialBranches(tree, partial), new Set(['root', 'bat']));
+  assert.deepEqual(initialBranches(tree, [...partial]), new Set(['root', 'bat']));
+  const matches = filterCatalog(indexed, '', { parent_id: [...partial], level: 'child' });
+  assert.deepEqual(matches.map(r => r.item.id), ['b', 'c']);
+  assert.deepEqual(branchSelection(tree, partial, 'a', true), checked);
+  assert.deepEqual(branchSelection(tree, partial, 'root', false), original);
+  assert.equal(filterCatalog(indexed, '', { parent_id: [] }).length, nested.length);
+});
 
 test('Filtrele produselor includ ierarhia, inclusiv categoriile inactive, și pot fi căutate fără diacritice', () => {
   const groups = productFilterGroups({ categories: data, sources: [{ id: 's1', name: 'Sursa 1' }] });
@@ -47,6 +87,9 @@ test('O referință circulară nu blochează catalogul', () => {
   const cyclic = indexCatalog([{...data[0], parent_id:'2'},data[1]]);
   assert.equal(cyclic[0].path, 'Model 10');
   assert.equal(cyclic[1].path, 'Cămăși');
+  const group = catalogFilterGroups('categories', cyclic).find(g => g.key === 'parent_id');
+  assert.deepEqual(group.tree.map(n => n.id), ['1', '2']);
+  assert.deepEqual(branchSelection(group.tree, new Set(), '1', true), new Set(['1', '2']));
 });
 
 test('Filtrele de categorii se combină cu textul și disting părintele direct și tipul de iconiță', () => {

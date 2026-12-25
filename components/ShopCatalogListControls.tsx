@@ -6,8 +6,9 @@ import {
   Layers, Link2, Package, Search, Shapes, SlidersHorizontal, Star, Tags, X, type LucideIcon,
 } from 'lucide-react-native';
 import {
-  productChoices, productFilterLabel, type FilterGroup, type ProductFilterKey, type CatalogFilterKey,
+  productChoices, productFilterLabel, type FilterGroup, type ProductFilterKey, type CatalogFilterKey, type FilterSelections,
 } from '@/shared/catalog';
+import ShopCategoryFilterTree from './ShopCategoryFilterTree';
 
 const icons = {
   status: CircleCheck, stock: Package, category_id: Layers, manufacturer_id: Factory,
@@ -17,15 +18,14 @@ const icons = {
 };
 const blue = '#0965cf';
 type FilterKey = ProductFilterKey | CatalogFilterKey;
-type Selections<K extends FilterKey> = Partial<Record<K, string>>;
 type Props<K extends FilterKey, S extends string> = {
   groups: FilterGroup<K>[];
   sorts: [S, string][];
   sort: S;
-  filters: Selections<K>;
+  filters: FilterSelections<K>;
   searching: boolean;
   onSort: (order: S) => void;
-  onFilters: (next: Selections<K>) => void;
+  onFilters: (next: FilterSelections<K>) => void;
   expanded: boolean;
   onExpand: (open: boolean) => void;
 };
@@ -42,7 +42,7 @@ export default function ShopCatalogListControls<K extends FilterKey, S extends s
   const label = ([key, text]: [S, string]) => key === 'default' && searching ? 'Relevanță' : text;
   const sortLabel = label(sorts.find(([id]) => id === sort) || sorts[0]);
   const options = useMemo<[string, string][]>(() => {
-    if (!group) return [];
+    if (!group || group.tree) return [];
     return query.trim() ? productChoices(group.options, query) : [['', 'Toate'], ...group.options];
   }, [group, query]);
   const toggle = () => {
@@ -51,10 +51,9 @@ export default function ShopCatalogListControls<K extends FilterKey, S extends s
   };
   const open = (key: 'sort' | K) => { Keyboard.dismiss(); setQuery(''); setPanel(key); };
   const close = () => { Keyboard.dismiss(); setPanel(null); };
-  const chooseFilter = (key: K, value: string) => {
-    const next = { ...filters };
-    if (value) next[key] = value;
-    else delete next[key];
+  const chooseFilter = (key: K, value: string | string[]) => {
+    const next = { ...filters, [key]: value };
+    if (!value.length) delete next[key];
     onFilters(next);
   };
   const choice = (key: string, title: string, checked: boolean, choose: () => void) => (
@@ -121,7 +120,7 @@ export default function ShopCatalogListControls<K extends FilterKey, S extends s
     {(panel === 'sort' || group) && <Modal transparent animationType="fade" visible onRequestClose={close}>
       <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Anulează" />
-        <View style={[s.sheet, { paddingBottom: 14 + insets.bottom }]}>
+        <View style={[s.sheet, group?.tree && { height: '86%' }, { paddingBottom: 14 + insets.bottom }]}>
           <View style={s.header}>
             <PanelIcon size={20} color={blue} />
             <Text style={[s.title, s.grow]}>{group?.label ?? 'Sortare'}</Text>
@@ -130,17 +129,19 @@ export default function ShopCatalogListControls<K extends FilterKey, S extends s
           {!group ? <ScrollView keyboardShouldPersistTaps="handled">
             {sorts.map(item => choice(item[0], label(item), item[0] === sort, () => { onSort(item[0]); close(); }))}
           </ScrollView> : <>
-            {group.options.length > 10 && <View style={[s.button, s.search]}>
+            {(!!group.tree || group.options.length > 10) && <View style={[s.button, s.search]}>
               <Search size={17} color={blue} />
               <TextInput value={query} autoCorrect={false} autoCapitalize="none" style={[s.text, s.grow]}
-                accessibilityLabel={'Caută în ' + group.label} placeholder="Caută în listă…" onChangeText={setQuery} placeholderTextColor="#61768d" />
+                accessibilityLabel={'Caută în ' + group.label} placeholder={group.tree ? 'Caută în categorii…' : 'Caută în listă…'} onChangeText={setQuery} placeholderTextColor="#61768d" />
               {!!query && <Pressable hitSlop={8} accessibilityLabel="Golește câmpul" onPress={() => setQuery('')}><X size={16} color={blue} /></Pressable>}
             </View>}
-            <FlatList data={options} keyboardShouldPersistTaps="handled" keyExtractor={item => 'option-' + item[0]}
+            {group.tree ? <ShopCategoryFilterTree tree={group.tree} selected={filters[group.key]} query={query}
+              onApply={ids => { chooseFilter(group.key, ids); close(); }} />
+            : <FlatList data={options} keyboardShouldPersistTaps="handled" keyExtractor={item => 'option-' + item[0]}
               ListEmptyComponent={<Text style={[s.text, s.hint]}>Nicio opțiune găsită.</Text>}
               renderItem={({ item: [id, name] }) => choice(id, name, (filters[group.key] || '') === id, () => {
                 chooseFilter(group.key, id); close();
-              })} />
+              })} />}
           </>}
         </View>
       </KeyboardAvoidingView>
