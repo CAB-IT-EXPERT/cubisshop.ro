@@ -14,6 +14,7 @@ $failures = [];
 $expect = static function (bool $condition, string $message) use (&$failures): void {
     if (!$condition) $failures[] = $message;
 };
+$expect(GtrotsInvoiceThemeStore::settings($db)['active_theme'] === 'cubis', 'O instalare veche fără personalizare trebuie să folosească albastru Cubis.');
 
 GtrotsInvoiceThemeStore::update($db, 'purple', 'Test');
 $old = GtrotsInvoiceThemeStore::pin($db, ['series' => 'GT', 'number' => '099'], 'Test');

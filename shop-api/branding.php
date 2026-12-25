@@ -56,8 +56,50 @@ final class CubisBranding
 
     public static function logoPath(): string
     {
-        $id = self::read()['logo'] ?? null;
-        return $id ? self::DIR . "/logo-$id.png" : dirname(__DIR__) . '/assets/cubis-shop-logo.png';
+        return self::documentPaths()['logo'];
+    }
+
+    /** Resolve both slots from the same publication, without HTTP or a company lookup. */
+    public static function documentPaths(): array
+    {
+        $slots = self::read();
+        $paths = [];
+        foreach (self::SLOTS as $key => $_) {
+            $id = $slots[$key] ?? null;
+            if ($id) {
+                $paths[$key] = self::DIR . "/$key-$id.png";
+                continue;
+            }
+            $paths[$key] = __DIR__ . "/pdf-assets/cubis-shop-$key.jpg";
+            foreach (['assets', 'assets/images', 'website/assets'] as $folder) {
+                $path = dirname(__DIR__) . "/$folder/cubis-shop-$key.png";
+                if (is_file($path)) {
+                    $paths[$key] = $path;
+                    break;
+                }
+            }
+        }
+        return $paths;
+    }
+
+    /** Small, white-backed copies work even when the PDF worker has no GD extension. */
+    public static function documentJpeg(GdImage $source, string $key): string
+    {
+        $w = imagesx($source);
+        $h = imagesy($source);
+        $scale = min(1, ($key === 'icon' ? 160 : 640) / $w, 320 / $h);
+        $width = max(1, (int)round($w * $scale));
+        $height = max(1, (int)round($h * $scale));
+        $target = imagecreatetruecolor($width, $height);
+        imagefill($target, 0, 0, imagecolorallocate($target, 255, 255, 255));
+        imagecopyresampled($target, $source, 0, 0, 0, 0, $width, $height, $w, $h);
+        ob_start();
+        try {
+            if (!imagejpeg($target, null, 96)) throw new RuntimeException('Nu se poate pregăti imaginea pentru PDF.');
+            return (string)ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
     }
 
     private static function decode(string $key, $input): GdImage
@@ -136,6 +178,9 @@ final class CubisBranding
             $id = substr(hash('sha256', $png), 0, 32);
             $updates[$key] = $id;
             $files["$key-$id.png"] = $png;
+            if (function_exists('imagejpeg')) {
+                $files["$key-$id.jpg"] = self::documentJpeg($image, $key);
+            }
             if ($key === 'icon') {
                 $small = imagecreatetruecolor(96, 96);
                 imagealphablending($small, false);
@@ -156,6 +201,16 @@ final class CubisBranding
                 throw new CubisBrandingConflict('Imaginile au fost schimbate de pe alt dispozitiv. Reîncarcă pagina înainte de a salva.');
             }
             $next = array_filter(array_replace($current, $updates));
+            // A partial edit can leave a previously uploaded PNG in the other slot.
+            // Prepare its PDF copy too, without changing its published ID or URL.
+            if (function_exists('imagecreatefrompng') && function_exists('imagejpeg')) {
+                foreach ($next as $key => $id) {
+                    $copy = "$key-$id.jpg";
+                    if (isset($files[$copy]) || is_file(self::DIR . "/$copy")) continue;
+                    $source = @imagecreatefrompng(self::DIR . "/$key-$id.png");
+                    if ($source) $files[$copy] = self::documentJpeg($source, $key);
+                }
+            }
             // Keep immutable URLs working in previously delivered email. Publish the pointer last.
             foreach ($files as $name => $bytes) {
                 if (!is_file(self::DIR . '/' . $name)) self::write($name, $bytes);

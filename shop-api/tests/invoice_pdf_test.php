@@ -32,13 +32,14 @@ $labels = [
     'return' => ['FACTURĂ DE RETUR', '-217,80 lei'],
 ];
 $themes = [
+    'cubis' => '#0066e6',
     'orange' => '#ff8a00',
     'green' => '#19a86b',
     'red' => '#ef4056',
     'purple' => '#7157d9',
 ];
 $statusColors = [
-    'unpaid' => '#ff8a00',
+    'unpaid' => '#0066e6',
     'paid' => '#19a86b',
     'return' => '#ef4056',
 ];
@@ -58,10 +59,10 @@ foreach ($labels as $status => [$label, $due]) {
         $expect(str_contains($html, $label), $case . ': lipsește eticheta de status.');
         $expect(str_contains($html, $due), $case . ': soldul calculat este incorect.');
         $expect(str_contains($html, '.status-strip{background:') && str_contains($html, ';border-color:' . $statusColors[$status] . '}'), $case . ': culoarea statusului este incorectă.');
-        $expect(str_contains($html, '.pay-card{padding:0;overflow:hidden;background:#fff;border-color:#d8d4da;border-top:1.1mm solid ' . $themeAccent . '}'), $case . ': tema nu este aplicată corpului facturii.');
+        $expect(str_contains($html, '.pay-card{padding:0;overflow:hidden;background:#fff;border-color:#cddff4;border-top:1.1mm solid ' . $themeAccent . '}'), $case . ': tema nu este aplicată corpului facturii.');
         $expect(str_contains($html, 'header{border-top:3mm solid ' . $themeAccent), $case . ': accentul principal nu este aplicat antetului.');
-        $expect(str_contains($html, '.closing{margin-top:2mm;padding:2.4mm 3.5mm;background:#fff;border:1px solid #d8d4da;border-top:1.4mm solid ' . $themeAccent), $case . ': tema nu este aplicată încheierii facturii.');
-        $expect(str_contains($html, 'data:image/'), $case . ': logo-ul G-Trots nu este încorporat.');
+        $expect(str_contains($html, '.closing{margin-top:2mm;padding:2.4mm 3.5mm;background:#fff;border:1px solid #cddff4;border-top:1.4mm solid ' . $themeAccent), $case . ': tema nu este aplicată încheierii facturii.');
+        $expect(str_contains($html, 'class="logo" src="data:image/') && str_contains($html, 'class="closing-logo" src="data:image/'), $case . ': lipsesc imaginile Cubis din antet sau încheiere.');
         $expect(str_contains($html, 'class="product-thumb"'), $case . ': miniatura produsului nu este încorporată.');
         $expect(!str_contains($html, 'DESCRIEREA-NU-TREBUIE-AFIȘATĂ'), $case . ': descrierea produsului este încă afișată.');
         $expect(!str_contains($html, 'MODEL DEMONSTRATIV'), $case . ': marcajul demonstrativ nu trebuie afișat.');

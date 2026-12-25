@@ -8,7 +8,7 @@
   const dashboardPreferences = readDashboardPreferences();
   const state = {
     productFilters: {}, productSort: 'default', productFilterGroups: null, productFiltersOpen: false,
-    products: [], orders: [], invoices: [], inventory: [], inventoryMovements: [], sources: [], suppliers: [], categories: [], brands: [], manufacturers: [], shipping: [], customers: [], newsletterSubscribers: [], promotions: [], companies: [], nirs: [], nirPermissions: [], nirWarehouses: [], smartBillSettings: null, smartBillDraft: null, smartBillBusy: '', smartBillSkuLookup: null, smartBillSkuTimer: null, smartBillSkuRequestId: 0, invoiceThemeSettings: null, invoiceAutomationSettings: null, invoiceAutomationSaving: false, selectedInvoiceTheme: 'orange', invoiceSettingsDraft: { invoice_series: '', default_warehouse_id: '', default_warehouse_name: '', due_days: 7, default_notes: '' }, invoiceThemeSaving: false, invoiceQuery: '', invoiceStatusFilter: 'all', invoiceBusy: '',
+    products: [], orders: [], invoices: [], inventory: [], inventoryMovements: [], sources: [], suppliers: [], categories: [], brands: [], manufacturers: [], shipping: [], customers: [], newsletterSubscribers: [], promotions: [], companies: [], nirs: [], nirPermissions: [], nirWarehouses: [], smartBillSettings: null, smartBillDraft: null, smartBillBusy: '', smartBillSkuLookup: null, smartBillSkuTimer: null, smartBillSkuRequestId: 0, invoiceThemeSettings: null, invoiceAutomationSettings: null, invoiceAutomationSaving: false, selectedInvoiceTheme: 'cubis', invoiceSettingsDraft: { invoice_series: '', default_warehouse_id: '', default_warehouse_name: '', due_days: 7, default_notes: '' }, invoiceThemeSaving: false, invoiceQuery: '', invoiceStatusFilter: 'all', invoiceBusy: '',
     editingProduct: null, editingOrder: null, orderItemDrafts: [], orderProductPickerTimer: null, orderReplacementTransportConfirmed: false, orderReplacementShippingCost: 0, orderReplacementReturnPayer: '', orderReplacementReturnCost: 0, invoiceIssueOrder: null, invoiceDetail: null, editingStock: null, editingSource: null, editingSupplier: null, editingShipping: null, editingPromotion: null, editingCompany: null, customerDetail: null, companyStampBase64: null, companyStampRemove: false,
     productImages: [], productSpecifications: [], productQuestions: [], productDetail: null, productTotal: 0, productSearchTimer: null, productLoadRequestId: 0, slugTouched: false, metaTitleTouched: false, metaDescriptionTouched: false, slugAvailability: { status: 'idle', slug: '', message: 'Adresa se verifică automat.' }, slugCheckTimer: null, slugCheckRequestId: 0, productQuery: '', orderQuery: '', orderSearchTimer: null, orderStatusFilter: 'all', orderPaymentMethodFilter: 'all', orderPaymentStatusFilter: 'all', richRange: null, richImage: null, richDragging: null, richResize: null,
     promotionQuery: '', promotionFilter: 'all',
@@ -621,7 +621,19 @@
     const bannerIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H7l-3 3V5Z"/><path d="M8 9h8M8 12h5"/></svg>';
     const activeIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.7 3.1 8 7.5 9.5 4.4-1.5 7.5-4.8 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>';
     return `<div class="shop-commerce-overlay shop-shipping-overlay" id="shop-shipping-modal" hidden><form class="shop-commerce-modal shop-shipping-modal" id="shop-shipping-form" role="dialog" aria-modal="true" aria-labelledby="shop-shipping-title"><header class="shop-shipping-modal-head"><span class="shop-shipping-modal-icon">${truck}</span><div><small>LIVRARE / CONFIGURARE</small><h2 id="shop-shipping-title">Livrare nouă</h2><p>Stabilește costurile, timpul estimat și vizibilitatea metodei.</p></div><button type="button" data-commerce-close="shop-shipping-modal" aria-label="Închide editorul"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="shop-commerce-modal-scroll shop-shipping-editor">
-      <section class="shop-shipping-editor-section"><header><span>01</span><div><strong>Identitatea livrării</strong><small>Un nume clar și o explicație scurtă pentru echipa ta.</small></div></header><label><span class="shop-shipping-field-label">Nume metodă <i>Obligatoriu</i></span><input id="shop-shipping-name" required maxlength="120" placeholder="Ex: Curier rapid național" /></label><label><span class="shop-shipping-field-label">Descriere <i>Opțional</i></span><textarea id="shop-shipping-description" rows="3" maxlength="500" placeholder="Detalii interne despre serviciu, acoperire sau condiții speciale"></textarea></label></section>
+      <section class="shop-shipping-editor-section"><header><span>01</span><div><strong>Identitatea livrării</strong><small>Numele, iconița și descrierea apar la finalizarea comenzii.</small></div></header>
+        <button type="button" class="ship-icon-picker" id="shop-shipping-icon" aria-haspopup="dialog">
+          <span id="shop-shipping-symbol">${truck}</span>
+          <span><strong>Iconița metodei</strong><small id="shop-shipping-symbol-name"></small></span>
+          <b>Alege iconița</b>
+        </button>
+        <input type="file" id="shop-shipping-file" accept="image/png,image/webp" hidden>
+        <div class="ship-icon-background" role="group" aria-label="Fundalul iconiței">
+          <span>Fundalul iconiței</span>
+          <button type="button" data-ship-bg="transparent"><i></i>Fără fundal</button>
+          <button type="button" data-ship-bg="white"><i></i>Alb</button>
+        </div>
+        <label><span class="shop-shipping-field-label">Nume metodă <i>Obligatoriu</i></span><input id="shop-shipping-name" required maxlength="120" placeholder="Ex: Curier rapid național" /></label><label><span class="shop-shipping-field-label">Descriere <i>Opțional</i></span><textarea id="shop-shipping-description" rows="3" maxlength="500" placeholder="Ex. Livrare prin curier la adresa indicată"></textarea></label></section>
       <section class="shop-shipping-editor-section"><header><span>02</span><div><strong>Costuri și prag gratuit</strong><small>Valorile sunt afișate în lei și pot fi modificate oricând.</small></div></header><div class="shop-shipping-pricing-grid"><label><span class="shop-shipping-field-label">Cost livrare <i>Obligatoriu</i></span><div class="shop-shipping-input-with-unit">${moneyIcon}<input id="shop-shipping-cost" type="number" min="0" step="0.01" required /><b>lei</b></div><small>Taxa achitată de client.</small></label><label><span class="shop-shipping-field-label">Cost retur curier <i>Obligatoriu</i></span><div class="shop-shipping-input-with-unit return">${moneyIcon}<input id="shop-shipping-return-cost" type="number" min="0" step="0.01" required /><b>lei</b></div><small>Costul implicit pentru retur.</small></label><label><span class="shop-shipping-field-label">Livrare gratuită de la <i>Opțional</i></span><div class="shop-shipping-input-with-unit free">${moneyIcon}<input id="shop-shipping-free" type="number" min="0" step="0.01" placeholder="Fără prag" /><b>lei</b></div><small>Se aplică și la suma exactă. Lasă liber dacă nu oferi gratuitate.</small></label></div><label class="shop-shipping-eta-field"><span class="shop-shipping-field-label">Termen estimat <i>Opțional</i></span><div class="shop-shipping-input-with-unit eta">${clockIcon}<input id="shop-shipping-eta" maxlength="120" placeholder="Ex: 1–2 zile lucrătoare" /></div><small>Apare lângă metoda de livrare în magazin.</small></label></section>
       <section class="shop-shipping-editor-section shop-shipping-availability"><header><span>03</span><div><strong>Vizibilitate și promovare</strong><small>Alege cum este prezentată metoda în magazin.</small></div></header><div class="shop-shipping-switches"><label class="shop-shipping-switch-card"><span class="shop-shipping-switch-icon banner">${bannerIcon}</span><span><b>Bară de livrare gratuită</b><small>Apare animată deasupra meniului când pragul este setat.</small></span><input id="shop-shipping-free-banner" type="checkbox" /></label><label class="shop-shipping-switch-card active"><span class="shop-shipping-switch-icon">${activeIcon}</span><span><b>Livrare activă</b><small>Metoda este disponibilă și poate fi selectată pe site.</small></span><input id="shop-shipping-active" type="checkbox" checked /></label></div></section>
     </div><footer class="shop-shipping-modal-footer"><span><small>CONFIGURARE LIVRARE</small><b>Modificările se aplică imediat în magazin.</b></span><div><button type="button" class="btn-ghost" data-commerce-close="shop-shipping-modal">Renunță</button><button type="submit" class="btn-primary" id="shop-shipping-save">Salvează livrarea</button></div></footer></form></div>`;
@@ -2082,7 +2094,7 @@
       overlay.querySelector('[data-nir-registry-period="all"] small').textContent = 'Toate facturile, inclusiv retururile';
     } else {
       overlay = document.createElement('div'); overlay.className = 'shop-product-export-overlay';
-      overlay.innerHTML = `<section class="shop-product-export-panel" role="dialog" aria-modal="true" aria-labelledby="shop-registry-export-title"><header><i>${productExportIcon()}</i><div><small>CATALOG CUBIS SHOP</small><h2 id="shop-registry-export-title">Exportă ${titles[kind].toLowerCase()}</h2></div><button type="button" data-commerce-close aria-label="Închide">${editorIcon('close')}</button></header><p>Se exportă toate înregistrările, inclusiv cele inactive, starea și numărul produselor asociate. Fișierul include logo-ul Cubis Shop și antetul portocaliu.</p><footer><button type="button" class="shop-export-start">${productExportIcon()} Descarcă XLSX</button></footer></section>`;
+      overlay.innerHTML = `<section class="shop-product-export-panel" role="dialog" aria-modal="true" aria-labelledby="shop-registry-export-title"><header><i>${productExportIcon()}</i><div><small>CATALOG CUBIS SHOP</small><h2 id="shop-registry-export-title">Exportă ${titles[kind].toLowerCase()}</h2></div><button type="button" data-commerce-close aria-label="Închide">${editorIcon('close')}</button></header><p>Fișierul Excel include toate înregistrările, inclusiv cele inactive, cu starea și numărul produselor asociate. Sigla și logo-ul se preiau din Personalizare → Logo-uri.</p><footer><button type="button" class="shop-export-start">${productExportIcon()} Descarcă XLSX</button></footer></section>`;
     }
     overlay.id = 'shop-registry-export-panel'; overlay.hidden = false; document.body.appendChild(overlay);
     requestAnimationFrame(() => overlay.classList.add('visible'));
@@ -2986,7 +2998,7 @@
     const date = new Date(normalized);
     return Number.isNaN(date.getTime()) ? esc(value) : esc(new Intl.DateTimeFormat('ro-RO', { dateStyle: 'medium', timeStyle: 'short' }).format(date));
   }
-  const invoiceThemeColors = { smartbill: '#06b6d4', orange: '#ff8a00', green: '#19a86b', red: '#ef4056', purple: '#8b72e8' };
+  const invoiceThemeColors = { cubis: '#0066e6', smartbill: '#06b6d4', orange: '#ff8a00', green: '#19a86b', red: '#ef4056', purple: '#8b72e8' };
   const invoiceMoney = (value, currency = 'RON') => `${new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))} ${esc(currency || 'RON')}`;
   const invoiceAssetUrl = value => { const path = String(value || '').trim(); return !path || /^(?:https?:|data:)/i.test(path) ? path : `${String(window.SHOP_API_URL || 'https://cubisshop.ro/shop-api').replace(/\/$/, '')}/${path.replace(/^\/+/, '')}`; };
   function invoiceItemAmounts(item) {
@@ -3011,7 +3023,7 @@
     const root = $('shop-invoice-detail-content');
     const payload = invoice?.payload;
     if (!root || !payload) return;
-    const accent = invoiceThemeColors[invoice.theme] || invoiceThemeColors.orange;
+    const accent = invoiceThemeColors[invoice.theme] || invoiceThemeColors.cubis;
     const items = Array.isArray(payload.items) ? payload.items : [];
     const totals = items.reduce((sum, item) => { const line = invoiceItemAmounts(item); return { net: sum.net + line.net, vat: sum.vat + line.vat, gross: sum.gross + line.gross }; }, { net: 0, vat: 0, gross: 0 });
     const calculatedDiscount = items.reduce((sum, item) => sum + invoiceItemAmounts(item).discountGross, 0);
@@ -4020,7 +4032,7 @@
       <div role="tabpanel" id="order-panel-items" aria-labelledby="order-tab-items" hidden>
         <div class="od-heading"><h3>Produse comandate</h3>${canAddOrderItems ? `<button type="button" class="od-action" data-order-item-add>${orderGlyph('add')}Adaugă produs</button>` : ''}</div>
         <div class="shop-order-items">${orderItemsHtml}</div>
-        ${order.invoice ? '<p class="od-hint">Factura a fost emisă. Produsele comenzii nu mai pot fi adăugate, șterse sau înlocuite.</p>' : ''}
+        ${order.invoice ? `<p class="od-hint">Produsele sunt blocate după facturare. Modificările din catalog nu schimbă factura emisă.${order.invoice.provider === 'smartbill' ? ' Descarci PDF-ul original din SmartBill.' : ''}</p>` : ''}
         <div class="od-breakdown"><div>${invoiceCard}${returnInvoiceCard}</div>${orderTotal}</div>
         ${returnSummary}${returnPolicyLine}
       </div>
@@ -4754,14 +4766,92 @@
     const rows = state.shipping.map((item, index) => {
       const active = Boolean(item.is_active);
       const freeAbove = item.free_above === null || item.free_above === undefined || item.free_above === '' ? null : Number(item.free_above);
-      return `<article class="shop-shipping-row ${active ? 'active' : 'inactive'}" style="--shipping-index:${index}"><div class="shop-shipping-identity"><span class="shop-courier-icon">${courierIcon}</span><div><small>METODĂ DE LIVRARE</small><strong>${esc(item.name)}</strong><p>${esc(item.description || 'Fără descriere suplimentară.')}</p></div></div><b class="shop-shipping-status ${active ? 'active' : 'inactive'}"><i></i>${active ? 'Activă' : 'Inactivă'}</b><div class="shop-shipping-facts"><span><small>Cost livrare</small><strong>${Number(item.cost || 0) > 0 ? money(Number(item.cost)) : 'Gratuită'}</strong></span><span><small>Cost retur</small><strong>${money(Number(item.return_cost || 0))}</strong></span><span><small>Gratuit de la</small><strong>${freeAbove > 0 && Number.isFinite(freeAbove) ? money(freeAbove) : 'Fără prag'}</strong></span><span><small>Termen estimat</small><strong>${esc(item.eta_label || 'Nespecificat')}</strong></span></div><div class="shop-shipping-card-footer"><span class="shop-shipping-banner-state ${item.show_free_shipping_banner ? 'enabled' : ''}"><i></i>${item.show_free_shipping_banner ? 'Bară gratuitate activă' : 'Bară gratuitate oprită'}</span><div class="shop-shipping-actions"><button type="button" data-shipping-edit="${item.id}" aria-label="Editează livrarea" title="Editează livrarea">${editIcon}<span>Editează</span></button><button type="button" class="danger" data-shipping-delete="${item.id}" aria-label="Șterge livrarea" title="Șterge livrarea">${deleteIcon}</button></div></div></article>`;
+      return `<article class="shop-shipping-row ${active ? 'active' : 'inactive'}" style="--shipping-index:${index}"><div class="shop-shipping-identity"><span class="shop-courier-icon" data-background="${item.icon_background === 'white' ? 'white' : 'transparent'}">${item.icon_url ? `<img alt="" src="${esc(item.icon_url)}">` : courierIcon}</span><div><small>METODĂ DE LIVRARE</small><strong>${esc(item.name)}</strong><p>${esc(item.description || 'Fără descriere suplimentară.')}</p></div></div><b class="shop-shipping-status ${active ? 'active' : 'inactive'}"><i></i>${active ? 'Activă' : 'Inactivă'}</b><div class="shop-shipping-facts"><span><small>Cost livrare</small><strong>${Number(item.cost || 0) > 0 ? money(Number(item.cost)) : 'Gratuită'}</strong></span><span><small>Cost retur</small><strong>${money(Number(item.return_cost || 0))}</strong></span><span><small>Gratuit de la</small><strong>${freeAbove > 0 && Number.isFinite(freeAbove) ? money(freeAbove) : 'Fără prag'}</strong></span><span><small>Termen estimat</small><strong>${esc(item.eta_label || 'Nespecificat')}</strong></span></div><div class="shop-shipping-card-footer"><span class="shop-shipping-banner-state ${item.show_free_shipping_banner ? 'enabled' : ''}"><i></i>${item.show_free_shipping_banner ? 'Bară gratuitate activă' : 'Bară gratuitate oprită'}</span><div class="shop-shipping-actions"><button type="button" data-shipping-edit="${item.id}" aria-label="Editează livrarea" title="Editează livrarea">${editIcon}<span>Editează</span></button><button type="button" class="danger" data-shipping-delete="${item.id}" aria-label="Șterge livrarea" title="Șterge livrarea">${deleteIcon}</button></div></div></article>`;
     }).join('');
     $('shop-shipping-content').innerHTML = `<section class="shop-shipping-overview"><div><small>CONFIGURARE CURIERI</small><strong>Metodele tale de livrare</strong><p>Administrează costurile și disponibilitatea dintr-un singur loc.</p></div><aside><span><small>Metode active</small><b>${activeCount}</b></span><span><small>Cel mai mic cost</small><b>${money(lowestPrice)}</b></span><span><small>Bannere active</small><b>${bannerCount}</b></span></aside></section>${rows ? `<section class="shop-shipping-list"><header><div><small>${state.shipping.length === 1 ? 'O METODĂ CONFIGURATĂ' : `${state.shipping.length} METODE CONFIGURATE`}</small><strong>Opțiuni disponibile în magazin</strong></div><span><i></i>Sincronizat cu site-ul</span></header><div>${rows}</div></section>` : '<section class="shop-shipping-empty"><span>' + courierIcon + '</span><div><small>LIVRARE SHOP</small><strong>Nicio metodă configurată</strong><p>Adaugă prima opțiune de livrare pentru comenzile din magazin.</p></div></section>'}`;
+    $('shop-shipping-content').querySelectorAll('.shop-courier-icon img').forEach(image => {
+      image.onerror = () => { if (image.parentElement) image.parentElement.innerHTML = courierIcon; };
+    });
     $('shop-shipping-content').querySelectorAll('[data-shipping-edit]').forEach(button => button.addEventListener('click', () => openShipping(button.dataset.shippingEdit)));
     $('shop-shipping-content').querySelectorAll('[data-shipping-delete]').forEach(button => button.addEventListener('click', () => deleteShipping(button.dataset.shippingDelete)));
   }
-  function openShipping(id = '') { const item = state.shipping.find(entry => entry.id === id) || null; state.editingShipping = item; $('shop-shipping-title').textContent = item ? 'Editează livrarea' : 'Livrare nouă'; $('shop-shipping-name').value = item?.name || ''; $('shop-shipping-description').value = item?.description || ''; $('shop-shipping-cost').value = item?.cost ?? 0; $('shop-shipping-return-cost').value = item?.return_cost ?? 0; $('shop-shipping-free').value = item?.free_above ?? ''; $('shop-shipping-free-banner').checked = Boolean(item?.show_free_shipping_banner); $('shop-shipping-eta').value = item?.eta_label || ''; $('shop-shipping-active').checked = item?.is_active ?? true; openModal('shop-shipping-modal'); }
-  async function saveShipping(event) { event.preventDefault(); const button = $('shop-shipping-save'); button.disabled = true; try { const freeAbove = $('shop-shipping-free').value === '' ? null : Number($('shop-shipping-free').value); const showFreeShippingBanner = $('shop-shipping-free-banner').checked; if (showFreeShippingBanner && !(freeAbove > 0)) throw new Error('Setează un prag mai mare de zero pentru bara de livrare gratuită.'); const payload = { name: $('shop-shipping-name').value.trim(), description: $('shop-shipping-description').value.trim(), cost: Number($('shop-shipping-cost').value || 0), return_cost: Number($('shop-shipping-return-cost').value || 0), free_above: freeAbove, show_free_shipping_banner: showFreeShippingBanner, eta_label: $('shop-shipping-eta').value.trim(), is_active: $('shop-shipping-active').checked, sort_order: state.editingShipping?.sort_order || state.shipping.length }; if (state.editingShipping) await window.SHOP_API.updateShippingMethod(state.editingShipping.id, payload); else await window.SHOP_API.createShippingMethod(payload); closeModal('shop-shipping-modal'); toast('Livrarea a fost salvată.'); await loadShippingPage(); } catch (error) { toast(error.message, 'error'); } finally { button.disabled = false; } }
+  function openShipping(id = '') {
+    const item = state.shipping.find(entry => entry.id === id) || null;
+    state.editingShipping = item;
+    $('shop-shipping-title').textContent = item ? 'Editează livrarea' : 'Livrare nouă';
+    $('shop-shipping-name').value = item?.name || '';
+    $('shop-shipping-description').value = item?.description || '';
+    $('shop-shipping-cost').value = item?.cost ?? 0;
+    $('shop-shipping-return-cost').value = item?.return_cost ?? 0;
+    $('shop-shipping-free').value = item?.free_above ?? '';
+    $('shop-shipping-free-banner').checked = Boolean(item?.show_free_shipping_banner);
+    $('shop-shipping-eta').value = item?.eta_label || '';
+    $('shop-shipping-active').checked = item?.is_active ?? true;
+    const pick = $('shop-shipping-icon');
+    const file = $('shop-shipping-file');
+    const preview = $('shop-shipping-symbol');
+    const defaultIcon = $('shop-shipping-modal').querySelector('.shop-shipping-modal-icon svg');
+    const choose = symbol => {
+      state.shippingSymbol = symbol;
+      const image = new Image();
+      image.alt = '';
+      image.onerror = () => {
+        if (image.parentElement === preview) preview.replaceChildren(defaultIcon.cloneNode(true));
+      };
+      if (symbol.uri) image.src = symbol.uri;
+      preview.replaceChildren(symbol.uri ? image : defaultIcon.cloneNode(true));
+      $('shop-shipping-symbol-name').textContent = symbol.label || (symbol.uri ? 'Iconiță personalizată' : 'Camioneta implicită');
+    };
+    choose(window.cubisCatalog.categoryIconDraft(item));
+    const backgrounds = $('shop-shipping-form').querySelectorAll('[data-ship-bg]');
+    const setBackground = bg => {
+      preview.dataset.background = bg;
+      backgrounds.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.shipBg === bg)));
+    };
+    backgrounds.forEach(btn => { btn.onclick = () => setBackground(btn.dataset.shipBg); });
+    setBackground(item?.icon_background || 'transparent');
+    pick.onclick = () => window.SHOP_CATALOG.browseIcons(state.shippingSymbol, choose, file, 'Metodă de livrare', true);
+    file.onchange = async () => {
+      const photo = file.files?.[0];
+      file.value = '';
+      if (!photo) return;
+      const draft = state.shippingSymbol;
+      try {
+        const symbol = await window.SHOP_CATALOG.readIconFile(photo);
+        if (state.shippingSymbol === draft) choose(symbol);
+      } catch (error) { toast(error.message, 'error'); }
+    };
+    openModal('shop-shipping-modal');
+    $('shop-shipping-modal').querySelector('.shop-shipping-editor').scrollTop = 0;
+  }
+
+  async function saveShipping(event) {
+    event.preventDefault();
+    const button = $('shop-shipping-save');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const freeAbove = $('shop-shipping-free').value === '' ? null : Number($('shop-shipping-free').value);
+      const showFreeShippingBanner = $('shop-shipping-free-banner').checked;
+      if (showFreeShippingBanner && !(freeAbove > 0)) throw new Error('Setează un prag mai mare de zero pentru bara de livrare gratuită.');
+      const item = state.editingShipping;
+      const changes = window.cubisCatalog.categoryIconChanges(item, state.shippingSymbol);
+      const payload = {
+        name: $('shop-shipping-name').value.trim(), description: $('shop-shipping-description').value.trim(),
+        cost: Number($('shop-shipping-cost').value || 0), return_cost: Number($('shop-shipping-return-cost').value || 0),
+        free_above: freeAbove, show_free_shipping_banner: showFreeShippingBanner,
+        eta_label: $('shop-shipping-eta').value.trim(), is_active: $('shop-shipping-active').checked,
+        sort_order: item?.sort_order ?? state.shipping.length, icon_background: $('shop-shipping-symbol').dataset.background, ...changes,
+      };
+      const saved = item ? await window.SHOP_API.updateShippingMethod(item.id, payload) : await window.SHOP_API.createShippingMethod(payload);
+      closeModal('shop-shipping-modal');
+      if ((Object.keys(changes).length || payload.icon_background === 'white') && !Object.hasOwn(saved, 'icon_url')) {
+        toast('Metoda a fost salvată. Pentru iconiță trebuie actualizat API-ul magazinului.', 'error');
+      } else toast('Livrarea a fost salvată.');
+      await loadShippingPage();
+    } catch (error) { toast(error.message, 'error'); }
+    finally { button.disabled = false; }
+  }
   async function deleteShipping(id) { const item = state.shipping.find(entry => entry.id === id); if (!item || !confirm(`Stergi metoda ${item.name}?`)) return; try { await window.SHOP_API.deleteShippingMethod(id); toast('Livrarea a fost stearsa.'); await loadShippingPage(); } catch (error) { toast(error.message, 'error'); } }
 
   function dateTime(value) {
@@ -5683,15 +5773,16 @@
   }
 
   const invoiceThemeFallback = {
+    cubis: { label: 'Albastru Cubis', accent: '#0066e6', accent_dark: '#064eb5', soft: '#eaf4ff' },
     orange: { label: 'Portocaliu', accent: '#ff8a00', accent_dark: '#d96500', soft: '#fff3e2' },
     green: { label: 'Verde', accent: '#19a86b', accent_dark: '#08794a', soft: '#e9f8f1' },
     red: { label: 'Roșu', accent: '#ef4056', accent_dark: '#b91f36', soft: '#fff0f2' },
     purple: { label: 'Mov', accent: '#7157d9', accent_dark: '#4c35ad', soft: '#f0edff' },
   };
-  const invoiceThemeOrder = ['orange', 'green', 'red', 'purple'];
+  const invoiceThemeOrder = ['cubis', 'orange', 'green', 'red', 'purple'];
   const invoiceThemeColor = (value, fallback) => /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value) : fallback;
   function invoiceThemePalette(theme) {
-    const fallback = invoiceThemeFallback[theme] || invoiceThemeFallback.orange;
+    const fallback = invoiceThemeFallback[theme] || invoiceThemeFallback.cubis;
     const source = state.invoiceThemeSettings?.themes?.[theme] || fallback;
     return {
       label: String(source.label || fallback.label),
@@ -5758,10 +5849,10 @@
       </button>`;
     }).join('');
     content.innerHTML = `<section class="shop-invoice-theme-current" style="--invoice-accent:${palette.accent};--invoice-soft:${palette.soft}"><span class="current-palette">◐</span><div><small>${dirty ? 'SELECȚIE NESALVATĂ' : 'TEMA ACTIVĂ'}</small><strong>${esc(palette.label)}</strong><p>${dirty ? 'Salvează alegerea pentru a o folosi la următoarea factură.' : last ? `Ultimul document fixat: ${esc(last)}. Următoarea factură nouă va folosi această temă.` : 'Prima factură nouă va folosi această temă.'}</p></div><i></i></section>
-      <header class="shop-invoice-theme-heading"><div><small>4 PREVIZUALIZĂRI</small><h2>Paleta documentului</h2></div><span>Alege aspectul dorit</span></header>
+      <header class="shop-invoice-theme-heading"><div><small>${invoiceThemeOrder.length} PREVIZUALIZĂRI</small><h2>Paleta documentului</h2></div><span>Alege aspectul dorit</span></header>
       <div class="shop-invoice-theme-grid" role="radiogroup" aria-label="Temă factură">${cards}</div>
       <section class="shop-invoice-numbering"><header><span class="numbering-icon"><svg viewBox="0 0 24 24"><path d="M10 3 8 21M16 3l-2 18M4 9h16M3 15h16"/></svg></span><div><small>SERIE FACTURI</small><h2>Numerotare și scadență</h2><p>Setările se aplică începând cu următoarea factură emisă.</p></div></header><div class="shop-invoice-numbering-grid"><label><span>PREFIX</span><div><b>#</b><input id="shop-invoice-series" maxlength="20" value="${esc(state.invoiceSettingsDraft.invoice_series)}" placeholder="CS"></div></label><label><span>URMĂTORUL NUMĂR</span><div><b>№</b><input id="shop-invoice-next-number" type="number" min="1" step="1" value="${esc(state.invoiceSettingsDraft.next_number)}"></div></label><label><span>ZILE SCADENȚĂ</span><div><b>◷</b><input id="shop-invoice-due-days" type="number" min="0" max="365" step="1" value="${esc(state.invoiceSettingsDraft.due_days)}"></div></label></div><label class="shop-invoice-default-notes"><span>NOTE IMPLICITE</span><div><b>≡</b><textarea id="shop-invoice-default-notes" maxlength="2000" rows="3" placeholder="Ex: Vă mulțumim pentru comandă.">${esc(state.invoiceSettingsDraft.default_notes)}</textarea></div><small>Textul apare automat pe facturile noi și poate include condiții de plată sau un mesaj pentru client.</small></label></section>
-      <section class="shop-invoice-theme-protection"><span>✓</span><div><strong>Temele vechi sunt protejate</strong><p>Dacă GT001-GT099 au fost emise cu mov și activezi portocaliu după GT099, schimbarea începe cu GT100. Regenerarea documentelor GT001-GT099 păstrează mov.</p></div></section>
+      <section class="shop-invoice-theme-protection"><span>✓</span><div><strong>Facturile emise își păstrează culorile</strong><p>Paleta aleasă se aplică de la următoarea factură. La regenerare, fiecare factură păstrează paleta folosită la emitere.</p></div></section>
       <button type="button" id="shop-invoice-theme-save" class="shop-invoice-theme-save" style="--invoice-accent:${palette.accent}" ${dirty && !state.invoiceThemeSaving ? '' : 'disabled'}><span><small>${dirty ? 'APLICĂ SCHIMBĂRILE' : 'CONFIGURAȚIE SALVATĂ'}</small><strong>${dirty ? 'Salvează configurarea facturii' : `${esc(state.invoiceSettingsDraft.invoice_series || 'CS')} ${String(Number(state.invoiceSettingsDraft.next_number) || 1).padStart(3, '0')} este următoarea`}</strong></span><b>${state.invoiceThemeSaving ? '…' : dirty ? '✓' : '✦'}</b></button>`;
     content.querySelectorAll('[data-invoice-theme]').forEach(button => button.addEventListener('click', () => {
       state.selectedInvoiceTheme = button.dataset.invoiceTheme;

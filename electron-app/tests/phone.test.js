@@ -99,6 +99,7 @@ test('storefront honors disabled locations and never enables new buttons on a fa
     fetchSettings.mock.mockImplementation(invalid);
     const result = await phonePreferences(false);
     assert.ok(!result.desktop && !result.menu && !result.floating);
+    assert.equal(result.week, null, 'Do not advertise demo hours if the live schedule is unavailable');
   }
 });
 

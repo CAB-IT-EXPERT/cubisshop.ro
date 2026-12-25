@@ -143,7 +143,7 @@ $projectRoot = dirname(__DIR__, 2);
 $mobileOrders = (string)file_get_contents($projectRoot . '/components/ShopOrdersManager.tsx');
 smartBillAssert(str_contains($mobileOrders, 'const canAddProducts = Boolean(selected') && str_contains($mobileOrders, '&& !selected.invoice);'), 'Aplicația mobilă trebuie să dezactiveze adăugarea produselor după facturare.');
 smartBillAssert(str_contains($mobileOrders, 'const editable = !selected.invoice'), 'Aplicația mobilă trebuie să dezactiveze înlocuirea produselor după facturare.');
-smartBillAssert(str_contains($mobileOrders, 'Factura emisă este un snapshot fiscal'), 'Aplicația mobilă trebuie să explice că factura emisă nu se regenerează.');
+smartBillAssert(str_contains($mobileOrders, 'Modificările din catalog nu schimbă factura emisă.') && str_contains($mobileOrders, 'Descarci PDF-ul original din SmartBill.'), 'Aplicația mobilă trebuie să explice că factura emisă nu se regenerează.');
 smartBillAssert(str_contains($mobileOrders, 'const canEditOrderIdentity = !selected.invoice;') && str_contains($mobileOrders, 'canEdit={!selected.invoice}'), 'Aplicația mobilă trebuie să blocheze clientul și livrarea după facturare.');
 smartBillAssert(str_contains($mobileOrders, 'address: canEditOrderIdentity ? deliveryAddress.trim() : undefined'), 'Aplicația mobilă nu trebuie să trimită date de livrare pentru o comandă facturată.');
 $mobileConfigurator = (string)file_get_contents($projectRoot . '/components/ShopInvoiceConfigurator.tsx');
@@ -164,8 +164,12 @@ $desktopOrders = (string)file_get_contents($projectRoot . '/electron-app/rendere
 $desktopApi = (string)file_get_contents($projectRoot . '/electron-app/renderer/js/shop-api.js');
 smartBillAssert(str_contains($desktopOrders, 'const invoiceLocked = Boolean(order.invoice);'), 'Aplicația desktop trebuie să detecteze factura emisă.');
 smartBillAssert(str_contains($desktopOrders, '&& !invoiceLocked;'), 'Aplicația desktop trebuie să dezactiveze adăugarea produselor după facturare.');
-smartBillAssert(str_contains($desktopOrders, 'redenumirea produsului în catalog nu o regenerează'), 'Aplicația desktop trebuie să explice că factura emisă nu se regenerează.');
-smartBillAssert(str_contains($desktopOrders, 'const customerEditAllowed = !invoiceLocked;') && str_contains($desktopOrders, "const deliveryEditAction = invoiceLocked"), 'Aplicația desktop trebuie să blocheze clientul și livrarea după facturare.');
+smartBillAssert(str_contains($desktopOrders, 'Modificările din catalog nu schimbă factura emisă.') && str_contains($desktopOrders, 'Descarci PDF-ul original din SmartBill.'), 'Aplicația desktop trebuie să explice că factura emisă nu se regenerează.');
+smartBillAssert(
+    preg_match('/const editButton = \(target, label\) => invoiceLocked\s*\?\s*`<span class="od-locked"/u', $desktopOrders) === 1
+    && str_contains($desktopOrders, "editButton('customer',") && str_contains($desktopOrders, "editButton('delivery',"),
+    'Aplicația desktop trebuie să blocheze clientul și livrarea după facturare.'
+);
 smartBillAssert(str_contains($desktopOrders, 'address: orderIdentityEditAllowed ? address : undefined'), 'Aplicația desktop nu trebuie să trimită date de livrare pentru o comandă facturată.');
 smartBillAssert(!str_contains($desktopOrders, 'saveSmartBillCredentials') && !str_contains($desktopOrders, 'Conectare securizată SmartBill'), 'Aplicația desktop nu trebuie să expună formularul de credențiale SmartBill.');
 smartBillAssert(!str_contains($desktopOrders, 'Nomenclator produse') && !str_contains($desktopOrders, 'Gestiuni disponibile'), 'Configuratorul desktop nu trebuie să afișeze nomenclatorul sau lista globală de gestiuni.');

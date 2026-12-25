@@ -286,6 +286,7 @@ function iconSearchQuery(text, guide = false) {
   return iconQueries.get(name) || text.trim();
 }
 function iconName(entry) {
+  if (entry.key.startsWith('shipping:')) return entry.label;
   const name = entry.key.split(':')[1] || '';
   if (/^truck-return/.test(name)) return 'Retur prin curier';
   if (/^truck-fast/.test(name)) return 'Livrare rapidă';

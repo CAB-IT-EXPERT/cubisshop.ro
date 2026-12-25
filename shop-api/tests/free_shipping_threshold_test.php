@@ -35,7 +35,11 @@ foreach ([
     $check($details[0]['shippingRate']['value'] === $expected, "costul livrării din pagina de produs la $subtotal lei, prag $threshold");
 }
 $check(str_contains($api, "shopFreeShippingEligible(\$subtotal, \$shipping['free_above'])"), 'API-ul nu folosește regula comună');
-foreach (['coș' => $cart, 'checkout' => $checkout] as $page => $source) {
+$check(str_contains($cart, 'commerce.cartSummary(state.config)') && str_contains($cart, 'renderSummary(summary)'),
+    'coșul trebuie să afișeze rezumatul comun cu previzualizarea lui');
+$check((bool)preg_match('~cartSummary\(config\)\s*\{.*?\bshippingAmount\(methods\[0\], subtotal\)~s', $storefront),
+    'rezumatul coșului trebuie să aplice pragul primei metode active');
+foreach (['rezumat coș' => $storefront, 'checkout' => $checkout] as $page => $source) {
     $check((bool)preg_match('~import\s*\{[^}]*\bshippingAmount\b[^}]*\}\s*from\s*["\']\./cubis-shipping\.mjs~', $source)
         && str_contains($source, 'shippingAmount('), "$page nu folosește calculul comun al livrării");
 }

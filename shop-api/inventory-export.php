@@ -240,7 +240,7 @@ final class GtrotsInventoryExport
         $supplier = trim((string)($row['supplier_alias'] ?? '')) ?: trim((string)($row['supplier_name'] ?? ''));
         if ($supplier !== '') return $supplier;
         $customer = trim((string)($row['order_company_name'] ?? '')) ?: trim((string)($row['order_customer_name'] ?? $row['nir_customer_name'] ?? ''));
-        return $customer !== '' ? $customer : 'G-Trots / ajustare internă';
+        return $customer !== '' ? $customer : 'Cubis Shop / ajustare internă';
     }
 
     public static function render(array $data): string
@@ -286,13 +286,13 @@ final class GtrotsInventoryExport
         usort($top, static fn(array $a, array $b): int => ((int)$b['movement_count']) <=> ((int)$a['movement_count']));
         $top = array_slice(array_filter($top, static fn(array $row): bool => (int)$row['movement_count'] > 0), 0, 10);
 
-        $rows = ''; $merges = ['C1:J1','C2:J2','C3:J3','A5:J5','B6:E6','G6:J6','B7:E7','G7:J7','A9:J9'];
-        $rows .= shopNirPremiumXlsxRow(1, [3 => shopNirPremiumXlsxCellSpec('G-TROTS · CONTROL STOCURI', 'string', 1)], 34);
+        $rows = ''; $merges = ['C1:J1','C2:I2','C3:I3','J2:J3','A5:J5','B6:E6','G6:J6','B7:E7','G7:J7','A9:J9'];
+        $rows .= shopNirPremiumXlsxRow(1, [3 => shopNirPremiumXlsxCellSpec('CUBIS SHOP · CONTROL STOCURI', 'string', 1)], 34);
         $rows .= shopNirPremiumXlsxRow(2, [3 => shopNirPremiumXlsxCellSpec('Centralizator stocuri și fișe de magazie', 'string', 1)], 34);
         $rows .= shopNirPremiumXlsxRow(3, [3 => shopNirPremiumXlsxCellSpec(self::periodLabel($data) . ' · ' . $data['export_id'], 'string', 2)], 24);
         $rows .= shopNirPremiumXlsxRow(4, [], 10);
         $rows .= shopNirPremiumXlsxRow(5, [1 => shopNirPremiumXlsxCellSpec('IDENTIFICARE ENTITATE ȘI EXPORT', 'string', 9)], 24);
-        $identity = trim((string)($company['legal_name'] ?? '')) ?: trim((string)($company['trade_name'] ?? 'G-Trots România'));
+        $identity = trim((string)($company['legal_name'] ?? '')) ?: trim((string)($company['trade_name'] ?? 'Cubis Shop'));
         $address = implode(', ', array_values(array_filter([$company['address'] ?? '', $company['city'] ?? '', $company['county'] ?? '', $company['country'] ?? ''], static fn($value): bool => trim((string)$value) !== '')));
         $rows .= shopNirPremiumXlsxRow(6, [1 => shopNirPremiumXlsxCellSpec('Entitate', 'string', 10),2 => shopNirPremiumXlsxCellSpec($identity, 'string', 4),6 => shopNirPremiumXlsxCellSpec('CUI / Reg. Com.', 'string', 10),7 => shopNirPremiumXlsxCellSpec(trim((string)($company['cui'] ?? '') . ' / ' . (string)($company['registration_number'] ?? ''), ' /'), 'string', 4)], 28);
         $rows .= shopNirPremiumXlsxRow(7, [1 => shopNirPremiumXlsxCellSpec('Adresă', 'string', 10),2 => shopNirPremiumXlsxCellSpec($address, 'string', 4),6 => shopNirPremiumXlsxCellSpec('Generat la', 'string', 10),7 => shopNirPremiumXlsxCellSpec(shopNirPremiumXlsxExcelDate($data['generated_at'], true), 'datetime', 8)], 31);
@@ -318,13 +318,7 @@ final class GtrotsInventoryExport
         $r++;
         $rows .= shopNirPremiumXlsxRow($r, [1=>shopNirPremiumXlsxCellSpec('Notă: valorile de stoc sunt calculate pe baza mișcărilor și a costurilor de achiziție documentate. Pozițiile fără cost asociat trebuie reconciliate înaintea închiderii contabile.', 'string', 22)], 42); $merges[]='A'.$r.':J'.$r;
 
-        $media=[]; $mediaIndex=[]; $anchors=[];
-        if ($logo=shopNirPremiumXlsxLogoImage(96,96)) {
-            $name=shopNirPremiumXlsxRegisterMedia($media,$mediaIndex,$logo,'logo');
-            $scale=min(66/max(1,$logo['width']),66/max(1,$logo['height']));
-            $anchors[]=['media'=>$name,'name'=>'Logo Cubis Shop','col'=>0,'row'=>0,'colOff'=>65000,'rowOff'=>65000,'cx'=>(int)round($logo['width']*$scale*9525),'cy'=>(int)round($logo['height']*$scale*9525)];
-        }
-        return ['name'=>'Rezumat','rows'=>$rows,'widths'=>[16,22,32,14,14,18,22,19,19,31],'last_row'=>$r,'last_column'=>10,'merges'=>$merges,'freeze_rows'=>16,'drawing'=>(bool)$anchors,'anchors'=>$anchors,'media'=>$media,'orientation'=>'landscape','auto_filter'=>'A16:J'.max(16,$r-2)];
+        return ['name'=>'Rezumat','rows'=>$rows,'widths'=>[16,22,32,14,14,18,22,19,19,31],'last_row'=>$r,'last_column'=>10,'merges'=>$merges,'freeze_rows'=>16,'orientation'=>'landscape','auto_filter'=>'A16:J'.max(16,$r-2)];
     }
 
     private static function stockSheet(array $data): array
@@ -399,10 +393,11 @@ final class GtrotsInventoryExport
 
     private static function sheetMasthead(string $title,string $subtitle,int $columns): array
     {
-        $last=shopNirPremiumXlsxColumn($columns);$merges=['A1:'.$last.'1','A2:'.$last.'2','A3:'.$last.'3'];
-        $rows=shopNirPremiumXlsxRow(1,[1=>shopNirPremiumXlsxCellSpec('G-TROTS · '.$title,'string',1)],32);
-        $rows.=shopNirPremiumXlsxRow(2,[1=>shopNirPremiumXlsxCellSpec($subtitle,'string',2)],24);
-        $rows.=shopNirPremiumXlsxRow(3,[1=>shopNirPremiumXlsxCellSpec('Registru electronic pentru control intern și transmitere către contabilitate','string',22)],24);
+        $last = shopNirPremiumXlsxColumn(min($columns - 1, 8));
+        $merges = ['A1:B3', 'C1:'.$last.'1', 'C2:'.$last.'2', 'C3:'.$last.'3'];
+        $rows=shopNirPremiumXlsxRow(1,[3=>shopNirPremiumXlsxCellSpec('CUBIS SHOP · '.$title,'string',1)],32);
+        $rows.=shopNirPremiumXlsxRow(2,[3=>shopNirPremiumXlsxCellSpec($subtitle,'string',2)],24);
+        $rows.=shopNirPremiumXlsxRow(3,[3=>shopNirPremiumXlsxCellSpec('Registru electronic pentru control intern și transmitere către contabilitate','string',22)],24);
         return [$rows,$merges,4];
     }
 
@@ -415,15 +410,24 @@ final class GtrotsInventoryExport
     {
         $ns='http://schemas.openxmlformats.org/';$prefix='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
         $overrides='';$sheetNodes='';$relations='';$defined='';$files=[];
+        $media = []; $mediaIndex = [];
         foreach($sheets as $index=>$sheet){$id=$index+1;$overrides.='<Override PartName="/xl/worksheets/sheet'.$id.'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';$sheetNodes.='<sheet name="'.shopNirPremiumXlsxXml($sheet['name']).'" sheetId="'.$id.'" r:id="rId'.$id.'"/>';$relations.='<Relationship Id="rId'.$id.'" Type="'.$ns.'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'.$id.'.xml"/>';
             $last=shopNirPremiumXlsxColumn((int)$sheet['last_column']);$defined.='<definedName name="_xlnm.Print_Area" localSheetId="'.$index.'">\''.shopNirPremiumXlsxXml($sheet['name']).'\'!$A$1:$'.$last.'$'.max(1,(int)$sheet['last_row']).'</definedName>';
             if((int)($sheet['freeze_rows']??0)>0)$defined.='<definedName name="_xlnm.Print_Titles" localSheetId="'.$index.'">\''.shopNirPremiumXlsxXml($sheet['name']).'\'!$1:$'.(int)$sheet['freeze_rows'].'</definedName>';
-            $files['xl/worksheets/sheet'.$id.'.xml']=shopNirPremiumXlsxSheet($sheet['rows'],$sheet['widths'],$sheet['last_row'],$sheet['last_column'],['merges'=>$sheet['merges']??[],'freeze_rows'=>$sheet['freeze_rows']??0,'freeze_columns'=>$sheet['freeze_columns']??0,'drawing'=>$sheet['drawing']??false,'orientation'=>$sheet['orientation']??'landscape','paper_size'=>9,'fit_to_height'=>0,'auto_filter'=>$sheet['auto_filter']??'','header'=>'&LCubis Shop · '.(string)$sheet['name'].'&R&D','footer'=>'&LRegistru electronic de stoc&RPagina &P / &N']);
+            $width = (int)(($sheet['widths'][0] + $sheet['widths'][1]) * 6.7);
+            $anchors = $index === 0
+                ? shopXlsxBrandPictures($media, $mediaIndex, $width, 120, 9, 1, 15, 5, 58)
+                : shopXlsxBrandPictures($media, $mediaIndex, $width, 102, min(8, $sheet['last_column'] - 1), 0, 6, 20, 45);
+            $files['xl/worksheets/sheet'.$id.'.xml']=shopNirPremiumXlsxSheet($sheet['rows'],$sheet['widths'],$sheet['last_row'],$sheet['last_column'],['merges'=>$sheet['merges']??[],'freeze_rows'=>$sheet['freeze_rows']??0,'freeze_columns'=>$sheet['freeze_columns']??0,'drawing'=>!empty($anchors),'orientation'=>$sheet['orientation']??'landscape','paper_size'=>9,'fit_to_height'=>0,'auto_filter'=>$sheet['auto_filter']??'','header'=>'&LCubis Shop · '.(string)$sheet['name'].'&R&D','footer'=>'&LRegistru electronic de stoc&RPagina &P / &N']);
+            if (!$anchors) continue;
+            $drawing = shopNirPremiumXlsxDrawing($anchors);
+            $overrides .= '<Override PartName="/xl/drawings/drawing'.$id.'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
+            $files['xl/drawings/drawing'.$id.'.xml'] = $drawing['xml'];
+            $files['xl/drawings/_rels/drawing'.$id.'.xml.rels'] = $drawing['rels'];
+            $files['xl/worksheets/_rels/sheet'.$id.'.xml.rels'] = $prefix.'<Relationships xmlns="'.$ns.'package/2006/relationships"><Relationship Id="rId1" Type="'.$ns.'officeDocument/2006/relationships/drawing" Target="../drawings/drawing'.$id.'.xml"/></Relationships>';
         }
-        $drawingCount=0;$media=[];
-        foreach($sheets as $index=>$sheet){if(empty($sheet['drawing'])||empty($sheet['anchors']))continue;$drawingCount++;$sheetId=$index+1;$drawing=shopNirPremiumXlsxDrawing($sheet['anchors']);$files['xl/drawings/drawing'.$drawingCount.'.xml']=$drawing['xml'];$files['xl/drawings/_rels/drawing'.$drawingCount.'.xml.rels']=$drawing['rels'];$files['xl/worksheets/_rels/sheet'.$sheetId.'.xml.rels']=$prefix.'<Relationships xmlns="'.$ns.'package/2006/relationships"><Relationship Id="rId1" Type="'.$ns.'officeDocument/2006/relationships/drawing" Target="../drawings/drawing'.$drawingCount.'.xml"/></Relationships>';foreach(($sheet['media']??[]) as $name=>$bytes)$media[$name]=$bytes;}
         $files=array_merge([
-            '[Content_Types].xml'=>$prefix.'<Types xmlns="'.$ns.'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'.$overrides.($drawingCount?'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>':'').'</Types>',
+            '[Content_Types].xml'=>$prefix.'<Types xmlns="'.$ns.'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'.$overrides.'</Types>',
             '_rels/.rels'=>$prefix.'<Relationships xmlns="'.$ns.'package/2006/relationships"><Relationship Id="rId1" Type="'.$ns.'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
             'xl/workbook.xml'=>$prefix.'<workbook xmlns="'.$ns.'spreadsheetml/2006/main" xmlns:r="'.$ns.'officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>'.$sheetNodes.'</sheets><definedNames>'.$defined.'</definedNames><calcPr calcId="191029" calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>',
             'xl/_rels/workbook.xml.rels'=>$prefix.'<Relationships xmlns="'.$ns.'package/2006/relationships">'.$relations.'<Relationship Id="rId'.(count($sheets)+1).'" Type="'.$ns.'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
@@ -438,9 +442,9 @@ final class GtrotsInventoryExport
     {
         $xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
         $xml.='<numFmts count="4"><numFmt numFmtId="165" formatCode="#,##0.####;[Red]-#,##0.####"/><numFmt numFmtId="166" formatCode="#,##0.00 &quot;lei&quot;;[Red]-#,##0.00 &quot;lei&quot;"/><numFmt numFmtId="167" formatCode="dd.mm.yyyy"/><numFmt numFmtId="168" formatCode="dd.mm.yyyy hh:mm"/></numFmts>';
-        $xml.='<fonts count="8"><font><sz val="9"/><color rgb="FF253047"/><name val="Aptos"/></font><font><b/><sz val="20"/><color rgb="FF19253B"/><name val="Aptos Display"/></font><font><sz val="10"/><color rgb="FF64748B"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FFFFFFFF"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FF14532D"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FF7F1D1D"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FF7C2D12"/><name val="Aptos"/></font><font><b/><sz val="12"/><color rgb="FFFF7A00"/><name val="Aptos Display"/></font></fonts>';
-        $xml.='<fills count="9"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFF7A00"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4E8"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF7EF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDEEEE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF7E8"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF19253B"/></patternFill></fill></fills>';
-        $xml.='<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFDDE3EA"/></left><right style="thin"><color rgb="FFDDE3EA"/></right><top style="thin"><color rgb="FFDDE3EA"/></top><bottom style="thin"><color rgb="FFDDE3EA"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="29">';
+        $xml.='<fonts count="8"><font><sz val="9"/><color rgb="FF203A5F"/><name val="Aptos"/></font><font><b/><sz val="20"/><color rgb="FF071B3E"/><name val="Aptos Display"/></font><font><sz val="10"/><color rgb="FF526E8D"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FFFFFFFF"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FF14532D"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FF7F1D1D"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FF7C2D12"/><name val="Aptos"/></font><font><b/><sz val="12"/><color rgb="FF0066E6"/><name val="Aptos Display"/></font></fonts>';
+        $xml.='<fills count="9"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0066E6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF5F9FF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF4FF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF7EF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDEEEE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF7E8"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF071B3E"/></patternFill></fill></fills>';
+        $xml.='<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCFDFF3"/></left><right style="thin"><color rgb="FFCFDFF3"/></right><top style="thin"><color rgb="FFCFDFF3"/></top><bottom style="thin"><color rgb="FFCFDFF3"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="29">';
         $xf=static function(int $font,int $fill,int $border,string $alignment='',int $numFmt=0):string{$attrs=' numFmtId="'.$numFmt.'" fontId="'.$font.'" fillId="'.$fill.'" borderId="'.$border.'" xfId="0" applyFont="1" applyFill="1" applyBorder="1"'.($numFmt?' applyNumberFormat="1"':'');return'<xf'.$attrs.'><alignment vertical="center"'.$alignment.'/></xf>';};
         $styles=[
             $xf(0,0,0),$xf(1,0,0,' wrapText="1"'),$xf(2,0,0,' wrapText="1"'),$xf(3,8,1,' horizontal="center" wrapText="1"'),$xf(0,3,1,' wrapText="1"'),$xf(0,3,1,' horizontal="right"',165),$xf(0,3,1,' horizontal="right"',166),$xf(0,3,1,' horizontal="center"',167),$xf(0,3,1,' horizontal="center"',168),$xf(3,2,1,' wrapText="1"'),$xf(2,4,1,' wrapText="1"'),$xf(7,4,1,' horizontal="right"',165),$xf(4,5,1,' wrapText="1"'),$xf(4,5,1,' horizontal="right"',165),$xf(4,5,1,' horizontal="right"',166),$xf(5,6,1,' wrapText="1"'),$xf(5,6,1,' horizontal="right"',165),$xf(5,6,1,' horizontal="right"',166),$xf(3,8,1,' wrapText="1"'),$xf(3,8,1,' horizontal="right"',165),$xf(3,8,1,' horizontal="right"',166),$xf(6,7,1,' wrapText="1"'),$xf(2,0,0,' wrapText="1"'),$xf(0,3,1,' wrapText="1"'),$xf(0,3,1,' horizontal="center"'),$xf(4,5,1,' horizontal="center"',168),$xf(5,6,1,' horizontal="center"',168),$xf(4,5,1,' horizontal="center"',167),$xf(5,6,1,' horizontal="center"',167),

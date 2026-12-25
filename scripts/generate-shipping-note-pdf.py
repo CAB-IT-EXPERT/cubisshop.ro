@@ -8,25 +8,27 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
+from document_branding import document_brand
+
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "docs" / "templates" / "aviz-expeditie-marfa-g-trots-cu-stampila.pdf"
-OUTPUT_NO_STAMP = ROOT / "docs" / "templates" / "aviz-expeditie-marfa-g-trots-fara-stampila.pdf"
-LOGO = ROOT / "assets" / "images" / "logo.png"
+OUTPUT = ROOT / "docs" / "templates" / "aviz-expeditie-marfa-cubis-shop-cu-stampila.pdf"
+OUTPUT_NO_STAMP = ROOT / "docs" / "templates" / "aviz-expeditie-marfa-cubis-shop-fara-stampila.pdf"
+LOGO, ICON = document_brand(ROOT)
 PAGE_W, PAGE_H = A4
 
-FONT = "GT-Arial"
-FONT_BOLD = "GT-Arial-Bold"
+FONT = "CS-Arial"
+FONT_BOLD = "CS-Arial-Bold"
 
-INK = HexColor("#17191C")
-MUTED = HexColor("#66707A")
-SUBTLE = HexColor("#8E969E")
-LINE = HexColor("#D9DEE3")
-LINE_DARK = HexColor("#BFC6CD")
-SURFACE = HexColor("#F5F7F8")
-ORANGE = HexColor("#FF9000")
-ORANGE_DARK = HexColor("#A94F00")
-ORANGE_SOFT = HexColor("#FFF3E3")
+INK = HexColor("#0A2958")
+MUTED = HexColor("#486488")
+SUBTLE = HexColor("#526E8D")
+LINE = HexColor("#CFDFF3")
+LINE_DARK = HexColor("#A2B9D1")
+SURFACE = HexColor("#F5F9FF")
+ACCENT = HexColor("#0066E6")
+ACCENT_DARK = HexColor("#064EB5")
+ACCENT_SOFT = HexColor("#EAF4FF")
 FIELD_PREFIX = ""
 
 
@@ -113,7 +115,7 @@ def checkbox(c: canvas.Canvas, name: str, text: str, x: float, y: float,
         borderWidth=0.8,
         borderColor=LINE_DARK,
         fillColor=white,
-        textColor=ORANGE_DARK,
+        textColor=ACCENT_DARK,
         forceBorder=True,
     )
     c.setFillColor(INK)
@@ -123,10 +125,10 @@ def checkbox(c: canvas.Canvas, name: str, text: str, x: float, y: float,
 
 
 def supplier_card(c: canvas.Canvas, x: float, y: float, w: float, h: float) -> None:
-    rounded(c, x, y, w, h, 9, ORANGE_SOFT, HexColor("#F3C996"), 0.8)
-    c.setFillColor(ORANGE)
+    rounded(c, x, y, w, h, 9, ACCENT_SOFT, HexColor("#BDD8F8"), 0.8)
+    c.setFillColor(ACCENT)
     c.roundRect(x, y, 4, h, 2, fill=1, stroke=0)
-    label(c, "Furnizor / Expeditor", x + 14, y + h - 17, ORANGE_DARK)
+    label(c, "Furnizor / Expeditor", x + 14, y + h - 17, ACCENT_DARK)
     labeled_field(c, "supplier_name", "Denumire / Nume", x + 14, y + h - 49, w - 28, 18)
     gap = 8
     half = (w - 28 - gap) / 2
@@ -139,7 +141,7 @@ def supplier_card(c: canvas.Canvas, x: float, y: float, w: float, h: float) -> N
 
 def buyer_card(c: canvas.Canvas, x: float, y: float, w: float, h: float) -> None:
     rounded(c, x, y, w, h, 9, white, LINE, 0.8)
-    label(c, "Cumpărător / Destinatar", x + 14, y + h - 17, ORANGE_DARK)
+    label(c, "Cumpărător / Destinatar", x + 14, y + h - 17, ACCENT_DARK)
     labeled_field(c, "buyer_name", "Nume client", x + 14, y + h - 49, w - 28, 18)
     labeled_field(c, "buyer_phone", "Număr de telefon", x + 14, y + h - 75, w - 28, 16)
     labeled_field(c, "buyer_address", "Adresă de livrare", x + 14, y + 7, w - 28, 18)
@@ -148,18 +150,15 @@ def buyer_card(c: canvas.Canvas, x: float, y: float, w: float, h: float) -> None
 def header(c: canvas.Canvas, page_number: int, total_pages: int, continuation: bool = False) -> None:
     c.setFillColor(white)
     c.rect(0, 0, PAGE_W, PAGE_H, fill=1, stroke=0)
-    c.setFillColor(ORANGE)
+    c.setFillColor(ACCENT)
     c.rect(0, PAGE_H - 7, PAGE_W, 7, fill=1, stroke=0)
 
-    c.drawImage(str(LOGO), 30, PAGE_H - 76, 50, 50, preserveAspectRatio=True, mask="auto")
-    c.setFillColor(INK)
-    c.setFont(FONT_BOLD, 15)
-    c.drawString(94, PAGE_H - 54, "G-TROTS")
+    c.drawImage(str(LOGO), 30, PAGE_H - 76, 158, 53, preserveAspectRatio=True, anchor="w", mask="auto")
 
     c.setFillColor(INK)
     c.setFont(FONT_BOLD, 17.5)
     c.drawRightString(PAGE_W - 30, PAGE_H - 43, "AVIZ DE ÎNSOȚIRE A MĂRFII")
-    c.setFillColor(ORANGE_DARK)
+    c.setFillColor(ACCENT_DARK)
     c.setFont(FONT_BOLD, 6.8)
     c.drawRightString(PAGE_W - 30, PAGE_H - 61, "COD 14-3-6A")
     c.setFillColor(MUTED)
@@ -176,7 +175,7 @@ def header(c: canvas.Canvas, page_number: int, total_pages: int, continuation: b
 
 def document_meta(c: canvas.Canvas) -> None:
     y = PAGE_H - 129
-    label(c, "Identificarea documentului", 30, y + 32, ORANGE_DARK)
+    label(c, "Identificarea documentului", 30, y + 32, ACCENT_DARK)
     labeled_field(c, "series", "Serie", 30, y, 88, 19, font_size=8.2)
     labeled_field(c, "number", "Număr", 128, y, 108, 19, font_size=8.2)
     labeled_field(c, "issue_date", "Data emiterii", 246, y, 102, 19, font_size=8.2)
@@ -186,7 +185,7 @@ def document_meta(c: canvas.Canvas) -> None:
 
 def transport_section(c: canvas.Canvas, x: float, y: float, w: float, h: float) -> None:
     rounded(c, x, y, w, h, 8, SURFACE, LINE, 0.7)
-    label(c, "Date privind expediția", x + 12, y + h - 16, ORANGE_DARK)
+    label(c, "Date privind expediția", x + 12, y + h - 16, ACCENT_DARK)
     gap = 8
     field_y = y + 33
     widths = [180, 135, w - 24 - gap * 2 - 315]
@@ -203,7 +202,7 @@ def transport_section(c: canvas.Canvas, x: float, y: float, w: float, h: float) 
 
 
 def reason_section(c: canvas.Canvas, x: float, y: float, w: float) -> None:
-    rounded(c, x, y, w, 31, 8, ORANGE_SOFT, HexColor("#F1D0A6"), 0.7)
+    rounded(c, x, y, w, 31, 8, ACCENT_SOFT, HexColor("#BDD8F8"), 0.7)
     cursor = x + 11
     cursor += checkbox(c, "reason_invoice_later", "Urmează factura", cursor, y + 10) + 14
     cursor += checkbox(c, "reason_no_invoice", "Fără factură", cursor, y + 10) + 14
@@ -212,7 +211,7 @@ def reason_section(c: canvas.Canvas, x: float, y: float, w: float) -> None:
     c.setFont(FONT_BOLD, 6.2)
     c.drawString(cursor, y + 13, "ALTĂ CAUZĂ:")
     text_field(c, "other_reason", cursor + 64, y + 6, x + w - cursor - 75, 18,
-               font_size=7.0, border_color=HexColor("#E4BD8D"), fill=white,
+               font_size=7.0, border_color=HexColor("#A2B9D1"), fill=white,
                tooltip="Altă cauză pentru emiterea avizului")
 
 
@@ -270,15 +269,15 @@ def items_table(c: canvas.Canvas, x: float, y_top: float, w: float, start_row: i
         return y
 
     total_h = 24
-    c.setFillColor(ORANGE_SOFT)
-    c.setStrokeColor(HexColor("#EAC59A"))
+    c.setFillColor(ACCENT_SOFT)
+    c.setStrokeColor(HexColor("#BDD8F8"))
     c.rect(x, y - total_h, w, total_h, fill=1, stroke=1)
-    c.setFillColor(ORANGE_DARK)
+    c.setFillColor(ACCENT_DARK)
     c.setFont(FONT_BOLD, 7)
     c.drawRightString(x + sum(widths[:-1]) - 9, y - 15.8, "TOTAL VALOARE")
     text_field(c, "total_value", x + sum(widths[:-1]) + 2, y - total_h + 2,
                widths[-1] - 4, total_h - 4, font_size=7.2,
-               border_color=HexColor("#E5B87D"), fill=white, tooltip="Total valoare în lei")
+               border_color=HexColor("#A2B9D1"), fill=white, tooltip="Total valoare în lei")
     return y - total_h
 
 
@@ -286,9 +285,9 @@ def signatures(c: canvas.Canvas, x: float, y: float, w: float, h: float,
                with_stamp: bool) -> None:
     card_w = 230
     rounded(c, x, y, card_w, h, 8, white, LINE, 0.7)
-    c.setFillColor(ORANGE)
+    c.setFillColor(ACCENT)
     c.rect(x, y + h - 4, card_w, 4, fill=1, stroke=0)
-    label(c, "Expeditor", x + 11, y + h - 17, ORANGE_DARK)
+    label(c, "Expeditor", x + 11, y + h - 17, ACCENT_DARK)
     labeled_field(c, "expeditor_name", "Nume și semnătură", x + 11, y + 12,
                   card_w - 22, 20, font_size=7.0)
 
@@ -301,8 +300,9 @@ def signatures(c: canvas.Canvas, x: float, y: float, w: float, h: float,
 
 
 def footer(c: canvas.Canvas) -> None:
-    c.setFillColor(ORANGE)
-    c.roundRect(30, 24, PAGE_W - 60, 2.2, 1.1, fill=1, stroke=0)
+    c.drawImage(str(ICON), 30, 16, 18, 18, preserveAspectRatio=True, mask="auto")
+    c.setFillColor(ACCENT)
+    c.roundRect(56, 24, PAGE_W - 86, 2.2, 1.1, fill=1, stroke=0)
 
 
 def draw_first_page(c: canvas.Canvas) -> None:
@@ -339,10 +339,10 @@ def build_variant(path: Path, with_stamp: bool) -> None:
     global FIELD_PREFIX
     path.parent.mkdir(parents=True, exist_ok=True)
     c = canvas.Canvas(str(path), pagesize=A4, pageCompression=1)
-    c.setTitle("Aviz de însoțire a mărfii G-Trots")
-    c.setAuthor("G-Trots")
+    c.setTitle("Aviz de însoțire a mărfii Cubis Shop")
+    c.setAuthor("Cubis Shop")
     c.setSubject("Aviz de însoțire a mărfii - Cod 14-3-6A")
-    c.setCreator("G-Trots")
+    c.setCreator("Cubis Shop")
 
     FIELD_PREFIX = "p1_"
     draw_first_page(c)

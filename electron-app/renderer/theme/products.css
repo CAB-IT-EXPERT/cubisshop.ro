@@ -2878,10 +2878,10 @@
   .shop-product-export-progress { padding:6px; }
   .shop-export-orbit { width:80px; height:80px; margin-bottom:16px; }
   .shop-export-orbit img { width:49px; height:49px; }
-  .shop-export-orbit i { border-color:#e8f4ef; border-top-color:#078253; border-right-color:#35b780; }
+  .shop-export-orbit i { border-color:#e1efff; border-top-color:#0066e6; border-right-color:#0bbadb; }
   .shop-export-progress-labels { margin-top:16px; }
-  .shop-export-progress-labels b { color:#08744d; font-size:22px; }
+  .shop-export-progress-labels b { color:#064eb5; font-size:22px; }
   .shop-export-progress-labels span, .shop-export-note { color:#587088; font-size:13px; }
-  .shop-export-track { background:#e1eee8; }
-  .shop-export-track i { background:#098758; }
+  .shop-export-track { background:#e1efff; }
+  .shop-export-track i { background:linear-gradient(90deg, #0066e6, #0bbadb); }
 }

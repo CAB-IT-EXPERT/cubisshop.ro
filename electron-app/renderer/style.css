@@ -13441,9 +13441,9 @@ body::after {
 .shop-product-export-panel .shop-export-note { color:#a299a8; font-size:11px; }
 .shop-export-start { width:100%; min-height:53px; display:flex; align-items:center; justify-content:center; gap:10px; border:0; border-radius:16px; background:#198754; color:white; font-size:15px; font-weight:750; cursor:pointer; } .shop-export-start:disabled { opacity:.4; cursor:default; }
 .shop-product-export-progress { text-align:center; padding:12px 0; } .shop-export-orbit { position:relative; width:118px; height:118px; margin:0 auto 26px; display:grid; place-items:center; }
-.shop-export-orbit img { width:74px; height:74px; object-fit:contain; border-radius:18px; } .shop-export-orbit i { position:absolute; inset:0; border:3px solid #ff8a0028; border-top-color:#ff8a00; border-right-color:#ffb25d; border-radius:50%; animation:shop-export-spin 1.3s linear infinite; }
-.shop-export-progress-labels { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:30px; } .shop-export-progress-labels b { font-size:28px; color:#ffa455; } .shop-export-progress-labels span { color:#b9b1be; font-size:12px; }
-.shop-export-track { height:8px; border-radius:8px; overflow:hidden; margin-top:12px; background:#38313f; } .shop-export-track i { display:block; width:0%; height:100%; background:#ff8a00; border-radius:8px; transition:width .3s ease; }
+.shop-export-orbit img { width:74px; height:74px; object-fit:contain; border-radius:18px; } .shop-export-orbit i { position:absolute; inset:0; border:3px solid #087ff528; border-top-color:#087ff5; border-right-color:#0bc4dc; border-radius:50%; animation:shop-export-spin 1.3s linear infinite; }
+.shop-export-progress-labels { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:30px; } .shop-export-progress-labels b { font-size:28px; color:#83d5ff; } .shop-export-progress-labels span { color:#b9b1be; font-size:12px; }
+.shop-export-track { height:8px; border-radius:8px; overflow:hidden; margin-top:12px; background:#253d5b; } .shop-export-track i { display:block; width:0%; height:100%; background:linear-gradient(90deg, #0066e6, #0bbadb); border-radius:8px; transition:width .3s ease; }
 @keyframes shop-export-spin { to { transform:rotate(360deg); } } @keyframes shop-export-appear { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
 @media (prefers-reduced-motion:reduce) { .shop-product-export-panel,.shop-export-orbit i { animation:none; } }
 .shop-products-tools > div b { color: #f3eee9; font-size: 24px; }

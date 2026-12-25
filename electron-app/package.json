@@ -73,7 +73,7 @@
           "users.js"
         ]
       },
-      { "from": "../website", "to": "shared", "filter": ["cubis-product-search.mjs", "cubis-social.mjs", "cubis-compliance.mjs"] },
+      { "from": "../website", "to": "shared", "filter": ["cubis-product-search.mjs", "cubis-search-normalize.mjs", "cubis-social.mjs", "cubis-compliance.mjs"] },
       "preload.js",
       "package.json",
       "renderer/**/*",

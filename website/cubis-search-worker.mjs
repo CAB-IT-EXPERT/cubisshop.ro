@@ -1,4 +1,4 @@
-import { searchProducts } from "./cubis-product-search.mjs";
+import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 
 let documents = [];
 self.addEventListener("message", ({ data }) => {

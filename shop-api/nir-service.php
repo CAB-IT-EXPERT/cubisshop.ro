@@ -128,7 +128,7 @@ function shopNirBnrExchangeRate(string $currency, ?string $requestedDate = null)
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_CONNECTTIMEOUT => 6,
             CURLOPT_TIMEOUT => 12,
-            CURLOPT_USERAGENT => 'G-Trots-NIR/1.0',
+            CURLOPT_USERAGENT => 'Cubis-Shop-NIR/1.0',
             CURLOPT_HTTPHEADER => ['Accept: application/xml,text/xml'],
         ]);
         $raw = curl_exec($curl);
@@ -3390,7 +3390,7 @@ function shopNirExportRows(PDO $db, string $id, array $user): array {
         'generation' => [
             'generated_at' => date('c'),
             'generated_by' => shopNirActor($user)['name'],
-            'app' => 'G-Trots Management',
+            'app' => 'Cubis Shop CRM',
             'data_fingerprint' => $fingerprint,
         ],
     ];
@@ -3489,7 +3489,7 @@ function shopNirXlsxFileName(array $document): string {
         $value = trim($value, '-_');
         return $value !== '' ? $value : $fallback;
     };
-    return 'NIR_G-Trots_' . $safe($series, 'NIR') . '_' . $safe($number, 'document') . '_' . $safe($date, date('Y-m-d')) . '.xlsx';
+    return 'NIR_Cubis-Shop_' . $safe($series, 'NIR') . '_' . $safe($number, 'document') . '_' . $safe($date, date('Y-m-d')) . '.xlsx';
 }
 
 function shopNirExport(PDO $db, string $id, string $format, array $user): array {

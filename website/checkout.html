@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/assets/cubis-shop-icon.png?v=20261012">
   <link rel="preload" href="/assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261225-7">
-  <link rel="stylesheet" href="/cubis-checkout.css?v=20261225-3">
+  <link rel="stylesheet" href="/cubis-checkout.css?v=20261225-8">
   <link rel="stylesheet" href="/cubis-order-banner.css?v=20261225-2">
   <link rel="stylesheet" href="/cubis-guarantees.css">
   <title>Finalizare comandă | Cubis Shop</title>
@@ -115,6 +115,7 @@
             </header>
             <div class="cs-checkout-card__body">
               <div class="cs-checkout-choices" data-shipping-methods role="radiogroup" aria-label="Metoda de livrare"></div>
+              <div class="cs-shipping-progress" data-checkout-progress hidden></div>
             </div>
           </section>
 
@@ -145,11 +146,16 @@
             <p data-coupon-status hidden aria-live="polite"></p>
           </div>
 
-          <dl class="cs-checkout-totals">
-            <div><dt>Subtotal</dt><dd data-checkout-subtotal>0,00 RON</dd></div>
-            <div data-checkout-discount-row hidden><dt>Reducere <small data-checkout-promotion></small></dt><dd data-checkout-discount>−0,00 RON</dd></div>
-            <div><dt>Livrare</dt><dd data-checkout-shipping>—</dd></div>
-          </dl>
+          <div class="cs-checkout-prices">
+            <dl class="cs-checkout-totals">
+              <div><dt>Subtotal</dt><dd data-checkout-subtotal>0,00 RON</dd></div>
+              <div data-checkout-discount-row hidden><dt>Reducere <small data-checkout-promotion></small></dt><dd data-checkout-discount>−0,00 RON</dd></div>
+            </dl>
+            <div class="cs-shipping-progress" data-checkout-progress role="status" hidden></div>
+            <dl class="cs-checkout-totals">
+              <div><dt>Livrare</dt><dd data-checkout-shipping>—</dd></div>
+            </dl>
+          </div>
           <div class="cs-checkout-total"><span>Total de plată<small>Preț final, cu taxele incluse</small></span><strong data-checkout-total>0,00 RON</strong></div>
 
           <a class="cs-rights-link" data-legal-notice href="/garantii-si-reclamatii#garantie-ue">Drepturile tale privind garanția legală</a>
@@ -182,6 +188,6 @@
 
   <div class="cs-checkout-toast" data-checkout-toast hidden role="status" aria-live="polite" aria-atomic="true"></div>
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-checkout.mjs?v=20261225-7"></script>
+  <script type="module" src="/cubis-checkout.mjs?v=20261225-8"></script>
 </body>
 </html>

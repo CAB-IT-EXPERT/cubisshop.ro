@@ -29,7 +29,7 @@ export function floatingVisibility(settings, page) {
 export async function phonePreferences(demo) {
   if (demo) return defaults;
   // Never enable a placement the owner may have turned off when the service is unreachable.
-  const unavailable = { ...defaults, desktop: false, menu: false, floating: false, whatsappPages: {}, whatsappDevice: null };
+  const unavailable = { ...defaults, week: null, desktop: false, menu: false, floating: false, whatsappPages: {}, whatsappDevice: null };
   try {
     const res = await fetch("https://cubisshop.ro/shop-api/phone-api.php", {
       credentials: "omit", cache: "no-store", signal: globalThis.AbortSignal?.timeout?.(6000),
@@ -140,7 +140,11 @@ export function mountPhone(company, preferences, icon, showFloating) {
     const name = link.querySelector("strong");
     if (name) name.textContent = display;
   }
-  const texts = document.querySelectorAll("[data-phone-hours], .cs-contact-methods .is-phone + div em");
+  const texts = document.querySelectorAll("[data-phone-hours]");
+  if (!week) {
+    for (const text of texts) text.textContent = "Program indisponibil";
+    return;
+  }
   if (!boxes.length && !texts.length) return;
   function refreshHours() {
     const { open, today, summary } = openingHours(week);

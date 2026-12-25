@@ -26,7 +26,7 @@ $check(str_contains($api, 'ORDER BY free_above ASC, sort_order ASC, name ASC LIM
 $check(str_contains($types, 'show_free_shipping_banner: boolean'), 'tipul comun al aplicațiilor nu conține opțiunea');
 $check(str_contains($desktop, 'shop-shipping-free-banner'), 'opțiunea lipsește din aplicația desktop');
 $check(str_contains($desktop, 'show_free_shipping_banner: showFreeShippingBanner'), 'desktopul nu salvează opțiunea');
-$check(str_contains($mobile, 'title="Arata bara pe site"'), 'opțiunea lipsește din aplicația mobilă');
+$check(str_contains($mobile, 'title="Arată bara pe site"'), 'opțiunea lipsește din aplicația mobilă');
 $check(str_contains($mobile, 'show_free_shipping_banner: form.show_free_shipping_banner'), 'aplicația mobilă nu salvează opțiunea');
 $check(str_contains($web, '.sort((left, right) => Number(left.free_above) - Number(right.free_above))'), 'site-ul nu sortează pragurile crescător');
 $check(str_contains($web, '.slice(0, 1)'), 'site-ul poate afișa mai multe livrări simultan');

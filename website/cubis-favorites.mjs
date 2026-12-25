@@ -1,4 +1,4 @@
-import { commerce, data, escapeHtml, icon, initShell, money, productRoute } from "./cubis-storefront.mjs?v=20261225-7";
+import { commerce, data, escapeHtml, icon, initShell, money, productRoute } from "./cubis-storefront.mjs?v=20261225-8";
 
 const state = {
   products: [],

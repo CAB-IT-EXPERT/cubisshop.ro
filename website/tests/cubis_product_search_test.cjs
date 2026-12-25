@@ -21,3 +21,17 @@ test('Storefront and inventory search', async () => {
   }
   assert.equal(searchProducts(rows, '59595959', true)[0], rows[0]);
 });
+
+test('Storefront corrects spelling only when there are no direct results', async () => {
+  const {searchProducts} = await import('../cubis-product-search.mjs');
+  for (const q of ['Incarcator eso', 'Încărcător oes', 'incarcatorr eos', 'incarctor eos',
+    'incarcaotr Canon', 'incarcatir eso', 'canon batamx']) {
+    assert.deepEqual(searchProducts(rows, q), [rows[0]], q);
+  }
+  const other = {name:'Încărcător ESO', sku:'AC-22'};
+  assert.deepEqual(searchProducts([...rows, other], 'incarcator eso'), [other]);
+  assert.deepEqual(searchProducts(rows, 'incarcator eso', true), []);
+  for (const q of ['esx', 'incarcator E0S', 'LP-E9', 'kit 96', 'cs-13', 'Insta360 x51', 'G3', 'pro', 'incarcator Nikon']) {
+    assert.deepEqual(searchProducts(rows, q), [], q);
+  }
+});

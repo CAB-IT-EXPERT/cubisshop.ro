@@ -23,8 +23,13 @@ final class GtrotsProductExport
             $data = array_map(static fn(array $item): array => [$item['name'],$item['slug'],$item['website_url'] ?? '',$item['is_active'] ? 'Activ' : 'Inactiv',(int)$item['product_count']], $items);
             $widths = [38,38,55,18,18];
         }
+        $captions = [
+            'categories' => 'Structura categoriilor, starea publicării și numărul de produse.',
+            'brands' => 'Compatibilitățile din catalog și numărul de produse asociate.',
+            'manufacturers' => 'Producătorii din catalog și numărul de produse asociate.',
+        ];
         return ['file_name' => 'Cubis-Shop-' . $kind . '-' . date('Y-m-d-His') . '.xlsx', 'mime_type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'content_base64' => base64_encode(self::table($titles[$kind], $headers, $data, $widths)), 'item_count' => count($items)];
+            'content_base64' => base64_encode(self::table($titles[$kind], $headers, $data, $widths, $captions[$kind])), 'item_count' => count($items)];
     }
 
     /** Branded read-only registry, shared by catalog and invoice exports. */
@@ -33,8 +38,8 @@ final class GtrotsProductExport
         // Keep the masthead visible on opening even in the wide accounting registry.
         $lastCol = shopNirPremiumXlsxColumn(min(8, count($headers)));
         $rows = shopNirPremiumXlsxRow(1, [2 => shopNirPremiumXlsxCellSpec('Cubis Shop · ' . $title, 'string', 15)], 34);
-        $rows .= shopNirPremiumXlsxRow(2, [2 => shopNirPremiumXlsxCellSpec(count($data) . ' înregistrări · ' . date('d.m.Y H:i'), 'string', 16)], 25);
-        $rows .= shopNirPremiumXlsxRow(3, [2 => shopNirPremiumXlsxCellSpec($subtitle ?: 'Date exportate pe baza selecției electronice din cadrul aplicației Cubis Shop CRM.', 'string', 16)], 30);
+        $rows .= shopNirPremiumXlsxRow(2, [2 => shopNirPremiumXlsxCellSpec((count($data) === 1 ? '1 înregistrare' : count($data) . ' înregistrări') . ' · ' . date('d.m.Y H:i'), 'string', 16)], 25);
+        $rows .= shopNirPremiumXlsxRow(3, [2 => shopNirPremiumXlsxCellSpec($subtitle ?: 'Export din Cubis Shop CRM.', 'string', 16)], 30);
         $rows .= shopNirPremiumXlsxRow(4, [], 15);
         $cells = [];
         foreach ($headers as $i => $header) $cells[$i + 1] = shopNirPremiumXlsxCellSpec($header, 'string', 3);
@@ -49,14 +54,10 @@ final class GtrotsProductExport
             $lineCount = max(array_map(static fn($value): int => substr_count((string)$value, "\n") + 1, $values));
             $rows .= shopNirPremiumXlsxRow($row++, $cells, max(48, min(400, $lineCount * 24)));
         }
-        $merges = ['B1:' . $lastCol . '1','B2:' . $lastCol . '2','B3:' . $lastCol . '3','A' . $row . ':' . $lastCol . $row];
-        $rows .= shopNirPremiumXlsxRow($row, [1 => shopNirPremiumXlsxCellSpec('Export realizat din cadrul aplicației Cubis Shop CRM.', 'string', 2)], 30);
-        $media = []; $mediaIndex = []; $anchors = [];
-        if ($logo = shopNirPremiumXlsxLogoImage(96, 96)) {
-            $name = shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $logo, 'logo');
-            $scale = min(68 / $logo['width'], 68 / $logo['height']);
-            $anchors[] = ['media' => $name,'name' => 'Logo Cubis Shop','col' => 0,'row' => 0,'colOff' => 76000,'rowOff' => 76000,'cx' => (int)($logo['width']*$scale*9525),'cy' => (int)($logo['height']*$scale*9525)];
-        }
+        $merges = ['B1:' . $lastCol . '1','B2:' . $lastCol . '2','B3:' . $lastCol . '3','B' . $row . ':' . $lastCol . $row];
+        $rows .= shopNirPremiumXlsxRow($row, [2 => shopNirPremiumXlsxCellSpec('Export din Cubis Shop CRM', 'string', 2)], 30);
+        $media = []; $mediaIndex = [];
+        $anchors = shopXlsxBrandPictures($media, $mediaIndex, min(226, (int)($widths[0] * 6.7)), 108, 0, $row - 1, (int)round($widths[0] * 3.35 - 13));
         return self::workbook($title, $rows, $widths, $row, $merges, $anchors, $media);
     }
 
@@ -132,9 +133,9 @@ final class GtrotsProductExport
             'Cod mamă / cod site (SKU)', 'Cod extern sursă', 'Sursă produs',
             'Stoc online (buc.)', 'Stoc fizic (buc.)', 'Stoc furnizor (buc.)', 'Bucăți vândute', 'Vizualizări website', 'Cod furnizor', 'Nume furnizor', 'Rating mediu (din 5)', 'Număr de recenzii'];
         $rows = shopNirPremiumXlsxRow(1, [2 => shopNirPremiumXlsxCellSpec('Cubis Shop · Catalog produse', 'string', 15)], 32);
-        $rows .= shopNirPremiumXlsxRow(2, [2 => shopNirPremiumXlsxCellSpec(count($products) . ' produse · Exportat la ' . date('d.m.Y H:i'), 'string', 16)], 25);
-        $rows .= shopNirPremiumXlsxRow(3, [2 => shopNirPremiumXlsxCellSpec('Marja fixă = Preț Cubis Shop − Preț furnizor. Pentru produsele fără preț furnizor se aplică numai Prețul Cubis Shop.', 'string', 16)], 28);
-        $rows .= shopNirPremiumXlsxRow(4, [2 => shopNirPremiumXlsxCellSpec('Toate produsele sunt exportate pe baza selecției electronice din cadrul aplicației Cubis Shop CRM.', 'string', 16)], 28);
+        $rows .= shopNirPremiumXlsxRow(2, [2 => shopNirPremiumXlsxCellSpec((count($products) === 1 ? '1 produs' : count($products) . ' produse') . ' · ' . date('d.m.Y H:i'), 'string', 16)], 25);
+        $rows .= shopNirPremiumXlsxRow(3, [2 => shopNirPremiumXlsxCellSpec('Marja fixă este diferența dintre prețul Cubis Shop și prețul furnizorului.', 'string', 16)], 28);
+        $rows .= shopNirPremiumXlsxRow(4, [2 => shopNirPremiumXlsxCellSpec('Produsele cu mai mulți furnizori au câte un rând pentru fiecare cod de furnizor.', 'string', 16)], 28);
         $cells = [];
         foreach ($headers as $i => $header) $cells[$i + 1] = shopNirPremiumXlsxCellSpec($header, 'string', in_array($i, [1, 2], true) ? 10 : 3);
         $rows .= shopNirPremiumXlsxRow(5, $cells, 36);
@@ -145,10 +146,9 @@ final class GtrotsProductExport
             $mediaName = shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $image, 'product');
             $scale = min(76 / max(1, $image['width']), $height / max(1, $image['height']));
             $anchors[] = ['media' => $mediaName, 'name' => $name, 'description' => $name, 'col' => 0, 'row' => $row - 1,
-                'colOff' => 76000, 'rowOff' => 76000, 'cx' => (int)round($image['width'] * $scale * 9525), 'cy' => (int)round($image['height'] * $scale * 9525)];
+                'colOff' => (int)round((134 - $image['width'] * $scale) * 4762.5), 'rowOff' => 76000, 'cx' => (int)round($image['width'] * $scale * 9525), 'cy' => (int)round($image['height'] * $scale * 9525)];
             return true;
         };
-        $addImage(shopNirPremiumXlsxLogoImage(96, 96), 1, 68, 'Logo Cubis Shop');
         $row = 6;
         foreach ($products as $index => $product) {
             $refs = $product['references'] ?: [['code' => '', 'supplier_name' => 'Nespecificat']];
@@ -159,11 +159,11 @@ final class GtrotsProductExport
             $supplierPriceValue = $product['supplier_base_price'] === null ? 0.0 : (float)$product['supplier_base_price'];
             $hasSupplierPrice = $supplierPriceValue > 0;
             $supplierPrice = $hasSupplierPrice ? $supplierPriceValue : 'Nu se aplică';
-            $gTrotsPrice = (float)$product['price'] > 0 ? (float)$product['price'] : ($hasSupplierPrice ? $supplierPriceValue : 0.0);
+            $shopPrice = (float)$product['price'] > 0 ? (float)$product['price'] : ($hasSupplierPrice ? $supplierPriceValue : 0.0);
             $fixedMargin = $hasSupplierPrice && $product['supplier_price_difference'] !== null
                 ? (float)$product['supplier_price_difference']
                 : 'Nu se aplică';
-            $values = ['', $product['name'], $supplierPrice, $gTrotsPrice, $fixedMargin,
+            $values = ['', $product['name'], $supplierPrice, $shopPrice, $fixedMargin,
                 $product['sku'], $product['supplier_external_id'] ?? '', $product['source_name'],
                 $product['stock_mode'] === 'unlimited' ? 'Nelimitat' : (int)$product['stock_quantity'], (int)$product['accounting_stock_quantity'],
                 (int)$product['supplier_stock_quantity'], (int)$product['units_sold'], (int)$product['view_count']];
@@ -173,6 +173,8 @@ final class GtrotsProductExport
                 foreach ($values as $col => $value) {
                     $numeric = is_int($value) || is_float($value);
                     $cellStyle = in_array($col, [1, 2], true) ? ($index % 2 === 0 ? 8 : 9) : ($numeric ? $style + 1 : $style);
+                // Show bani on all three price columns, including fixed margins.
+                if ($numeric && $col >= 2 && $col <= 4) $cellStyle = $index % 2 === 0 ? 13 : 14;
                     $cells[$col + 1] = shopNirPremiumXlsxCellSpec($refIndex === 0 ? $value : null, $numeric ? 'number' : 'string', $cellStyle);
                 }
                 $cells[14] = shopNirPremiumXlsxCellSpec($ref['code'], 'string', $style);
@@ -189,9 +191,10 @@ final class GtrotsProductExport
                 $merges[] = $letter . $start . ':' . $letter . ($row - 1);
             }
         }
-        $merges[] = 'A' . $row . ':Q' . $row;
-        $rows .= shopNirPremiumXlsxRow($row++, [1 => shopNirPremiumXlsxCellSpec('Export realizat din cadrul aplicației Cubis Shop CRM.', 'string', 2)], 30);
-        return self::workbook('Produse', $rows, [13,32,18,18,24,22,20,23,14,14,14,14,17,24,32,19,18], $row - 1, $merges, $anchors, $media);
+        $anchors = array_merge(shopXlsxBrandPictures($media, $mediaIndex, 134, 116, 0, $row - 1, 53, 6, 28), $anchors);
+        $merges[] = 'B' . $row . ':Q' . $row;
+        $rows .= shopNirPremiumXlsxRow($row++, [2 => shopNirPremiumXlsxCellSpec('Export din Cubis Shop CRM', 'string', 2)], 30);
+        return self::workbook('Produse', $rows, [20,32,18,18,24,22,20,23,14,14,14,14,17,24,32,19,18], $row - 1, $merges, $anchors, $media);
     }
 
     private static function workbook(string $title, string $rows, array $widths, int $lastRow, array $merges, array $anchors, array $media): string
@@ -206,7 +209,7 @@ final class GtrotsProductExport
             'xl/styles.xml' => self::styles(),
             'xl/worksheets/sheet1.xml' => shopNirPremiumXlsxSheet($rows, $widths, $lastRow, count($widths),
                 ['merges' => $merges, 'freeze_rows' => 5, 'freeze_columns' => 2, 'drawing' => (bool)$anchors,
-                 'header' => '&LCubis Shop · Catalog produse', 'footer' => '&LExport realizat din cadrul aplicației Cubis Shop CRM&RPagina &P / &N']),
+                 'header' => '&LCubis Shop · ' . $title, 'footer' => '&LExport realizat din cadrul aplicației Cubis Shop CRM&RPagina &P / &N']),
         ];
         if ($anchors) {
             $drawing = shopNirPremiumXlsxDrawing($anchors);
@@ -234,9 +237,8 @@ final class GtrotsProductExport
     {
         $xml = '<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
         $xml .= '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.00 &quot;/ 5&quot;"/></numFmts>';
-        $xml .= '<fonts count="4"><font><sz val="11"/><name val="Arial"/><color rgb="FF253047"/></font><font><b/><sz val="20"/><name val="Arial"/><color rgb="FF19253B"/></font><font><sz val="10"/><name val="Arial"/><color rgb="FF64748B"/></font><font><b/><sz val="11"/><name val="Arial"/><color rgb="FF19253B"/></font></fonts>';
-        $xml .= '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFF9000"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4E8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="11">';
-        $xml = str_replace('cellXfs count="11"', 'cellXfs count="17"', $xml);
+        $xml .= '<fonts count="4"><font><sz val="11"/><name val="Aptos"/><color rgb="FF203A5F"/></font><font><b/><sz val="20"/><name val="Aptos"/><color rgb="FF071B3E"/></font><font><sz val="10"/><name val="Aptos"/><color rgb="FF526E8D"/></font><font><b/><sz val="11"/><name val="Aptos"/><color rgb="FFFFFFFF"/></font></fonts>';
+        $xml .= '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0066E6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF4FF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="17">';
         foreach ([[0,0,49],[1,0,49],[2,0,49],[3,2,49],[0,0,49],[0,0,3],[0,3,49],[0,3,3],[0,0,49],[0,3,49],[3,2,49],[0,0,164],[0,3,164],[0,0,4],[0,3,4],[1,0,49],[2,0,49]] as $index => [$font,$fill,$num]) {
             $left = in_array($index, [8,9,10,15,16], true);
             $xml .= '<xf fontId="' . $font . '" fillId="' . $fill . '" borderId="0" numFmtId="' . $num . '" xfId="0" applyAlignment="1" applyFill="1" applyFont="1" applyNumberFormat="1"><alignment vertical="center" horizontal="' . ($left ? 'left' : 'center') . '"' . ($left ? ' indent="1"' : '') . ' wrapText="1"/></xf>';

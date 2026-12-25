@@ -1220,7 +1220,7 @@ export type ShopInvoiceAutomationSettings = {
   updated_at?: string | null;
 };
 
-export type ShopInvoiceTheme = 'orange' | 'green' | 'red' | 'purple';
+export type ShopInvoiceTheme = 'cubis' | 'orange' | 'green' | 'red' | 'purple';
 
 export type ShopInvoiceThemePalette = {
   label: string;
@@ -1363,6 +1363,9 @@ type ShopStripeSyncBatch = ShopStripeSyncSummary & {
 export type ShopShippingMethod = {
   id: string;
   name: string;
+  icon_key?: string | null;
+  icon_url?: string | null;
+  icon_background?: 'transparent' | 'white';
   description: string;
   cost: number;
   return_cost: number;
@@ -1374,6 +1377,9 @@ export type ShopShippingMethod = {
   created_at?: string;
   updated_at?: string;
 };
+
+type ShippingMethodPayload = Omit<ShopShippingMethod, 'id' | 'icon_url' | 'icon_key'> &
+  Pick<ShopCategoryPayload, 'icon_key' | 'icon_base64' | 'icon_remove'>;
 
 export type ShopInventoryMovement = {
   id: string;
@@ -1875,7 +1881,7 @@ export const shopApi = {
   deleteReceiptLocation: (token: string, id: string) => shopCall<{ success: true }>('deleteReceiptLocation', token, { method: 'DELETE' }, id),
   syncStripeCatalog: (token: string, onProgress?: (progress: ShopStripeSyncProgress) => void) => syncStripeCatalogInBatches(token, onProgress),
   listShippingMethods: (token: string) => shopCall<ShopShippingMethod[]>('listShippingMethods', token),
-  createShippingMethod: (token: string, payload: Omit<ShopShippingMethod, 'id'>) => shopCall<ShopShippingMethod>('createShippingMethod', token, { method: 'POST', body: JSON.stringify(payload) }),
-  updateShippingMethod: (token: string, id: string, payload: Omit<ShopShippingMethod, 'id'>) => shopCall<ShopShippingMethod>('updateShippingMethod', token, { method: 'PUT', body: JSON.stringify(payload) }, id),
+  createShippingMethod: (token: string, payload: ShippingMethodPayload) => shopCall<ShopShippingMethod>('createShippingMethod', token, { method: 'POST', body: JSON.stringify(payload) }),
+  updateShippingMethod: (token: string, id: string, payload: ShippingMethodPayload) => shopCall<ShopShippingMethod>('updateShippingMethod', token, { method: 'PUT', body: JSON.stringify(payload) }, id),
   deleteShippingMethod: (token: string, id: string) => shopCall<{ success: true }>('deleteShippingMethod', token, { method: 'DELETE' }, id),
 };

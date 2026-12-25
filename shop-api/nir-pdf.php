@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/branding.php';
+require_once __DIR__ . '/document-branding.php';
 
 /**
  * Premium NIR PDF renderer shared by the desktop and mobile applications.
@@ -126,28 +126,7 @@ function shopNirPdfOriginalInvoiceTrace(array $relationship): string {
 }
 
 function shopNirPdfLogoDataUri(): ?string {
-    static $cached = false;
-    static $cachedValue = null;
-    if ($cached) return $cachedValue;
-    $candidates = [
-        [CubisBranding::logoPath(), 'image/png', true],
-        [__DIR__ . '/pdf-assets/logo.jpg', 'image/jpeg', false],
-        [dirname(__DIR__) . '/assets/images/logo.png', 'image/png', true],
-        [dirname(__DIR__) . '/assets/logo.png', 'image/png', true],
-        [__DIR__ . '/assets/images/logo.png', 'image/png', true],
-        [__DIR__ . '/assets/logo.png', 'image/png', true],
-    ];
-    foreach ($candidates as [$path, $mime, $needsGd]) {
-        if ($needsGd && !extension_loaded('gd')) continue;
-        if (!is_file($path) || !is_readable($path)) continue;
-        $bytes = file_get_contents($path);
-        if ($bytes !== false && $bytes !== '') {
-            $cached = true;
-            return $cachedValue = 'data:' . $mime . ';base64,' . base64_encode($bytes);
-        }
-    }
-    $cached = true;
-    return $cachedValue = null;
+    return CubisDocumentBrand::pdf()['logo']['uri'] ?? null;
 }
 
 /** Resolve only product images stored by this API and embed them in the PDF. */
@@ -293,7 +272,7 @@ function shopNirPdfPrepareCompanyStamp(string $bytes): ?string {
     return is_string($result) && $result !== '' ? $result : null;
 }
 
-function shopNirPdfIconDataUri(string $type, string $color = '#071b3e'): string {
+function shopNirPdfIconDataUri(string $type, string $color = '#0a2958'): string {
     $paths = [
         'document' => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/>',
         'calendar' => '<path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>',
@@ -725,7 +704,7 @@ function shopNirPdfCss(string $mode): string {
     return <<<'CSS'
 @page { size: A4 landscape; margin: 12mm 9mm 16mm 9mm; }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; font-family: "DejaVu Sans", sans-serif; color: #17191c; font-size: 7.2pt; line-height: 1.32; }
+html, body { margin: 0; padding: 0; font-family: "DejaVu Sans", sans-serif; color: #102b52; font-size: 7.2pt; line-height: 1.32; }
 body { border-top: 4px solid __ACCENT__; }
 .watermark { position: fixed; z-index: -1; top: 42%; left: 13%; width: 74%; text-align: center; transform: rotate(-22deg); font-size: 56pt; font-weight: 800; color: rgba(201,63,75,.055); letter-spacing: 3px; }
 .document-header { display: table; table-layout: fixed; width: 100%; border-bottom: 1px solid #dce2e7; padding: 5px 0 9px; margin-bottom: 8px; }
@@ -733,7 +712,7 @@ body { border-top: 4px solid __ACCENT__; }
 .brand { width: 31%; }
 .brand-logo, .brand-fallback { float: left; width: 37px; height: 37px; margin-right: 9px; border-radius: 10px; }
 .brand-logo { object-fit: contain; }
-.brand-fallback { background: #ff9000; color: #fff; font-size: 13pt; font-weight: 800; text-align: center; padding-top: 9px; }
+.brand-fallback { background: #0066e6; color: #fff; font-size: 13pt; font-weight: 800; text-align: center; padding-top: 9px; }
 .brand div { padding-top: 2px; }
 .brand b { display: block; font-size: 10pt; }
 .brand span, .brand small { display: block; color: #68717c; font-size: 5.5pt; margin-top: 2px; }
@@ -765,13 +744,13 @@ body { border-top: 4px solid __ACCENT__; }
 .result-strip > div:last-child { border-right: 0; }
 .result-strip span { display: block; color: #68717c; font-size: 4.8pt; font-weight: 800; }
 .result-strip strong { display: block; margin-top: 2px; font-size: 7pt; color: __ACCENT__; }
-.result-strip .result-total { background: #fff3e3; width: 13%; }
-.result-strip .result-total strong { color: #b85d00; font-size: 8.3pt; }
+.result-strip .result-total { background: #eaf4ff; width: 13%; }
+.result-strip .result-total strong { color: #0956b8; font-size: 8.3pt; }
 .product-section h2 { margin: 6px 0 5px; font-size: 7pt; color: __ACCENT__; letter-spacing: .4px; }
 .product-table, .difference-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .product-table thead { display: table-header-group; }
 .product-table tr, .difference-table tr { page-break-inside: avoid; }
-.product-table th { padding: 6px 4px; background: #17191c; color: white; font-size: 4.65pt; text-align: left; }
+.product-table th { padding: 6px 4px; background: #102b52; color: white; font-size: 4.65pt; text-align: left; }
 .product-table td { border: 1px solid #e1e5e9; padding: 5px 4px; vertical-align: top; font-size: 5.2pt; overflow-wrap: break-word; }
 .product-table tbody tr:nth-child(even) { background: #f8f9fa; }
 .product-table td b { display: block; font-size: 5.5pt; }
@@ -783,8 +762,8 @@ body { border-top: 4px solid __ACCENT__; }
 .product-table .number { text-align: right; white-space: nowrap; }
 .product-table .reason { font-size: 4.8pt; }
 .product-table .cost, .product-table .total { font-weight: 700; }
-.product-table .total { color: #b85d00; }
-.product-table .difference-row { background: #fff8eb !important; }
+.product-table .total { color: #0956b8; }
+.product-table .difference-row { background: #f4f9ff !important; }
 .product-table .negative-row td.number, .product-table .negative-row td.total { color: #c93f4b; }
 .empty { padding: 15px !important; text-align: center !important; color: #68717c; }
 .totals { display: table; width: 100%; border-spacing: 7px 0; margin: 9px 0 0 -7px; page-break-inside: avoid; }
@@ -796,8 +775,8 @@ body { border-top: 4px solid __ACCENT__; }
 .total-line span { width: 64%; color: #68717c; }
 .total-line strong { width: 36%; text-align: right; }
 .total-line.grand { border-bottom: 0; border-top: 1px solid #d9dfe3; margin-top: 3px; }
-.total-line.grand span, .total-line.grand strong { padding-top: 5px; font-weight: 800; color: #17191c; }
-.total-line.accent strong { color: #b85d00; font-size: 7pt; }
+.total-line.grand span, .total-line.grand strong { padding-top: 5px; font-weight: 800; color: #102b52; }
+.total-line.accent strong { color: #0956b8; font-size: 7pt; }
 .vat table { width: 100%; border-collapse: collapse; }
 .vat th, .vat td { padding: 3px; border-bottom: 1px solid #e5e9ec; font-size: 4.8pt; text-align: left; }
 .vat .number { text-align: right; }
@@ -806,7 +785,7 @@ body { border-top: 4px solid __ACCENT__; }
 .annex > h2 { margin: 0 0 5px; font-size: 13pt; }
 .lead { margin: 0 0 8px; padding: 8px 10px; background: __SOFT__; border-left: 4px solid __ACCENT__; border-radius: 7px; font-weight: 700; }
 .annex-section { margin-top: 10px; page-break-inside: avoid; }
-.difference-table th { background: #17191c; color: white; padding: 5px; font-size: 5pt; text-align: left; }
+.difference-table th { background: #102b52; color: white; padding: 5px; font-size: 5pt; text-align: left; }
 .difference-table td { padding: 5px; border: 1px solid #e0e5e8; font-size: 5.2pt; }
 .difference-table .number { text-align: right; }
 .conclusion-ok { border: 1px solid #9ed6ba; background: #eaf8f1; border-radius: 8px; padding: 9px; }
@@ -855,6 +834,7 @@ function shopNirPdfStrictRows(array $document, ?array $pageLines = null): string
     $currencyLabel = $currency === 'RON' ? 'lei' : $currency;
     $allLines = array_values(is_array($document['lines'] ?? null) ? $document['lines'] : []);
     $renderLines = $pageLines ?? $allLines;
+    $placeholder = CubisDocumentBrand::image(CubisDocumentBrand::pdf(), 'icon', 'product-mark', 27, 27);
     foreach ($renderLines as $index => $line) {
         if (!is_array($line)) continue;
         $invoiced = (float)($line['invoiced_quantity'] ?? 0);
@@ -868,7 +848,7 @@ function shopNirPdfStrictRows(array $document, ?array $pageLines = null): string
         $differenceClass = $difference < -0.000001 ? ' diff-negative' : ($difference > 0.000001 ? ' diff-positive' : ' diff-zero');
         $name = shopNirPdfFirst($line, ['product_name', 'product_snapshot_name', 'supplier_product_name'], '—');
         $thumbnail = shopNirPdfProductImageDataUri($line);
-        $imageHtml = $thumbnail !== null ? '<img class="product-image" src="' . shopNirPdfEscape($thumbnail) . '" alt="Produs">' : '<span class="image-placeholder">GT</span>';
+        $imageHtml = $thumbnail !== null ? '<img class="product-image" src="' . shopNirPdfEscape($thumbnail) . '" alt="Produs">' : $placeholder;
         $rows .= '<tr><td class="c row-number">' . shopNirPdfEscape($line['line_number'] ?? ($index + 1)) . '</td>'
             . '<td>' . shopNirPdfEscape($line['product_sku'] ?? $line['sku_snapshot'] ?? $line['supplier_product_code'] ?? '') . '</td>'
             . '<td class="c image-cell">' . $imageHtml . '</td>'
@@ -895,14 +875,15 @@ function shopNirStrictPdfHtml(array $document): string {
     $isStorno = shopNirPdfIsStornoDocument($document);
     $isCustomerReturn = strtolower(trim((string)($document['source_type'] ?? ''))) === 'customer_return'
         || strtolower(trim((string)($document['operation_type'] ?? ''))) === 'customer_return';
-    $companyName = shopNirPdfFirst($company, ['legal_name', 'trade_name'], 'G-Trots România');
+    $companyName = shopNirPdfFirst($company, ['legal_name', 'trade_name'], 'Cubis Shop');
     $companyIdentity = shopNirPdfJoin([
         $companyName,
         trim((string)($company['cui'] ?? '')) !== '' ? 'CUI ' . $company['cui'] : '',
         trim((string)($company['registration_number'] ?? '')) !== '' ? 'Reg. Com. ' . $company['registration_number'] : '',
     ], ' | ');
-    $logo = shopNirPdfLogoDataUri();
-    $logoHtml = $logo !== null ? '<img class="strict-logo" src="' . shopNirPdfEscape($logo) . '" alt="Cubis Shop">' : '';
+    $brand = CubisDocumentBrand::pdf();
+    $logoHtml = CubisDocumentBrand::image($brand, 'logo', 'strict-logo', 112, 53);
+    $brandIcon = CubisDocumentBrand::image($brand, 'icon', 'form-icon', 30, 30);
     $number = shopNirPdfDocumentNumber(shopNirPdfFirst($document, ['nir_number', 'temporary_number'], 'NIR'), $document['nir_date'] ?? null);
     $date = shopNirPdfDate($document['nir_date'] ?? $document['created_at'] ?? '');
     $supplierName = $isCustomerReturn
@@ -921,14 +902,18 @@ function shopNirStrictPdfHtml(array $document): string {
         : '<div class="stamp-placeholder">ȘTAMPILA FIRMEI</div>';
     $icons = [];
     foreach (['document', 'calendar', 'user', 'id', 'warehouse', 'pin', 'invoice', 'operation', 'info', 'clipboard'] as $iconName) {
-        $icons[$iconName] = shopNirPdfIconDataUri($iconName, in_array($iconName, ['document', 'calendar'], true) ? '#ff7900' : '#071b3e');
+        $icons[$iconName] = shopNirPdfIconDataUri($iconName, in_array($iconName, ['document', 'calendar'], true) ? '#087af0' : '#0a2958');
     }
     $headers = ['Nr.<br>crt.', 'Cod / SKU', 'Imagine', 'Denumirea bunurilor<br>recepționate', 'U.M.', 'Cantitate<br>document', 'Cantitate<br>recepționată', 'Diferență<br>cantitativă', 'Preț unitar<br>fără TVA', 'Valoare<br>fără TVA', 'TVA<br>%', 'Valoare<br>TVA', 'Valoare<br>totală'];
     $headerHtml = implode('', array_map(static fn(string $header): string => '<th>' . $header . '</th>', $headers));
-    $css = '@page{size:A4 landscape;margin:5mm}*{box-sizing:border-box}body{margin:0;font-family:"DejaVu Sans",sans-serif;color:#071b3e;background:#fff;font-size:6.8pt}.page{height:198mm;position:relative;page-break-after:always;padding:1mm 1mm 0}.page:last-child{page-break-after:auto}.header{width:100%;border-collapse:collapse;height:23mm}.header td{vertical-align:top}.brand{width:30%}.brand-wrap{display:table}.brand-wrap>*{display:table-cell;vertical-align:middle}.strict-logo{width:15mm;height:15mm;object-fit:contain;margin-right:4mm}.brand-name{font-size:16pt;font-weight:900;line-height:1}.company-name{font-size:7pt;font-weight:700;margin-top:2mm}.company-id{font-size:6.4pt;margin-top:3mm}.doc-title{width:50%;text-align:center;font-size:15pt;font-weight:900;line-height:1.05;padding-top:1mm}.doc-title em{display:block;color:#ff7900;font-style:normal;font-size:13pt;margin-top:1.5mm}.doc-title em.return-subtitle{color:#168a7c;font-size:8pt;font-weight:800;letter-spacing:.15pt;margin-top:1.8mm}.form-code{width:20%;text-align:center;background:#f4f6f9;border-radius:3mm;padding:4mm 2mm;font-size:7pt}.form-code b{display:block;font-size:8pt;margin-top:1mm}.meta{height:17mm;border:1px solid #d8e1ec;border-radius:2mm;margin:1mm 0 3mm;overflow:hidden}.meta-dark{width:47%;height:100%;background:#002654;color:#fff;border-radius:2mm 16mm 16mm 2mm;display:table}.meta-item{display:table-cell;width:50%;padding:3mm 5mm;vertical-align:middle;border-right:1px solid rgba(255,255,255,.2)}.meta-item:last-child{border:0}.meta-item span{display:block;font-size:6.4pt}.meta-item b{display:block;font-size:12pt;margin-top:1mm}.info{width:100%;border-collapse:separate;border-spacing:2mm 0;margin:0 -2mm 3mm}.info-card{width:50%;border:1px solid #d8e1ec;border-radius:2mm;padding:2mm 4mm}.info-row{width:100%;border-collapse:collapse}.info-row td{height:7.4mm;border-bottom:1px solid #d9e2ed}.info-row:last-child td{border:0}.info-label{font-weight:800;width:40%}.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #dce3ec}.items thead{display:table-header-group}.items th{background:#002654;color:#fff;border-right:1px solid #6f86a3;padding:2mm .7mm;font-size:5.5pt;line-height:1.15;height:12mm}.items td{height:15mm;border-right:1px solid #d9e2ed;border-bottom:1px solid #d9e2ed;padding:1.2mm;vertical-align:middle}.items tr{page-break-inside:avoid}.items .c{text-align:center}.items .n{text-align:right;white-space:nowrap}.row-number{font-size:9pt;color:#ff7900;font-weight:900}.product-image{width:13mm;height:11mm;object-fit:contain}.image-placeholder{display:inline-block;width:12mm;height:10mm;line-height:10mm;border-radius:2mm;background:#ff7900;font-weight:900}.product-name{line-height:1.3}.diff-negative{color:#f11}.totals td{height:9mm;background:#f3f6fa;font-size:8pt;font-weight:900;border-top:1px solid #d8e1ec}.totals .grand{background:#ff7900;color:#fff;font-size:10pt}.observations{height:16mm;margin-top:3mm;border:1px solid #f1d59b;background:#fffaf0;border-radius:2mm;padding:3mm 6mm}.observations b{display:block;margin-bottom:2mm}.stamp-box{height:21mm;margin-top:3mm;border:1px solid #d8e1ec;border-radius:2mm;text-align:center;padding:1mm}.company-stamp{max-width:48mm;max-height:19mm;object-fit:contain}.stamp-placeholder{display:inline-block;border:1px dashed #9aa8ba;color:#6b7a92;padding:5mm 12mm;font-weight:700}.continuation{position:absolute;right:2mm;bottom:1mm;color:#6b7a92}.storno-mark{color:#c93f4b}.empty{text-align:center;color:#6b7a92;padding:8mm!important}';
-    $css .= '.header{height:18mm}.meta{height:13mm;margin-bottom:1.5mm}.meta-item{padding:2mm 4mm}.meta-item b{font-size:10pt}.info{margin-bottom:1.5mm}.info-card{padding:1mm 3mm}.info-row td{height:5.5mm}.items th{height:9mm;padding:1mm .5mm}.items td{height:10.5mm}.totals td{height:7mm}.observations{height:12mm;margin-top:1.5mm;padding:1.5mm 5mm 1.5mm 12mm;position:relative}.stamp-box{height:15mm;margin-top:1.5mm}.company-stamp{max-height:13mm}.diff-zero{color:#00a441;font-weight:800}.diff-positive{color:#ff7900;font-weight:800}.diff-negative{color:#ff1e1e;font-weight:800}.inline-icon{width:4.2mm;height:4.2mm;vertical-align:middle;margin-right:2mm}.meta-icon{width:7mm;height:7mm;vertical-align:middle;margin-right:3mm}.form-icon{width:8mm;height:8mm;display:block;margin:0 auto 1mm}.obs-icon{position:absolute;left:3mm;top:2mm;width:6mm;height:6mm}';
+    $css = '@page{size:A4 landscape;margin:5mm 5mm 10mm}*{box-sizing:border-box}body{margin:0;font-family:"DejaVu Sans",sans-serif;color:#0a2958;background:#fff;font-size:6.8pt}.page{height:198mm;position:relative;page-break-after:always;padding:1mm 1mm 0}.page:last-child{page-break-after:auto}.header{width:100%;border-collapse:collapse;height:23mm}.header td{vertical-align:top}.brand{width:30%}.brand-wrap{width:100%;border-collapse:collapse}.brand-wrap td{vertical-align:middle}.strict-logo{display:block}.company-name{font-size:7pt;font-weight:700;margin-top:2mm}.company-id{font-size:6.4pt;margin-top:1.2mm}.doc-title{width:50%;text-align:center;font-size:15pt;font-weight:900;line-height:1.05;padding-top:1mm}.doc-title em{display:block;color:#087af0;font-style:normal;font-size:13pt;margin-top:1.5mm}.doc-title em.return-subtitle{color:#168a7c;font-size:8pt;font-weight:800;letter-spacing:.15pt;margin-top:1.8mm}.form-code{width:20%;text-align:center;background:#fff;border-left:1px solid #d5e5f7;padding:1mm 2mm;font-size:7pt;color:#506989}.form-code b{display:block;font-size:8pt;margin-top:.3mm;color:#064eb5}.meta{height:17mm;border:1px solid #cfe0f5;border-radius:2mm;margin:1mm 0 3mm;overflow:hidden}.meta-dark{width:100%;height:100%;background:#073776;color:#fff;border-radius:2mm;display:table}.meta-item{display:table-cell;width:50%;padding:3mm 5mm;vertical-align:middle;border-right:1px solid rgba(255,255,255,.2)}.meta-item:last-child{border:0}.meta-item span{display:block;font-size:6.4pt}.meta-item b{display:block;font-size:12pt;margin-top:1mm}.info{width:100%;border-collapse:separate;border-spacing:2mm 0;margin:0 -2mm 3mm}.info-card{width:50%;border:1px solid #cfe0f5;border-radius:2mm;padding:2mm 4mm}.info-row{width:100%;border-collapse:collapse}.info-row td{height:7.4mm;border-bottom:1px solid #d9e2ed}.info-row:last-child td{border:0}.info-label{font-weight:800;width:40%}.items{width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #dce3ec}.items thead{display:table-header-group}.items th{background:#073776;color:#fff;border-right:1px solid #6f86a3;padding:2mm .7mm;font-size:5.5pt;line-height:1.15;height:12mm}.items td{height:15mm;border-right:1px solid #d9e2ed;border-bottom:1px solid #d9e2ed;padding:1.2mm;vertical-align:middle}.items tr{page-break-inside:avoid}.items .c{text-align:center}.items .n{text-align:right;white-space:nowrap}.row-number{font-size:9pt;color:#087af0;font-weight:900}.product-image{width:13mm;height:11mm;object-fit:contain}.image-placeholder{display:inline-block;width:12mm;height:10mm;line-height:10mm;border-radius:2mm;background:#087af0;font-weight:900}.product-name{line-height:1.3}.diff-negative{color:#f11}.totals td{height:9mm;background:#f3f6fa;font-size:8pt;font-weight:900;border-top:1px solid #cfe0f5}.totals .grand{background:#087af0;color:#fff;font-size:10pt}.observations{height:16mm;margin-top:3mm;border:1px solid #b7d8ff;background:#f3f8ff;border-radius:2mm;padding:3mm 6mm}.observations b{display:block;margin-bottom:2mm}.stamp-box{height:21mm;margin-top:3mm;border:1px solid #cfe0f5;border-radius:2mm;text-align:center;padding:1mm}.company-stamp{max-width:48mm;max-height:19mm;object-fit:contain}.stamp-placeholder{display:inline-block;border:1px dashed #9aa8ba;color:#4d6583;padding:5mm 12mm;font-weight:700}.continuation{position:absolute;right:2mm;bottom:1mm;color:#4d6583}.storno-mark{color:#c93f4b}.empty{text-align:center;color:#4d6583;padding:8mm!important}';
+    $css .= '.header{height:18mm}.meta{height:13mm;margin-bottom:1.5mm}.meta-item{padding:2mm 4mm}.meta-item b{font-size:10pt}.info{margin-bottom:1.5mm}.info-card{padding:1mm 3mm}.info-row td{height:5.5mm}.items th{height:9mm;padding:1mm .5mm}.items td{height:10.5mm}.totals td{height:7mm}.observations{height:12mm;margin-top:1.5mm;padding:1.5mm 5mm 1.5mm 12mm;position:relative}.stamp-box{height:15mm;margin-top:1.5mm}.company-stamp{max-height:13mm}.diff-zero{color:#00a441;font-weight:800}.diff-positive{color:#087af0;font-weight:800}.diff-negative{color:#ff1e1e;font-weight:800}.inline-icon{width:4.2mm;height:4.2mm;vertical-align:middle;margin-right:2mm}.meta-icon{width:7mm;height:7mm;vertical-align:middle;margin-right:3mm}.form-icon{width:8mm;height:8mm;vertical-align:middle}.obs-icon{position:absolute;left:3mm;top:2mm;width:6mm;height:6mm}';
     $css .= '.meta{height:15mm}.meta-item{padding:2.5mm 4mm}.meta-icon{float:left}.meta-item span,.meta-item b{margin-left:10mm}.stamp-box{height:24mm;text-align:right;padding:1mm 9mm 1mm 1mm}.company-stamp{width:auto;max-width:72mm;height:auto;max-height:22mm}';
     $css .= '.page{height:auto;page-break-after:auto;position:static}.items{page-break-inside:auto}.items tbody{page-break-inside:auto}.items tfoot{display:table-row-group}.items tbody tr{page-break-inside:avoid}.document-header{page-break-after:avoid}.final-block{page-break-inside:avoid}.continuation{display:none}';
+    // Dompdf uses the first row, not colgroup widths, for fixed-layout tables.
+    foreach ([4, 9, 7, 17, 5, 7, 8, 6, 8, 8, 5, 7, 9] as $i => $width) {
+        $css .= '.items th:nth-child(' . ($i + 1) . '){width:' . $width . '%}';
+    }
     $allLines = array_values(array_filter(is_array($document['lines'] ?? null) ? $document['lines'] : [], 'is_array'));
     $netTotal = array_sum(array_map(static fn(array $line): float => (float)($line['received_quantity'] ?? $line['accepted_quantity'] ?? 0) * (float)($line['unit_price'] ?? 0) * (1 - (float)($line['discount_percent'] ?? 0) / 100), $allLines));
     $vatTotal = array_sum(array_map(static fn(array $line): float => (float)($line['received_quantity'] ?? $line['accepted_quantity'] ?? 0) * (float)($line['unit_price'] ?? 0) * (1 - (float)($line['discount_percent'] ?? 0) / 100) * (float)($line['vat_rate'] ?? 0) / 100, $allLines));
@@ -962,10 +947,10 @@ function shopNirStrictPdfHtml(array $document): string {
     $originalInvoiceLabel = $isCustomerReturn ? 'Factura fiscală inițială nr. / data:' : 'Factura inițială stornată nr. / data:';
     $operationLabel = $isCustomerReturn ? 'Retur client' : ($isStorno ? 'Retur către furnizor (Stornare)' : 'Recepție furnizor');
     $reasonLabel = $isCustomerReturn ? 'Motiv retur:' : 'Motiv storno / retur / diferență:';
-    $content = '<section class="page ' . ($isStorno ? 'storno' : 'entry') . '"><div class="document-header"><table class="header"><tr><td class="brand"><div class="brand-wrap">' . $logoHtml . '<div><div class="brand-name">CUBIS SHOP</div><div class="company-name">' . shopNirPdfEscape($companyName) . '</div><div class="company-id">' . shopNirPdfEscape(shopNirPdfJoin([trim((string)($company['cui'] ?? '')) !== '' ? 'CUI ' . $company['cui'] : '', trim((string)($company['registration_number'] ?? '')) !== '' ? 'Reg. Com. ' . $company['registration_number'] : ''], ' | ')) . '</div></div></div></td><td class="doc-title">' . $documentTitle . $documentSubtitle . '</td><td class="form-code"><img class="form-icon" src="' . $icons['document'] . '" alt="">Cod formular:<b>NIR</b></td></tr></table>'
+    $content = '<section class="page ' . ($isStorno ? 'storno' : 'entry') . '"><div class="document-header"><table class="header"><tr><td class="brand"><table class="brand-wrap"><tr><td style="width:32mm">' . $logoHtml . '</td><td><div class="company-name">' . shopNirPdfEscape($companyName) . '</div><div class="company-id">' . shopNirPdfEscape(shopNirPdfJoin([trim((string)($company['cui'] ?? '')) !== '' ? 'CUI ' . $company['cui'] : '', trim((string)($company['registration_number'] ?? '')) !== '' ? 'Reg. Com. ' . $company['registration_number'] : ''], ' | ')) . '</div></td></tr></table></td><td class="doc-title">' . $documentTitle . $documentSubtitle . '</td><td class="form-code"><div>' . $brandIcon . '</div>Cod formular:<b>NIR</b></td></tr></table>'
             . '<div class="meta"><div class="meta-dark"><div class="meta-item"><img class="meta-icon" src="' . $icons['document'] . '" alt=""><span>Nr. NIR</span><b>' . shopNirPdfEscape($number) . '</b></div><div class="meta-item"><img class="meta-icon" src="' . $icons['calendar'] . '" alt=""><span>din data de</span><b>' . shopNirPdfEscape($date) . '</b></div></div></div>'
             . '<table class="info"><tr><td class="info-card"><table class="info-row"><tr><td class="info-label"><img class="inline-icon" src="' . $icons['user'] . '" alt="">' . $partyLabel . '</td><td>' . shopNirPdfEscape($supplierName) . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['id'] . '" alt="">' . $partyIdLabel . '</td><td>' . shopNirPdfEscape($supplierCui) . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['warehouse'] . '" alt="">Gestiune:</td><td>' . shopNirPdfEscape($warehouseName) . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['pin'] . '" alt="">Loc recepție:</td><td>' . shopNirPdfEscape($receiptLocation) . '</td></tr></table></td><td class="info-card"><table class="info-row"><tr><td class="info-label"><img class="inline-icon" src="' . $icons['invoice'] . '" alt="">' . $currentInvoiceLabel . '</td><td>' . shopNirPdfEscape(shopNirPdfStrictInvoice($document)) . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['invoice'] . '" alt="">' . $originalInvoiceLabel . '</td><td>' . shopNirPdfEscape(shopNirPdfStrictInvoice($document, true)) . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['operation'] . '" alt="">Tip operațiune:</td><td class="' . ($isStorno ? 'storno-mark' : '') . '">' . $operationLabel . '</td></tr><tr><td class="info-label"><img class="inline-icon" src="' . $icons['info'] . '" alt="">' . $reasonLabel . '</td><td>' . shopNirPdfEscape($reason) . '</td></tr></table></td></tr></table>'
-            . '</div><table class="items"><colgroup><col style="width:4%"><col style="width:9%"><col style="width:8%"><col style="width:15%"><col style="width:5%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:7%"><col style="width:6%"><col style="width:7%"><col style="width:8%"></colgroup><thead><tr>' . $headerHtml . '</tr></thead><tbody>' . $rows . '</tbody><tfoot><tr class="totals"><td colspan="9" class="n">TOTAL</td><td class="n' . $responsiveMoneyClass($netTotalLabel) . '">' . shopNirPdfEscape($netTotalLabel) . '</td><td class="c">' . shopNirPdfEscape($vatRateLabel) . '</td><td class="n' . $responsiveMoneyClass($vatTotalLabel) . '">' . shopNirPdfEscape($vatTotalLabel) . '</td><td class="n grand' . $responsiveMoneyClass($grandTotalLabel) . '">' . shopNirPdfEscape($grandTotalLabel) . '</td></tr></tfoot></table>'
+            . '</div><table class="items"><thead><tr>' . $headerHtml . '</tr></thead><tbody>' . $rows . '</tbody><tfoot><tr class="totals"><td colspan="9" class="n">TOTAL</td><td class="n' . $responsiveMoneyClass($netTotalLabel) . '">' . shopNirPdfEscape($netTotalLabel) . '</td><td class="c">' . shopNirPdfEscape($vatRateLabel) . '</td><td class="n' . $responsiveMoneyClass($vatTotalLabel) . '">' . shopNirPdfEscape($vatTotalLabel) . '</td><td class="n grand' . $responsiveMoneyClass($grandTotalLabel) . '">' . shopNirPdfEscape($grandTotalLabel) . '</td></tr></tfoot></table>'
             . '<div class="final-block"><div class="observations"><img class="obs-icon" src="' . $icons['clipboard'] . '" alt=""><b>Constatări privind recepția / diferențe calitative sau cantitative:</b>' . nl2br(shopNirPdfEscape($observations), false) . '</div><div class="stamp-box">' . $stampHtml . '</div></div></section>';
     return '<!doctype html><html lang="ro"><head><meta charset="UTF-8"><style>' . $css . '</style></head><body>' . $content . '</body></html>';
 }
@@ -983,6 +968,7 @@ function shopNirRenderStrictPdf(array $document): string {
     $dompdf->setPaper('A4', 'landscape');
     $dompdf->loadHtml(shopNirStrictPdfHtml($document), 'UTF-8');
     $dompdf->render();
+    CubisDocumentBrand::markContinuationPages($dompdf->getCanvas());
     $font = $dompdf->getFontMetrics()->getFont('DejaVu Sans', 'normal');
     $dompdf->getCanvas()->page_text(748, 575, 'Pagina {PAGE_NUM} / {PAGE_COUNT}', $font, 7, [0.42, 0.48, 0.58]);
     return $dompdf->output();

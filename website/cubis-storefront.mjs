@@ -1,6 +1,6 @@
-import { searchProducts } from "./cubis-product-search.mjs";
+import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 import { normalize } from "./cubis-search-normalize.mjs";
-import { floatingVisibility, mountPhone, phonePreferences } from "./cubis-phone.mjs?v=20261224-9";
+import { floatingVisibility, mountPhone, phonePreferences } from "./cubis-phone.mjs?v=20261225-8";
 import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-3";
@@ -1064,7 +1064,7 @@ class CatalogSearch {
   init(products) {
     this.products = products || [];
     if (!("Worker" in window)) return Promise.resolve();
-    this.worker = new Worker(new URL("./cubis-search-worker.mjs", import.meta.url), { type: "module" });
+    this.worker = new Worker(new URL("./cubis-search-worker.mjs?v=20261225-8", import.meta.url), { type: "module" });
     this.worker.addEventListener("error", () => {
       this.worker?.terminate();
       this.worker = null;

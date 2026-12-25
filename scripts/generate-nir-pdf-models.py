@@ -11,25 +11,27 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
+from document_branding import document_brand
+
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "output" / "pdf"
-LOGO = ROOT / "assets" / "images" / "logo.png"
+LOGO, ICON = document_brand(ROOT)
 PAGE_W, PAGE_H = landscape(A4)
 
-FONT_REGULAR = "GT-Regular"
-FONT_BOLD = "GT-Bold"
-FONT_ITALIC = "GT-Italic"
+FONT_REGULAR = "CS-Regular"
+FONT_BOLD = "CS-Bold"
+FONT_ITALIC = "CS-Italic"
 
-INK = HexColor("#17191C")
-MUTED = HexColor("#68717C")
-SUBTLE = HexColor("#8D96A0")
-LINE = HexColor("#DCE2E7")
-SURFACE = HexColor("#F4F6F8")
-PAPER = HexColor("#FCFCFB")
-ORANGE = HexColor("#FF9000")
-ORANGE_DARK = HexColor("#B85D00")
-ORANGE_SOFT = HexColor("#FFF3E3")
+INK = HexColor("#0A2958")
+MUTED = HexColor("#486488")
+SUBTLE = HexColor("#526E8D")
+LINE = HexColor("#CFDFF3")
+SURFACE = HexColor("#F5F9FF")
+PAPER = HexColor("#FFFFFF")
+ACCENT = HexColor("#0066E6")
+ACCENT_DARK = HexColor("#064EB5")
+ACCENT_SOFT = HexColor("#EAF4FF")
 GREEN = HexColor("#168A57")
 GREEN_SOFT = HexColor("#EAF8F1")
 AMBER = HexColor("#B76A00")
@@ -134,17 +136,12 @@ def label_value(c: canvas.Canvas, label: str, text: str, x: float, y: float, wid
     draw_wrapped(c, text, x, y - 12, width, FONT_BOLD, 8.2, value_color, 9.6, 2)
 
 
-def draw_logo(c: canvas.Canvas, x: float, y: float, size: float = 38) -> None:
-    rounded(c, x, y, size, size, 11, ORANGE, ORANGE, 0)
-    c.drawImage(str(LOGO), x, y, width=size, height=size, preserveAspectRatio=True, mask="auto")
-
-
 def document_header(c: canvas.Canvas, title: str, subtitle: str, number: str, status: str,
                     status_fill: Color, status_soft: Color, page_label: str,
                     watermark: str | None = None) -> None:
     c.setFillColor(PAPER)
     c.rect(0, 0, PAGE_W, PAGE_H, fill=1, stroke=0)
-    c.setFillColor(status_fill)
+    c.setFillColor(ACCENT)
     c.rect(0, PAGE_H - 6, PAGE_W, 6, fill=1, stroke=0)
     if watermark:
         c.saveState()
@@ -155,18 +152,18 @@ def document_header(c: canvas.Canvas, title: str, subtitle: str, number: str, st
         c.drawCentredString(0, -22, watermark)
         c.restoreState()
 
-    draw_logo(c, 28, PAGE_H - 62, 38)
+    c.drawImage(str(LOGO), 28, PAGE_H - 63, 91, 40, preserveAspectRatio=True, anchor="w", mask="auto")
+    c.setFont(FONT_BOLD, 7.2)
     c.setFillColor(INK)
-    c.setFont(FONT_BOLD, 12)
-    c.drawString(76, PAGE_H - 35, "CUBIS SHOP")
+    c.drawString(125, PAGE_H - 36, "Exemplu Cubis")
     c.setFont(FONT_REGULAR, 6.7)
     c.setFillColor(MUTED)
-    c.drawString(76, PAGE_H - 47, "MODEL — completați operatorul legal Cubis Shop")
-    c.drawString(76, PAGE_H - 57, "CUI NECOMPLETAT  |  Reg. Com. NECOMPLETAT  |  contact@cubisshop.ro")
+    c.drawString(125, PAGE_H - 49, "contact@cubisshop.ro")
 
-    center_x = 404
+    center_x = PAGE_W / 2
     c.setFillColor(INK)
-    c.setFont(FONT_BOLD, 14.5)
+    title_size = min(14.5, (PAGE_W - 440) / pdfmetrics.stringWidth(title, FONT_BOLD, 1))
+    c.setFont(FONT_BOLD, title_size)
     c.drawCentredString(center_x, PAGE_H - 34, title)
     c.setFont(FONT_BOLD, 7.3)
     c.setFillColor(status_fill)
@@ -197,9 +194,10 @@ def footer(c: canvas.Canvas, document_number: str, page: int, total: int, status
     c.line(28, y + 15, PAGE_W - 28, y + 15)
     c.setFillColor(MUTED)
     c.setFont(FONT_BOLD, 6.2)
-    c.drawString(28, y + 3, f"{document_number}  |  ID {document_id[:18]}")
+    c.drawImage(str(ICON), 28, y, 13, 13, preserveAspectRatio=True, mask="auto")
+    c.drawString(46, y + 3, f"{document_number}  |  ID {document_id[:18]}")
     c.setFont(FONT_REGULAR, 5.9)
-    c.drawCentredString(PAGE_W / 2, y + 3, f"Generat la {generated_at}  |  G-Trots Management 2.4.1  |  Versiune document 1")
+    c.drawCentredString(PAGE_W / 2, y + 3, f"Generat la {generated_at}  |  Cubis Shop CRM  |  Versiune document 1")
     c.setFillColor(status_color)
     c.setFont(FONT_BOLD, 6.2)
     c.drawRightString(PAGE_W - 28, y + 3, f"{status}  |  Pagina {page} din {total}")
@@ -209,7 +207,7 @@ def footer(c: canvas.Canvas, document_number: str, page: int, total: int, status
 
 
 def info_card(c: canvas.Canvas, x: float, y: float, w: float, h: float, eyebrow: str,
-              title: str, fields: Sequence[tuple[str, str]], accent: Color = ORANGE) -> None:
+              title: str, fields: Sequence[tuple[str, str]], accent: Color = ACCENT) -> None:
     rounded(c, x, y, w, h, 11, white, LINE)
     c.setFillColor(accent)
     c.roundRect(x, y, 4, h, 2, fill=1, stroke=0)
@@ -297,7 +295,7 @@ def entry_page_one(c: canvas.Canvas) -> None:
                ("Locație", "Depozit București"), ("Gestionar", "Administrator")], GREEN)
     info_card(c, margin + card_w + gap, y, card_w, 104, "02 / Furnizor", "KIDOTOYS SRL",
               [("CUI / CIF", "RO42489094"), ("Țară", "România"),
-               ("Adresă", "București, România"), ("Contact", "Date furnizor validate")], ORANGE)
+               ("Adresă", "București, România"), ("Contact", "Date furnizor validate")], ACCENT)
     info_card(c, margin + (card_w + gap) * 2, y, card_w, 104, "03 / Document sursă", "Factura KID 190",
               [("Data facturii", "29.08.2026"), ("Fișier", "factura-kid-190.pdf"),
                ("Monedă", "RON"), ("Curs", "1,00000000 RON")], BLUE)
@@ -315,28 +313,28 @@ def entry_page_one(c: canvas.Canvas) -> None:
     metric(c, margin, 309, metric_w, "Poziții", "4", "toate asociate", GREEN, GREEN_SOFT)
     metric(c, margin + metric_w + 10, 309, metric_w, "Cantitate primită", "8 buc.", "verificată fizic", BLUE, BLUE_SOFT)
     metric(c, margin + (metric_w + 10) * 2, 309, metric_w, "Acceptat în gestiune", "8 buc.", "intrare efectivă", GREEN, GREEN_SOFT)
-    metric(c, margin + (metric_w + 10) * 3, 309, metric_w, "Valoare intrare", "987,00 lei", "cost istoric", ORANGE_DARK, ORANGE_SOFT)
+    metric(c, margin + (metric_w + 10) * 3, 309, metric_w, "Valoare intrare", "987,00 lei", "cost istoric", ACCENT_DARK, ACCENT_SOFT)
 
-    headers = ["Nr.", "Produs furnizor / Produs G-Trots", "U.M.", "Doc.", "Primit", "Acceptat", "Preț net", "Cost unitar", "Valoare intrare", "TVA"]
+    headers = ["Nr.", "Produs furnizor / Produs Cubis Shop", "U.M.", "Doc.", "Primit", "Acceptat", "Preț net", "Cost unitar", "Valoare intrare", "TVA"]
     widths = [28, 299, 45, 46, 46, 54, 68, 72, 79, 47]
     rows = [
-        ["01", "Cauciuc offroad tubeless 10x2.75-6.5 | Cod furnizor SE-CMM087 | SKU G-Trots SE-CMM087", "buc.", "1", "1", "1", "30,00 RON", "30,00 lei", "30,00 lei", "19%"],
-        ["02", "Plăcuțe frână model X | Cod furnizor BF-4587 | SKU G-Trots GT-FR-00218", "set / buc.", "4", "4", "4", "42,50 RON", "43,25 lei", "173,00 lei", "19%"],
-        ["03", "Controller KuKirin G4, 48 V, 25 A | Cod furnizor CTR-G4-48 | SKU G-Trots GT-CTR-G4", "buc.", "2", "2", "2", "295,00 RON", "298,00 lei", "596,00 lei", "19%"],
-        ["04", "Display LCD KuKirin G2 | Cod furnizor DISP-G2-V3 | SKU G-Trots GT-DSP-G2-V3", "buc.", "1", "1", "1", "185,00 RON", "188,00 lei", "188,00 lei", "19%"],
+        ["01", "Cauciuc offroad tubeless 10x2.75-6.5 | Cod furnizor SE-CMM087 | SKU Cubis Shop SE-CMM087", "buc.", "1", "1", "1", "30,00 RON", "30,00 lei", "30,00 lei", "19%"],
+        ["02", "Plăcuțe frână model X | Cod furnizor BF-4587 | SKU Cubis Shop CS-FR-00218", "set / buc.", "4", "4", "4", "42,50 RON", "43,25 lei", "173,00 lei", "19%"],
+        ["03", "Controller KuKirin G4, 48 V, 25 A | Cod furnizor CTR-G4-48 | SKU Cubis Shop CS-CTR-G4", "buc.", "2", "2", "2", "295,00 RON", "298,00 lei", "596,00 lei", "19%"],
+        ["04", "Display LCD KuKirin G2 | Cod furnizor DISP-G2-V3 | SKU Cubis Shop CS-DSP-G2-V3", "buc.", "1", "1", "1", "185,00 RON", "188,00 lei", "188,00 lei", "19%"],
     ]
-    table_bottom = draw_table(c, margin, 296, widths, headers, rows, 34, ORANGE)
+    table_bottom = draw_table(c, margin, 296, widths, headers, rows, 34, ACCENT)
 
     totals_y = table_bottom - 64
     rounded(c, margin, totals_y, 470, 53, 11, SURFACE, LINE)
-    small_caps(c, "Centralizare document", margin + 14, totals_y + 36, ORANGE_DARK)
+    small_caps(c, "Centralizare document", margin + 14, totals_y + 36, ACCENT_DARK)
     c.setFillColor(MUTED)
     c.setFont(FONT_REGULAR, 6.6)
     c.drawString(margin + 14, totals_y + 21, "Valoare netă factură 975,00 lei   |   TVA 185,25 lei   |   Total furnizor 1.160,25 lei")
     c.drawString(margin + 14, totals_y + 10, "Costuri directe alocate 12,00 lei   |   Metodă: repartizare manuală verificată")
-    rounded(c, margin + 480, totals_y, PAGE_W - margin * 2 - 480, 53, 11, ORANGE_SOFT, ORANGE)
-    small_caps(c, "Valoare totală de intrare", margin + 494, totals_y + 36, ORANGE_DARK)
-    c.setFillColor(ORANGE_DARK)
+    rounded(c, margin + 480, totals_y, PAGE_W - margin * 2 - 480, 53, 11, ACCENT_SOFT, ACCENT)
+    small_caps(c, "Valoare totală de intrare", margin + 494, totals_y + 36, ACCENT_DARK)
+    c.setFillColor(ACCENT_DARK)
     c.setFont(FONT_BOLD, 17)
     c.drawString(margin + 494, totals_y + 14, "987,00 lei")
 
@@ -383,7 +381,7 @@ def entry_page_two(c: canvas.Canvas) -> None:
     small_caps(c, "Centralizarea verificării", 28, 328, GREEN)
     headers = ["Poz.", "Produs / SKU", "Verificare", "Document", "Primit", "Acceptat", "Valoare", "Măsură luată"]
     widths = [39, 235, 110, 65, 65, 65, 80, 125]
-    rows = [["03", "Controller KuKirin G4 | GT-CTR-G4", "Cantitativ și calitativ", "2 buc.", "2 buc.", "2 buc.", "596,00 lei", "Intrare în gestiune"]]
+    rows = [["03", "Controller KuKirin G4 | CS-CTR-G4", "Cantitativ și calitativ", "2 buc.", "2 buc.", "2 buc.", "596,00 lei", "Intrare în gestiune"]]
     draw_table(c, 28, 315, widths, headers, rows, 42, AMBER)
 
     rounded(c, 28, 196, 385, 60, 11, SURFACE, LINE)
@@ -403,14 +401,14 @@ def entry_page_two(c: canvas.Canvas) -> None:
     sig_w = (PAGE_W - 56 - 20) / 3
     signature_card(c, 28, 101, sig_w, "Recepționat cantitativ", "Administrator", "29.08.2026, 15:42", GREEN)
     signature_card(c, 28 + sig_w + 10, 101, sig_w, "Verificat documentar", "Administrator", "30.08.2026, 09:10", BLUE)
-    signature_card(c, 28 + (sig_w + 10) * 2, 101, sig_w, "Validat pentru gestiune", "Administrator", "30.08.2026, 09:15", ORANGE_DARK)
+    signature_card(c, 28 + (sig_w + 10) * 2, 101, sig_w, "Validat pentru gestiune", "Administrator", "30.08.2026, 09:15", ACCENT_DARK)
 
     rounded(c, 28, 54, PAGE_W - 56, 36, 9, SURFACE, LINE)
     small_caps(c, "Jurnal de audit", 42, 76, MUTED)
     c.setFillColor(INK)
     c.setFont(FONT_REGULAR, 6.2)
     hash_value = hashlib.sha256(number.encode("utf-8")).hexdigest().upper()
-    c.drawString(42, 62, f"Versiune 1  |  Hash model {hash_value[:24]}  |  Sursă: aplicația G-Trots  |  Fișiere asociate: 2")
+    c.drawString(42, 62, f"Versiune 1  |  Hash model {hash_value[:24]}  |  Sursă: aplicația Cubis Shop  |  Fișiere asociate: 2")
 
     footer(c, number, 2, 2, "FINALIZAT", "996c4f10-ec2e-4630-9de7-131a7b4ce803", GREEN, "30.08.2026, 13:40")
     c.showPage()
@@ -439,7 +437,7 @@ def reversal_page_one(c: canvas.Canvas) -> None:
                ("Valoare intrare", "987,00 lei"), ("Versiune", "1")], RED)
     info_card(c, margin + card_w + gap, 318, card_w, 101, "02 / Furnizor și factură", "KIDOTOYS SRL",
               [("CUI / CIF", "RO42489094"), ("Factura storno", "KID 191"),
-               ("Data facturii", "30.08.2026"), ("Referință", "KID 190 · 29.08.2026")], ORANGE)
+               ("Data facturii", "30.08.2026"), ("Referință", "KID 190 · 29.08.2026")], ACCENT)
     info_card(c, margin + (card_w + gap) * 2, 318, card_w, 101, "03 / Stornare", "NIR-2026-000155",
                [("Data", "30.08.2026, 14:18"), ("Tip", "Integrală"),
                 ("Aprobat de", "Administrator"), ("Status", "STORNAT")], RED)
@@ -450,13 +448,13 @@ def reversal_page_one(c: canvas.Canvas) -> None:
     metric(c, margin + 459, 254, 145, "TVA aferent", "-185,25 lei", "conform facturii", RED_DARK, RED_SOFT)
     metric(c, margin + 612, 254, PAGE_W - margin * 2 - 612, "Efect valoric", "-987,00 lei", "neutralizare", RED, RED_SOFT)
 
-    headers = ["Poz. originală", "Produs furnizor / Produs G-Trots", "U.M.", "Acceptat inițial", "Stornat", "Cost unitar", "Valoare stornată", "TVA", "Motiv / observații"]
+    headers = ["Poz. originală", "Produs furnizor / Produs Cubis Shop", "U.M.", "Acceptat inițial", "Stornat", "Cost unitar", "Valoare stornată", "TVA", "Motiv / observații"]
     widths = [55, 265, 48, 74, 65, 75, 89, 48, 68]
     rows = [
         ["01", "Cauciuc offroad tubeless 10x2.75-6.5 | SE-CMM087", "buc.", "1", "-1", "30,00 lei", "-30,00 lei", "19%", "Retur"],
-        ["02", "Plăcuțe frână model X | GT-FR-00218", "set / buc.", "4", "-4", "43,25 lei", "-173,00 lei", "19%", "Retur"],
-        ["03", "Controller KuKirin G4 | GT-CTR-G4", "buc.", "2", "-2", "298,00 lei", "-596,00 lei", "19%", "Retur"],
-        ["04", "Display LCD KuKirin G2 | GT-DSP-G2-V3", "buc.", "1", "-1", "188,00 lei", "-188,00 lei", "19%", "Retur"],
+        ["02", "Plăcuțe frână model X | CS-FR-00218", "set / buc.", "4", "-4", "43,25 lei", "-173,00 lei", "19%", "Retur"],
+        ["03", "Controller KuKirin G4 | CS-CTR-G4", "buc.", "2", "-2", "298,00 lei", "-596,00 lei", "19%", "Retur"],
+        ["04", "Display LCD KuKirin G2 | CS-DSP-G2-V3", "buc.", "1", "-1", "188,00 lei", "-188,00 lei", "19%", "Retur"],
     ]
     draw_table(c, margin, 241, widths, headers, rows, 28, RED, {4, 6})
 
@@ -564,7 +562,7 @@ def reversal_page_two(c: canvas.Canvas) -> None:
     hash_value = hashlib.sha256(number.encode("utf-8")).hexdigest().upper()
     c.setFillColor(MUTED)
     c.setFont(FONT_REGULAR, 6.1)
-    c.drawString(42, 58, f"Jurnal audit: versiune 1  |  Hash model {hash_value[:28]}  |  Sursă: G-Trots Management  |  Fișiere asociate: 4")
+    c.drawString(42, 58, f"Jurnal audit: versiune 1  |  Hash model {hash_value[:28]}  |  Sursă: Cubis Shop CRM  |  Fișiere asociate: 4")
 
     footer(c, number, 2, 2, "FINALIZAT - STORNARE", "3a8a602d-a168-4d1b-a55a-b076bd771245", RED, "30.08.2026, 14:18")
     c.showPage()
@@ -572,8 +570,8 @@ def reversal_page_two(c: canvas.Canvas) -> None:
 
 def build_entry(path: Path) -> None:
     pdf = canvas.Canvas(str(path), pagesize=landscape(A4), pageCompression=1)
-    pdf.setTitle("Model NIR de intrare G-Trots")
-    pdf.setAuthor("G-Trots Management")
+    pdf.setTitle("Model NIR de intrare Cubis Shop")
+    pdf.setAuthor("Cubis Shop CRM")
     pdf.setSubject("Notă de recepție și constatare de diferențe - Cod 14-3-1A")
     entry_page_one(pdf)
     entry_page_two(pdf)
@@ -582,8 +580,8 @@ def build_entry(path: Path) -> None:
 
 def build_reversal(path: Path) -> None:
     pdf = canvas.Canvas(str(path), pagesize=landscape(A4), pageCompression=1)
-    pdf.setTitle("Model NIR de stornare G-Trots")
-    pdf.setAuthor("G-Trots Management")
+    pdf.setTitle("Model NIR de stornare Cubis Shop")
+    pdf.setAuthor("Cubis Shop CRM")
     pdf.setSubject("Document de stornare a notei de recepție")
     reversal_page_one(pdf)
     reversal_page_two(pdf)
@@ -593,8 +591,8 @@ def build_reversal(path: Path) -> None:
 def main() -> None:
     register_fonts()
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    entry = OUTPUT / "model-nir-intrare-g-trots.pdf"
-    reversal = OUTPUT / "model-nir-stornare-g-trots.pdf"
+    entry = OUTPUT / "model-nir-intrare-cubis-shop.pdf"
+    reversal = OUTPUT / "model-nir-stornare-cubis-shop.pdf"
     build_entry(entry)
     build_reversal(reversal)
     print(entry)

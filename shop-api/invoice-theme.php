@@ -11,6 +11,7 @@ declare(strict_types=1);
 final class GtrotsInvoiceThemeStore
 {
     public const THEMES = [
+        'cubis' => ['label' => 'Albastru Cubis', 'accent' => '#0066e6', 'accent_dark' => '#064eb5', 'soft' => '#eaf4ff', 'ink' => '#092b60'],
         'orange' => ['label' => 'Portocaliu', 'accent' => '#ff8a00', 'accent_dark' => '#d96500', 'soft' => '#fff3e2', 'ink' => '#7a3300'],
         'green' => ['label' => 'Verde', 'accent' => '#19a86b', 'accent_dark' => '#08794a', 'soft' => '#e9f8f1', 'ink' => '#075c3a'],
         'red' => ['label' => 'Roșu', 'accent' => '#ef4056', 'accent_dark' => '#b91f36', 'soft' => '#fff0f2', 'ink' => '#8f1428'],
@@ -18,6 +19,7 @@ final class GtrotsInvoiceThemeStore
     ];
 
     private const ALIASES = [
+        'cubis' => 'cubis', 'albastru' => 'cubis',
         'orange' => 'orange', 'portocaliu' => 'orange',
         'green' => 'green', 'verde' => 'green',
         'red' => 'red', 'rosu' => 'red', 'roșu' => 'red',
@@ -29,15 +31,29 @@ final class GtrotsInvoiceThemeStore
         $key = mb_strtolower(trim($theme), 'UTF-8');
         $normalized = self::ALIASES[$key] ?? null;
         if ($normalized === null) {
-            throw new InvalidArgumentException('Tema facturii trebuie să fie: orange, green, red sau purple.');
+            throw new InvalidArgumentException('Tema facturii trebuie să fie: cubis, orange, green, red sau purple.');
         }
         return $normalized;
+    }
+
+    /** Existing issued themes and explicit choices are preserved. Only the old untouched seed changes. */
+    private static function configuredTheme(array $settings): string
+    {
+        $theme = self::normalize((string)($settings['default_theme'] ?? 'cubis'));
+        return $theme === 'orange' && !isset($settings['updated_by']) ? 'cubis' : $theme;
+    }
+
+    /** Local copies of external snapshots have no local palette assigned. */
+    public static function forExport(array $invoice): string
+    {
+        $theme = $invoice['theme'] ?? $invoice['color_theme'] ?? 'cubis';
+        return $theme === 'smartbill' ? 'cubis' : self::normalize((string)$theme);
     }
 
     public static function settings(PDO $db): array
     {
         $row = $db->query('SELECT default_theme, invoice_series, due_days, default_notes, updated_by, updated_at FROM shop_invoice_settings WHERE id = 1 LIMIT 1')->fetch() ?: [];
-        $theme = self::normalize((string)($row['default_theme'] ?? 'orange'));
+        $theme = self::configuredTheme($row ?: []);
         $series = self::normalizeSeries((string)($row['invoice_series'] ?? 'CS'));
         $last = $db->query('SELECT invoice_series, invoice_number, theme, assigned_at FROM shop_invoice_theme_assignments ORDER BY assigned_at DESC, document_key DESC LIMIT 1')->fetch() ?: null;
         return [
@@ -129,7 +145,8 @@ final class GtrotsInvoiceThemeStore
             return self::assignment($existing, true);
         }
 
-        $theme = self::normalize((string)($db->query('SELECT default_theme FROM shop_invoice_settings WHERE id = 1 LIMIT 1')->fetchColumn() ?: 'orange'));
+        $settings = $db->query('SELECT default_theme, updated_by FROM shop_invoice_settings WHERE id = 1 LIMIT 1')->fetch();
+        $theme = self::configuredTheme($settings ?: []);
         $insertCommand = self::isSqlite($db) ? 'INSERT OR IGNORE' : 'INSERT IGNORE';
         $insert = $db->prepare(
             $insertCommand . ' INTO shop_invoice_theme_assignments

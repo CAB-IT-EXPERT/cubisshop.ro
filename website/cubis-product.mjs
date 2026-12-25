@@ -13,9 +13,9 @@ import {
   PREVIEW_DEMO,
   productRoute,
   previewUrl,
-} from "./cubis-storefront.mjs?v=20261225-7";
+} from "./cubis-storefront.mjs?v=20261225-8";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
-import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-7";
+import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-8";
 import { legalWarrantyMonths } from "./cubis-guarantee-data.mjs";
 import { request as readCompliance, withDefaults } from "./cubis-compliance.mjs";
 import { breadcrumbMarkup, breadcrumbSchema, productTrail } from "./cubis-product-breadcrumbs.mjs";

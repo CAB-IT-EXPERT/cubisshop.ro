@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/branding.php';
+require_once __DIR__ . '/document-branding.php';
 
 final class GtrotsShippingNoteService
 {
@@ -71,7 +71,7 @@ final class GtrotsShippingNoteService
             $result = self::detail($db, $saved);
             $result['existing'] = false;
             if (self::storageEnabled($config)) {
-                try { self::storedPdf($saved, $config); } catch (Throwable $error) { error_log('[G-Trots shipping note storage] ' . $error->getMessage()); }
+                try { self::storedPdf($saved, $config); } catch (Throwable $error) { error_log('[Cubis shipping note storage] ' . $error->getMessage()); }
             }
             return $result;
         } catch (Throwable $error) {
@@ -171,7 +171,7 @@ final class GtrotsShippingNoteService
             'transport_vehicle' => (string)($expedition['transport_vehicle'] ?? '-'),
             'delivery_time' => (string)($expedition['delivery_time'] ?? '-'),
             'loading_place' => (string)($expedition['loading_place'] ?? '-'),
-            'sender_name' => (string)($oldPayload['sender_name'] ?? 'G-Trots Romania'),
+            'sender_name' => (string)($oldPayload['sender_name'] ?? $company['legal_name'] ?? 'Cubis Shop'),
             'with_stamp' => !empty($oldPayload['with_stamp']),
         ];
         $payload = self::buildPayload($db, $order, $company, (string)$note['id'], (string)$note['series'], (string)$note['shipping_note_number'], (string)$note['issue_date'], $input);
@@ -188,7 +188,7 @@ final class GtrotsShippingNoteService
         if (!$note) return;
         $note = self::hydrateStampPayload($db, $note);
         try { self::storedPdf($note, $config, true); }
-        catch (Throwable $error) { error_log('[G-Trots shipping note refresh] ' . $error->getMessage()); }
+        catch (Throwable $error) { error_log('[Cubis shipping note refresh] ' . $error->getMessage()); }
     }
 
     public static function delete(PDO $db, string $id, array $config): array
@@ -274,7 +274,7 @@ final class GtrotsShippingNoteService
         $seller = ['name' => (string)$company['legal_name'], 'trade_name' => (string)($company['trade_name'] ?? ''), 'cui' => (string)($company['cui'] ?? ''), 'registration_number' => (string)($company['registration_number'] ?? ''), 'address' => (string)($company['address'] ?? ''), 'city' => (string)($company['city'] ?? ''), 'county' => (string)($company['county'] ?? ''), 'phone' => (string)($company['phone'] ?? ''), 'email' => (string)($company['email'] ?? ''), 'stamp_path' => (string)($company['stamp_path'] ?? '')];
         $buyer = ['name' => $buyerName, 'phone' => (string)($order['customer_phone'] ?? ''), 'address' => (string)($order['address'] ?? ''), 'city' => (string)($order['city'] ?? ''), 'county' => (string)($order['county'] ?? ''), 'postal_code' => (string)($order['postal_code'] ?? '')];
         $editable = static fn(string $key, string $default = '-'): string => mb_substr(trim((string)($input[$key] ?? $default)) ?: $default, 0, 500);
-        return ['document_id' => $id, 'series' => $series, 'number' => $number, 'issue_date' => $date, 'currency' => strtoupper((string)($order['currency'] ?? 'RON')) ?: 'RON', 'total' => round($total, 2), 'order_reference' => (string)$order['order_number'], 'seller' => $seller, 'buyer' => $buyer, 'items' => $items, 'expedition' => ['delegate_name' => $editable('delegate_name'), 'identity_document' => $editable('identity_document'), 'transport_vehicle' => $editable('transport_vehicle'), 'delivery_time' => $editable('delivery_time'), 'loading_place' => $editable('loading_place')], 'sender_name' => $editable('sender_name', 'G-Trots Romania'), 'with_stamp' => !empty($input['with_stamp'])];
+        return ['document_id' => $id, 'series' => $series, 'number' => $number, 'issue_date' => $date, 'currency' => strtoupper((string)($order['currency'] ?? 'RON')) ?: 'RON', 'total' => round($total, 2), 'order_reference' => (string)$order['order_number'], 'seller' => $seller, 'buyer' => $buyer, 'items' => $items, 'expedition' => ['delegate_name' => $editable('delegate_name'), 'identity_document' => $editable('identity_document'), 'transport_vehicle' => $editable('transport_vehicle'), 'delivery_time' => $editable('delivery_time'), 'loading_place' => $editable('loading_place')], 'sender_name' => $editable('sender_name', trim($seller['name']) ?: 'Cubis Shop'), 'with_stamp' => !empty($input['with_stamp'])];
     }
 
     private static function order(PDO $db, string $id, bool $lock = false): array
@@ -421,10 +421,25 @@ final class GtrotsShippingNoteService
     {
         $settings = self::storageSettings($note, $config);
         if (!is_dir((string)$settings['directory']) && !mkdir((string)$settings['directory'], 0775, true) && !is_dir((string)$settings['directory'])) throw new RuntimeException('Directorul avizelor nu a putut fi creat.');
-        if ($force || !is_file((string)$settings['path']) || (int)@filesize((string)$settings['path']) <= 0) {
+        $path = (string)$settings['path'];
+        $signature = hash('sha256', CubisDocumentBrand::revision() . '|' . filemtime(__DIR__ . '/shipping-note-pdf.php')
+            . '|' . (string)$note['payload_json']);
+        $settings['url'] = CubisDocumentBrand::versionedUrl($settings['url'], $signature);
+        $current = is_file($path . '.sha256') ? trim((string)file_get_contents($path . '.sha256')) : '';
+        if ($force || !is_file($path) || (int)@filesize($path) <= 0 || !hash_equals($signature, $current)) {
             require_once __DIR__ . '/shipping-note-pdf.php';
             $bytes = GtrotsShippingNotePdf::render(self::payload($note));
-            if (file_put_contents((string)$settings['path'], $bytes, LOCK_EX) === false) throw new RuntimeException('PDF-ul avizului nu a putut fi salvat.');
+            $temp = $path . '.tmp-' . bin2hex(random_bytes(6));
+            try {
+                if (file_put_contents($temp, $bytes, LOCK_EX) !== strlen($bytes) || !rename($temp, $path)) {
+                    throw new RuntimeException('PDF-ul avizului nu a putut fi salvat.');
+                }
+                if (file_put_contents($path . '.sha256', $signature, LOCK_EX) === false) {
+                    throw new RuntimeException('Versiunea avizului nu a putut fi salvată.');
+                }
+            } finally {
+                if (is_file($temp)) @unlink($temp);
+            }
         }
         return $settings;
     }
@@ -432,7 +447,12 @@ final class GtrotsShippingNoteService
     private static function removeStoredPdf(array $note, array $config): void
     {
         if (!self::storageEnabled($config)) return;
-        try { $settings = self::storageSettings($note, $config); if (is_file((string)$settings['path'])) @unlink((string)$settings['path']); } catch (Throwable $error) { error_log('[G-Trots shipping note delete] ' . $error->getMessage()); }
+        try {
+            $settings = self::storageSettings($note, $config);
+            foreach ([$settings['path'], $settings['path'] . '.sha256'] as $path) {
+                if (is_file($path)) @unlink($path);
+            }
+        } catch (Throwable $error) { error_log('[Cubis shipping note delete] ' . $error->getMessage()); }
     }
 
     private static function friendlyName(array $note): string

@@ -3,25 +3,22 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/nir-service.php';
 require_once __DIR__ . '/nir-xlsx.php';
+require_once __DIR__ . '/invoice-theme.php';
 
 /** Dependency-free XLSX renderer for the immutable invoice snapshot. */
 final class GtrotsInvoiceXlsx
 {
     public static function render(array $invoice): string
     {
-        $theme = strtolower(trim((string)($invoice['theme'] ?? 'orange')));
-        $themes = [
-            'orange' => ['FF8A00', 'FFF2E2', 'A94F00'],
-            'green' => ['19A86B', 'E7F8F1', '0C724A'],
-            'red' => ['EF4056', 'FFECEF', 'A51F32'],
-            'purple' => ['7157D9', 'F0ECFF', '4C35A5'],
-        ];
-        if (!isset($themes[$theme])) throw new InvalidArgumentException('Tema facturii nu este acceptată pentru Excel.');
-        [$accent, $soft, $accentDark] = $themes[$theme];
+        $theme = GtrotsInvoiceThemeStore::forExport($invoice);
+        $palette = GtrotsInvoiceThemeStore::THEMES[$theme];
+        $accent = strtoupper(substr($palette['accent'], 1));
+        $accentDark = strtoupper(substr($palette['accent_dark'], 1));
+        $soft = strtoupper(substr($palette['soft'], 1));
         $status = strtolower(trim((string)($invoice['status'] ?? 'unpaid')));
         if (!in_array($status, ['paid', 'unpaid', 'return'], true)) throw new InvalidArgumentException('Statusul facturii nu este acceptat pentru Excel.');
         $statusLabel = $status === 'paid' ? 'PLĂTITĂ' : ($status === 'return' ? 'FACTURĂ DE RETUR' : 'NEPLĂTITĂ');
-        $statusColor = $status === 'paid' ? '19A86B' : ($status === 'return' ? 'EF4056' : 'FF8A00');
+        $statusColor = $status === 'paid' ? '19A86B' : ($status === 'return' ? 'EF4056' : '0066E6');
         $currency = strtoupper(trim((string)($invoice['currency'] ?? 'RON'))) ?: 'RON';
         $series = strtoupper(trim((string)($invoice['series'] ?? 'CS'))) ?: 'CS';
         $number = trim((string)($invoice['number'] ?? ''));
@@ -41,7 +38,7 @@ final class GtrotsInvoiceXlsx
         $merges = ['A1:B3', 'C1:F1', 'C2:F2', 'C3:F3', 'G1:J1', 'G2:J2', 'G3:H3', 'I3:J3', 'A5:E5', 'F5:J5', 'A6:E6', 'F6:J6', 'A7:E9', 'F7:J9', 'A11:J11'];
         if ($returnReference !== '') $merges[] = 'A4:J4';
         $rows .= shopNirPremiumXlsxRow(1, [1 => shopNirPremiumXlsxCellSpec('', 'string', 1), 3 => shopNirPremiumXlsxCellSpec('FACTURĂ FISCALĂ', 'string', 1), 7 => shopNirPremiumXlsxCellSpec($statusLabel, 'string', 17)], 32);
-        $rows .= shopNirPremiumXlsxRow(2, [3 => shopNirPremiumXlsxCellSpec(trim((string)($seller['name'] ?? 'G-Trots România')), 'string', 2), 7 => shopNirPremiumXlsxCellSpec($series . ' ' . $number, 'string', 3)], 25);
+        $rows .= shopNirPremiumXlsxRow(2, [3 => shopNirPremiumXlsxCellSpec(trim((string)($seller['name'] ?? 'Cubis Shop')), 'string', 2), 7 => shopNirPremiumXlsxCellSpec($series . ' ' . $number, 'string', 3)], 25);
         $sellerIdentity = implode(' · ', array_values(array_filter([
             trim((string)($seller['cui'] ?? '')) !== '' ? 'CUI ' . trim((string)$seller['cui']) : '',
             trim((string)($seller['registration_number'] ?? '')) !== '' ? 'RC ' . trim((string)$seller['registration_number']) : '',
@@ -117,18 +114,19 @@ final class GtrotsInvoiceXlsx
 
         $payment = is_array($invoice['payment'] ?? null) ? $invoice['payment'] : [];
         $totalRow++;
-        $merges[] = 'A' . $totalRow . ':J' . $totalRow;
-        $rows .= shopNirPremiumXlsxRow($totalRow, [1 => shopNirPremiumXlsxCellSpec('PLATĂ · ' . trim((string)($payment['method'] ?? '')) . '    |    MONEDĂ · ' . $currency . '    |    REFERINȚĂ · ' . trim((string)($payment['reference'] ?? ($series . ' ' . $number))), 'string', 18)], 28);
+        $merges[] = 'B' . $totalRow . ':J' . $totalRow;
+        $method = trim((string)($payment['method'] ?? ''));
+        $reference = trim((string)($payment['reference'] ?? '')) ?: $series . ' ' . $number;
+        $paymentLine = ($method !== '' ? 'PLATĂ · ' . $method . '    |    ' : '') . 'MONEDĂ · ' . $currency . '    |    REFERINȚĂ · ' . $reference;
+        $rows .= shopNirPremiumXlsxRow($totalRow, [2 => shopNirPremiumXlsxCellSpec($paymentLine, 'string', 18)], 28);
         $lastRow = $totalRow;
 
         $files = [];
         $drawingOverride = '';
-        $logo = shopNirPremiumXlsxLogoImage(180, 180);
-        if ($logo !== null) {
-            $media = []; $mediaIndex = [];
-            $mediaName = shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $logo, 'gtrots-logo');
-            $scale = min(88 / max(1, (int)$logo['width']), 88 / max(1, (int)$logo['height']));
-            $drawing = shopNirPremiumXlsxDrawing([['media' => $mediaName, 'name' => 'Logo Cubis Shop', 'description' => 'Logo Cubis Shop', 'col' => 0, 'row' => 0, 'colOff' => 295000, 'rowOff' => 95000, 'cx' => (int)round((int)$logo['width'] * $scale * 9525), 'cy' => (int)round((int)$logo['height'] * $scale * 9525)]]);
+        $media = []; $mediaIndex = [];
+        $pictures = shopXlsxBrandPictures($media, $mediaIndex, 142, 100, 0, $totalRow - 1);
+        if ($pictures) {
+            $drawing = shopNirPremiumXlsxDrawing($pictures);
             foreach ($media as $name => $bytes) $files['xl/media/' . $name] = $bytes;
             $files['xl/drawings/drawing1.xml'] = $drawing['xml'];
             $files['xl/drawings/_rels/drawing1.xml.rels'] = $drawing['rels'];
@@ -140,7 +138,7 @@ final class GtrotsInvoiceXlsx
         $files['xl/workbook.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView windowWidth="24000" windowHeight="14000"/></bookViews><sheets><sheet name="Factură" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">Factură!$A$1:$J$' . $lastRow . '</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">Factură!$12:$12</definedName></definedNames><calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>';
         $files['xl/_rels/workbook.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
         $files['xl/styles.xml'] = self::styles($accent, $soft, $accentDark, $statusColor, $currency);
-        $files['xl/worksheets/sheet1.xml'] = shopNirPremiumXlsxSheet($rows, [6, 15, 32, 9, 12, 16, 11, 11, 17, 17], $lastRow, 10, ['merges' => $merges, 'auto_filter' => 'A12:J' . $lastDataRow, 'freeze_rows' => 12, 'drawing' => $logo !== null, 'orientation' => 'landscape', 'paper_size' => 9, 'fit_to_height' => count($items) <= 10 ? 1 : 0, 'header' => '&LCubis Shop · ' . ($status === 'return' ? 'Factură de retur ' : 'Factură ') . $series . ' ' . $number, 'footer' => '&LDocument fiscal generat electronic&RPagina &P / &N']);
+        $files['xl/worksheets/sheet1.xml'] = shopNirPremiumXlsxSheet($rows, [6, 15, 32, 9, 12, 16, 11, 11, 17, 17], $lastRow, 10, ['merges' => $merges, 'auto_filter' => 'A12:J' . $lastDataRow, 'freeze_rows' => 12, 'drawing' => !empty($pictures), 'orientation' => 'landscape', 'paper_size' => 9, 'fit_to_height' => count($items) <= 10 ? 1 : 0, 'header' => '&LCubis Shop · ' . ($status === 'return' ? 'Factură de retur ' : 'Factură ') . $series . ' ' . $number, 'footer' => '&LDocument fiscal generat electronic&RPagina &P / &N']);
         $created = gmdate('Y-m-d\TH:i:s\Z');
         $title = ($status === 'return' ? 'Factura de retur ' : 'Factura ') . $series . ' ' . $number;
         $files['docProps/core.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' . shopNirPremiumXlsxXml($title) . '</dc:title><dc:creator>Cubis Shop CRM</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:modified></cp:coreProperties>';
@@ -178,9 +176,9 @@ final class GtrotsInvoiceXlsx
         $currencyFormat = '#,##0.00 &quot;' . shopNirPremiumXlsxXml($currency) . '&quot;;[Red]-#,##0.00 &quot;' . shopNirPremiumXlsxXml($currency) . '&quot;';
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             . '<numFmts count="4"><numFmt numFmtId="165" formatCode="#,##0.####;[Red]-#,##0.####"/><numFmt numFmtId="166" formatCode="' . $currencyFormat . '"/><numFmt numFmtId="167" formatCode="0.00%"/><numFmt numFmtId="168" formatCode="dd.mm.yyyy"/></numFmts>'
-            . '<fonts count="9"><font><sz val="10"/><color rgb="FF242126"/><name val="Aptos"/></font><font><b/><sz val="18"/><color rgb="FF102346"/><name val="Aptos Display"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Aptos"/></font><font><b/><sz val="13"/><color rgb="FF' . $accentDark . '"/><name val="Aptos Display"/></font><font><sz val="9"/><color rgb="FF6F6871"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FF' . $accentDark . '"/><name val="Aptos"/></font><font><b/><sz val="10"/><color rgb="FF171518"/><name val="Aptos"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Aptos Display"/></font><font><b/><sz val="10"/><color rgb="FF' . $accentDark . '"/><name val="Aptos"/></font></fonts>'
-            . '<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF' . $accent . '"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF102346"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF' . $soft . '"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF5F6F8"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF' . $statusColor . '"/><bgColor indexed="64"/></patternFill></fill></fills>'
-            . '<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9DDE5"/></left><right style="thin"><color rgb="FFD9DDE5"/></right><top style="thin"><color rgb="FFD9DDE5"/></top><bottom style="thin"><color rgb="FFD9DDE5"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF' . $accent . '"/></bottom><diagonal/></border></borders>'
+            . '<fonts count="9"><font><sz val="10"/><color rgb="FF203A5F"/><name val="Aptos"/></font><font><b/><sz val="18"/><color rgb="FF071B3E"/><name val="Aptos Display"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Aptos"/></font><font><b/><sz val="13"/><color rgb="FF' . $accentDark . '"/><name val="Aptos Display"/></font><font><sz val="9"/><color rgb="FF526E8D"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FF' . $accentDark . '"/><name val="Aptos"/></font><font><b/><sz val="10"/><color rgb="FF071B3E"/><name val="Aptos"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Aptos Display"/></font><font><b/><sz val="10"/><color rgb="FF' . $accentDark . '"/><name val="Aptos"/></font></fonts>'
+            . '<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF' . $accent . '"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF071B3E"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF' . $soft . '"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF5F9FF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF' . $statusColor . '"/><bgColor indexed="64"/></patternFill></fill></fills>'
+            . '<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCFDFF3"/></left><right style="thin"><color rgb="FFCFDFF3"/></right><top style="thin"><color rgb="FFCFDFF3"/></top><bottom style="thin"><color rgb="FFCFDFF3"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF' . $accent . '"/></bottom><diagonal/></border></borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="19">'
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             . '<xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFill="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'
@@ -190,7 +188,7 @@ final class GtrotsInvoiceXlsx
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>'
             . '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFill="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
             . '<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>'
-            . '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             . '<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
             . '<xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             . '<xf numFmtId="166" fontId="6" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'

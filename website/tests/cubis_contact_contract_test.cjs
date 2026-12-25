@@ -12,6 +12,8 @@ for (const marker of ["data-site-header", "data-site-footer", "data-contact-form
   assert.ok(html.includes(marker), `contact page is missing ${marker}`);
 }
 assert.match(html, /data-direct-phone hidden/);
+assert.match(html, /data-direct-phone hidden[\s\S]*?<em data-phone-hours><\/em>/);
+assert.doesNotMatch(html, /09:00|Luni–Vineri/);
 assert.match(html, /data-direct-whatsapp hidden/);
 assert.doesNotMatch(html + moduleSource, /(?:wa\.me\/|tel:\+?)\d|40726285155|726 285 155/);
 assert.match(html, /mailto:contact@cubisshop\.ro/);

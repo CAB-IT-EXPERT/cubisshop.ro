@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/branding.php';
+require_once __DIR__ . '/document-branding.php';
 
 /**
  * Premium, dependency-free OOXML renderer for a NIR export.
@@ -193,32 +193,32 @@ function shopNirPremiumXlsxStyles(): string
         . '<numFmt numFmtId="172" formatCode="dd.mm.yyyy"/>'
         . '</numFmts>'
         . '<fonts count="8">'
-        . '<font><sz val="10"/><color rgb="FFE8E4EA"/><name val="Aptos"/><family val="2"/></font>'
+        . '<font><sz val="10"/><color rgb="FF203A5F"/><name val="Aptos"/><family val="2"/></font>'
         . '<font><b/><sz val="22"/><color rgb="FFFFFFFF"/><name val="Aptos Display"/><family val="2"/></font>'
-        . '<font><b/><sz val="10"/><color rgb="FFFF8A24"/><name val="Aptos"/><family val="2"/></font>'
+        . '<font><b/><sz val="10"/><color rgb="FF0066E6"/><name val="Aptos"/><family val="2"/></font>'
         . '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Aptos"/><family val="2"/></font>'
-        . '<font><b/><sz val="10"/><color rgb="FF5EEAD4"/><name val="Aptos"/><family val="2"/></font>'
-        . '<font><i/><sz val="9"/><color rgb="FF99929E"/><name val="Aptos"/><family val="2"/></font>'
+        . '<font><b/><sz val="10"/><color rgb="FF087F6B"/><name val="Aptos"/><family val="2"/></font>'
+        . '<font><i/><sz val="9"/><color rgb="FF526E8D"/><name val="Aptos"/><family val="2"/></font>'
         . '<font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Aptos Display"/><family val="2"/></font>'
-        . '<font><b/><sz val="10"/><color rgb="FF101012"/><name val="Aptos"/><family val="2"/></font>'
+        . '<font><b/><sz val="10"/><color rgb="FFF5F9FF"/><name val="Aptos"/><family val="2"/></font>'
         . '</fonts>'
         . '<fills count="11">'
         . '<fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
-        . '<fill><patternFill patternType="solid"><fgColor rgb="FF151417"/><bgColor indexed="64"/></patternFill></fill>'
-        . '<fill><patternFill patternType="solid"><fgColor rgb="FF252228"/><bgColor indexed="64"/></patternFill></fill>'
-        . '<fill><patternFill patternType="solid"><fgColor rgb="FFF97316"/><bgColor indexed="64"/></patternFill></fill>'
-        . '<fill><patternFill patternType="solid"><fgColor rgb="FF4B2818"/><bgColor indexed="64"/></patternFill></fill>'
-        . '<fill><patternFill patternType="solid"><fgColor rgb="FF123D38"/><bgColor indexed="64"/></patternFill></fill>'
-        . '<fill><patternFill patternType="solid"><fgColor rgb="FF163726"/><bgColor indexed="64"/></patternFill></fill>'
-        . '<fill><patternFill patternType="solid"><fgColor rgb="FF482028"/><bgColor indexed="64"/></patternFill></fill>'
-        . '<fill><patternFill patternType="solid"><fgColor rgb="FF302D33"/><bgColor indexed="64"/></patternFill></fill>'
-        . '<fill><patternFill patternType="solid"><fgColor rgb="FF183246"/><bgColor indexed="64"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/><bgColor indexed="64"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF4FF"/><bgColor indexed="64"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FF0066E6"/><bgColor indexed="64"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF4FF"/><bgColor indexed="64"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FFE8FAF6"/><bgColor indexed="64"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF7EF"/><bgColor indexed="64"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FFFDEEEE"/><bgColor indexed="64"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FFF3F6FA"/><bgColor indexed="64"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF4FF"/><bgColor indexed="64"/></patternFill></fill>'
         . '</fills>'
         . '<borders count="4">'
         . '<border><left/><right/><top/><bottom/><diagonal/></border>'
-        . '<border><left style="thin"><color rgb="FF403B43"/></left><right style="thin"><color rgb="FF403B43"/></right><top style="thin"><color rgb="FF403B43"/></top><bottom style="thin"><color rgb="FF403B43"/></bottom><diagonal/></border>'
-        . '<border><left/><right/><top/><bottom style="medium"><color rgb="FFF97316"/></bottom><diagonal/></border>'
-        . '<border><left style="thin"><color rgb="FF2DD4BF"/></left><right style="thin"><color rgb="FF2DD4BF"/></right><top style="thin"><color rgb="FF2DD4BF"/></top><bottom style="thin"><color rgb="FF2DD4BF"/></bottom><diagonal/></border>'
+        . '<border><left style="thin"><color rgb="FFCFDFF3"/></left><right style="thin"><color rgb="FFCFDFF3"/></right><top style="thin"><color rgb="FFCFDFF3"/></top><bottom style="thin"><color rgb="FFCFDFF3"/></bottom><diagonal/></border>'
+        . '<border><left/><right/><top/><bottom style="medium"><color rgb="FF0066E6"/></bottom><diagonal/></border>'
+        . '<border><left style="thin"><color rgb="FF087F6B"/></left><right style="thin"><color rgb="FF087F6B"/></right><top style="thin"><color rgb="FF087F6B"/></top><bottom style="thin"><color rgb="FF087F6B"/></bottom><diagonal/></border>'
         . '</borders>'
         . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
         . '<cellXfs count="32">'
@@ -304,8 +304,8 @@ function shopNirReferenceXlsxStyles(string $currency = 'RON'): string
     ksort($xfs);
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         . '<numFmts count="2"><numFmt numFmtId="165" formatCode="0.####;[Red]-0.####"/><numFmt numFmtId="166" formatCode="' . $moneyFormat . '"/></numFmts>'
-        . '<fonts count="9"><font><sz val="9"/><color rgb="FF203A5F"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FF071B3E"/><name val="Aptos"/></font><font><b/><sz val="18"/><color rgb="FF071B3E"/><name val="Aptos Display"/></font><font><b/><sz val="8"/><color rgb="FFFFFFFF"/><name val="Aptos"/></font><font><b/><sz val="24"/><color rgb="FFFFFFFF"/><name val="Aptos Display"/></font><font><sz val="8"/><color rgb="FF687B96"/><name val="Aptos"/></font><font><b/><sz val="13"/><color rgb="FFFF7900"/><name val="Aptos Display"/></font><font><sz val="9"/><color rgb="FFFF1E1E"/><name val="Aptos"/></font><font><sz val="9"/><color rgb="FF00A441"/><name val="Aptos"/></font></fonts>'
-        . '<fills count="9"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF002654"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF2FA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F6FA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEEEE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFF7900"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFAF0"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFECEC"/></patternFill></fill></fills>'
+        . '<fonts count="9"><font><sz val="9"/><color rgb="FF203A5F"/><name val="Aptos"/></font><font><b/><sz val="9"/><color rgb="FF071B3E"/><name val="Aptos"/></font><font><b/><sz val="18"/><color rgb="FF071B3E"/><name val="Aptos Display"/></font><font><b/><sz val="8"/><color rgb="FFFFFFFF"/><name val="Aptos"/></font><font><b/><sz val="24"/><color rgb="FFFFFFFF"/><name val="Aptos Display"/></font><font><sz val="8"/><color rgb="FF687B96"/><name val="Aptos"/></font><font><b/><sz val="13"/><color rgb="FF0066E6"/><name val="Aptos Display"/></font><font><sz val="9"/><color rgb="FFFF1E1E"/><name val="Aptos"/></font><font><sz val="9"/><color rgb="FF00A441"/><name val="Aptos"/></font></fonts>'
+        . '<fills count="9"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF002654"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF2FA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F6FA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEEEE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0066E6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFECEC"/></patternFill></fill></fills>'
         . '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD8E1EC"/></left><right style="thin"><color rgb="FFD8E1EC"/></right><top style="thin"><color rgb="FFD8E1EC"/></top><bottom style="thin"><color rgb="FFD8E1EC"/></bottom><diagonal/></border></borders>'
         . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="43">' . implode('', $xfs) . '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/></styleSheet>';
 }
@@ -694,19 +694,43 @@ function shopNirPremiumXlsxIsDifference(array $line): bool
         || trim((string)($line['mismatch_reason'] ?? '')) !== '';
 }
 
-function shopNirPremiumXlsxLogoImage(int $maxWidth = 180, int $maxHeight = 180): ?array
+/**
+ * The full logo occupies the reserved masthead. The square mark goes in a
+ * separate cell, never over a value. Coordinates are zero-based, in pixels.
+ */
+function shopXlsxBrandPictures(array &$media, array &$mediaIndex, int $width, int $height, int $iconCol, int $iconRow, int $iconLeft = 7, int $iconTop = 5, int $iconSize = 26): array
 {
     static $cache = [];
-    $cacheKey = $maxWidth . 'x' . $maxHeight;
-    if (array_key_exists($cacheKey, $cache)) return $cache[$cacheKey];
-    foreach ([CubisBranding::logoPath(), __DIR__ . '/pdf-assets/logo.jpg', dirname(__DIR__) . '/assets/images/logo.png'] as $logoPath) {
-        if (!is_file($logoPath)) continue;
-        $bytes = file_get_contents($logoPath);
-        if (!is_string($bytes)) continue;
-        $image = shopNirPremiumXlsxNormaliseImage($bytes, $maxWidth, $maxHeight, true);
-        if ($image !== null) return $cache[$cacheKey] = $image;
+    $paths = CubisBranding::documentPaths();
+    $key = implode('|', $paths);
+    if (!isset($cache[$key])) {
+        $cache = [$key => []];
+        foreach ($paths as $slot => $path) {
+            $bytes = is_file($path) ? @file_get_contents($path) : false;
+            $fallback = __DIR__ . "/pdf-assets/cubis-shop-$slot.jpg";
+            if (!$bytes || !@getimagesizefromstring($bytes)) {
+                $bytes = is_file($fallback) ? file_get_contents($fallback) : false;
+            }
+            if ($bytes) $cache[$key][$slot] = shopNirPremiumXlsxNormaliseImage($bytes, $slot === 'logo' ? 480 : 112, 220);
+        }
     }
-    return $cache[$cacheKey] = null;
+    $pictures = [];
+    foreach ($cache[$key] as $slot => $image) {
+        if (!$image) continue;
+        $logo = $slot === 'logo';
+        $name = $logo ? 'Logo Cubis Shop' : 'Siglă Cubis Shop';
+        $scale = $logo ? min(($width - 16) / $image['width'], ($height - 12) / $image['height']) : $iconSize / $image['width'];
+        $w = $image['width'] * $scale;
+        $h = $image['height'] * $scale;
+        $pictures[] = [
+            'media' => shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $image, "cubis-$slot"),
+            'name' => $name, 'description' => $name, 'col' => $logo ? 0 : $iconCol, 'row' => $logo ? 0 : $iconRow,
+            'colOff' => (int)round(($logo ? ($width - $w) / 2 : $iconLeft) * 9525),
+            'rowOff' => (int)round(($logo ? ($height - $h) / 2 : $iconTop) * 9525),
+            'cx' => (int)round($w * 9525), 'cy' => (int)round($h * 9525),
+        ];
+    }
+    return $pictures;
 }
 
 function shopNirPremiumXlsxSafeLocalProductImage($url): ?array
@@ -949,7 +973,7 @@ function shopNirPremiumXlsxSummarySheet(array $document, bool $hasLogo): array
     $rows .= shopNirPremiumXlsxRow($r, [], 8); $r++;
 
     $rows .= shopNirPremiumXlsxRow($r, [1 => shopNirPremiumXlsxCellSpec('IDENTIFICARE DOCUMENT', 'string', 4)], 23); $merge('A' . $r . ':J' . $r); $r++;
-    $rows .= shopNirPremiumXlsxRow($r, [1 => shopNirPremiumXlsxCellSpec('Societate', 'string', 5), 2 => shopNirPremiumXlsxCellSpec($company['legal_name'] ?? $company['trade_name'] ?? 'G-Trots România', 'string', 6), 6 => shopNirPremiumXlsxCellSpec('CUI / Registru', 'string', 5), 7 => shopNirPremiumXlsxCellSpec(trim((string)($company['cui'] ?? '') . ' • ' . (string)($company['registration_number'] ?? ''), ' •'), 'string', 6)], 27); $merge('B' . $r . ':E' . $r); $merge('G' . $r . ':J' . $r); $r++;
+    $rows .= shopNirPremiumXlsxRow($r, [1 => shopNirPremiumXlsxCellSpec('Societate', 'string', 5), 2 => shopNirPremiumXlsxCellSpec($company['legal_name'] ?? $company['trade_name'] ?? 'Cubis Shop', 'string', 6), 6 => shopNirPremiumXlsxCellSpec('CUI / Registru', 'string', 5), 7 => shopNirPremiumXlsxCellSpec(trim((string)($company['cui'] ?? '') . ' • ' . (string)($company['registration_number'] ?? ''), ' •'), 'string', 6)], 27); $merge('B' . $r . ':E' . $r); $merge('G' . $r . ':J' . $r); $r++;
     $rows .= shopNirPremiumXlsxRow($r, [1 => shopNirPremiumXlsxCellSpec('Furnizor', 'string', 5), 2 => shopNirPremiumXlsxCellSpec($supplier['name'] ?? $document['supplier_name'] ?? '', 'string', 6), 6 => shopNirPremiumXlsxCellSpec('CUI furnizor', 'string', 5), 7 => shopNirPremiumXlsxCellSpec($supplier['cui'] ?? $document['supplier_cui'] ?? '', 'string', 6)], 27); $merge('B' . $r . ':E' . $r); $merge('G' . $r . ':J' . $r); $r++;
     $invoice = trim(trim((string)($document['supplier_invoice_series'] ?? '')) . ' ' . trim((string)($document['supplier_invoice_number'] ?? '')));
     $rows .= shopNirPremiumXlsxRow($r, [1 => shopNirPremiumXlsxCellSpec('Document furnizor', 'string', 5), 2 => shopNirPremiumXlsxCellSpec($invoice, 'string', 6), 6 => shopNirPremiumXlsxCellSpec('Data documentului', 'string', 5), 7 => shopNirPremiumXlsxCellSpec(shopNirPremiumXlsxExcelDate($document['supplier_invoice_date'] ?? null), 'date', 15)], 27); $merge('B' . $r . ':E' . $r); $merge('G' . $r . ':J' . $r); $r++;
@@ -1269,7 +1293,7 @@ function shopNirRenderStrictXlsx(array $document): string
     $isStorno = shopNirPremiumXlsxIsStornoDocument($document);
     $isCustomerReturn = strtolower(trim((string)($document['source_type'] ?? ''))) === 'customer_return'
         || strtolower(trim((string)($document['operation_type'] ?? ''))) === 'customer_return';
-    $companyName = trim((string)($company['legal_name'] ?? $company['trade_name'] ?? 'G-Trots România'));
+    $companyName = trim((string)($company['legal_name'] ?? $company['trade_name'] ?? 'Cubis Shop'));
     $companyIdentity = implode(' | ', array_values(array_filter([
         trim((string)($company['cui'] ?? '')) !== '' ? 'CUI ' . $company['cui'] : '',
         trim((string)($company['registration_number'] ?? '')) !== '' ? 'Reg. Com. ' . $company['registration_number'] : '',
@@ -1298,9 +1322,9 @@ function shopNirRenderStrictXlsx(array $document): string
     if ($documentDate !== '') { try { $documentDate = (new DateTimeImmutable($documentDate))->format('d.m.Y'); } catch (Throwable $error) {} }
 
     $rows = '';
-    $merges = ['A1:B3', 'C1:F1', 'C2:F2', 'C3:F3', 'G1:L2', 'G3:L3', 'M1:M3', 'A5:F6', 'G5:M6'];
-    $rows .= shopNirPremiumXlsxRow(1, [1 => shopNirPremiumXlsxCellSpec('', 'string', 29), 3 => shopNirPremiumXlsxCellSpec('CUBIS SHOP', 'string', 30), 7 => shopNirPremiumXlsxCellSpec('NOTĂ DE RECEPȚIE ȘI CONSTATARE DE DIFERENȚE', 'string', 1), 13 => shopNirPremiumXlsxCellSpec("Cod formular:\nNIR", 'string', 3)], 32);
-    $rows .= shopNirPremiumXlsxRow(2, [3 => shopNirPremiumXlsxCellSpec($companyName, 'string', 31)], 24);
+    $merges = ['A1:B3', 'C1:F1', 'C2:F2', 'C3:F3', 'G1:L2', 'G3:L3', 'M2:M3', 'A5:F6', 'G5:M6'];
+    $rows .= shopNirPremiumXlsxRow(1, [1 => shopNirPremiumXlsxCellSpec('', 'string', 29), 3 => shopNirPremiumXlsxCellSpec('CUBIS SHOP', 'string', 30), 7 => shopNirPremiumXlsxCellSpec('NOTĂ DE RECEPȚIE ȘI CONSTATARE DE DIFERENȚE', 'string', 1)], 32);
+    $rows .= shopNirPremiumXlsxRow(2, [3 => shopNirPremiumXlsxCellSpec($companyName, 'string', 31), 13 => shopNirPremiumXlsxCellSpec("Cod formular:\nNIR", 'string', 3)], 24);
     $rows .= shopNirPremiumXlsxRow(3, [3 => shopNirPremiumXlsxCellSpec($companyIdentity, 'string', 32), 7 => shopNirPremiumXlsxCellSpec($isCustomerReturn ? '(Intrare în stoc – retur client)' : '(NIR)', 'string', $isCustomerReturn ? 42 : 33)], 20);
     $rows .= shopNirPremiumXlsxRow(4, [], 8);
     $rows .= shopNirPremiumXlsxRow(5, [1 => shopNirPremiumXlsxCellSpec("Nr. NIR\n" . $documentNumber, 'string', 34), 7 => shopNirPremiumXlsxCellSpec("din data de\n" . $documentDate, 'string', $isStorno ? 28 : 35)], 24);
@@ -1390,13 +1414,8 @@ function shopNirRenderStrictXlsx(array $document): string
         $lastRow = $dataRow;
     }
 
-    $media = []; $mediaIndex = []; $pictures = [];
-    $image = shopNirPremiumXlsxLogoImage();
-    if ($image !== null) {
-        $mediaName = shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $image, 'gtrots-logo');
-        $scale = min(72 / max(1, (int)$image['width']), 72 / max(1, (int)$image['height']));
-        $pictures[] = ['media' => $mediaName, 'name' => 'Logo Cubis Shop', 'description' => 'Logo Cubis Shop', 'col' => 0, 'row' => 0, 'colOff' => 90000, 'rowOff' => 40000, 'cx' => (int)round((int)$image['width'] * $scale * 9525), 'cy' => (int)round((int)$image['height'] * $scale * 9525)];
-    }
+    $media = []; $mediaIndex = [];
+    $pictures = shopXlsxBrandPictures($media, $mediaIndex, 128, 96, 12, 0, 37, 5, 32);
     foreach ($lines as $index => $line) {
         if (!is_array($line)) continue;
         $image = shopNirPremiumXlsxSafeLocalProductImage($line['product_image_storage_path'] ?? $line['product_image_url'] ?? null);
@@ -1439,102 +1458,4 @@ function shopNirRenderStrictXlsx(array $document): string
 function shopNirRenderPremiumXlsx(array $document): string
 {
     return shopNirRenderStrictXlsx($document);
-    if (!function_exists('shopNirBuildZip')) throw new RuntimeException('Serviciul NIR trebuie încărcat înaintea generatorului XLSX.');
-    $lines = array_values(is_array($document['lines'] ?? null) ? $document['lines'] : []);
-    $columns = shopNirPremiumXlsxPositionColumns();
-
-    $media = [];
-    $mediaIndex = [];
-    $logoMedia = null;
-    $logoImage = null;
-    foreach ([CubisBranding::logoPath(), __DIR__ . '/pdf-assets/logo.jpg', dirname(__DIR__) . '/assets/images/logo.png'] as $logoPath) {
-        if (!is_file($logoPath)) continue;
-        $bytes = file_get_contents($logoPath);
-        if (!is_string($bytes)) continue;
-        $logoImage = shopNirPremiumXlsxNormaliseImage($bytes, 220, 220, true);
-        if ($logoImage !== null) break;
-    }
-    if ($logoImage !== null) $logoMedia = shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $logoImage, 'gtrots-logo');
-
-    $thumbnailMedia = [];
-    $mediaBudget = 24 * 1024 * 1024;
-    $mediaBytes = array_sum(array_map('strlen', $media));
-    foreach ($lines as $index => $line) {
-        $image = shopNirPremiumXlsxSafeLocalProductImage($line['product_image_url'] ?? null);
-        if ($image === null) continue;
-        $hash = hash('sha256', (string)$image['bytes']);
-        $isNew = !isset($mediaIndex[$hash]);
-        if ($isNew && $mediaBytes + strlen((string)$image['bytes']) > $mediaBudget) continue;
-        $name = shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $image, 'produs');
-        if ($isNew) $mediaBytes += strlen((string)$image['bytes']);
-        $thumbnailMedia[$index] = ['media' => $name, 'width' => (int)$image['width'], 'height' => (int)$image['height']];
-    }
-
-    $summary = shopNirPremiumXlsxSummarySheet($document, $logoMedia !== null);
-    $positions = shopNirPremiumXlsxPositionsSheet($document, $columns, $thumbnailMedia);
-    $differences = shopNirPremiumXlsxDifferencesSheet($document, $positions);
-    $audit = shopNirPremiumXlsxAuditSheet($document);
-    $dictionary = shopNirPremiumXlsxDictionarySheet($columns);
-
-    $files = [];
-    $drawingOverrides = '';
-    if ($logoMedia !== null && $logoImage !== null) {
-        $logoScale = min(96 / max(1, (int)$logoImage['width']), 96 / max(1, (int)$logoImage['height']));
-        $drawing = shopNirPremiumXlsxDrawing([[
-            'media' => $logoMedia, 'name' => 'Logo Cubis Shop', 'description' => 'Identitatea vizuală Cubis Shop', 'col' => 0, 'row' => 0,
-            'colOff' => 115000, 'rowOff' => 70000, 'cx' => (int)round((int)$logoImage['width'] * $logoScale * 9525), 'cy' => (int)round((int)$logoImage['height'] * $logoScale * 9525),
-        ]]);
-        $files['xl/drawings/drawing1.xml'] = $drawing['xml'];
-        $files['xl/drawings/_rels/drawing1.xml.rels'] = $drawing['rels'];
-        $files['xl/worksheets/_rels/sheet1.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>';
-        $drawingOverrides .= '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
-    }
-    if ($thumbnailMedia) {
-        $pictures = [];
-        foreach ($thumbnailMedia as $lineIndex => $image) {
-            $scale = min(54 / max(1, (int)$image['width']), 46 / max(1, (int)$image['height']));
-            $pixelWidth = max(1, (int)round((int)$image['width'] * $scale));
-            $pixelHeight = max(1, (int)round((int)$image['height'] * $scale));
-            $line = $lines[$lineIndex] ?? [];
-            $pictures[] = [
-                'media' => $image['media'], 'name' => 'Produs NIR ' . ($line['line_number'] ?? $lineIndex + 1),
-                'description' => $line['product_name'] ?? $line['supplier_product_name'] ?? 'Produs NIR', 'col' => 0,
-                'row' => (int)$positions['first_data_row'] + $lineIndex - 1,
-                'colOff' => max(0, (int)round((68 - $pixelWidth) / 2 * 9525)), 'rowOff' => max(0, (int)round((62 - $pixelHeight) / 2 * 9525)),
-                'cx' => $pixelWidth * 9525, 'cy' => $pixelHeight * 9525,
-            ];
-        }
-        $drawing = shopNirPremiumXlsxDrawing($pictures);
-        $files['xl/drawings/drawing2.xml'] = $drawing['xml'];
-        $files['xl/drawings/_rels/drawing2.xml.rels'] = $drawing['rels'];
-        $files['xl/worksheets/_rels/sheet2.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing2.xml"/></Relationships>';
-        $drawingOverrides .= '<Override PartName="/xl/drawings/drawing2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
-    }
-
-    foreach ($media as $name => $bytes) $files['xl/media/' . $name] = $bytes;
-    $files['[Content_Types].xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Default Extension="webp" ContentType="image/webp"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet5.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' . $drawingOverrides . '</Types>';
-    $files['_rels/.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>';
-    $files['xl/workbook.xml'] = shopNirPremiumXlsxWorkbook([
-        ['last_row' => $summary['last_row'], 'last_column' => 10], ['last_row' => $positions['last_row'], 'last_column' => $positions['last_column']],
-        ['last_row' => $differences['last_row'], 'last_column' => 19], ['last_row' => $audit['last_row'], 'last_column' => 10], ['last_row' => $dictionary['last_row'], 'last_column' => 6],
-    ]);
-    $files['xl/_rels/workbook.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet5.xml"/><Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
-    $files['xl/styles.xml'] = shopNirPremiumXlsxStyles();
-    $files['xl/worksheets/sheet1.xml'] = $summary['xml'];
-    $files['xl/worksheets/sheet2.xml'] = $positions['xml'];
-    $files['xl/worksheets/sheet3.xml'] = $differences['xml'];
-    $files['xl/worksheets/sheet4.xml'] = $audit['xml'];
-    $files['xl/worksheets/sheet5.xml'] = $dictionary['xml'];
-
-    $context = is_array($document['pdf_context'] ?? null) ? $document['pdf_context'] : [];
-    $generation = is_array($context['generation'] ?? null) ? $context['generation'] : [];
-    $creator = trim((string)($generation['generated_by'] ?? 'Cubis Shop CRM')) ?: 'Cubis Shop CRM';
-    $created = gmdate('Y-m-d\TH:i:s\Z');
-    $documentNumber = shopNirPremiumXlsxDocumentNumber($document['nir_number'] ?? $document['temporary_number'] ?? '', $document['nir_date'] ?? null);
-    $files['docProps/core.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' . shopNirPremiumXlsxXml('NIR ' . $documentNumber) . '</dc:title><dc:subject>Recepție marfă Cubis Shop</dc:subject><dc:creator>' . shopNirPremiumXlsxXml($creator) . '</dc:creator><cp:lastModifiedBy>' . shopNirPremiumXlsxXml($creator) . '</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' . $created . '</dcterms:modified></cp:coreProperties>';
-    $sheetNames = ['Rezumat NIR', 'Poziții NIR', 'Diferențe', 'Documente & Audit', 'Dicționar câmpuri'];
-    $titles = ''; foreach ($sheetNames as $name) $titles .= '<vt:lpstr>' . shopNirPremiumXlsxXml($name) . '</vt:lpstr>';
-    $files['docProps/app.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>G-Trots Management</Application><DocSecurity>0</DocSecurity><ScaleCrop>false</ScaleCrop><HeadingPairs><vt:vector size="2" baseType="variant"><vt:variant><vt:lpstr>Worksheets</vt:lpstr></vt:variant><vt:variant><vt:i4>5</vt:i4></vt:variant></vt:vector></HeadingPairs><TitlesOfParts><vt:vector size="5" baseType="lpstr">' . $titles . '</vt:vector></TitlesOfParts><Company>' . shopNirPremiumXlsxXml($context['company']['legal_name'] ?? 'G-Trots România') . '</Company><LinksUpToDate>false</LinksUpToDate><SharedDoc>false</SharedDoc><HyperlinksChanged>false</HyperlinksChanged><AppVersion>1.0</AppVersion></Properties>';
-
-    return shopNirBuildZip($files);
 }

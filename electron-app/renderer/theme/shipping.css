@@ -727,7 +727,7 @@
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-modal-head small {
   color: #087e98;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 850;
   letter-spacing: .12em;
 }
@@ -741,8 +741,8 @@
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-modal-head p {
   margin: 5px 0 0;
-  color: #718798;
-  font-size: 9px;
+  color: #506c85;
+  font-size: 13px;
 }
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-modal-head > button {
@@ -809,7 +809,7 @@
   border-radius: 12px;
   color: #0789a4;
   background: #e9fafd;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 850;
 }
 
@@ -820,12 +820,12 @@
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-editor-section > header strong {
   color: #1b374d;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-editor-section > header small {
-  color: #7d91a1;
-  font-size: 8px;
+  color: #506c85;
+  font-size: 12px;
 }
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-editor label {
@@ -834,8 +834,8 @@
   gap: 7px;
   margin: 0;
   color: #526b80;
-  font-size: 9px;
-  font-weight: 790;
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: .035em;
 }
 
@@ -849,9 +849,9 @@
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-field-label i {
   border-radius: 999px;
   padding: 4px 7px;
-  color: #7a8f9f;
+  color: #506c85;
   background: #f0f5f8;
-  font-size: 7px;
+  font-size: 11px;
   font-style: normal;
   font-weight: 760;
   letter-spacing: 0;
@@ -886,8 +886,8 @@
 }
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-editor label > small {
-  color: #8999a6;
-  font-size: 7px;
+  color: #506c85;
+  font-size: 12px;
   font-weight: 540;
   letter-spacing: 0;
   text-transform: none;
@@ -949,7 +949,7 @@
   padding: 5px 7px;
   color: #5f7789;
   background: #eef4f7;
-  font-size: 8px;
+  font-size: 11px;
 }
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-input-with-unit.eta {
@@ -1021,12 +1021,12 @@
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-switch-card b {
   color: #28465c;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-switch-card small {
-  color: #8194a3;
-  font-size: 8px;
+  color: #506c85;
+  font-size: 12px;
   font-weight: 540;
   line-height: 1.35;
 }
@@ -1069,14 +1069,14 @@
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-modal-footer > span small {
   color: #07849d;
-  font-size: 7px;
+  font-size: 11px;
   font-weight: 840;
   letter-spacing: .09em;
 }
 
 :root[data-theme="cubis-light"] #shop-shipping-modal .shop-shipping-modal-footer > span b {
-  color: #7a8f9f;
-  font-size: 8px;
+  color: #506c85;
+  font-size: 12px;
   font-weight: 620;
 }
 
@@ -1307,6 +1307,64 @@
     flex: 1;
   }
 }
+
+#shop-shipping-modal .ship-icon-picker {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: left;
+  cursor: pointer;
+  background: #eaf5ff;
+  border: 1px solid #d5e5f6;
+  border-radius: 14px;
+  color: #173753;
+  font: inherit;
+}
+#shop-shipping-modal .ship-icon-picker:is(:hover, :focus-visible) { border-color: #3a97fc; background: #eef7ff; }
+#shop-shipping-modal .ship-icon-picker strong { display: block; font-size: 14px; font-weight: 600; }
+#shop-shipping-modal .ship-icon-picker small { display: block; font-size: 12px; color: #52718d; margin-top: 3px; }
+#shop-shipping-modal .ship-icon-picker b { color: #0063cb; font-size: 13px; font-weight: 600; }
+#shop-shipping-symbol { display: grid; place-items: center; border-radius: 12px; height: 52px; }
+#shop-shipping-symbol[data-background="white"],
+:root[data-theme="cubis-light"] #tab-shop-shipping .shop-courier-icon[data-background="white"] { background: white; }
+#shop-shipping-modal .ship-icon-background { display: flex; align-items: center; gap: 7px; color: #355373; font-size: 13px; }
+.ship-icon-background > span { margin-right: auto; }
+#shop-shipping-modal .ship-icon-background button {
+  display: flex; gap: 6px; align-items: center; min-height: 36px; border: 1px solid #d5e5f6;
+  border-radius: 10px; padding: 6px 12px; color: inherit; background: white; font: inherit; cursor: pointer;
+}
+#shop-shipping-modal .ship-icon-background button[aria-pressed=true] { border-color: #0782ef; background: #eff7ff; color: #0063cb; }
+.ship-icon-background button i { width: 16px; height: 16px; border: 1px solid #c9d6e5; border-radius: 4px; background: white; }
+.ship-icon-background [data-ship-bg="transparent"] i { background: repeating-conic-gradient(#d3e2f0 0 25%, white 0 50%) 0 0 / 8px 8px; }
+#shop-shipping-symbol svg { width: 27px; height: 27px; stroke: #0876e1; stroke-width: 1.65; stroke-linejoin: round; fill: none; }
+#shop-shipping-symbol img, #tab-shop-shipping .shop-courier-icon img { width: 48px; height: 44px; object-fit: contain; }
+:root[data-theme="cubis-light"] #tab-shop-shipping .shop-courier-icon[data-background="transparent"] { border: none; background: transparent; box-shadow: none; }
+dialog.rg-browser.guide-library.shipping-library { width: min(824px, 94vw); }
+dialog.rg-browser.guide-library.shipping-library section { grid-template-rows: auto minmax(0, 1fr) auto; }
+dialog.rg-browser.guide-library.shipping-library .rg-icon-grid { min-height: 0; overflow-y: auto; padding: 2px; }
+dialog.rg-browser.guide-library.shipping-library .shipping-symbols { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+dialog.rg-browser.guide-library.shipping-library .shipping-symbols button {
+  height: 83px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 3px;
+  color: #133356;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background .16s, border-color .16s;
+}
+dialog.rg-browser.guide-library.shipping-library .shipping-symbols button[aria-pressed=true] {
+  border-color: #0878ed;
+  box-shadow: inset 0 0 0 1px #0878ed;
+  background: #eaf5ff;
+}
+dialog.rg-browser.guide-library.shipping-library .shipping-symbols img { width: 54px; height: 42px; object-fit: contain; }
+dialog.rg-browser.guide-library.shipping-library :is(.rg-icon-grid,.rg-icon-sample) img.shipping-symbol { filter: none; }
+dialog.rg-browser.guide-library.shipping-library .shipping-symbols button span { line-height: 1.15; white-space: normal; }
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme="cubis-light"] #tab-shop-shipping *,

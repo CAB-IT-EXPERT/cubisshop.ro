@@ -159,7 +159,7 @@ function shopNirRegistryXlsxStyles(): string
     $styles[5] = $xf(0, 9, 1, ' wrapText="1"');
     for ($index = 6; $index <= 9; $index++) $styles[$index] = $xf(0, 2, 1);
     $styles[10] = $xf(0, 2, 1, ' wrapText="1"');
-    $styles[11] = $xf(0, 2, 1, ' horizontal="right"', 165);
+    $styles[11] = $xf(0, 2, 1, ' horizontal="right"');
     $styles[12] = $xf(0, 2, 1, ' horizontal="right"', 166);
     $styles[13] = $xf(0, 2, 1, ' horizontal="right"', 167);
     $styles[14] = $xf(0, 2, 1, ' horizontal="right"', 168);
@@ -182,8 +182,8 @@ function shopNirRegistryXlsxStyles(): string
     $styles[31] = $xf(0, 2, 1, ' horizontal="right"', 171);
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         . '<numFmts count="8"><numFmt numFmtId="165" formatCode="#,##0.####;[Red]-#,##0.####"/><numFmt numFmtId="166" formatCode="#,##0.00 &quot;lei&quot;;[Red]-#,##0.00 &quot;lei&quot;"/><numFmt numFmtId="167" formatCode="#,##0.00##;[Red]-#,##0.00##"/><numFmt numFmtId="168" formatCode="0.00%;[Red]-0.00%"/><numFmt numFmtId="169" formatCode="dd.mm.yyyy hh:mm:ss"/><numFmt numFmtId="170" formatCode="hh:mm:ss"/><numFmt numFmtId="171" formatCode="0.00000000"/><numFmt numFmtId="172" formatCode="dd.mm.yyyy"/></numFmts>'
-        . '<fonts count="8"><font><sz val="10"/><color rgb="FF203A5F"/><name val="Aptos"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Aptos"/></font><font><b/><sz val="24"/><color rgb="FF071B3E"/><name val="Aptos Display"/></font><font><b/><sz val="11"/><color rgb="FFFF7900"/><name val="Aptos"/></font><font><sz val="9"/><color rgb="FF687B96"/><name val="Aptos"/></font><font><b/><sz val="11"/><color rgb="FF071B3E"/><name val="Aptos"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Aptos"/></font><font><b/><sz val="11"/><color rgb="FF087F6B"/><name val="Aptos"/></font></fonts>'
-        . '<fills count="10"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF062B5C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF2FA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFF7900"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8FAF6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF3E8"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF6F9FC"/></patternFill></fill></fills>'
+        . '<fonts count="8"><font><sz val="10"/><color rgb="FF203A5F"/><name val="Aptos"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Aptos"/></font><font><b/><sz val="18"/><color rgb="FF071B3E"/><name val="Aptos Display"/></font><font><b/><sz val="11"/><color rgb="FF0066E6"/><name val="Aptos"/></font><font><sz val="9"/><color rgb="FF687B96"/><name val="Aptos"/></font><font><b/><sz val="11"/><color rgb="FF071B3E"/><name val="Aptos"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Aptos"/></font><font><b/><sz val="11"/><color rgb="FF087F6B"/><name val="Aptos"/></font></fonts>'
+        . '<fills count="10"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF062B5C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF2FA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0066E6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8FAF6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF4FF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF6F9FC"/></patternFill></fill></fills>'
         . '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD8E1EC"/></left><right style="thin"><color rgb="FFD8E1EC"/></right><top style="thin"><color rgb="FFD8E1EC"/></top><bottom style="thin"><color rgb="FFD8E1EC"/></bottom><diagonal/></border></borders>'
         . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="32">' . implode('', $styles) . '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/></styleSheet>';
 }
@@ -232,15 +232,9 @@ function shopNirBuildRegistryXlsx(array $documents, string $from, string $to, ar
     $widths = array_map(static fn(array $column): int => (int)$column[4], $columns);
     $media = [];
     $mediaIndex = [];
-    $pictures = [];
-    $logoImage = shopNirPremiumXlsxLogoImage();
-    if ($logoImage !== null) {
-        $logoMedia = shopNirPremiumXlsxRegisterMedia($media, $mediaIndex, $logoImage, 'gtrots-logo');
-        $logoScale = min(72 / max(1, (int)$logoImage['width']), 72 / max(1, (int)$logoImage['height']));
-        $pictures[] = ['media' => $logoMedia, 'name' => 'Logo Cubis Shop', 'description' => 'Identitatea vizuală Cubis Shop', 'col' => 0, 'row' => 0, 'colOff' => 90000, 'rowOff' => 45000, 'cx' => (int)round((int)$logoImage['width'] * $logoScale * 9525), 'cy' => (int)round((int)$logoImage['height'] * $logoScale * 9525)];
-    }
+    $pictures = shopXlsxBrandPictures($media, $mediaIndex, 211, 110, 7, 0, 15, 25, 52);
     $sheet = shopNirPremiumXlsxSheet($rows, $widths, $lastRow, $lastColumn, [
-        'merges' => ['A1:B3', 'C1:' . $lastColumnLetter . '1', 'C2:' . $lastColumnLetter . '2', 'C3:' . $lastColumnLetter . '3', 'A4:H4', 'I4:P4', 'Q4:X4', 'Y4:AF4', 'AG4:' . $lastColumnLetter . '4'],
+        'merges' => ['A1:B3', 'C1:G1', 'C2:G2', 'C3:G3', 'H1:H3', 'A4:H4', 'I4:P4', 'Q4:X4', 'Y4:AF4', 'AG4:' . $lastColumnLetter . '4'],
         'auto_filter' => 'A' . $headerRow . ':' . $lastColumnLetter . $lastRow,
         'freeze_rows' => $headerRow,
         'freeze_columns' => 2,
@@ -251,7 +245,7 @@ function shopNirBuildRegistryXlsx(array $documents, string $from, string $to, ar
         'header' => '&LCubis Shop · Registru NIR&R' . $from . ' – ' . $to,
     ]);
     $created = gmdate('Y-m-d\TH:i:s\Z');
-    $creator = (string)(shopNirActor($user)['name'] ?? 'G-Trots Management');
+    $creator = (string)(shopNirActor($user)['name'] ?? 'Cubis Shop CRM');
     $drawingOverride = '';
     $drawingFiles = [];
     if ($pictures) {

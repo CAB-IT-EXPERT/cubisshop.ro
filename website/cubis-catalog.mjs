@@ -1,8 +1,8 @@
-import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-7";
-import { searchProducts } from "./cubis-product-search.mjs";
+import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-8";
+import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 import { normalize } from "./cubis-search-normalize.mjs";
 import { catalogOptions, categoryOptions, customOptions, defaultFilters, filterScope, filtersForPage, productFacts, standardFilters } from "./cubis-filter-rules.mjs";
-import { bindGuarantees } from "./cubis-guarantees.mjs?v=20261225-7";
+import { bindGuarantees } from "./cubis-guarantees.mjs?v=20261225-8";
 
 const state = {
   products: [],

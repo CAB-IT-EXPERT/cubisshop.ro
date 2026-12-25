@@ -1,8 +1,8 @@
 import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
 import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261013-checkout";
-import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute } from "./cubis-storefront.mjs?v=20261225-7";
+import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute, renderShippingProgress, safeUrl } from "./cubis-storefront.mjs?v=20261225-8";
 
-import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-7";
+import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-8";
 
 migrateHistoricalStorage();
 
@@ -12,6 +12,7 @@ const elements = {
   empty: document.querySelector("[data-checkout-empty]"),
   products: document.querySelector("[data-checkout-products]"),
   shippingMethods: document.querySelector("[data-shipping-methods]"),
+  shippingProgress: form.querySelectorAll("[data-checkout-progress]"),
   paymentMethods: document.querySelector("[data-payment-methods]"),
   savedAddresses: document.querySelector("[data-saved-addresses]"),
   accountNote: document.querySelector("[data-checkout-account-note]"),
@@ -74,12 +75,8 @@ function localSubtotal() {
 }
 
 function currentShipping() {
-  const selected = form.elements.shipping_method_id?.value;
-  return (state.config?.shipping_methods || []).find(method => String(method.id) === String(selected)) || null;
-}
-
-function shippingCost(method = currentShipping()) {
-  return shippingAmount(method, Number(state.quote?.subtotal ?? localSubtotal())) ?? 0;
+  const selected = elements.shippingMethods.querySelector("input:checked");
+  return selected ? activeShippingMethods(state.config).find(method => String(method.id) === selected.value) : null;
 }
 
 function displayShipping(method, index) {
@@ -126,16 +123,20 @@ function renderShippingMethods() {
   }
   elements.shippingMethods.innerHTML = methods.map((method, index) => {
     const copy = displayShipping(method, index);
-    const cost = shippingCost(method);
-    const price = cost <= 0 ? "Gratuit" : money(cost);
+    const url = method.icon_url && safeUrl(method.icon_url);
+    const symbol = url ? `<img src="${escapeHtml(url)}" alt="" width="48" height="48">` : icon("truck");
     const detail = [copy.description, method.eta_label].filter((value, position, list) => value && list.indexOf(value) === position).join(" · ");
     return `<label class="cs-checkout-choice${methods.length === 1 ? " is-single" : ""}">
       <input type="radio" name="shipping_method_id" value="${escapeHtml(method.id)}" ${index === 0 ? "checked" : ""} required>
-      <span class="cs-checkout-choice__box"><i class="cs-checkout-choice__icon">${icon("truck")}</i><span class="cs-checkout-choice__copy"><strong>${escapeHtml(copy.name)}</strong><small>${escapeHtml(detail)}</small></span><b class="cs-checkout-choice__price">${escapeHtml(price)}</b></span>
+      <span class="cs-checkout-choice__box"><i class="cs-checkout-choice__icon${method.icon_background === "white" ? " is-white" : ""}" aria-hidden="true">${symbol}</i><span class="cs-checkout-choice__copy"><strong>${escapeHtml(copy.name)}</strong><small>${escapeHtml(detail)}</small></span><b class="cs-checkout-choice__price"></b></span>
       <i class="cs-checkout-choice__check">${icon("check")}</i>
     </label>`;
   }).join("");
 }
+
+elements.shippingMethods.addEventListener("error", event => {
+  if (event.target.matches(".cs-checkout-choice__icon img")) event.target.parentElement.innerHTML = icon("truck");
+}, true);
 
 function renderPaymentMethods() {
   const payments = state.config?.payments || {};
@@ -158,20 +159,29 @@ function renderPaymentMethods() {
 function renderTotals() {
   const subtotal = Number(state.quote?.subtotal ?? localSubtotal());
   const discount = Math.max(0, Number(state.quote?.discount_total || 0));
-  const delivery = shippingCost();
+  const method = currentShipping();
+  const delivery = shippingAmount(method, subtotal) ?? 0;
   const total = Math.max(0, subtotal - discount + delivery);
+  const formatDelivery = cost => cost > 0 ? money(cost) : "Gratuit";
+  const methods = activeShippingMethods(state.config);
+  elements.shippingMethods.querySelectorAll(".cs-checkout-choice__price").forEach((price, index) => {
+    price.textContent = formatDelivery(shippingAmount(methods[index], subtotal));
+  });
   elements.subtotal.textContent = money(subtotal);
   elements.discountRow.hidden = discount <= 0;
   elements.discount.textContent = `−${money(discount)}`;
   elements.promotion.textContent = state.quote?.promotion_title ? displayPromotionTitle(state.quote.promotion_title) : "";
-  elements.shipping.textContent = currentShipping() ? (delivery <= 0 ? "Gratuit" : money(delivery)) : "—";
+  elements.shipping.textContent = method ? formatDelivery(delivery) : "—";
   elements.total.textContent = money(total);
   elements.bottomTotal.textContent = elements.total.textContent;
-  // The read-only header preview must reflect the selected carrier and applied coupon.
-  const method = currentShipping();
-  document.dispatchEvent(new CustomEvent("cubis:checkout-totals", { detail: {
+  const summary = {
     methods: method ? [method] : [], subtotal, discount, delivery: method ? delivery : null, total,
-  } }));
+  };
+  const showProgress = delivery > 0 && state.rows.every(row => row.product);
+  for (const host of elements.shippingProgress) {
+    renderShippingProgress(host, { ...summary, canCheckout: showProgress });
+  }
+  document.dispatchEvent(new CustomEvent("cubis:checkout-totals", { detail: summary }));
 }
 
 function updateSubmitButton() {

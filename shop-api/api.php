@@ -53,7 +53,7 @@ if (is_file($nirBundlePath) && filesize($nirBundlePath) > 0) require_once $nirBu
 const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
 require_once __DIR__ . '/category-icons.php';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026122501;
+const CUBIS_SHOP_SCHEMA_VERSION = 2026122502;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 // Document revisions shown at checkout. The actual consent time is recorded separately.
 const CUBIS_TERMS_VERSION = '2026-12-25';
@@ -746,6 +746,9 @@ function ensureShopSchema(PDO $db): void {
             id CHAR(36) NOT NULL PRIMARY KEY,
             name VARCHAR(120) NOT NULL,
             description VARCHAR(500) NULL,
+            icon_key VARCHAR(100) NULL,
+            icon_path VARCHAR(255) NULL,
+            icon_background VARCHAR(12) NOT NULL DEFAULT 'transparent',
             cost DECIMAL(12,2) NOT NULL DEFAULT 0,
             return_cost DECIMAL(12,2) NOT NULL DEFAULT 0,
             free_above DECIMAL(12,2) NULL,
@@ -763,6 +766,15 @@ function ensureShopSchema(PDO $db): void {
     }
     if (!$db->query("SHOW COLUMNS FROM shop_shipping_methods LIKE 'show_free_shipping_banner'")->fetch()) {
         $db->exec("ALTER TABLE shop_shipping_methods ADD COLUMN show_free_shipping_banner TINYINT(1) NOT NULL DEFAULT 0 AFTER free_above");
+    }
+    if (!$db->query("SHOW COLUMNS FROM shop_shipping_methods LIKE 'icon_key'")->fetch()) {
+        $db->exec("ALTER TABLE shop_shipping_methods ADD COLUMN icon_key VARCHAR(100) NULL AFTER description");
+    }
+    if (!$db->query("SHOW COLUMNS FROM shop_shipping_methods LIKE 'icon_path'")->fetch()) {
+        $db->exec("ALTER TABLE shop_shipping_methods ADD COLUMN icon_path VARCHAR(255) NULL AFTER icon_key");
+    }
+    if (!$db->query("SHOW COLUMNS FROM shop_shipping_methods LIKE 'icon_background'")->fetch()) {
+        $db->exec("ALTER TABLE shop_shipping_methods ADD COLUMN icon_background VARCHAR(12) NOT NULL DEFAULT 'transparent' AFTER icon_path");
     }
     $db->exec(
         "CREATE TABLE IF NOT EXISTS shop_suppliers (
@@ -1315,7 +1327,7 @@ function ensureShopSchema(PDO $db): void {
     $db->exec(
         "CREATE TABLE IF NOT EXISTS shop_invoice_settings (
             id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
-            default_theme VARCHAR(20) NOT NULL DEFAULT 'orange',
+            default_theme VARCHAR(20) NOT NULL DEFAULT 'cubis',
             invoice_series VARCHAR(20) NOT NULL DEFAULT 'CS',
             due_days SMALLINT UNSIGNED NOT NULL DEFAULT 7,
             default_notes TEXT NULL,
@@ -1323,7 +1335,7 @@ function ensureShopSchema(PDO $db): void {
             updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
-    $db->exec("INSERT IGNORE INTO shop_invoice_settings (id, default_theme) VALUES (1, 'orange')");
+    $db->exec("INSERT IGNORE INTO shop_invoice_settings (id, default_theme) VALUES (1, 'cubis')");
     if (!$db->query("SHOW COLUMNS FROM shop_invoice_settings LIKE 'invoice_series'")->fetch()) {
         $db->exec("ALTER TABLE shop_invoice_settings ADD COLUMN invoice_series VARCHAR(20) NOT NULL DEFAULT 'CS' AFTER default_theme");
     }
@@ -4389,7 +4401,11 @@ function receiptLocationList(PDO $db, int $companyId = 0): array {
     return array_map('receiptLocationRow', $stmt->fetchAll());
 }
 
-function shippingRow(array $row): array {
+function shippingRow(array $row, array $config): array {
+    $row['icon_background'] = ($row['icon_background'] ?? '') === 'white' ? 'white' : 'transparent';
+    $row['icon_key'] = $row['icon_key'] ?? null;
+    $row['icon_url'] = !empty($row['icon_path']) ? rtrim($config['public_base_url'], '/') . '/' . $row['icon_path'] : null;
+    unset($row['icon_path']);
     $row['cost'] = (float)$row['cost'];
     $row['return_cost'] = (float)($row['return_cost'] ?? 0);
     $row['free_above'] = $row['free_above'] === null ? null : (float)$row['free_above'];
@@ -4397,6 +4413,68 @@ function shippingRow(array $row): array {
     $row['sort_order'] = (int)$row['sort_order'];
     $row['is_active'] = (bool)$row['is_active'];
     return $row;
+}
+
+// Lock the current method until its icon and prices have been saved together.
+function shippingMethodForUpdate(PDO $db, string $id): ?array {
+    $lock = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+    $stmt = $db->prepare('SELECT * FROM shop_shipping_methods WHERE id = ?' . $lock);
+    $stmt->execute([$id]);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+function saveShippingMethod(PDO $db, array $body, ?string $id): ?array {
+    $creating = $id === null;
+    $id ??= uuidV4();
+    $db->beginTransaction();
+    try {
+        $current = $creating ? [] : shippingMethodForUpdate($db, $id);
+        if ($current === null) {
+            $db->rollBack();
+            return null;
+        }
+        $values = $body + $current;
+        $name = mb_substr(trim((string)($values['name'] ?? '')), 0, 120);
+        if ($name === '') throw new InvalidArgumentException('Numele livrării este obligatoriu.');
+        $freeAbove = moneyValue($values['free_above'] ?? null, 'Pragul de gratuitate', true);
+        $banner = boolValue($values['show_free_shipping_banner'] ?? false);
+        if ($banner && !($freeAbove > 0)) throw new InvalidArgumentException('Setează un prag mai mare de zero pentru bara de livrare gratuită.');
+        $params = [
+            $name, mb_substr(trim((string)($values['description'] ?? '')), 0, 500),
+            moneyValue($values['cost'] ?? 0, 'Costul livrării'), moneyValue($values['return_cost'] ?? 0, 'Costul returului'),
+            $freeAbove, $banner ? 1 : 0, mb_substr(trim((string)($values['eta_label'] ?? '')), 0, 120),
+            boolValue($values['is_active'] ?? true, true) ? 1 : 0, (int)($values['sort_order'] ?? 0),
+        ];
+        $background = $values['icon_background'] ?? 'transparent';
+        if (!in_array($background, ['transparent', 'white'], true)) throw new InvalidArgumentException('Fundal de iconiță necunoscut.');
+        [$iconKey, $iconPath] = nextCategoryIcon($body, $current);
+        $sql = $creating
+            ? 'INSERT INTO shop_shipping_methods (name, description, cost, return_cost, free_above, show_free_shipping_banner, eta_label, is_active, sort_order, icon_key, icon_path, icon_background, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            : 'UPDATE shop_shipping_methods SET name = ?, description = ?, cost = ?, return_cost = ?, free_above = ?, show_free_shipping_banner = ?, eta_label = ?, is_active = ?, sort_order = ?, icon_key = ?, icon_path = ?, icon_background = ? WHERE id = ?';
+        $db->prepare($sql)->execute([...$params, $iconKey, $iconPath, $background, $id]);
+        $saved = shippingMethodForUpdate($db, $id);
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        if (isset($iconPath) && $iconPath !== ($current['icon_path'] ?? null)) removeCategoryIcon($iconPath);
+        throw $e;
+    }
+    if ($iconPath !== ($current['icon_path'] ?? null)) removeCategoryIcon($current['icon_path'] ?? null);
+    return $saved;
+}
+
+function deleteShippingMethod(PDO $db, string $id): bool {
+    $db->beginTransaction();
+    try {
+        $current = shippingMethodForUpdate($db, $id);
+        if ($current) $db->prepare('DELETE FROM shop_shipping_methods WHERE id = ?')->execute([$id]);
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
+    removeCategoryIcon($current['icon_path'] ?? null);
+    return $current !== null;
 }
 
 function supplierRow(array $row): array {
@@ -6559,7 +6637,7 @@ try {
         unset($publicPayments['stripe_synced_products'], $publicPayments['stripe_sync_errors']);
         jsonResponse([
             'payments' => $publicPayments,
-            'shipping_methods' => array_map('shippingRow', $shipping),
+            'shipping_methods' => array_map(fn($row) => shippingRow($row, $config), $shipping),
             'tax' => [
                 'vat_payer' => boolValue($companyTax['vat_payer'] ?? false),
                 'prices_include_vat' => true,
@@ -9666,47 +9744,24 @@ try {
     }
 
     if ($action === 'listShippingMethods' && $method === 'GET') {
-        jsonResponse(array_map('shippingRow', $db->query('SELECT * FROM shop_shipping_methods ORDER BY sort_order ASC, name ASC')->fetchAll()));
+        $methods = $db->query('SELECT * FROM shop_shipping_methods ORDER BY sort_order ASC, name ASC')->fetchAll();
+        jsonResponse(array_map(fn($row) => shippingRow($row, $config), $methods));
     }
 
     if ($action === 'createShippingMethod' && $method === 'POST') {
-        $name = mb_substr(trim((string)($body['name'] ?? '')), 0, 120);
-        if ($name === '') throw new InvalidArgumentException('Numele livrarii este obligatoriu.');
-        $freeAbove = moneyValue($body['free_above'] ?? null, 'Pragul de gratuitate', true);
-        $showFreeShippingBanner = boolValue($body['show_free_shipping_banner'] ?? false);
-        if ($showFreeShippingBanner && ($freeAbove === null || $freeAbove <= 0)) throw new InvalidArgumentException('Seteaza un prag mai mare de zero pentru a afisa bara de livrare gratuita.');
-        $id = uuidV4();
-        $stmt = $db->prepare('INSERT INTO shop_shipping_methods (id, name, description, cost, return_cost, free_above, show_free_shipping_banner, eta_label, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        $stmt->execute([$id, $name, mb_substr(trim((string)($body['description'] ?? '')), 0, 500), moneyValue($body['cost'] ?? 0, 'Costul livrarii'), moneyValue($body['return_cost'] ?? 0, 'Costul returului'), $freeAbove, $showFreeShippingBanner ? 1 : 0, mb_substr(trim((string)($body['eta_label'] ?? '')), 0, 120), boolValue($body['is_active'] ?? true, true) ? 1 : 0, (int)($body['sort_order'] ?? 0)]);
-        $stmt = $db->prepare('SELECT * FROM shop_shipping_methods WHERE id = ?');
-        $stmt->execute([$id]);
-        jsonResponse(shippingRow($stmt->fetch()), 201);
+        jsonResponse(shippingRow(saveShippingMethod($db, $body, null), $config), 201);
     }
 
     if ($action === 'updateShippingMethod' && in_array($method, ['PUT', 'PATCH'], true)) {
         $id = trim((string)($_GET['id'] ?? ($body['id'] ?? '')));
-        $name = mb_substr(trim((string)($body['name'] ?? '')), 0, 120);
-        if ($name === '') throw new InvalidArgumentException('Numele livrarii este obligatoriu.');
-        $freeAbove = moneyValue($body['free_above'] ?? null, 'Pragul de gratuitate', true);
-        $showFreeShippingBanner = array_key_exists('show_free_shipping_banner', $body) ? (boolValue($body['show_free_shipping_banner']) ? 1 : 0) : null;
-        if ($showFreeShippingBanner === 1 && ($freeAbove === null || $freeAbove <= 0)) throw new InvalidArgumentException('Seteaza un prag mai mare de zero pentru a afisa bara de livrare gratuita.');
-        $stmt = $db->prepare('UPDATE shop_shipping_methods SET name = ?, description = ?, cost = ?, return_cost = ?, free_above = ?, show_free_shipping_banner = COALESCE(?, show_free_shipping_banner), eta_label = ?, is_active = ?, sort_order = ? WHERE id = ?');
-        $stmt->execute([$name, mb_substr(trim((string)($body['description'] ?? '')), 0, 500), moneyValue($body['cost'] ?? 0, 'Costul livrarii'), moneyValue($body['return_cost'] ?? 0, 'Costul returului'), $freeAbove, $showFreeShippingBanner, mb_substr(trim((string)($body['eta_label'] ?? '')), 0, 120), boolValue($body['is_active'] ?? true, true) ? 1 : 0, (int)($body['sort_order'] ?? 0), $id]);
-        if ($stmt->rowCount() === 0) {
-            $exists = $db->prepare('SELECT id FROM shop_shipping_methods WHERE id = ?');
-            $exists->execute([$id]);
-            if (!$exists->fetchColumn()) jsonResponse(['error' => 'Metoda de livrare nu exista.'], 404);
-        }
-        $stmt = $db->prepare('SELECT * FROM shop_shipping_methods WHERE id = ?');
-        $stmt->execute([$id]);
-        jsonResponse(shippingRow($stmt->fetch()));
+        $saved = saveShippingMethod($db, $body, $id);
+        if (!$saved) jsonResponse(['error' => 'Metoda de livrare nu există.'], 404);
+        jsonResponse(shippingRow($saved, $config));
     }
 
     if ($action === 'deleteShippingMethod' && $method === 'DELETE') {
         $id = trim((string)($_GET['id'] ?? ($body['id'] ?? '')));
-        $stmt = $db->prepare('DELETE FROM shop_shipping_methods WHERE id = ?');
-        $stmt->execute([$id]);
-        if ($stmt->rowCount() === 0) jsonResponse(['error' => 'Metoda de livrare nu exista.'], 404);
+        if (!deleteShippingMethod($db, $id)) jsonResponse(['error' => 'Metoda de livrare nu există.'], 404);
         jsonResponse(['success' => true]);
     }
 

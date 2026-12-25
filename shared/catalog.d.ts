@@ -48,5 +48,6 @@ export function homeImageChoice(preference:HomeImageSource, hasThumbnail:boolean
 export function iconSearchQuery(text:string,guide?:boolean):string;
 export function iconName(entry:{label:string;key:string}):string;
 export function iconLabel(entry:{label:string;key:string}):string;
-export function categoryIconDraft(category?:ShopCategory): CategoryIconDraft;
-export function categoryIconChanges(category:ShopCategory|undefined, draft:CategoryIconDraft): Pick<import('../services/shopApi').ShopCategoryPayload,'icon_key'|'icon_remove'|'icon_base64'|'icon_motion'|'icon_color'>;
+type IconSource = Pick<ShopCategory, 'icon_key'|'icon_url'|'icon_motion'|'icon_color'>;
+export function categoryIconDraft(category?:IconSource): CategoryIconDraft;
+export function categoryIconChanges(category:IconSource|undefined, draft:CategoryIconDraft): Pick<import('../services/shopApi').ShopCategoryPayload,'icon_key'|'icon_remove'|'icon_base64'|'icon_motion'|'icon_color'>;

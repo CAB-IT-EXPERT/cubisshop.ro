@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/branding.php';
+require_once __DIR__ . '/document-branding.php';
 
 require_once __DIR__ . '/invoice-theme.php';
 
@@ -291,7 +291,10 @@ final class GtrotsInvoiceService
         } elseif (self::storageEnabled($config)) {
             $stored = self::storageSettings($invoice, $config, 'pdf');
             $path = (string)$stored['directory'] . DIRECTORY_SEPARATOR . (string)$stored['stored_name'];
-            if (is_file($path) && (int)@filesize($path) > 0) $result['pdf_url'] = (string)$stored['public_url'];
+            $revision = self::documentSignature('pdf', $result['payload']);
+            if (is_file($path) && (int)@filesize($path) > 0 && hash_equals($revision, trim((string)@file_get_contents($path . '.sha256')))) {
+                $result['pdf_url'] = CubisDocumentBrand::versionedUrl($stored['public_url'], $revision);
+            }
         }
         return $result;
     }
@@ -795,7 +798,7 @@ final class GtrotsInvoiceService
             'number' => (string)($row['issued_invoice_number'] ?? ''),
             'display_number' => trim((string)($row['issued_invoice_series'] ?? '') . ' ' . (string)($row['issued_invoice_number'] ?? '')),
             'status' => self::statusForOrder($row),
-            'theme' => (string)($row['issued_invoice_theme'] ?? 'orange'),
+            'theme' => (string)($row['issued_invoice_theme'] ?? 'cubis'),
             'provider' => trim((string)($row['issued_invoice_smartbill_document_id'] ?? '')) !== '' ? 'smartbill' : 'legacy',
             'smartbill_document_id' => ($row['issued_invoice_smartbill_document_id'] ?? null) !== null ? (string)$row['issued_invoice_smartbill_document_id'] : null,
             'spv_status' => (string)($row['issued_invoice_spv_status'] ?? 'not_sent'),
@@ -821,7 +824,7 @@ final class GtrotsInvoiceService
             'invoice_type' => (string)($row['return_invoice_join_type'] ?? 'return'),
             'original_invoice_id' => ($row['return_invoice_join_original_id'] ?? null) !== null ? (string)$row['return_invoice_join_original_id'] : null,
             'status' => 'return',
-            'theme' => (string)($row['return_invoice_join_theme'] ?? 'orange'),
+            'theme' => (string)($row['return_invoice_join_theme'] ?? 'cubis'),
             'spv_status' => (string)($row['return_invoice_join_spv_status'] ?? 'not_sent'),
             'spv_sent_at' => ($row['return_invoice_join_spv_sent_at'] ?? null) !== null ? (string)$row['return_invoice_join_spv_sent_at'] : null,
             'customer_email' => (string)($row['customer_email'] ?? ''),
@@ -1122,6 +1125,14 @@ final class GtrotsInvoiceService
         }
     }
 
+    private static function documentSignature(string $format, array $payload): string
+    {
+        $rendererPath = __DIR__ . ($format === 'pdf' ? '/invoice-pdf.php' : ($format === 'xlsx' ? '/invoice-xlsx.php' : '/invoice-ubl.php'));
+        $revision = $format === 'xml' ? date('Y-m-d') : CubisDocumentBrand::revision();
+        return hash('sha256', $format . '|' . $revision . '|' . (string)@filemtime($rendererPath) . '|'
+            . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    }
+
     private static function storedDocument(PDO $db, array $invoice, string $format, array $config, bool $force = false): array
     {
         $settings = self::storageSettings($invoice, $config, $format);
@@ -1137,9 +1148,10 @@ final class GtrotsInvoiceService
         $payload = json_decode((string)($invoice['payload_json'] ?? ''), true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($payload)) throw new RuntimeException('Datele facturii nu mai sunt disponibile.');
         $payload = self::detailPayload($db, $invoice, self::refreshPayloadState($invoice, $payload));
-        $rendererPath = __DIR__ . ($format === 'pdf' ? '/invoice-pdf.php' : ($format === 'xlsx' ? '/invoice-xlsx.php' : '/invoice-ubl.php'));
-        $validationRevision = $format === 'xml' ? date('Y-m-d') : '';
-        $signature = hash('sha256', $format . '|' . $validationRevision . '|' . (string)@filemtime($rendererPath) . '|' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $signature = self::documentSignature($format, $payload);
+        if ($format !== 'xml') {
+            $settings['public_url'] = CubisDocumentBrand::versionedUrl($settings['public_url'], $signature);
+        }
         $path = $directory . DIRECTORY_SEPARATOR . (string)$settings['stored_name'];
         $signaturePath = $path . '.sha256';
         $currentSignature = is_file($signaturePath) ? trim((string)@file_get_contents($signaturePath)) : '';

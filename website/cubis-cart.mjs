@@ -1,4 +1,4 @@
-import { commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute, renderShippingProgress } from "./cubis-storefront.mjs?v=20261225-7";
+import { commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute, renderShippingProgress } from "./cubis-storefront.mjs?v=20261225-8";
 
 const state = { config: null, toastTimer: 0 };
 const elements = {

@@ -1,4 +1,4 @@
-import { escapeHtml, icon } from "./cubis-storefront.mjs?v=20261225-7";
+import { escapeHtml, icon } from "./cubis-storefront.mjs?v=20261225-8";
 import { documentLinks, garanFor } from "./cubis-guarantee-data.mjs";
 
 const external = 'target="_blank" rel="noopener noreferrer"';

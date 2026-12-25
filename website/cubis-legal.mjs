@@ -1,6 +1,6 @@
 import { publicBranding } from "./cubis-branding.mjs?v=20261223-3";
 import { STORAGE_KEYS } from "./cubis-commerce-api.mjs";
-import { api, escapeHtml, icon, initShell, money, safeUrl } from "./cubis-storefront.mjs?v=20261225-7";
+import { api, escapeHtml, icon, initShell, money, safeUrl } from "./cubis-storefront.mjs?v=20261225-8";
 import { getCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-3";
 
 const FALLBACK_COMPANY = Object.freeze({

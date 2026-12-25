@@ -8,6 +8,10 @@ function categoryIconSearchText(string $text): string {
 }
 
 function categoryIconPage(string $query, string $group, int $page, ?string $exactKey = null): array {
+    if ($group === 'shipping' || str_starts_with($exactKey ?? '', 'shipping:')) {
+        require_once __DIR__ . '/shipping-icons.php';
+        return shippingIconPage($query, $page, $exactKey);
+    }
     $limit = 24;
     $page = max(1, min(10000, $page));
     $terms = array_slice(array_filter(explode(' ', categoryIconSearchText(mb_substr($query, 0, 100))), 'strlen'), 0, 12);

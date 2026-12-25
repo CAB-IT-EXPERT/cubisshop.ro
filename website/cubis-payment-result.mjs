@@ -1,5 +1,5 @@
 import { checkoutApi, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261013-checkout";
-import { commerce, escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261225-7";
+import { commerce, escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261225-8";
 
 const mode = document.body.dataset.paymentResult;
 const card = document.querySelector("[data-payment-result-card]");

@@ -22,6 +22,7 @@
     tree:'M4 4h6v5H4zM7 9v8h6M13 14h7v6h-7z', text:'M4 5h16M4 10h16M4 15h10M4 20h7',
     library:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     blank:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M5 5l14 14',
+    truck:'M2 5h12v11H8m-4 0H2V5m12 4h4l4 4v3h-2m-4 0h-2M8 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
     upload:'M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 16V3m-5 5 5-5 5 5',
     swap:'M3 8h17l-4-4M21 16H4l4 4', none:'M4 4h16v16H4z',
     float:'M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4',
@@ -231,7 +232,7 @@
     </div>`;
   }
 
-  function browseIcons(draft, onPick, uploadFile, guideTitle) {
+  function browseIcons(draft, onPick, uploadFile, guideTitle, shipping = false) {
     const chooser = document.createElement('dialog');
     chooser.className = 'rg-dialog rg-browser';
     chooser.setAttribute('aria-labelledby','rg-icon-title');
@@ -239,7 +240,7 @@
       <small aria-live="polite"></small>${button('close','Închide biblioteca')}</header>
       <section>
         <div class="rg-icon-search"><label>${icon('search')}<input type="search" aria-label="Caută iconițe" maxlength="100" placeholder="Caută ceasuri, camere foto, baterii…" autofocus></label>
-        <select aria-label="Grup de iconițe">${options(iconGroups)}</select></div>
+        <select aria-label="Grup de iconițe">${options(shipping ? [['shipping', 'Livrare și curieri'], ...iconGroups] : iconGroups)}</select></div>
         <div class="rg-icon-grid"></div>
         <div class="rg-icon-paging">
           <div class="rg-icon-sample"><i></i><div><b>Previzualizare</b><p>Treci peste o iconiță</p></div></div>
@@ -261,6 +262,13 @@
       context.textContent = guideTitle;
       get('h2').append(context);
     }
+    if (shipping) {
+      chooser.classList.add('shipping-library');
+      query.placeholder = 'Caută un curier, locker, colet…';
+      const reset = get('.rg-no-icon');
+      reset.title = 'Revino la camioneta implicită';
+      reset.innerHTML = icon('truck') + 'Camioneta implicită';
+    }
     let revision = 0, page = 1, timer;
     function load(target, delay=0) {
       const current = ++revision;
@@ -272,7 +280,10 @@
       grid.replaceChildren();
       timer = setTimeout(async () => {
         try {
-          const data = await window.SHOP_API.listCategoryIcons(iconSearchQuery(query.value, !!guideTitle),group.value,target);
+          const carriers = group.value === 'shipping';
+          grid.classList.toggle('shipping-symbols', carriers);
+          const term = carriers ? query.value.trim() : iconSearchQuery(query.value, !!guideTitle);
+          const data = await window.SHOP_API.listCategoryIcons(term,group.value,target);
           if (current !== revision || !chooser.open) return;
           page = data.page;
           prev.disabled = page <= 1;
@@ -283,6 +294,12 @@
             grid.innerHTML = '<p>Nu am găsit iconițe. Încearcă alt cuvânt sau alege „Toate”.</p>';
             sample.hidden = true;
           }
+          if (shipping && data.total && !draft.key && !draft.uri) {
+            sample.hidden = false;
+            sample.querySelector('i').innerHTML = icon('truck');
+            sample.querySelector('b').textContent = 'Camioneta implicită';
+            sample.querySelector('p').textContent = 'Treci peste o iconiță pentru a o vedea aici.';
+          }
           data.items.forEach((entry,index) => {
             const tile = document.createElement('button');
             tile.type = 'button';
@@ -290,13 +307,19 @@
             tile.setAttribute('aria-pressed',String(draft.key===entry.key));
             const picture = new Image();
             picture.alt = '';
+            if (carriers) picture.className = 'shipping-symbol';
             picture.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(entry.svg);
             tile.append(picture);
+            if (carriers) {
+              const label = document.createElement('span');
+              label.textContent = entry.label;
+              tile.append(label);
+            }
             const preview = () => {
               sample.hidden = false;
               sample.querySelector('i').replaceChildren(picture.cloneNode());
               sample.querySelector('b').textContent = iconName(entry);
-              sample.querySelector('p').textContent = guideTitle ? 'Colecția ' + entry.key.split(':')[0] : entry.key.split(':').reverse().join('  ·  ').replaceAll('-',' ');
+              sample.querySelector('p').textContent = carriers ? 'Livrare și curieri' : guideTitle ? 'Colecția ' + entry.key.split(':')[0] : entry.key.split(':').reverse().join('  ·  ').replaceAll('-',' ');
             };
             tile.onpointerenter = tile.onfocus = preview;
             tile.onclick = () => {
@@ -304,7 +327,7 @@
               chooser.close();
             };
             grid.append(tile);
-            if (!index || draft.key === entry.key) preview();
+            if (draft.key === entry.key || (!index && (!shipping || draft.key || draft.uri))) preview();
           });
         } catch (error) {
           if (current !== revision || !chooser.open) return;

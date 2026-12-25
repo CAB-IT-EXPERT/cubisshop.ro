@@ -1,4 +1,6 @@
 // Used by the storefront, the search worker and both inventory screens.
+import { damerauLevenshtein } from "./cubis-search-normalize.mjs";
+
 const clean = value => String(value ?? "").normalize("NFKD").toLowerCase()
   .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const compact = value => clean(value).replaceAll(" ", "");
@@ -29,6 +31,22 @@ function fieldScore(tokens, term) {
   return 0;
 }
 
+// Correct letters in product words only. Short names like EOS allow a swap,
+// never a substitution that could silently change a model or connector.
+function approximateTerm(term) {
+  if (term === "pro" || !/^[a-z]{3,32}$/.test(term)) return null;
+  if (term.length === 3) {
+    const [a, b, c] = term;
+    return word => word === b + a + c || word === a + c + b;
+  }
+  const cache = new Map();
+  return word => {
+    if (Math.abs(term.length - word.length) > 1 || !/^[a-z]{4,}$/.test(word)) return false;
+    if (!cache.has(word)) cache.set(word, damerauLevenshtein(term, word, 1) === 1);
+    return cache.get(word);
+  };
+}
+
 export function searchProducts(products, input, internal = false) {
   const raw = String(input ?? "").trim();
   if (!raw) return products;
@@ -50,7 +68,9 @@ export function searchProducts(products, input, internal = false) {
   if (exact.length) return exact;
   const terms = [...new Set(words(raw).filter(word => !ignored.has(word)))];
   if (!terms.length) return [];
+  const corrections = internal ? [] : terms.map(approximateTerm);
   const scored = [];
+  const alternatives = [];
   for (const p of products) {
     const name = clean(p.name);
     const identifiers = skus(p);
@@ -62,13 +82,19 @@ export function searchProducts(products, input, internal = false) {
       (p.brandNames || p.brands?.map(b => b.name) || []).join(" "), p.search_brand_names,
       p.short_description || p.search_short_description].map(words);
     let score = name === query ? 500 : name.includes(query) ? 100 : 0;
-    for (const term of terms) {
-      const best = Math.max(...fields.map((tokens, i) => fieldScore(tokens, term) * weights[i]),
+    let edits = 0;
+    for (const [index, term] of terms.entries()) {
+      let best = Math.max(...fields.map((tokens, i) => fieldScore(tokens, term) * weights[i]),
         term.length >= 4 && identifiers.some(code => code.endsWith(term)) ? 20 : 0);
+      if (!best && !scored.length && corrections[index] && edits < 2) {
+        best = Math.max(...fields.map((tokens, i) => tokens.some(corrections[index]) ? weights[i] : 0));
+        edits++;
+      }
       if (!best) { score = 0; break; }
       score += best;
     }
-    if (score) scored.push({ product: p, score });
+    if (score) (edits ? alternatives : scored).push({ product: p, score, edits });
   }
-  return scored.sort((a, b) => b.score - a.score).map(row => row.product);
+  if (scored.length) return scored.sort((a, b) => b.score - a.score).map(row => row.product);
+  return alternatives.sort((a, b) => a.edits - b.edits || b.score - a.score).map(row => row.product);
 }

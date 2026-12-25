@@ -1031,7 +1031,7 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
                 </View>}
               </View>;
             })}</View>
-            {selected.invoice ? <Text style={styles.itemCorrectionHint}>Produsele sunt blocate după emiterea facturii.</Text> : null}
+            {selected.invoice ? <Text style={styles.itemCorrectionHint}>Produsele sunt blocate după facturare. Modificările din catalog nu schimbă factura emisă.{selected.invoice.provider === 'smartbill' ? ' Descarci PDF-ul original din SmartBill.' : ''}</Text> : null}
             <View style={styles.totals}>
               <View style={styles.totalRow}><Text style={styles.totalLabel}>{selected.vat_payer ? 'Produse (TVA inclus)' : 'Produse'}</Text><Text style={styles.totalValue}>{money(itemsTotal)}</Text></View>
               {Number(selected.discount_total) > 0 && <Text style={styles.savings}>Reducere inclusă în preț · {money(Number(selected.discount_total))}</Text>}

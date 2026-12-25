@@ -189,7 +189,9 @@ invoiceAssert(isset($fastDetail['payload']) && !is_dir($storageDirectory) && !is
 $publicLink = GtrotsInvoiceService::publicLink($db, $first['id'], $storageConfig);
 invoiceAssert(str_starts_with((string)$publicLink['url'], 'https://cubisshop.ro/fact/factura-gt-001-'), 'Linkul public trebuie să folosească zona /fact și un token neghicibil.');
 $storedDownload = GtrotsInvoiceService::download($db, $first['id'], 'pdf', $storageConfig);
-invoiceAssert(!empty($storedDownload['stored']) && is_file($storageDirectory . DIRECTORY_SEPARATOR . basename((string)$publicLink['url'])), 'PDF-ul trebuie păstrat fizic pe server și reutilizat la descărcare.');
+$storedPath = (string)parse_url($publicLink['url'], PHP_URL_PATH);
+invoiceAssert(!empty($storedDownload['stored']) && is_file($storageDirectory . DIRECTORY_SEPARATOR . basename($storedPath)), 'PDF-ul trebuie păstrat fizic pe server și reutilizat la descărcare.');
+invoiceAssert($storedDownload['public_url'] === $publicLink['url'] && preg_match('/\.pdf\?v=[a-f0-9]{16}$/', $publicLink['url']), 'Același document trebuie să folosească aceeași adresă cu versiune.');
 
 $sampleOutput = trim((string)getenv('GTROTS_INVOICE_XLSX_OUTPUT'));
 if ($sampleOutput !== '') {

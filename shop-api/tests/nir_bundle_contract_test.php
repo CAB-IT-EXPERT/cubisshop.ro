@@ -41,7 +41,7 @@ $expect(str_starts_with($xlsx, "PK\x03\x04"), 'Registrul XLSX nu are antet ZIP v
 foreach (['CUBIS SHOP · REGISTRU DETALIAT NIR', 'DOCUMENTE  ·  1', 'TOTAL CU TVA', 'Număr NIR', 'TVA RON', 'Documente atașate'] as $needle) {
     $expect(str_contains($xlsx, $needle), "Registrului XLSX îi lipsește elementul {$needle}.");
 }
-$expect(str_contains($xlsx, 'drawing1.xml') && str_contains($xlsx, 'gtrots-logo'), 'Registrul XLSX nu include logo-ul G-Trots ca imagine OOXML.');
+$expect(str_contains($xlsx, 'drawing1.xml') && str_contains($xlsx, 'cubis-logo') && str_contains($xlsx, 'cubis-icon') && !str_contains($xlsx, 'gtrots-logo'), 'Registrul XLSX trebuie să includă imaginile Cubis ca elemente OOXML.');
 $expect(str_contains($xlsx, '<autoFilter ref="A6:AL7"/>'), 'Registrul XLSX nu are filtrul tabelului pe zona corectă.');
 $expect(str_contains($xlsx, 'xSplit="2" ySplit="6"'), 'Registrul XLSX nu fixează antetul și identificatorii la navigare.');
 $expect((bool)preg_match('/<c r="F7" s="30"><v>0\.427083333333<\/v><\/c>/', $xlsx), 'Ora NIR nu este salvată ca valoare Excel formatată HH:mm:ss.');

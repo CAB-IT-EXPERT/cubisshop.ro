@@ -6,7 +6,7 @@ require_once dirname(__DIR__) . '/invoice-pdf.php';
 /*
  * Configurator:
  *   status: unpaid | paid | return
- *   theme:  orange | green | red | purple
+ *   theme:  cubis | orange | green | red | purple
  * Statusul schimbă numai bara de sus; tema colorează restul facturii.
  */
 
@@ -102,7 +102,7 @@ $statusExamples = [
         'status' => 'unpaid',
         'number' => '004281',
         'items' => $realCatalogItems,
-        'payment' => array_replace($base['payment'], ['reference' => 'GT 004281']),
+        'payment' => array_replace($base['payment'], ['reference' => 'CS 004281']),
     ]),
     'platita' => array_replace($base, [
         'status' => 'paid',
@@ -116,14 +116,14 @@ $statusExamples = [
         ],
         'payment' => array_replace($base['payment'], [
             'method' => 'Card online',
-            'reference' => 'GT 004279',
+            'reference' => 'CS 004279',
             'paid_at' => '2026-08-29',
             'transaction_id' => 'DEMO-PAY-8A72',
         ]),
     ]),
     'retur' => array_replace($base, [
         'status' => 'return',
-        'series' => 'GTR',
+        'series' => 'CSR',
         'number' => '000074',
         'issue_date' => '2026-09-01',
         'due_date' => '',
@@ -133,11 +133,12 @@ $statusExamples = [
         ],
         'return_reason' => 'Retur acceptat după verificarea pieselor; contravaloarea se restituie prin transfer bancar.',
         'related_invoice' => ['series' => 'CS', 'number' => '004255', 'date' => '2026-08-22'],
-        'payment' => array_replace($base['payment'], ['method' => 'Restituire prin transfer', 'reference' => 'GTR 000074']),
+        'payment' => array_replace($base['payment'], ['method' => 'Restituire prin transfer', 'reference' => 'CSR 000074']),
     ]),
 ];
 
 $themes = [
+    'cubis' => 'albastru-cubis',
     'orange' => 'portocaliu',
     'green' => 'verde',
     'red' => 'rosu',
@@ -147,7 +148,7 @@ $themes = [
 foreach ($statusExamples as $statusName => $invoice) {
     foreach ($themes as $theme => $themeName) {
         $themedInvoice = array_replace($invoice, ['theme' => $theme]);
-        $path = $outputDirectory . '/factura-g-trots-' . $statusName . '-' . $themeName . '.pdf';
+        $path = $outputDirectory . '/factura-cubis-shop-' . $statusName . '-' . $themeName . '.pdf';
         GtrotsInvoicePdf::save($themedInvoice, $path);
         echo $path . PHP_EOL;
     }
