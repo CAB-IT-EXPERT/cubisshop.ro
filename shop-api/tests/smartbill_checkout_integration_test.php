@@ -163,6 +163,11 @@ $checkOrder = static function (string $title, array $items, int $total, int $del
     $row = $order($items, $code, $card ? 'card' : 'cash_on_delivery');
     static $nextOrderNumber = 1000;
     verifyFlow($row['order_number'] === 'CS-' . $nextOrderNumber++, "$title: order number");
+    $consent = $db->prepare('SELECT terms_accepted_at, terms_version, return_policy_version FROM shop_orders WHERE id = ?');
+    $consent->execute([$row['id']]);
+    $savedConsent = $consent->fetch();
+    verifyFlow(!empty($savedConsent['terms_accepted_at']) && $savedConsent['terms_version'] === CUBIS_TERMS_VERSION
+        && $savedConsent['return_policy_version'] === CUBIS_RETURN_POLICY_VERSION, "$title: consent and document revisions");
     verifyFlow($cents($row['total']) === $total && $cents($row['shipping_cost']) === $delivery, "$title: checkout total");
     verifyFlow(count($row['items']) === count($items), "$title: order line count");
     $byId = array_column($row['items'], null, 'variant_id');

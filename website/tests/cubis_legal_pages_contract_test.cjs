@@ -52,6 +52,21 @@ assert.doesNotMatch(cookies, /analytics|marketing/i);
 assert.match(cookies, /data-cookie-settings/);
 
 const api = fs.readFileSync(path.join(website, '..', 'shop-api', 'api.php'), 'utf8');
-assert.match(api, /'2026-10-13', '2026-10-13'/);
+const romanianDate = new Intl.DateTimeFormat('ro-RO', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+});
+for (const [page, constant] of [
+  ['termeni-si-conditii.html', 'CUBIS_TERMS_VERSION'],
+  ['politica-de-retur.html', 'CUBIS_RETURN_POLICY_VERSION'],
+]) {
+  const html = fs.readFileSync(path.join(website, page), 'utf8');
+  const version = html.match(/Versiune:\s*(\d{4}-\d{2}-\d{2})\s*</)?.[1];
+  assert.ok(version, `Missing visible version on ${page}`);
+  const date = new Date(version + 'T00:00:00Z');
+  assert.equal(date.toISOString().slice(0, 10), version, `Invalid revision date on ${page}`);
+  assert.ok(html.includes('Actualizat: ' + romanianDate.format(date)), `Update date differs from version on ${page}`);
+  assert.ok(api.includes(`const ${constant} = '${version}';`), `Checkout version differs from ${page}`);
+}
+assert.match(api, /\$insertOrder->execute\(\[[^;]*?CUBIS_TERMS_VERSION,\s*CUBIS_RETURN_POLICY_VERSION,\s*\$newsletterOptIn/);
 
 console.log(`cubis-legal-pages: OK · ${legalPages.length} legal pages, live company/shipping/payment data, consent and return form`);
