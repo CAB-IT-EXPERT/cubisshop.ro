@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { legalWarrantyMonths } from "../website/cubis-guarantee-data.mjs";
 import { breadcrumbMarkup, breadcrumbSchema, productTrail } from "../website/cubis-product-breadcrumbs.mjs";
+import { shippingAmount } from "../website/cubis-shipping.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -147,12 +148,7 @@ function offerShippingDetails(shippingMethods, activePrice, currency) {
     if (!days.length) return [];
     const minDays = Math.max(0, Math.min(...days));
     const maxDays = Math.max(minDays, Math.max(...days));
-    const freeAbove = method.free_above == null || method.free_above === "" ? null : Number(method.free_above);
-    const configuredCost = Number(method.cost || 0);
-    const freeMinimum = Number.isFinite(freeAbove) && freeAbove > 0 ? freeAbove : null;
-    const shippingCost = freeMinimum != null && Number(activePrice.toFixed(2)) >= freeMinimum
-      ? 0
-      : Math.max(0, Number.isFinite(configuredCost) ? configuredCost : 0);
+    const shippingCost = shippingAmount(method, activePrice);
     return [{
       "@type": "OfferShippingDetails",
       ...(cleanText(method.name) ? { shippingLabel: cleanText(method.name) } : {}),

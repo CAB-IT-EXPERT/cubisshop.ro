@@ -8,5 +8,6 @@ export function shippingAmount(method, subtotal) {
   // Match shopFreeShippingEligible in PHP even when sums lose a fraction of a ban.
   const thresholdBani = Math.round(Number(method.free_above) * 100);
   if (thresholdBani > 0 && Math.round(subtotal * 100) >= thresholdBani) return 0;
-  return Math.max(0, Number(method.cost || 0));
+  const cost = Number(method.cost);
+  return Number.isFinite(cost) ? Math.max(0, cost) : 0;
 }

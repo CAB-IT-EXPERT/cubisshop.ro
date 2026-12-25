@@ -103,7 +103,7 @@ function renderShipping(methods) {
     host.innerHTML = active.map(method => `<article class="cs-legal-shipping-card">
       <div class="cs-legal-shipping-card__head"><span>${icon("truck")}</span><div><strong>${escapeHtml(method.name || "Curier")}</strong><small>${escapeHtml(method.eta_label || method.description || "Termen comunicat în checkout")}</small></div></div>
       ${method.description && method.description !== method.eta_label ? `<p>${escapeHtml(method.description)}</p>` : ""}
-      <dl><div><dt>Livrare</dt><dd>${escapeHtml(money(method.cost, "RON"))}</dd></div>${method.free_above == null ? "" : `<div><dt>Gratuit peste</dt><dd>${escapeHtml(money(method.free_above, "RON"))}</dd></div>`}<div><dt>Retur organizat</dt><dd>${escapeHtml(money(method.return_cost, "RON"))}</dd></div></dl>
+      <dl><div><dt>Livrare</dt><dd>${escapeHtml(money(method.cost, "RON"))}</dd></div>${Number(method.free_above) > 0 ? `<div><dt>Gratuit de la</dt><dd>${escapeHtml(money(method.free_above, "RON"))}</dd></div>` : ""}<div><dt>Retur organizat</dt><dd>${escapeHtml(money(method.return_cost, "RON"))}</dd></div></dl>
     </article>`).join("");
   });
 }

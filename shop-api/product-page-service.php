@@ -80,9 +80,8 @@ function shopProductSeoValidGtin(string $value): ?string {
 
 function shopFreeShippingMinimum($freeAbove): ?float {
     if ($freeAbove === null || $freeAbove === '' || !is_numeric($freeAbove)) return null;
-    $threshold = (float)$freeAbove;
-    if (!is_finite($threshold) || $threshold <= 0) return null;
-    return round($threshold, 2);
+    $threshold = round((float)$freeAbove, 2);
+    return is_finite($threshold) && $threshold > 0 ? $threshold : null;
 }
 
 function shopFreeShippingEligible(float $subtotal, $freeAbove): bool {
