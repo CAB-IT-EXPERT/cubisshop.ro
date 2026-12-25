@@ -32,6 +32,11 @@
 }
 
 .cs-catalog-page .cs-catalog-layout { grid-template-columns: 224px minmax(0, 1fr); gap: 12px; }
+.cs-catalog-page .cs-catalog-layout.no-filters,
+.cs-catalog-page .no-filters .cs-mobile-catalog-controls { grid-template-columns: minmax(0, 1fr); }
+.cs-catalog-page [data-filter-open][hidden],
+.cs-catalog-page [data-filter-panel][hidden],
+.cs-catalog-page .cs-filter-group[hidden] { display: none; }
 .cs-catalog-page .cs-filter-panel { padding: 8px; border-color: #d5e5f4; border-radius: 16px; background: linear-gradient(180deg, #fff, #f8fbff); box-shadow: 0 12px 34px rgba(20, 65, 107, .08); }
 .cs-catalog-page .cs-filter-panel__head { min-height: 54px; padding: 3px 5px 9px; border: 0; }
 .cs-catalog-page .cs-filter-panel__head > div { min-width: 0; }
@@ -41,10 +46,20 @@
 .cs-catalog-page .cs-filter-panel__head button .cs-icon { width: 15px; height: 15px; }
 .cs-catalog-page .cs-filter-group { margin-bottom: 6px; padding: 6px 7px 8px; border: 1px solid #dbe8f5; border-radius: 11px; background: rgba(255, 255, 255, .94); box-shadow: 0 2px 8px rgba(24, 74, 118, .025); transition: border-color .2s ease, box-shadow .2s ease, background .2s ease; }
 .cs-catalog-page .cs-filter-group:last-of-type { margin-bottom: 0; }
-.cs-catalog-page .cs-filter-group legend { width: 100%; padding: 0; color: #09295f; }
+.cs-catalog-page .cs-filter-group legend { float: left; width: 100%; padding: 0; color: #09295f; }
+.cs-catalog-page .cs-filter-group__body { clear: both; }
+.cs-catalog-page .cs-filter-group:not(.is-collapsed) { border-color: #b6d7fd; }
+.cs-catalog-page .cs-filter-group:has(input:checked) legend button { color: #0566ce; }
 .cs-catalog-page .cs-filter-group legend button { display: grid; width: 100%; min-height: 30px; grid-template-columns: 28px minmax(0, 1fr) 24px; align-items: center; gap: 7px; padding: 0; border: 0; color: #09295f; background: transparent; font-size: 13px; font-weight: 800; text-align: left; }
 .cs-catalog-page .cs-filter-group legend button > span:first-child { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; color: #087cf4; background: linear-gradient(145deg, #edf7ff, #e4f3ff); }
 .cs-catalog-page .cs-filter-group legend button > span:first-child .cs-icon { width: 15px; height: 15px; }
+.cs-catalog-page .cs-filter-group legend button.no-symbol { grid-template-columns: minmax(0, 1fr) 24px; }
+.cs-catalog-page .cs-filter-group legend button.no-symbol > span:first-child { display: none; }
+.cs-catalog-page .cs-filter-group legend button > span:nth-child(2),
+.cs-catalog-page [data-custom-filter] label span { min-width: 0; overflow-wrap: anywhere; }
+.cs-catalog-page [data-custom-filter] .cs-filter-options { max-height: min(45dvh, 390px); overflow-y: auto; scrollbar-width: thin; }
+.cs-catalog-page .cs-filter-art { display: block; width: 19px; height: 19px; object-fit: contain; }
+.cs-catalog-page i.cs-filter-art { mask: center / contain no-repeat; background: currentColor; }
 .cs-catalog-page .cs-filter-group__chevron { display: grid; width: 23px; height: 23px; place-items: center; border-radius: 50%; color: #1478d6; background: #f0f7fe; transition: color .2s ease, background .2s ease; }
 .cs-catalog-page .cs-filter-group__chevron .cs-icon { width: 13px; height: 13px; transform: rotate(90deg); transition: transform .2s ease; }
 .cs-catalog-page .cs-filter-group__body { max-height: 1200px; overflow: hidden; padding-top: 6px; opacity: 1; visibility: visible; transition: max-height .32s cubic-bezier(.22, .8, .25, 1), opacity .2s ease, padding .28s ease, visibility 0s; }

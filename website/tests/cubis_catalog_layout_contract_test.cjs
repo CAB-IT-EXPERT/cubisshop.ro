@@ -9,6 +9,7 @@ const html = read('magazin.html');
 const script = read('cubis-catalog.mjs');
 const css = read('cubis-catalog.css');
 const storefront = read('cubis-storefront.mjs');
+const rules = require('../cubis-filter-rules.mjs');
 
 for (const page of fs.readdirSync(website).filter(name => name.endsWith('.html'))) {
   assert.doesNotMatch(read(page), /data-category-carousel|data-catalog-categories|data-catalog-compatibility|data-compatibility-mobile-toggle|Găsește produsul potrivit/, page);
@@ -20,13 +21,16 @@ assert.match(mobileCatalog, /#catalog-results-title,[^{]*\.cs-active-filters:emp
 assert.match(mobileCatalog, /\.cs-catalog-toolbar > div \{ display: contents;/, 'the mobile count should not leave a blank card');
 assert.match(css, /\.cs-catalog-empty \{[^}]*flex: 1 0 100%;/, 'empty catalog spans the whole product row');
 assert.ok(fs.existsSync(path.join(website, 'assets/catalog-empty.svg')));
-const emptyState = { products: [{}], categories: new Set(['empty']), brands: new Set(), manufacturers: new Set(), availability: new Set(), query: '', min: 0, max: 10, priceCeiling: 10 };
+const emptyState = { products: [{}], categories: new Set(['empty']), brands: new Set(), manufacturers: new Set(), availability: new Set(), selections: new Map(), query: '', min: 0, max: 10, priceCeiling: 10 };
 const renderEmpty = vm.runInNewContext(
   script.slice(script.indexOf('function activeFilterCount()'), script.indexOf('function renderChips()'))
     + script.slice(script.indexOf('function emptyCatalog()'), script.indexOf('let lastCategory;')) + '\nemptyCatalog',
   { state: emptyState, icon: () => '', previewUrl: url => url },
 );
 assert.match(renderEmpty(), /data-reset-filters>Vezi toate produsele/);
+emptyState.selections.set('custom-test', new Set(['0']));
+assert.match(renderEmpty(), /data-reset-filters>\s*Resetează filtrele/);
+emptyState.selections.clear();
 emptyState.query = 'x';
 assert.match(renderEmpty(), /data-reset-filters>\s*Resetează filtrele/);
 emptyState.products = [];
@@ -124,6 +128,7 @@ const categories = [
 ];
 const categoryState = {
   filters: { categories },
+  selections: new Map(),
   products: [
     { category_id: 'parent', categorySlug: 'parent' },
     { category_id: 'parent' },
@@ -155,6 +160,16 @@ categoryState.availability.add('in_stock');
 assert.equal(categoryBehavior.filteredRows().length,1);
 categoryState.availability.add('out_of_stock');
 assert.equal(categoryBehavior.filteredRows().length,2, 'selecting both stock states must include both');
+categoryState.custom = new Map([
+  ['custom-type', [{value:'0',matches:new Set([categoryState.products[0]])}, {value:'1',matches:new Set([categoryState.products[1]])}]],
+  ['custom-price', [{value:'0',matches:new Set([categoryState.products[1]])}]],
+]);
+categoryState.selections.set('custom-type', new Set(['0','1']));
+assert.equal(categoryBehavior.filteredRows().length, 2, 'options in a filter use OR');
+categoryState.selections.set('custom-price', new Set(['0']));
+assert.equal(categoryBehavior.filteredRows()[0], categoryState.products[1], 'different filters intersect');
+categoryState.selections.get('custom-type').delete('1');
+assert.equal(categoryBehavior.filteredRows().length, 0);
 assert.match(script, /filterOption\("category", identity\(row\), row\.name, categoryProductCount\(row\)/, 'sidebar counts must use hierarchical totals');
 assert.match(script, /grid\.dataset\.visibleCount = String\(Math\.min\(visible\.length, 5\)\)/, 'catalog must expose the visible product count for adaptive sparse-result layouts');
 assert.match(css, /data-visible-count="1"[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'a single desktop result must use the available catalog width');
@@ -172,8 +187,12 @@ assert.match(script, /grid\.dataset\.lastRowCount = String\(lastRowCount\)/, 'ca
 assert.match(script, /slice\(-lastRowCount\)[\s\S]*classList\.add\("is-wide-card"\)/, 'one or two products in the final desktop row must receive the compact horizontal treatment');
 
 const nodes = {};
-const node = key => nodes[key] ??= { closest() { return this; } };
+const node = key => nodes[key] ??= {
+  closest() { return this; }, querySelector: node, querySelectorAll: () => [],
+  insertBefore() {}, classList: { toggle() {} },
+};
 const scoped = {
+  selections: new Map(), filterConfig: rules.defaultFilters(),
   categories: new Set(['parent']), brands: new Set(['b2']), manufacturers: new Set(),
   filters: {
     categories: categories.map(row => ({ ...row, name: row.id })),
@@ -188,7 +207,7 @@ const scoped = {
 const renderScope = vm.runInNewContext(
   script.slice(script.indexOf('function identity('), script.indexOf('initialize();'))
     + '\nrenderFilterGroups',
-  { state: scoped, escapeHtml: String, categoryIcon: row => `<i data-category-icon="${row.id}"></i>`, manufacturerLogo: id => `<i data-manufacturer-logo="${id}"></i>`, normalize: String,
+  { ...rules, state: scoped, escapeHtml: String, categoryIcon: row => `<i data-category-icon="${row.id}"></i>`, manufacturerLogo: id => `<i data-manufacturer-logo="${id}"></i>`, normalize: String,
     document: { getElementById: node, querySelector: node, querySelectorAll: () => [] } },
 );
 renderScope();
@@ -210,5 +229,23 @@ scoped.categories.clear();
 renderScope();
 assert.equal(node('catalog-page-title').textContent, 'Magazin');
 assert.equal(node('[data-count-out-stock]').textContent, '1');
+
+const priceGroup = node('[name=price_min]');
+const stockGroup = node('[name=availability]');
+scoped.filterConfig.global.find(row => row.id === 'price').visibility = {
+  shop:false, categories:false, rules:[{id:'parent',scope:'tree',show:true}, {id:'child',scope:'page',show:false}],
+};
+scoped.filterConfig.global.find(row => row.id === 'availability').visibility = {
+  shop:true, categories:true, rules:[], criteria:{minimum:2,mode:'all',conditions:[]},
+};
+for (const [page,price,availability] of [
+  ['',false,true], ['parent',true,false], ['child',false,false],
+  ['grandchild',true,false], ['root-0',false,false], ['',false,true],
+]) {
+  scoped.categories = new Set(page ? [page] : []);
+  renderScope();
+  assert.equal(!priceGroup.hidden,price,'price visibility on ' + (page || 'shop'));
+  assert.equal(!stockGroup.hidden,availability,'product threshold on ' + (page || 'shop'));
+}
 
 console.log('cubis-catalog: OK · responsive layout, compact results and hierarchical filters');

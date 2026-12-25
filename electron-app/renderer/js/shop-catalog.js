@@ -191,7 +191,7 @@
     </div>`;
   }
 
-  function browseIcons(draft, onPick, uploadFile, guideTitle) {
+  function browseIcons(draft, onPick, uploadFile, guideTitle, loadPage = window.SHOP_API.listCategoryIcons) {
     const chooser = document.createElement('dialog');
     chooser.className = 'rg-dialog rg-browser';
     chooser.setAttribute('aria-labelledby','rg-icon-title');
@@ -232,7 +232,7 @@
       grid.replaceChildren();
       timer = setTimeout(async () => {
         try {
-          const data = await window.SHOP_API.listCategoryIcons(iconSearchQuery(query.value, !!guideTitle),group.value,target);
+          const data = await loadPage(iconSearchQuery(query.value, !!guideTitle),group.value,target);
           if (current !== revision || !chooser.open) return;
           page = data.page;
           prev.disabled = page <= 1;

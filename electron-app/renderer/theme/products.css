@@ -1787,6 +1787,14 @@
   background: #eef7ff;
 }
 
+#shop-product-modal .shop-attribute-tools {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  margin:0 0 12px; padding:10px 12px; border:1px solid #d6e5f5; border-radius:12px;
+  color:#3e5b7d; background:#f6faff; gap:10px; font-size:13px; line-height:1.45;
+}
+#shop-product-modal .shop-attribute-tools span { flex:1 1 270px }
+#shop-product-modal #shop-attribute-names { flex:0 1 280px; min-width:0; width:100%; min-height:40px; padding:7px 10px; background:white; color:#15599d; border:1px solid #bdd5ee; border-radius:10px; font-size:13px; cursor:pointer }
+#shop-product-modal #shop-attribute-names[hidden] { display:none }
 :root[data-theme="cubis-light"] #shop-product-modal .shop-product-subeditor article {
   border: 1px solid #d9e6ef;
   border-radius: 18px;

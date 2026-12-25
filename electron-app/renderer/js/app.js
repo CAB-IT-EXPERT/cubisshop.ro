@@ -3,7 +3,7 @@
   const LAST_TAB_KEY = 'cubisshop.lastShopTab.v1';
   const allowedTabs = new Set(Array.from(document.querySelectorAll('.nav-btn[data-tab]')).map(button => button.dataset.tab));
   const defaultTab = 'shop-dashboard';
-  const adminTabs = new Set(['settings', 'shop-branding', 'shop-logos', 'shop-hero', 'shop-whatsapp', 'shop-phone', 'shop-social', 'shop-delivery', 'shop-about']);
+  const adminTabs = new Set(['settings', 'shop-branding', 'shop-logos', 'shop-hero', 'shop-whatsapp', 'shop-phone', 'shop-social', 'shop-filters', 'shop-delivery', 'shop-about']);
 
   function switchTab(tabId) {
     const next = allowedTabs.has(tabId) ? tabId : defaultTab;

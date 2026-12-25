@@ -255,6 +255,7 @@
   function showProductStep(index) {
     const form = $('shop-product-form');
     if (!productSteps[index]) return;
+    if (index === 3) loadAttributeNames();
     form.dataset.step = index;
     form.querySelectorAll('[data-product-panel]').forEach((panel, i) => { panel.hidden = i !== index; });
     form.querySelectorAll('[data-product-step]').forEach((button, i) => {
@@ -479,7 +480,11 @@
       <label>${editorLabel('lines', 'Descriere scurtă')}<textarea id="shop-product-short" rows="3" placeholder="Pe scurt, ce include produsul și pentru ce este util?" maxlength="2000"></textarea></label>
       <label>${editorLabel('text', 'Titlul descrierii')}<input id="shop-product-description-title" maxlength="220" placeholder="Ex. Energie pentru o zi întreagă de filmare" /></label>
       <div class="shop-rich-field">${editorLabel('file', 'Descriere completă')}${descriptionToolbar()}<input id="shop-rich-image-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><div id="shop-product-description" class="shop-rich-editor" role="textbox" aria-multiline="true" aria-label="Descriere completă" contenteditable="true" spellcheck="true"></div><div id="shop-rich-image-menu" class="shop-rich-image-menu" role="menu" aria-label="Opțiuni imagine" hidden><button type="button" data-rich-context-action="copy" role="menuitem"><span class="shop-rich-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></span><span><b>Copiază imaginea</b><small>O pune în clipboard</small></span></button><button type="button" class="danger" data-rich-context-action="delete" role="menuitem"><span class="shop-rich-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M9 7V4h6v3"></path><path d="M7 7l1 13h8l1-13"></path><path d="M10 11v5M14 11v5"></path></svg></span><span><b>Șterge imaginea</b><small>O elimină din descriere</small></span></button></div></div>
-      <div class="shop-subeditor-head"><strong>${editorIcon('list')}Specificații</strong><button type="button" id="shop-product-add-specification">${editorIcon('plus')}Adaugă specificație</button></div><div id="shop-product-specifications" class="shop-product-subeditor"></div>
+      <div class="shop-subeditor-head"><strong>${editorIcon('list')}Specificații</strong><button type="button" id="shop-product-add-specification">${editorIcon('plus')}Adaugă specificație</button></div>
+      <div class="shop-attribute-tools"><span>Folosește aceeași denumire la produse similare. Filtrele dinamice preiau valorile din aceste câmpuri.</span>
+        <select id="shop-attribute-names" aria-label="Adaugă un atribut existent" hidden></select>
+      </div>
+      <div id="shop-product-specifications" class="shop-product-subeditor"></div>
       <div class="shop-subeditor-head"><strong>${editorIcon('reply')}Întrebări și răspunsuri</strong><button type="button" id="shop-product-add-question">${editorIcon('plus')}Adaugă întrebare</button></div><div id="shop-product-questions" class="shop-product-subeditor"></div>
     </div>
     <div id="shop-editor-panel-4" data-product-panel="4" hidden>
@@ -1088,7 +1093,11 @@
     $('shop-customer-status-cancel').addEventListener('click', () => closeModal('shop-customer-status-dialog'));
     $('shop-customer-status-confirm').addEventListener('click', () => void toggleCustomerStatus());
     $('shop-product-images-input').addEventListener('change', addProductImages);
-    $('shop-product-add-specification').addEventListener('click', () => { state.productSpecifications.push({ group: 'Caracteristici generale', label: '', value: '' }); renderProductSpecifications(); });
+    $('shop-product-add-specification').addEventListener('click', () => addProductSpecification(''));
+    $('shop-attribute-names').addEventListener('change', event => {
+      if (event.target.value) addProductSpecification(event.target.value);
+      event.target.value = '';
+    });
     $('shop-product-add-question').addEventListener('click', () => { state.productQuestions.push({ question: '', answer: '' }); renderProductQuestions(); });
     $('shop-product-detail-edit').addEventListener('click', () => { const product = state.productDetail?.product; if (!product) return; closeModal('shop-product-detail-modal'); setTimeout(() => openProduct(product.id), 190); });
     $('shop-product-name').addEventListener('input', () => {
@@ -2626,6 +2635,25 @@
     });
     $('shop-product-add-images')?.addEventListener('dragover', event => { if (dragged >= 0) event.preventDefault(); });
     $('shop-product-add-images')?.addEventListener('drop', event => { event.preventDefault(); if (dragged < 0 || dragged === state.productImages.length - 1) return; const [image] = state.productImages.splice(dragged, 1); state.productImages.push(image); renderProductGallery(); updateProductPreview(); });
+  }
+  async function loadAttributeNames() {
+    const select = $('shop-attribute-names');
+    const token = window.AUTH?.getToken();
+    if (!select || !token || !window.cubisFilters) return;
+    const answer = await window.cubisFilters.request(token, {source:'cubis-filters',type:'names'}).catch(() => null);
+    if (token !== window.AUTH?.getToken() || !select.isConnected) return;
+    const names = answer?.names || [];
+    select.replaceChildren(new Option('Adaugă un atribut existent…',''),...names.map(name=>new Option(name,name)));
+    select.hidden = names.length === 0;
+  }
+  function addProductSpecification(label) {
+    if (state.productSpecifications.length >= 60) return toast('Ai atins limita de 60 de specificații.', 'error');
+    state.productSpecifications.push({ group:'Caracteristici generale', label, value:'' });
+    renderProductSpecifications();
+    const field = label ? 'value' : 'label';
+    const input = $('shop-product-specifications').querySelector(`article:last-child [data-specification-field="${field}"]`);
+    input?.scrollIntoView({block:'nearest'});
+    input?.focus();
   }
   function renderProductSpecifications() {
     $('shop-product-specifications').innerHTML = state.productSpecifications.map((item, index) => `<article><header><strong>Specificație ${index + 1}</strong><button type="button" data-specification-remove="${index}" aria-label="Șterge specificația">${editorIcon('close')}</button></header><div class="shop-commerce-columns three"><label>${editorLabel('layers', 'Grupă')}<input data-specification-field="group" data-specification-index="${index}" value="${esc(item.group || '')}" placeholder="Caracteristici generale"></label><label>${editorLabel('text', 'Denumire')}<input data-specification-field="label" data-specification-index="${index}" value="${esc(item.label || '')}" placeholder="Ex: Greutate"></label><label>${editorLabel('ruler', 'Valoare')}<input data-specification-field="value" data-specification-index="${index}" value="${esc(item.value || '')}" placeholder="Ex: 1,2 kg"></label></div></article>`).join('') || '<p class="shop-subeditor-empty">Nu ai adăugat specificații.</p>';

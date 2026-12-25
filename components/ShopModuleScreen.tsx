@@ -64,6 +64,7 @@ import {
 } from 'lucide-react-native';
 import { AboutDesktopNotice, BrandingMenu, BrandingOverview } from '@/components/ShopBrandingNavigation';
 import ShopWhatsAppManager from '@/components/ShopWhatsAppManager';
+import ShopCatalogFiltersManager from '@/components/ShopCatalogFiltersManager';
 import ShopSocialManager from '@/components/ShopSocialManager';
 import ShopDeliveryManager from '@/components/ShopDeliveryManager';
 import ShopPhoneManager from '@/components/ShopPhoneManager';
@@ -99,14 +100,14 @@ import {
 import ShopCatalogManager from '@/components/ShopCatalogManager';
 
 type CatalogView = 'categories' | 'brands' | 'manufacturers';
-type SettingsView = 'sources' | 'suppliers' | 'nirs' | 'invoices' | 'invoice-configurator' | 'automations' | 'payments' | 'shipping' | 'customers' | 'newsletter' | 'discounts' | 'company' | 'branding' | 'logos' | 'hero' | 'whatsapp' | 'phone' | 'social' | 'delivery' | 'about' | 'users';
+type SettingsView = 'sources' | 'suppliers' | 'nirs' | 'invoices' | 'invoice-configurator' | 'automations' | 'payments' | 'shipping' | 'customers' | 'newsletter' | 'discounts' | 'company' | 'branding' | 'logos' | 'hero' | 'whatsapp' | 'phone' | 'social' | 'catalogFilters' | 'delivery' | 'about' | 'users';
 type PrimaryTab = 'home' | 'orders' | 'products' | 'more';
 type ShopView = PrimaryTab | CatalogView | SettingsView;
 
 type PhoneSource = 'whatsapp' | 'phone' | null;
 function parentShopView(view: ShopView, source: PhoneSource): ShopView {
   if (view === 'company' && source) return source;
-  if (view === 'logos' || view === 'hero' || view === 'whatsapp' || view === 'phone' || view === 'social' || view === 'delivery' || view === 'about') return 'branding';
+  if (view === 'catalogFilters' || view === 'logos' || view === 'hero' || view === 'whatsapp' || view === 'phone' || view === 'social' || view === 'delivery' || view === 'about') return 'branding';
   if (view === 'orders' || view === 'products' || view === 'more') return 'home';
   return 'more';
 }
@@ -192,7 +193,7 @@ const MAX_SNAPSHOT_RECENT_ORDERS = 5;
 let persistedShopDashboardSnapshot: ShopDashboardSnapshot | null = null;
 const SHOP_VIEW_STORAGE_KEY = 'cubisshop.shopView.v2';
 const SHOP_DASHBOARD_PREFERENCES_STORAGE_KEY = 'cubisshop.shopDashboardPreferences.v1';
-const shopViews = new Set<ShopView>(['home', 'orders', 'products', 'more', 'categories', 'brands', 'manufacturers', 'invoices', 'invoice-configurator', 'automations', 'payments', 'shipping', 'customers', 'newsletter', 'discounts', 'company', 'branding', 'logos', 'hero', 'whatsapp', 'phone', 'social', 'delivery', 'about', 'users']);
+const shopViews = new Set<ShopView>(['home', 'orders', 'products', 'more', 'categories', 'brands', 'manufacturers', 'invoices', 'invoice-configurator', 'automations', 'payments', 'shipping', 'customers', 'newsletter', 'discounts', 'company', 'branding', 'logos', 'hero', 'whatsapp', 'phone', 'social', 'catalogFilters', 'delivery', 'about', 'users']);
 const dashboardPeriodValues = new Set<DashboardPeriod>(['24h', 'today', 'yesterday', '7d', '14d', '28d', '30d', '3m', '6m', '12m', '16m', 'current_week_sun', 'current_week_mon', 'previous_week_sun', 'previous_week_mon', 'current_month', 'previous_month', 'current_year', 'previous_year', 'all', 'custom']);
 
 function readStoredDashboardPreferences(raw: string | null) {
@@ -358,7 +359,7 @@ export default function ShopModuleScreen() {
   const [logoutLoading, setLogoutLoading] = useState(false);
   const viewRef = useRef<ShopView>(persistedShopView);
   useEffect(() => {
-    if (view !== 'branding' && view !== 'logos' && view !== 'hero' && view !== 'whatsapp' && view !== 'phone' && view !== 'social' && view !== 'delivery' && view !== 'about') return;
+    if (view !== 'branding' && view !== 'logos' && view !== 'hero' && view !== 'whatsapp' && view !== 'phone' && view !== 'social' && view !== 'catalogFilters' && view !== 'delivery' && view !== 'about') return;
     if (user?.role !== 'admin') setView('more');
     else setBrandingExpanded(true);
   }, [view, user?.role]);
@@ -442,7 +443,8 @@ export default function ShopModuleScreen() {
     if (Platform.OS !== 'android') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       const current = viewRef.current;
-      if (current === 'home') return false;
+      // The filter editor handles its own dialogs and unsaved changes.
+      if (current === 'home' || current === 'catalogFilters') return false;
       setView(parentShopView(current, phoneSource));
       return true;
     });
@@ -805,7 +807,7 @@ export default function ShopModuleScreen() {
                           return user?.role === 'admin' ? (
                             <BrandingMenu key={key} expanded={brandingExpanded}
                               onToggle={() => setBrandingExpanded(open => !open)}
-                              onOverview={() => setView('branding')} onLogos={() => setView('logos')} onHero={() => setView('hero')} onWhatsApp={() => setView('whatsapp')} onPhone={() => setView('phone')} onSocial={() => setView('social')} onDelivery={() => setView('delivery')} onAbout={() => setView('about')} />
+                              onOverview={() => setView('branding')} onLogos={() => setView('logos')} onHero={() => setView('hero')} onWhatsApp={() => setView('whatsapp')} onPhone={() => setView('phone')} onSocial={() => setView('social')} onFilters={() => setView('catalogFilters')} onDelivery={() => setView('delivery')} onAbout={() => setView('about')} />
                           ) : null;
                         }
                         const openArea = () => setView(key);
@@ -898,6 +900,10 @@ export default function ShopModuleScreen() {
     );
   }
 
+  if (view === 'catalogFilters') {
+    return user?.role === 'admin' && token ? <ShopCatalogFiltersManager key={user.id} token={token} onBack={() => setView('branding')} /> : null;
+  }
+
   if (view === 'hero') {
     return user?.role === 'admin' && token ? <ShopHeroManager token={token} onBack={() => setView('branding')} /> : null;
   }
@@ -936,7 +942,7 @@ export default function ShopModuleScreen() {
                 setPhoneSource('whatsapp');
                 setView('company');
               }} /> : null
-            ) : view === 'automations' ? <ShopAutomationsManager /> : view === 'branding' ? (user?.role === 'admin' ? <BrandingOverview onLogos={() => setView('logos')} onHero={() => setView('hero')} onWhatsApp={() => setView('whatsapp')} onPhone={() => setView('phone')} onSocial={() => setView('social')} onDelivery={() => setView('delivery')} onAbout={() => setView('about')} /> : null) : view === 'logos' ? (user?.role === 'admin' && token ? <ShopBrandingManager token={token} /> : null) : view === 'users' ? <ShopUsersManager key={user?.id} onPage={() => settingsScrollRef.current?.scrollTo({ y: 0, animated: true })} /> : <ShopDiscountsManager onScrollToList={(y) => settingsScrollRef.current?.scrollTo({ y, animated: true })} onOpenOrder={(orderId) => openOrders('all', orderId)} />}
+            ) : view === 'automations' ? <ShopAutomationsManager /> : view === 'branding' ? (user?.role === 'admin' ? <BrandingOverview onLogos={() => setView('logos')} onHero={() => setView('hero')} onWhatsApp={() => setView('whatsapp')} onPhone={() => setView('phone')} onSocial={() => setView('social')} onFilters={() => setView('catalogFilters')} onDelivery={() => setView('delivery')} onAbout={() => setView('about')} /> : null) : view === 'logos' ? (user?.role === 'admin' && token ? <ShopBrandingManager token={token} /> : null) : view === 'users' ? <ShopUsersManager key={user?.id} onPage={() => settingsScrollRef.current?.scrollTo({ y: 0, animated: true })} /> : <ShopDiscountsManager onScrollToList={(y) => settingsScrollRef.current?.scrollTo({ y, animated: true })} onOpenOrder={(orderId) => openOrders('all', orderId)} />}
           </ScrollView>}
         </KeyboardAvoidingView>
         <ShopBottomNavigation activeTab="more" onSelect={(tab) => setView(tab)} bottomInset={insets.bottom} />

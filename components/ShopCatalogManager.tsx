@@ -125,8 +125,10 @@ function MotionPreview({value}:{value:CategoryIconDraft}) {
   ]}}><IconPicture value={value}/></Animated.View>;
 }
 
-export function IconLibrary({token,value,onChoose,onClose,guideTitle}:{
+export function IconLibrary({token,value,onChoose,onClose,guideTitle,loadPage,hasDefaultIcon}:{
   token:string; value:CategoryIconDraft; onChoose:(next:CategoryIconDraft)=>void; onClose:()=>void; guideTitle?:string;
+  loadPage?:(q:string,group:string,page:number)=>Promise<CategoryIconPage>;
+  hasDefaultIcon?:boolean;
 }) {
   const tint = guideTitle ? '#006ae6' : 'black';
   const [q,setQ]=useState('');
@@ -142,14 +144,15 @@ export function IconLibrary({token,value,onChoose,onClose,guideTitle}:{
     let live=true;
     setError('');setData(undefined);setPicked(undefined);
     const timer=setTimeout(()=>{
-      shopApi.listCategoryIcons(token,iconSearchQuery(q, !!guideTitle),group,page).then(result=>{
+      const query=iconSearchQuery(q, !!guideTitle);
+      (loadPage ? loadPage(query,group,page) : shopApi.listCategoryIcons(token,query,group,page)).then(result=>{
         if(!live) return;
         setData(result);
         setPicked(result.items.find(x=>x.key===value.key) || result.items[0]);
       }).catch(()=>{if(live)setError('Biblioteca nu a putut fi încărcată.');});
     },q ? 200 : 0);
     return ()=>{live=false;clearTimeout(timer);};
-  },[token,q,group,page,value.key,attempt,guideTitle]);
+  },[token,q,group,page,value.key,attempt,guideTitle,loadPage]);
   const upload=async()=>{
     setBusy(true);setError('');
     try {
@@ -201,7 +204,7 @@ export function IconLibrary({token,value,onChoose,onClose,guideTitle}:{
       onPress={()=>onChoose({...categoryIconDraft(),cleared:true})}>
       <Ban size={18} color={muted}/>
       <Text style={[s.name,s.flex]}>Fără iconiță</Text>
-      {value.key || value.uri || (guideTitle && !value.cleared)
+      {value.key || value.uri || ((guideTitle || hasDefaultIcon) && !value.cleared)
         ? <ChevronRight size={17} color={muted}/> : <Check size={17} color={blue}/>}
     </TouchableOpacity>
     <TouchableOpacity disabled={busy} accessibilityRole="button" accessibilityLabel="Încarcă iconiță" style={[s.line,s.compactUpload]} onPress={upload}>

@@ -1,4 +1,4 @@
-const { ipcMain, nativeImage } = require('electron');
+const { app, ipcMain, nativeImage } = require('electron');
 const path = require('path');
 const about = require(require('fs').existsSync(path.join(__dirname, 'shared/about.js')) ? './shared/about' : '../shared/about');
 const delivery = require(require('fs').existsSync(path.join(__dirname, 'shared/delivery.js')) ? './shared/delivery' : '../shared/delivery');
@@ -9,6 +9,11 @@ const phone = require(require('fs').existsSync(path.join(__dirname, 'shared/phon
 const endpoint = 'https://cubisshop.ro/shop-api/branding-api.php';
 
 exports.registerBranding = getWindow => {
+  ipcMain.handle('catalog-filters:request', (event, token, message) => {
+    if (event.sender !== getWindow()?.webContents) throw new Error('Fereastră necunoscută.');
+    if (!app.isPackaged || !token) return null;
+    return require('./shared/catalog-filters').request({ base: 'https://cubisshop.ro/shop-api', token }, message);
+  });
   let lastIcon;
   async function applyIcon(url) {
     if (url === lastIcon) return;

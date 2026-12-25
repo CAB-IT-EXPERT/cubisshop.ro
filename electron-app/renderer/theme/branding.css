@@ -113,8 +113,8 @@ img[data-cubis-brand] { object-fit: contain !important; clip-path: none !importa
 .brand-nav-inner:has(.nav-btn.active)::after { opacity: 1; }
 #brand-nav-list .nav-btn { width: 100%; min-height: 39px; padding-block: 4px; }
 #brand-nav-list .nav-btn > svg { width: 27px; height: 27px; flex-basis: 27px; padding: 5px; }
-#tab-shop-about.active { display:flex; flex:1; min-height:0; padding:0; overflow:hidden }
-#tab-shop-about iframe { display:block; flex:1; width:100%; min-height:0; align-self:stretch; border:0 }
+#tab-shop-filters.active, #tab-shop-about.active { display:flex; flex:1; min-height:0; padding:0; overflow:hidden }
+#tab-shop-filters iframe, #tab-shop-about iframe { display:block; flex:1; width:100%; min-height:0; align-self:stretch; border:0 }
 /* Personalizare */
 #tab-shop-branding .branding-overview {
   width: min(100%, 1016px);

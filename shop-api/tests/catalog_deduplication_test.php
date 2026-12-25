@@ -68,14 +68,18 @@ $sameSku = deduplicateCatalogProductRows([$sameSkuOutOfStock, $sameSkuInStock]);
 $expect(count($sameSku) === 1, 'Înregistrările cu același SKU trebuie deduplicate.');
 $expect(($sameSku[0]['stock_quantity'] ?? 0) === 400, 'La același SKU trebuie păstrată înregistrarea disponibilă.');
 
-$storefrontSource = (string)file_get_contents(dirname(__DIR__, 2) . '/website/shop-live.js');
-$catalogUiSource = (string)file_get_contents(dirname(__DIR__, 2) . '/website/magazin.js');
-$expect(str_contains($storefrontSource, 'function productAvailabilityRank(product)'), 'Storefront-ul nu are prioritatea de disponibilitate.');
-$expect(str_contains($storefrontSource, 'shouldReplaceCatalogProduct(uniqueProducts[duplicateIndex], product)'), 'Deduplicarea din browser nu folosește prioritatea de disponibilitate.');
-$expect(!str_contains($storefrontSource, '["ean", product.ean]'), 'Storefront-ul încă unește produse distincte doar după EAN.');
-$expect(str_contains($storefrontSource, 'g-trots:catalog-compact:v2'), 'Cache-ul vechi al catalogului nu a fost invalidat.');
-$expect(!str_contains($catalogUiSource, '["ean", product.ean]'), 'Interfața catalogului încă unește produse distincte doar după EAN.');
-$expect(str_contains($catalogUiSource, 'shouldReplaceProduct(uniqueProducts[duplicateIndex], product)'), 'Interfața catalogului nu folosește prioritatea de disponibilitate pentru duplicate reale.');
+// The filter list and the product grid now consume the same paginated catalog.
+$storefrontSource = (string)file_get_contents(dirname(__DIR__, 2) . '/website/cubis-storefront.mjs');
+$catalogUiSource = (string)file_get_contents(dirname(__DIR__, 2) . '/website/cubis-catalog.mjs');
+$expect(str_contains($storefrontSource, 'product.sku ? `sku:${normalize(product.sku)}` : `slug:${normalize(product.slug)}`'),
+    'Produsele trebuie identificate după SKU sau, în lipsa acestuia, după slug.');
+$expect(str_contains($storefrontSource, '!unique.get(key).inStock && product.inStock'),
+    'Deduplicarea din browser nu folosește prioritatea de disponibilitate.');
+$expect(str_contains($storefrontSource, 'removeLegacyWebRuntime()') && str_contains($storefrontSource, 'caches.delete(name)'),
+    'Cache-ul vechi al catalogului nu a fost invalidat.');
+$expect(str_contains($catalogUiSource, 'data.catalog()') && str_contains($catalogUiSource, 'state.products = products;'),
+    'Filtrele trebuie să folosească produsele deduplicate ale magazinului.');
+$expect(!str_contains($catalogUiSource, 'product.ean'), 'Interfața catalogului încă unește produse distincte doar după EAN.');
 
 if ($failures) {
     fwrite(STDERR, "Deduplicare catalog: " . count($failures) . " verificări eșuate:\n- " . implode("\n- ", $failures) . "\n");

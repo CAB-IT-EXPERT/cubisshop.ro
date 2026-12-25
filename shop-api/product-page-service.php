@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/branding.php';
 
+const CUBIS_PRODUCT_SPECIFICATION_LIMIT = 60;
+
 /**
  * Generates crawlable product pages in the public website tree. The browser
  * still refreshes price and stock from the API, while search engines receive
@@ -26,6 +28,19 @@ function shopProductSeoSafeSlug(string $slug): string {
 function shopProductSeoText(mixed $value): string {
     $text = html_entity_decode(strip_tags((string)$value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     return trim((string)preg_replace('/\s+/u', ' ', $text));
+}
+
+// Keep the full set of public attributes in both the feed and the product schema.
+function shopProductSeoCatalogSpecifications(array $product): array {
+    $result = [];
+    foreach ((array)($product['specifications'] ?? []) as $specification) {
+        $name = shopProductSeoText($specification['label'] ?? $specification['name'] ?? '');
+        $value = shopProductSeoText($specification['value'] ?? '');
+        if ($name === '' || $value === '') continue;
+        $result[] = compact('name', 'value');
+        if (count($result) >= CUBIS_PRODUCT_SPECIFICATION_LIMIT) break;
+    }
+    return $result;
 }
 
 function shopProductSeoExcerpt(mixed $value, int $limit): string {
@@ -578,10 +593,8 @@ function shopProductSeoRender(array $product, array $config): string {
     if ($structuredReviews) $productSchema['review'] = $structuredReviews;
     $properties = [];
     if ($compatibilityNames) $properties[] = ['@type' => 'PropertyValue', 'name' => 'Compatibilitate', 'value' => implode(', ', array_slice($compatibilityNames, 0, 8))];
-    foreach (array_slice((array)($product['specifications'] ?? []), 0, 40) as $specification) {
-        $label = shopProductSeoText($specification['label'] ?? $specification['name'] ?? '');
-        $value = shopProductSeoText($specification['value'] ?? '');
-        if ($label !== '' && $value !== '') $properties[] = ['@type' => 'PropertyValue', 'name' => $label, 'value' => $value];
+    foreach (shopProductSeoCatalogSpecifications($product) as $specification) {
+        $properties[] = ['@type' => 'PropertyValue'] + $specification;
     }
     $legalWarranty = max(0, (int)($product['legal_warranty_months'] ?? 0));
     $commercialWarranty = max(0, (int)($product['commercial_warranty_months'] ?? 0));
@@ -991,6 +1004,11 @@ function shopProductSeoRebuildStorePages(array $products, array $config): array 
     $storePath = $root . DIRECTORY_SEPARATOR . 'magazin.html';
     $template = file_get_contents($storePath);
     if (!is_string($template) || $template === '') throw new RuntimeException('Pagina magazinului nu poate fi citită pentru randarea server-side.');
+    // Cubis loads products and pagination from the API. Its catalog is not an
+    // SSR template and must stay intact when product data is regenerated.
+    if (str_contains($template, 'data-catalog-grid') && str_contains($template, 'cubis-catalog.mjs')) {
+        return ['success' => true, 'mode' => 'dynamic', 'pages' => 1, 'products' => count($products)];
+    }
     $websiteBaseUrl = rtrim((string)($config['website_base_url'] ?? 'https://cubisshop.ro'), '/');
     $pageSize = 24;
     $totalPages = max(1, (int)ceil(count($products) / $pageSize));
@@ -1075,14 +1093,7 @@ function shopProductSeoRebuildAiCatalog(PDO $db, array $config): array {
         if ($descriptionExcerpt === '') $descriptionExcerpt = $shortDescription;
         $effectiveMetaTitle = $savedMetaTitle !== '' ? $savedMetaTitle : shopProductSeoExcerpt($productName, 55) . ' | G-Trots';
         $catalogDescription = $savedMetaDescription !== '' ? $savedMetaDescription : ($shortDescription !== '' ? $shortDescription : $descriptionExcerpt);
-        $catalogSpecifications = [];
-        foreach (array_slice((array)($product['specifications'] ?? []), 0, 16) as $specification) {
-            $specificationName = shopProductSeoText($specification['label'] ?? $specification['name'] ?? '');
-            $specificationValue = shopProductSeoText($specification['value'] ?? '');
-            if ($specificationName !== '' && $specificationValue !== '') {
-                $catalogSpecifications[] = ['name' => $specificationName, 'value' => $specificationValue];
-            }
-        }
+        $catalogSpecifications = shopProductSeoCatalogSpecifications($product);
         $legalWarranty = max(0, (int)($product['legal_warranty_months'] ?? 0));
         $commercialWarranty = max(0, (int)($product['commercial_warranty_months'] ?? 0));
         $catalogWarranty = null;
@@ -1127,6 +1138,7 @@ function shopProductSeoRebuildAiCatalog(PDO $db, array $config): array {
     }
     $payload = [
         'schema_version' => 4,
+        'specifications_limit' => CUBIS_PRODUCT_SPECIFICATION_LIMIT,
         'generated_at' => date(DATE_ATOM),
         'publisher' => [
             'name' => 'Cubis Shop',

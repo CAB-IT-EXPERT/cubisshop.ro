@@ -61,9 +61,12 @@ import ShopPagination from '@/components/ShopPagination';
 import ShopProductPicture from '@/components/ShopProductPicture';
 import VariantEditor, { variantDraft, variantPayload, type VariantDraft } from '@/components/ShopProductVariants';
 import ShopProductExportButton from '@/components/ShopProductExportButton';
+import Constants from 'expo-constants';
+import { request as requestFilters } from '@/shared/catalog-filters';
 import useAndroidSearchBack from '@/hooks/useAndroidSearchBack';
 import {
   shopApi,
+  SHOP_API_BASE,
   ShopBrand,
   ShopCategory,
   ShopManufacturer,
@@ -382,6 +385,17 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const [error, setError] = useState('');
   const [editorVisible, setEditorVisible] = useState(false);
   const [editorStep, setEditorStep] = useState(0);
+  const [attributeNames, setAttributeNames] = useState<string[]>([]);
+  const nextSpec = useRef(0);
+  useEffect(() => {
+    if (!editorVisible || editorStep !== 3 || !token) return;
+    let active = true;
+    const preview = __DEV__ ? {host: Constants.expoConfig?.hostUri?.split(':')[0] || '127.0.0.1'} : undefined;
+    requestFilters({base:SHOP_API_BASE,token,preview},{source:'cubis-filters',type:'names'}).then(reply => {
+      if (active) setAttributeNames(Array.isArray(reply?.names) ? reply.names : []);
+    });
+    return () => { active = false; };
+  }, [editorVisible, editorStep, token]);
   const formattingTouches = useFormattingTouches();
   const editorScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const selectStep = (step: number) => {
@@ -580,6 +594,11 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
 
   const patchForm = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
+  };
+  const addSpecification = (label: string) => {
+    if (form.specifications.length >= 60) return Alert.alert('Specificații', 'Ai atins limita de 60 de specificații.');
+    const newItem = { key: 'new-spec-' + (++nextSpec.current), group: 'Caracteristici generale', label, value: '' };
+    patchForm('specifications', [newItem, ...form.specifications]);
   };
 
   const resetEditor = () => {
@@ -1308,8 +1327,13 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
                   return uploaded.url;
                 }}
               />
-              <EditorHeading icon={List} title="Specificații" />
-              <TouchableOpacity style={styles.inlineAdd} onPress={() => patchForm('specifications', [...form.specifications, { key: `spec-${Date.now()}`, group: 'Caracteristici generale', label: '', value: '' }])}><Plus size={16} color={Colors.orange} /><Text style={styles.inlineAddText}>Adaugă specificație</Text></TouchableOpacity>
+              <EditorHeading icon={List} title="Specificații" hint="Folosește aceeași denumire la produse similare. Filtrele dinamice preiau automat valorile." />
+              {attributeNames.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.attributeList}>
+                {attributeNames.map(name => <TouchableOpacity key={name} accessibilityRole="button" accessibilityLabel={'Adaugă atributul ' + name} style={styles.attributeChip} onPress={() => addSpecification(name)}>
+                  <Plus size={14} color="#0965cf" /><Text style={styles.inlineAddText}>{name}</Text>
+                </TouchableOpacity>)}
+              </ScrollView>}
+              <TouchableOpacity style={styles.inlineAdd} onPress={() => addSpecification('')}><Plus size={16} color={Colors.orange} /><Text style={styles.inlineAddText}>Adaugă specificație</Text></TouchableOpacity>
               {form.specifications.map((specification, index) => <View key={specification.key} style={styles.subEditorCard}><View style={styles.subEditorHead}><Text style={styles.subEditorTitle}>Specificație {index + 1}</Text><TouchableOpacity accessibilityLabel="Șterge specificația" style={styles.removeRow} onPress={() => patchForm('specifications', form.specifications.filter((item) => item.key !== specification.key))}><Trash2 size={16} color={Colors.error} /></TouchableOpacity></View><Field icon={Layers} label="Grupă" value={specification.group} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, group: value } : item))} placeholder="Caracteristici generale" /><Field icon={Type} label="Denumire" value={specification.label} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, label: value } : item))} placeholder="Ex. Greutate" /><Field icon={Ruler} label="Valoare" value={specification.value} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, value } : item))} placeholder="Ex. 1,2 kg" multiline /></View>)}
               <EditorHeading icon={MessageCircle} title="Întrebări și răspunsuri" />
               <TouchableOpacity style={styles.inlineAdd} onPress={() => patchForm('questions', [...form.questions, { key: `question-${Date.now()}`, question: '', answer: '' }])}><Plus size={16} color={Colors.orange} /><Text style={styles.inlineAddText}>Adaugă întrebare</Text></TouchableOpacity>
@@ -1673,6 +1697,8 @@ function Metric({ label, value, icon: Icon }: { label: string; value: string; ic
 }
 
 const styles = StyleSheet.create({
+  attributeList: { gap: 7, paddingBottom: 10 },
+  attributeChip: { minHeight: 40, flexDirection:'row', alignItems:'center', paddingHorizontal: 11, gap: 4, backgroundColor:Theme.colors.surface.base, borderWidth: 1, borderColor:Theme.colors.border.brandSoft, borderRadius: 12 },
   wrap: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   pageHeader: { paddingHorizontal: 16 },

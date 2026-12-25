@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Filtre produse · Cubis Shop</title>
+  <style>/* style */</style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar">
+      <button class="quiet crumb" data-action="back" aria-label="Înapoi la Personalizare"><i data-icon="left"></i><span>Personalizare</span></button>
+      <h1>Filtre produse</h1>
+      <span class="space"></span>
+      <button id="discard" class="quiet" data-action="discard" hidden aria-label="Renunță la modificări"><i data-icon="undo"></i><span>Renunță</span></button>
+      <button id="save" class="primary" data-action="save" disabled><i data-icon="check"></i>Salvează</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="feedback" aria-live="polite">
+      <span id="status">Se încarcă filtrele și catalogul…</span>
+      <button class="quiet" data-action="reload" hidden>Reîncarcă</button>
+    </div>
+    <div id="workspace" hidden>
+      <div class="columns">
+        <section class="card settings">
+          <div class="section-title">
+            <div><h2>Filtre în magazin</h2><p id="count"></p></div>
+            <button data-action="add" class="secondary"><i data-icon="plus"></i>Adaugă filtru</button>
+          </div>
+          <div class="hint"><i data-icon="branch"></i><span>Apasă pe „Unde apare” pentru a alege paginile și condițiile fiecărui filtru.</span></div>
+          <div id="legacy" hidden><label for="list">Liste configurate anterior</label><select id="list"></select>
+            <button data-action="inherit" class="quiet" hidden><i data-icon="undo"></i>Revino la filtrele moștenite</button>
+          </div>
+          <div id="rows"></div>
+          <button class="quiet jump" data-action="preview"><i data-icon="eye"></i>Vezi previzualizarea</button>
+        </section>
+        <aside class="card preview">
+          <div class="section-title"><h2><i data-icon="eye"></i>Previzualizare</h2><small id="products"></small>
+            <button type="button" class="icon" data-action="refresh-catalog" aria-label="Actualizează catalogul" title="Actualizează catalogul"><i data-icon="refresh"></i></button></div>
+          <label for="pick">Pagina pe care o verifici</label>
+          <button id="pick" data-action="pick" aria-haspopup="dialog"></button>
+          <div id="sample"></div>
+          <p>Schimbă pagina pentru a testa regulile. Opțiunile fără produse se ascund automat.</p>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <dialog id="scope-dialog" aria-labelledby="scope-title">
+    <div class="bar"><h2 id="scope-title">Alege pagina de previzualizat</h2><button class="icon" data-action="close" aria-label="Închide"><i data-icon="close"></i></button></div>
+    <input id="find" type="search" aria-label="Caută o categorie" placeholder="Caută o categorie sau subcategorie…">
+    <div class="scroll" id="categories"></div>
+    <footer id="choose-footer" hidden><button data-action="close">Renunță</button><button class="primary" data-action="include-selected" id="include-selected">Adaugă</button></footer>
+  </dialog>
+  <dialog id="edit" aria-labelledby="edit-title">
+    <div class="bar"><i class="tile" data-icon="custom"></i><div class="title"><h2 id="edit-title">Filtru nou</h2><small id="edit-scope"></small></div><button class="icon" data-action="cancel" aria-label="Închide"><i data-icon="close"></i></button></div>
+    <div class="scroll">
+      <div id="sources" hidden>
+        <div class="sources" role="group" aria-label="Cum apar opțiunile">
+          <button data-action="source" data-source="all"><i data-icon="category"></i>Toate atributele</button>
+          <button data-action="source" data-source="single"><i data-icon="tag"></i>Un atribut</button>
+          <button data-action="source" data-source="manual"><i data-icon="custom"></i>Reguli proprii</button>
+        </div>
+        <p id="source-explainer"></p>
+        <p id="attribute-warning" hidden>Nu s-au încărcat toate specificațiile. Actualizează catalogul din previzualizare.</p>
+        <section id="single-source" hidden>
+          <label for="attribute">Denumire din fișa produsului</label>
+          <input id="attribute" maxlength="160" placeholder="Caută sau scrie un atribut nou…" autocomplete="off">
+          <div id="attribute-list" aria-label="Atribute din catalog"></div>
+          <div class="split separator"><label for="separator">Cum separi valorile?</label>
+            <select id="separator"><option value="whole">Valoare întreagă</option><option value="semicolon">Punct și virgulă ( ; )</option><option value="comma">Virgulă ( , )</option><option value="slash">Bară cu spații ( / )</option><option value="pipe">Bară verticală ( | )</option></select>
+          </div>
+        </section>
+      </div>
+      <div id="examples" hidden>
+        <strong>Începe cu un exemplu</strong>
+        <button data-action="example" data-index="0"><i data-icon="tools"></i>Tip piesă</button>
+        <button data-action="example" data-index="1"><i data-icon="price"></i>Buget</button>
+        <button data-action="example" data-index="2"><i data-icon="colors"></i>Culoare</button>
+      </div>
+      <div class="identity">
+        <div><label for="label" id="label-title">Numele filtrului în magazin</label>
+          <input id="label" placeholder="Ex. Tip piesă" maxlength="60" autocomplete="off"></div>
+        <div><label for="symbol">Iconiță</label><div class="symbol-line">
+          <button id="symbol" data-action="symbol" type="button" aria-haspopup="dialog"></button>
+          <button class="icon" hidden data-action="default-icon" title="Revino la iconița standard" aria-label="Revino la iconița standard"><i data-icon="undo"></i></button>
+        </div></div>
+      </div>
+      <button class="edit-visibility" data-action="edit-visibility" aria-haspopup="dialog"><i class="tile" data-icon="branch"></i>
+        <span class="title"><strong>Unde apare filtrul?</strong><small id="edit-summary"></small></span><i data-icon="edit"></i></button>
+      <p class="standard-note" id="standard-note"></p>
+      <section id="all-source" hidden>
+        <div class="split"><strong>Ce atribute apar?</strong><button class="quiet" data-action="allow-all">Include toate</button></div>
+        <input id="find-attribute" type="search" maxlength="160" aria-label="Caută specificații" placeholder="Caută o specificație…">
+        <div id="all-attributes"></div>
+        <p>Debifează ce vrei să excluzi. Un atribut cu filtru propriu respectă setările acelui filtru.</p>
+      </section>
+      <div id="builder">
+        <div class="split"><strong>Ce poate alege clientul?</strong><button class="quiet" data-action="add-option"><i data-icon="plus"></i>Adaugă opțiune</button></div>
+        <div id="options" role="group" aria-label="Opțiunile filtrului"></div>
+        <section class="choice">
+          <div class="split"><label for="option">Numele opțiunii</label><button data-action="delete-option" class="danger quiet"><i data-icon="trash"></i>Șterge opțiunea</button></div>
+          <input id="option" placeholder="Ex. Încărcătoare" maxlength="60" autocomplete="off">
+          <div class="split match"><label for="mode" id="rule-title">Ce produse intră aici?</label>
+            <select id="mode"><option value="all">Toate condițiile</option><option value="any">Cel puțin una</option></select>
+          </div>
+          <div class="legend"><span>Câmp din produs</span><span>Comparație</span><span>Valoare</span></div>
+          <div id="conditions"></div>
+          <button data-action="add-condition" class="quiet"><i data-icon="plus"></i>Adaugă condiție</button>
+        </section>
+      </div>
+      <p class="feedback" id="validation" role="alert"></p>
+    </div>
+    <div id="matches" aria-live="polite" hidden></div>
+    <footer><button data-action="remove" class="danger quiet" hidden><i data-icon="trash"></i>Șterge</button><span class="space"></span>
+      <button data-action="cancel">Renunță</button><button class="primary" data-action="apply">Aplică filtrul</button>
+    </footer>
+  </dialog>
+  <datalist id="attribute-names"></datalist>
+  <dialog id="visibility" aria-labelledby="visibility-title">
+    <div class="bar"><i class="tile" data-icon="branch"></i><div class="title"><h2 id="visibility-title">Reguli de afișare</h2><small id="visibility-name"></small></div>
+      <button class="icon" data-action="cancel-visibility" aria-label="Închide regulile"><i data-icon="close"></i></button>
+    </div>
+    <div class="scroll">
+      <section class="destinations">
+        <div><i data-icon="global"></i><div class="title"><strong>Pagina Magazin</strong><small>Lista generală de produse</small></div>
+          <button role="switch" aria-label="Pagina Magazin" data-action="shop"><span></span></button></div>
+        <div><i data-icon="category"></i><div class="title"><strong>Pagini de categorie</strong><small id="category-help"></small></div>
+          <select id="category-default" aria-label="Pagini de categorie"><option value="all">Toate</option><option value="chosen">Doar cele alese</option><option value="none">Niciuna</option></select></div>
+      </section>
+      <section id="page-rules">
+        <div class="split"><strong>Reguli pe categorii</strong><button class="secondary" data-action="add-target"><i data-icon="plus"></i>Adaugă regulă</button></div>
+        <div id="targets"></div>
+        <p id="priority"></p>
+      </section>
+      <section class="criteria">
+        <div class="split"><div class="title"><strong>Condiții pentru produse</strong><small>Arată filtrul numai dacă există suficiente produse potrivite.</small></div>
+          <button role="switch" aria-label="Condiții pentru produse" data-action="criteria"><span></span></button></div>
+        <div id="requirements" hidden>
+          <div class="threshold"><label for="minimum">Cel puțin</label><input id="minimum" type="number" min="1" max="999999" step="1" inputmode="numeric"><span id="minimum-unit">produse</span>
+            <select id="visibility-mode" aria-label="Combină condițiile"><option value="all">Toate condițiile</option><option value="any">Cel puțin una</option></select></div>
+          <div id="visibility-conditions"></div>
+          <button class="quiet" data-action="add-visibility-condition"><i data-icon="plus"></i>Adaugă condiție</button>
+        </div>
+      </section>
+      <p class="feedback error" id="visibility-error" role="alert"></p>
+    </div>
+    <div class="test-page"><button class="quiet" data-action="test-page" aria-haspopup="dialog"><i data-icon="eye"></i><span id="test-name"></span><i data-icon="down"></i></button>
+      <p id="test-result" aria-live="polite"></p></div>
+    <footer><button data-action="cancel-visibility">Renunță</button><button class="primary" data-action="apply-visibility"><i data-icon="check"></i>Aplică regulile</button></footer>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2><p id="confirm-text"></p>
+    <footer><button data-action="close">Înapoi</button><button id="proceed" class="primary" data-action="proceed"></button></footer>
+  </dialog>
+  <script>/* scripts */</script>
+</body></html>

@@ -3606,7 +3606,7 @@ function productPayload(PDO $db, array $body, bool $allowInactiveSource = false)
     $images = is_array($body['images'] ?? null) ? array_values($body['images']) : [];
     if (count($images) > 12) throw new InvalidArgumentException('Un produs poate avea maximum 12 imagini.');
     $rawSpecifications = is_array($body['specifications'] ?? null) ? array_values($body['specifications']) : [];
-    if (count($rawSpecifications) > 60) throw new InvalidArgumentException('Un produs poate avea maximum 60 de specificatii.');
+    if (count($rawSpecifications) > CUBIS_PRODUCT_SPECIFICATION_LIMIT) throw new InvalidArgumentException('Un produs poate avea maximum ' . CUBIS_PRODUCT_SPECIFICATION_LIMIT . ' de specificatii.');
     $specifications = [];
     foreach ($rawSpecifications as $specification) {
         if (!is_array($specification)) continue;
@@ -3905,7 +3905,7 @@ function seoResearchPayload(array $body, bool $finalCatalog = false): array {
         $value = mb_substr(trim((string)($item['value'] ?? '')), 0, 500);
         if ($label === '' || $value === '') continue;
         $specifications[] = ['group' => $group ?: 'Specificatii', 'label' => $label, 'value' => $value];
-        if (count($specifications) >= 60) break;
+        if (count($specifications) >= CUBIS_PRODUCT_SPECIFICATION_LIMIT) break;
     }
     $minimumSpecifications = $finalCatalog ? 5 : 8;
     if (count($specifications) < $minimumSpecifications) {
