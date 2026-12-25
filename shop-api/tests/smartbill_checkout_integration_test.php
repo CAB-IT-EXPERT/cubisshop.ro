@@ -34,6 +34,12 @@ $db->exec('CREATE DATABASE `cabitro_cubisshop.ro` CHARACTER SET utf8mb4 COLLATE 
 $db->exec('USE `cabitro_cubisshop.ro`');
 ensureShopSchema($db);
 $db->beginTransaction();
+try {
+    require __DIR__ . '/product_manager_list_cases.php';
+} finally {
+    $db->rollBack();
+}
+$db->beginTransaction();
 verifyFlow(nextShopOrderNumber($db) === 'CS-1000', 'First order number');
 $db->rollBack();
 

@@ -45,7 +45,7 @@
   .rg-tabs button {color:var(--muted);background:transparent;white-space:nowrap}
   .rg-tabs [aria-current] {background:white;color:var(--blue);box-shadow:0 2px 6px #27435c0d}
   & nav .rg-back {min-height:44px;width:44px;border-radius:14px}
-  & header,.rg-filter,.rg-panel {border:1px solid var(--edge);box-shadow:0 7px 22px #26446407;border-radius:19px}
+  & header,.rg-panel {border:1px solid var(--edge);box-shadow:0 7px 22px #26446407;border-radius:19px}
   & header {border-radius:24px;padding:24px;min-height:137px}
   & header i {width:58px;height:58px;border:1px solid #d5eaff;border-radius:18px}
   & header i svg {width:29px;height:29px}
@@ -55,13 +55,12 @@
   .shop-product-export-trigger {min-height:42px;border-color:#b9e6d3;background:#f1fcf6;color:#08734e}
   .shop-product-export-trigger img {width:21px;height:21px}
   .shop-product-export-trigger:hover {background:#e2f8ee;border-color:#9fdbbd}
-  .rg-filter,.rg-panel {background:white;overflow:hidden}
-  .rg-filter {display:grid;grid-template-columns:auto minmax(200px,1fr) 145px 222px;align-items:center;gap:12px;padding:14px 18px}
-  .rg-filter strong {font-size:14px;min-width:94px}
-  .rg-filter label {position:relative;display:block}
-  .rg-filter label svg {position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--blue);pointer-events:none}
-  .rg-filter label :is(input,select) {padding-left:40px}
-  .rg-filter input[type=search] {background:#f8fbff}
+  .rg-panel {background:white;overflow:hidden}
+  .rg-inner {--catalog-border:var(--edge);--catalog-ink:var(--ink);--catalog-muted:var(--muted)}
+  & .rg-inner .pm-tools {margin-bottom:0}
+  .pm-total strong {font-weight:550;font-size:14px;color:var(--ink)}
+  & .rg-inner .pm-heading {min-height:26px;border-radius:6px;white-space:normal;text-align:left}
+  .pm-active button {min-height:30px}
   .rg-table {overflow:auto}
   & table {width:100%;border-collapse:collapse;table-layout:fixed;min-width:630px}
   & th, & td {text-align:left;padding:13px 18px;vertical-align:middle;overflow-wrap:anywhere;border-bottom:1px solid #e6eef7;color:var(--ink)}
@@ -97,9 +96,6 @@
   .rg-state b {font-size:17px;color:var(--ink)}
   .rg-state svg {width:34px;height:34px;color:var(--blue)}
   @media(max-width:1160px) {
-    .rg-filter {grid-template-columns:1fr 1fr}
-    .rg-filter strong {display:none}
-    .rg-filter label:first-of-type {grid-column:span 2}
     .shop-product-export-trigger span {display:none}
   }
   @media(max-width:940px) {

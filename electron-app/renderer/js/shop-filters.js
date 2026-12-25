@@ -5,7 +5,7 @@
   file.accept = 'image/png,image/webp';
   file.hidden = true;
   panel.append(file);
-  let frame, owner, local, dirty = false;
+  let frame, owner, dirty = false;
   function clear() {
     file.onchange = null;
     file.value = '';
@@ -20,7 +20,7 @@
       if (!dirty) clear();
       return;
     }
-    if (frame) return;
+    if (frame) return sync();
     owner = token;
     frame = document.createElement('iframe');
     frame.title = 'Filtre produse';
@@ -51,18 +51,22 @@
         try { pick(await window.SHOP_CATALOG.readIconFile(file.files[0])); }
         catch (error) { pick(null, error.message); }
       };
-      const loadPage = local ? (q,group,page) => window.cubisFilters.request(owner, {type:'icons', q, group, page}) : undefined;
-      window.SHOP_CATALOG.browseIcons({key:message.key}, pick, file, undefined, loadPage);
+      window.SHOP_CATALOG.browseIcons({key:message.key}, pick, file);
       return;
     }
     const reply = await window.cubisFilters.request(owner, message).catch(() => ({
       source:'cubis-filters-app', type:message.type, error:'Serviciul de filtre nu este disponibil.',
     }));
     if (reply && target === frame && window.AUTH?.isAdmin?.() && owner === window.AUTH.getToken()) {
-      local = reply.local;
       target.contentWindow.postMessage(reply, '*');
     }
   });
+  function sync() {
+    if (panel.classList.contains('active')) {
+      frame?.contentWindow.postMessage({ source:'cubis-filters-app', type:'sync' }, '*');
+    }
+  }
+  window.addEventListener('focus', sync);
   window.addEventListener('tab-change', activate);
   window.addEventListener('auth-change', activate);
   activate();

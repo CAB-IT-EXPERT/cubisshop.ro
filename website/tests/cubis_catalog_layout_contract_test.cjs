@@ -204,11 +204,16 @@ const scoped = {
     { category_id: 'root-0', brands: [{ id: 'b2' }], manufacturer_id: 'm2' },
   ],
 };
+const dynamicGroups = new Set();
+const panel = node('[data-filter-panel]');
+panel.querySelectorAll = () => [...dynamicGroups];
+panel.insertBefore = group => { if (group.dataset?.customFilter) dynamicGroups.add(group); };
 const renderScope = vm.runInNewContext(
   script.slice(script.indexOf('function identity('), script.indexOf('initialize();'))
     + '\nrenderFilterGroups',
   { ...rules, state: scoped, escapeHtml: String, categoryIcon: row => `<i data-category-icon="${row.id}"></i>`, manufacturerLogo: id => `<i data-manufacturer-logo="${id}"></i>`, normalize: String,
-    document: { getElementById: node, querySelector: node, querySelectorAll: () => [] } },
+    icon: String, document: { getElementById: node, querySelector: node, querySelectorAll: () => [],
+      createElement: () => ({dataset:{}, classList:{contains:()=>false}, remove(){dynamicGroups.delete(this);}}) } },
 );
 renderScope();
 assert.equal(node('catalog-page-title').textContent, 'parent');
@@ -247,5 +252,23 @@ for (const [page,price,availability] of [
   assert.equal(!priceGroup.hidden,price,'price visibility on ' + (page || 'shop'));
   assert.equal(!stockGroup.hidden,availability,'product threshold on ' + (page || 'shop'));
 }
+
+// A CRM save can change both a generated filter's position and the order of its options.
+scoped.products[0].specifications = [{label:'Material',value:'Plastic'}];
+scoped.products[1].specifications = [{label:'Material',value:'Silicon'}];
+scoped.filterConfig.global.push({id:'custom-all',label:'Automate',enabled:true,allAttributes:true});
+renderScope();
+const materialId = () => [...dynamicGroups].find(group => group.innerHTML.includes('Material')).dataset.customFilter;
+const initialId = materialId();
+scoped.selections.get(initialId).add('1');
+scoped.products[0].specifications.push({label:'Culoare',value:'Roșu'}, {label:'Material',value:'Aluminiu'});
+renderScope(true);
+assert.notEqual(initialId,materialId());
+assert.deepEqual([...scoped.selections.get(materialId())],['2'],'Silicon is still selected after the options moved');
+assert.equal(scoped.selections.get(initialId).size,0,'no choice leaks to the new color filter');
+scoped.filterConfig.global.at(-1).enabled = false;
+renderScope(true);
+assert.equal(scoped.selections.size,0,'a hidden custom filter cannot keep filtering the grid');
+assert.equal(dynamicGroups.size,0);
 
 console.log('cubis-catalog: OK · responsive layout, compact results and hierarchical filters');

@@ -20,6 +20,8 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import ShopProductCompliance, { useLegalNotice } from '@/components/ShopProductCompliance';
+import ShopCatalogListControls from './ShopCatalogListControls';
+import { productFilterGroups, productSorts, type ProductFilters, type ProductSort } from '@/shared/catalog';
 import { runWhenIdle } from '@/utils/runWhenIdle';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -61,7 +63,6 @@ import ShopPagination from '@/components/ShopPagination';
 import ShopProductPicture from '@/components/ShopProductPicture';
 import VariantEditor, { variantDraft, variantPayload, type VariantDraft } from '@/components/ShopProductVariants';
 import ShopProductExportButton from '@/components/ShopProductExportButton';
-import Constants from 'expo-constants';
 import { request as requestFilters } from '@/shared/catalog-filters';
 import useAndroidSearchBack from '@/hooks/useAndroidSearchBack';
 import {
@@ -331,7 +332,8 @@ type ProductManagerSnapshot = { data: ShopProductManagerBootstrap; cachedAt: num
 const PRODUCT_MANAGER_SNAPSHOT_TTL_MS = 30_000;
 const PRODUCT_MANAGER_SNAPSHOT_TOKEN_LIMIT = 2;
 const productManagerSnapshots = new Map<string, ProductManagerSnapshot>();
-let persistedProductManagerUi = { query: '', page: 1, pageSize: 10, scrollY: 0 };
+const defaultProductUi = { token: '', query: '', page: 1, pageSize: 10, scrollY: 0, sort: 'default' as ProductSort, filters: {} as ProductFilters };
+let persistedProductManagerUi = { ...defaultProductUi };
 
 function readProductManagerSnapshot(token: string) {
   if (!token) return undefined;
@@ -344,21 +346,13 @@ function readProductManagerSnapshot(token: string) {
 
 function rememberProductManagerSnapshot(token: string, bootstrap: ShopProductManagerBootstrap) {
   if (!token) return;
-  const previous = productManagerSnapshots.get(token)?.data;
-  const data: ShopProductManagerBootstrap = {
-    ...bootstrap,
-    categories: bootstrap.categories.length ? bootstrap.categories : (previous?.categories || []),
-    brands: bootstrap.brands.length ? bootstrap.brands : (previous?.brands || []),
-    manufacturers: bootstrap.manufacturers.length ? bootstrap.manufacturers : (previous?.manufacturers || []),
-    sources: bootstrap.sources.length ? bootstrap.sources : (previous?.sources || []),
-  };
   productManagerSnapshots.delete(token);
   while (productManagerSnapshots.size >= PRODUCT_MANAGER_SNAPSHOT_TOKEN_LIMIT) {
     const oldestToken = productManagerSnapshots.keys().next().value;
     if (!oldestToken) break;
     productManagerSnapshots.delete(oldestToken);
   }
-  productManagerSnapshots.set(token, { data, cachedAt: Date.now() });
+  productManagerSnapshots.set(token, { data: bootstrap, cachedAt: Date.now() });
 }
 
 export default function ShopProductsManager({ onOpenOrder, header, bottomInset = 0 }: { onOpenOrder?: (orderId: string) => void; header?: React.ReactNode; bottomInset?: number }) {
@@ -367,17 +361,33 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const { width: viewportWidth } = useWindowDimensions();
   const detailImageWidth = Math.min(420, Math.max(250, viewportWidth - 44));
   const detailImageHeight = Math.min(220, Math.round(detailImageWidth * 0.52));
-  const initialSnapshot = useMemo(() => readProductManagerSnapshot(token || ''), [token]);
+  const initialUi = useMemo(() => persistedProductManagerUi.token === token ? persistedProductManagerUi : defaultProductUi, [token]);
+  const initialSnapshot = useMemo(() => {
+    if (initialUi.query.trim() || initialUi.page !== 1 || initialUi.pageSize !== 10 || initialUi.sort !== 'default' || Object.keys(initialUi.filters).length) return;
+    return readProductManagerSnapshot(token || '');
+  }, [initialUi, token]);
   const initialBootstrap = initialSnapshot?.data;
   const [products, setProducts] = useState<ShopProduct[]>(() => initialBootstrap?.products || []);
   const [categories, setCategories] = useState<ShopCategory[]>(() => initialBootstrap?.categories || []);
   const [brands, setBrands] = useState<ShopBrand[]>(() => initialBootstrap?.brands || []);
   const [manufacturers, setManufacturers] = useState<ShopManufacturer[]>(() => initialBootstrap?.manufacturers || []);
   const [sources, setSources] = useState<ShopProductSource[]>(() => initialBootstrap?.sources || []);
-  const [query, setQuery] = useState(persistedProductManagerUi.query);
-  const [page, setPage] = useState(persistedProductManagerUi.page);
-  const [pageSize, setPageSize] = useState(persistedProductManagerUi.pageSize);
+  const [query, setQuery] = useState(initialUi.query);
+  const [page, setPage] = useState(initialUi.page);
+  const [pageSize, setPageSize] = useState(initialUi.pageSize);
+  const [sort, setSort] = useState(initialUi.sort);
+  const [filters, setFilters] = useState(initialUi.filters);
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const groups = useMemo(() => productFilterGroups({ categories, brands, manufacturers, sources }), [categories, brands, manufacturers, sources]);
+  const narrowed = Boolean(query.trim() || Object.keys(filters).length);
+  const productList = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const goToPage = (next: number) => {
+    setPage(next);
+    productList.current?.scrollTo({ y: 0, animated: false });
+  };
+  const resetList = () => { setFilters({}); setSort('default'); setQuery(''); goToPage(1); };
   const [productTotal, setProductTotal] = useState(initialBootstrap?.total || initialBootstrap?.products.length || 0);
+  const [catalogTotal, setCatalogTotal] = useState(initialBootstrap?.catalog_total ?? initialBootstrap?.total ?? 0);
   const [loading, setLoading] = useState(!initialBootstrap);
   const [listRefreshing, setListRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -390,8 +400,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   useEffect(() => {
     if (!editorVisible || editorStep !== 3 || !token) return;
     let active = true;
-    const preview = __DEV__ ? {host: Constants.expoConfig?.hostUri?.split(':')[0] || '127.0.0.1'} : undefined;
-    requestFilters({base:SHOP_API_BASE,token,preview},{source:'cubis-filters',type:'names'}).then(reply => {
+    requestFilters({base:SHOP_API_BASE,token},{source:'cubis-filters',type:'names'}).then(reply => {
       if (active) setAttributeNames(Array.isArray(reply?.names) ? reply.names : []);
     });
     return () => { active = false; };
@@ -425,10 +434,11 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const smartBillLookupSequence = useRef(0);
   const slugLookupSequence = useRef(0);
   const requestSequence = useRef(0);
-  const metadataLoaded = useRef(Boolean(initialBootstrap?.categories?.length));
+  const metadata = useRef<Pick<ShopProductManagerBootstrap, 'categories' | 'brands' | 'manufacturers' | 'sources'> | undefined>(initialBootstrap);
   const hasLoaded = useRef(Boolean(initialBootstrap));
   const initialLoadEffect = useRef(true);
-  const clearSearch = useCallback(() => { setQuery(''); setPage(1); }, []);
+  const previousQuery = useRef(query);
+  const clearSearch = useCallback(() => { setQuery(''); setPage(1); productList.current?.scrollTo({ y: 0, animated: false }); }, []);
   useAndroidSearchBack(query, clearSearch);
 
   useEffect(() => {
@@ -500,8 +510,9 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   }, [editorLoading, editorVisible, form.id, form.slug, token]);
 
   useEffect(() => {
-    persistedProductManagerUi = { ...persistedProductManagerUi, query, page, pageSize };
-  }, [page, pageSize, query]);
+    persistedProductManagerUi = { token: token || '', query, page, pageSize, sort, filters,
+      scrollY: persistedProductManagerUi.token === token ? persistedProductManagerUi.scrollY : 0 };
+  }, [page, pageSize, query, sort, filters, token]);
 
   const load = useCallback(async (
     quiet = false,
@@ -515,26 +526,37 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     try {
       const requestedPage = request.page ?? 1;
       const requestedPageSize = request.pageSize ?? 10;
-      const requestedQuery = request.query ?? '';
+      const requestedQuery = request.query?.trim() || '';
+      const includeMetadata = request.includeMetadata || !metadata.current;
       const bootstrap = await shopApi.loadProductManager(token, {
         page: requestedPage,
         page_size: requestedPageSize,
-        q: requestedQuery,
-        include_metadata: request.includeMetadata ?? !metadataLoaded.current,
+        q: requestedQuery, sort, filters, include_metadata: includeMetadata,
       });
-      if (sequence !== requestSequence.current) return undefined;
-      if (!requestedQuery && requestedPage === 1 && requestedPageSize === 10) rememberProductManagerSnapshot(token, bootstrap);
+      if (sequence !== requestSequence.current) return;
+      if (!bootstrap.product_filters_version && (sort !== 'default' || Object.keys(filters).length)) {
+        throw new Error('Actualizează API-ul magazinului pentru a folosi filtrele și sortarea.');
+      }
+      if (includeMetadata) {
+        const { categories, brands, manufacturers, sources } = bootstrap;
+        metadata.current = { categories, brands, manufacturers, sources };
+        setCategories(categories);
+        setBrands(brands);
+        setManufacturers(manufacturers);
+        setSources(sources);
+        setCatalogTotal(bootstrap.catalog_total ?? bootstrap.total);
+        productManagerSnapshots.delete(token);
+      }
+      if (!requestedQuery && requestedPage === 1 && requestedPageSize === 10 && sort === 'default' && !Object.keys(filters).length) {
+        rememberProductManagerSnapshot(token, { ...bootstrap, ...metadata.current });
+      }
+      if (bootstrap.page && bootstrap.page !== requestedPage) setPage(bootstrap.page);
       setProducts(bootstrap.products);
       setProductTotal(bootstrap.total ?? bootstrap.products.length);
-      if (bootstrap.categories.length || !metadataLoaded.current) setCategories(bootstrap.categories);
-      if (bootstrap.brands.length || !metadataLoaded.current) setBrands(bootstrap.brands);
-      if (bootstrap.manufacturers.length || !metadataLoaded.current) setManufacturers(bootstrap.manufacturers);
-      if (bootstrap.sources.length || !metadataLoaded.current) setSources(bootstrap.sources);
-      if (bootstrap.categories.length || bootstrap.brands.length || bootstrap.manufacturers.length || bootstrap.sources.length) metadataLoaded.current = true;
       setError('');
       return bootstrap;
     } catch (loadError) {
-      if (!request.silent) setError(loadError instanceof Error ? loadError.message : 'Produsele nu au putut fi incarcate.');
+      if (sequence === requestSequence.current && !request.silent) setError(loadError instanceof Error ? loadError.message : 'Produsele nu au putut fi incarcate.');
       return undefined;
     } finally {
       if (sequence === requestSequence.current) {
@@ -543,13 +565,17 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
         setListRefreshing(false);
       }
     }
-  }, [token]);
+  }, [token, sort, filters]);
 
   useEffect(() => {
     const firstRun = initialLoadEffect.current;
+    // Invalidate immediately, even while the next keystroke is still being debounced.
+    const invalidateRequest = () => { requestSequence.current += 1; };
+    const typing = previousQuery.current !== query && query.trim();
+    previousQuery.current = query;
     initialLoadEffect.current = false;
     if (firstRun && initialSnapshot) {
-      if (Date.now() - initialSnapshot.cachedAt <= PRODUCT_MANAGER_SNAPSHOT_TTL_MS) return;
+      if (Date.now() - initialSnapshot.cachedAt <= PRODUCT_MANAGER_SNAPSHOT_TTL_MS) return invalidateRequest;
       let interactionTask: ReturnType<typeof runWhenIdle> | null = null;
       const frame = requestAnimationFrame(() => {
         interactionTask = runWhenIdle(() => {
@@ -557,7 +583,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
             page,
             pageSize,
             query,
-            includeMetadata: !metadataLoaded.current,
+            includeMetadata: true,
             silent: true,
           });
         });
@@ -565,6 +591,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
       return () => {
         cancelAnimationFrame(frame);
         interactionTask?.cancel();
+        invalidateRequest();
       };
     }
     const timeout = setTimeout(() => {
@@ -572,10 +599,9 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
         page,
         pageSize,
         query,
-        includeMetadata: !metadataLoaded.current,
       });
-    }, query.trim() ? 220 : 0);
-    return () => clearTimeout(timeout);
+    }, typing ? 220 : 0);
+    return () => { clearTimeout(timeout); invalidateRequest(); };
   }, [initialSnapshot, load, page, pageSize, query]);
 
   const filtered = products;
@@ -948,7 +974,8 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
       }
       const noticeWarning = await notice.save(saved.id);
       resetEditor();
-      await load(true, { page, pageSize, query, includeMetadata: false });
+      productManagerSnapshots.delete(token);
+      await load(true, { page, pageSize, query, includeMetadata: true });
       const saveWarnings = noticeWarning ? [noticeWarning] : [];
       if (saved.stripe_sync_status === 'error') {
         saveWarnings.push(`Stripe: ${saved.stripe_sync_error || 'sincronizarea va trebui reincercata.'}`);
@@ -979,7 +1006,8 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
             const result = await shopApi.deleteProduct(token, product.id);
             if (!result.success || result.deleted_id !== product.id) throw new Error('Serverul nu a confirmat stergerea produsului.');
             setProducts((current) => current.filter((item) => item.id !== product.id));
-            const refreshed = await load(true, { page, pageSize, query, includeMetadata: false });
+            productManagerSnapshots.delete(token);
+            const refreshed = await load(true, { page, pageSize, query, includeMetadata: true });
             if (refreshed?.products.some((item) => item.id === product.id)) throw new Error('Produsul apare inca in catalog dupa stergere. Reincarca si incearca din nou.');
           }
           catch (deleteError) { Alert.alert('Nu s-a putut sterge', deleteError instanceof Error ? deleteError.message : 'Incearca din nou.'); }
@@ -1064,16 +1092,15 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     && Boolean(form.smartbill_product_id)
     && form.stock_mode === 'tracked';
 
-  if (loading) return <ScrollView style={styles.wrap} contentContainerStyle={styles.scrollContent}><View style={styles.pageHeader}>{header}</View><View style={styles.state}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se incarca produsele...</Text></View></ScrollView>;
-  if (error) return <ScrollView style={styles.wrap} contentContainerStyle={styles.scrollContent}><View style={styles.pageHeader}>{header}</View><View style={styles.state}><Text style={styles.error}>{error}</Text><TouchableOpacity style={styles.retry} onPress={() => void load(false, { page, pageSize, query, includeMetadata: !metadataLoaded.current })}><Text style={styles.retryText}>Incearca din nou</Text></TouchableOpacity></View></ScrollView>;
-
+  if (loading) return <ScrollView style={styles.wrap} contentContainerStyle={styles.scrollContent}><View style={styles.pageHeader}>{header}</View><View style={styles.state}><ActivityIndicator color={Colors.orange} /><Text style={styles.stateText}>Se încarcă produsele…</Text></View></ScrollView>;
   return (
     <>
       <ScrollView
+        ref={productList}
         style={styles.wrap}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: 94 + bottomInset }]}
-        stickyHeaderIndices={[1]}
-        contentOffset={{ x: 0, y: persistedProductManagerUi.scrollY }}
+        stickyHeaderIndices={filtersExpanded ? [] : [1]}
+        contentOffset={{ x: 0, y: initialUi.scrollY }}
         onScroll={(event) => { persistedProductManagerUi.scrollY = event.nativeEvent.contentOffset.y; }}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
@@ -1081,7 +1108,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
       <View style={styles.pageHeader}>{header}</View>
       <View style={styles.stickyToolbar}>
         <View style={styles.toolbarSearchRow}>
-          <View style={styles.search}><View style={styles.searchIcon}><Search size={17} color="#087FF5" /></View><TextInput value={query} onChangeText={(value) => { setQuery(value); setPage(1); }} placeholder="Caută produse sau coduri" placeholderTextColor={Colors.textMuted} style={styles.searchInput} />{query ? <TouchableOpacity accessibilityLabel="Șterge căutarea" style={styles.clearSearch} onPress={clearSearch}><X size={15} color={Colors.textSecondary} /></TouchableOpacity> : null}</View>
+          <View style={styles.search}><View style={styles.searchIcon}><Search size={17} color="#087FF5" /></View><TextInput value={query} onChangeText={(value) => { setQuery(value); goToPage(1); }} accessibilityLabel="Caută produse după nume, model sau cod" autoCapitalize="none" autoCorrect={false} returnKeyType="search" placeholder="Nume, SKU, EAN…" placeholderTextColor={Colors.textMuted} style={styles.searchInput} />{query ? <TouchableOpacity accessibilityLabel="Șterge căutarea" style={styles.clearSearch} onPress={clearSearch}><X size={15} color={Colors.textSecondary} /></TouchableOpacity> : null}</View>
           {user?.role === 'admin' && <ShopProductCompliance token={token} />}
           <TouchableOpacity accessibilityLabel="Adaugă produs" activeOpacity={0.78} style={styles.add} onPress={openNew}><Plus size={23} color={Colors.white} /></TouchableOpacity>
         </View>
@@ -1089,13 +1116,22 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
           <View style={styles.summary}>
             <Package size={18} color="#116cd4" />
             <Text style={styles.summaryValue}>{productTotal}</Text>
-            <Text numberOfLines={1} style={styles.summaryLabel}>{query ? (productTotal === 1 ? 'rezultat' : 'rezultate') : (productTotal === 1 ? 'produs' : 'produse')}</Text>
+            <Text numberOfLines={1} style={styles.summaryLabel}>{narrowed ? (productTotal === 1 ? 'rezultat' : 'rezultate') : (productTotal === 1 ? 'produs' : 'produse')}</Text>
           </View>
-          <View style={styles.toolbarActions}><ShopProductExportButton sources={sources} total={productTotal} compact /><TouchableOpacity accessibilityLabel="Reîmprospătează produsele" activeOpacity={0.72} style={styles.refresh} onPress={() => void load(true, { page, pageSize, query, includeMetadata: false })}>{listRefreshing ? <ActivityIndicator size="small" color="#087FF5" /> : <RefreshCw size={18} color="#536A80" />}</TouchableOpacity></View>
+          <View style={styles.toolbarActions}><ShopProductExportButton sources={sources} total={catalogTotal} compact /><TouchableOpacity accessibilityLabel="Reîmprospătează produsele" activeOpacity={0.72} style={styles.refresh} onPress={() => void load(true, { page, pageSize, query, includeMetadata: true })}>{listRefreshing ? <ActivityIndicator size="small" color="#087FF5" /> : <RefreshCw size={18} color="#536A80" />}</TouchableOpacity></View>
         </View>
+        <ShopCatalogListControls groups={groups} sorts={productSorts} sort={sort} filters={filters} searching={Boolean(query.trim())}
+          expanded={filtersExpanded} onExpand={open => { setFiltersExpanded(open); productList.current?.scrollTo({ y: 0, animated: false }); }}
+          onSort={value => { setSort(value); goToPage(1); }}
+          onFilters={values => { setFilters(values); goToPage(1); }} />
       </View>
       <View style={styles.listContent}>
-      {filtered.length ? pagedProducts.map((product) => (
+      {error ? <View style={styles.state}>
+        <Text style={styles.error}>{error}</Text>
+        <TouchableOpacity style={styles.retry} onPress={() => void load(true, { page, pageSize, query, includeMetadata: true })}>
+          <Text style={styles.retryText}>Încearcă din nou</Text>
+        </TouchableOpacity>
+      </View> : filtered.length ? pagedProducts.map((product) => (
         <View key={product.id} style={styles.productCard}>
           <TouchableOpacity style={styles.productMain} accessibilityRole="button" accessibilityLabel={`Fișa produsului ${product.name}`} activeOpacity={0.72} onPress={() => void openDetail(product)}>
             <View style={styles.productImage}>
@@ -1129,8 +1165,15 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
             <View style={styles.productActions}><TouchableOpacity accessibilityLabel="Editează produsul" style={styles.iconAction} onPress={() => void openEdit(product)}><Pencil size={17} color="#087FF5" /></TouchableOpacity><TouchableOpacity accessibilityLabel="Șterge produsul" style={[styles.iconAction, styles.deleteAction]} onPress={() => removeProduct(product)}><Trash2 size={17} color={Colors.error} /></TouchableOpacity></View>
           </View>
         </View>
-      )) : <View style={styles.empty}><View style={styles.emptyAura} /><View style={styles.emptyIcon}><Package size={32} color="#087FF5" /></View><Text style={styles.emptyKicker}>CATALOG PRODUSE</Text><Text style={styles.emptyTitle}>Primul produs este la un pas</Text><Text style={styles.emptyText}>Adaugă produsul, imaginile și prețul. Îl vei putea publica imediat în magazin.</Text><TouchableOpacity style={styles.emptyButton} onPress={openNew}><Plus size={17} color="#FFFFFF" /><Text style={styles.emptyButtonText}>Creează produsul</Text></TouchableOpacity></View>}
-      <ShopPagination numbered page={safePage} pageSize={pageSize} total={productTotal} onPageChange={setPage} onPageSizeChange={(nextSize) => { setPage(1); setPageSize(nextSize); }} />
+      )) : listRefreshing ? null : narrowed ? <View style={styles.empty}>
+        <View style={styles.emptyIcon}><Search size={30} color="#087FF5" /></View>
+        <Text style={styles.emptyTitle}>Niciun produs găsit</Text>
+        <Text style={styles.emptyText}>Încearcă un alt nume sau cod ori elimină un filtru.</Text>
+        <TouchableOpacity style={styles.emptyButton} onPress={resetList}>
+          <RefreshCw size={16} color="#fff" /><Text style={styles.emptyButtonText}>Arată toate produsele</Text>
+        </TouchableOpacity>
+      </View> : <View style={styles.empty}><View style={styles.emptyAura} /><View style={styles.emptyIcon}><Package size={32} color="#087FF5" /></View><Text style={styles.emptyKicker}>CATALOG PRODUSE</Text><Text style={styles.emptyTitle}>Primul produs este la un pas</Text><Text style={styles.emptyText}>Adaugă produsul, imaginile și prețul. Îl vei putea publica imediat în magazin.</Text><TouchableOpacity style={styles.emptyButton} onPress={openNew}><Plus size={17} color="#FFFFFF" /><Text style={styles.emptyButtonText}>Creează produsul</Text></TouchableOpacity></View>}
+      {!error && <ShopPagination numbered page={safePage} pageSize={pageSize} total={productTotal} onPageChange={goToPage} onPageSizeChange={(nextSize) => { goToPage(1); setPageSize(nextSize); }} />}
       </View>
       </ScrollView>
 

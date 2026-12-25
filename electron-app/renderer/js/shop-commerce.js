@@ -7,6 +7,7 @@
   const DASHBOARD_GRANULARITY_VALUES = new Set(['hour', 'day', 'week', 'month']);
   const dashboardPreferences = readDashboardPreferences();
   const state = {
+    productFilters: {}, productSort: 'default', productFilterGroups: null, productFiltersOpen: false,
     products: [], orders: [], invoices: [], inventory: [], inventoryMovements: [], sources: [], suppliers: [], categories: [], brands: [], manufacturers: [], shipping: [], customers: [], newsletterSubscribers: [], promotions: [], companies: [], nirs: [], nirPermissions: [], nirWarehouses: [], smartBillSettings: null, smartBillDraft: null, smartBillBusy: '', smartBillSkuLookup: null, smartBillSkuTimer: null, smartBillSkuRequestId: 0, invoiceThemeSettings: null, invoiceAutomationSettings: null, invoiceAutomationSaving: false, selectedInvoiceTheme: 'orange', invoiceSettingsDraft: { invoice_series: '', default_warehouse_id: '', default_warehouse_name: '', due_days: 7, default_notes: '' }, invoiceThemeSaving: false, invoiceQuery: '', invoiceStatusFilter: 'all', invoiceBusy: '',
     editingProduct: null, editingOrder: null, orderItemDrafts: [], orderProductPickerTimer: null, orderReplacementTransportConfirmed: false, orderReplacementShippingCost: 0, orderReplacementReturnPayer: '', orderReplacementReturnCost: 0, invoiceIssueOrder: null, invoiceDetail: null, editingStock: null, editingSource: null, editingSupplier: null, editingShipping: null, editingPromotion: null, editingCompany: null, customerDetail: null, companyStampBase64: null, companyStampRemove: false,
     productImages: [], productSpecifications: [], productQuestions: [], productDetail: null, productTotal: 0, productSearchTimer: null, productLoadRequestId: 0, slugTouched: false, metaTitleTouched: false, metaDescriptionTouched: false, slugAvailability: { status: 'idle', slug: '', message: 'Adresa se verifică automat.' }, slugCheckTimer: null, slugCheckRequestId: 0, productQuery: '', orderQuery: '', orderSearchTimer: null, orderStatusFilter: 'all', orderPaymentMethodFilter: 'all', orderPaymentStatusFilter: 'all', richRange: null, richImage: null, richDragging: null, richResize: null,
@@ -287,6 +288,8 @@
   }
 
   const editorSymbols = {
+    sortList: 'M7 4v16m-4-4 4 4 4-4M13 5h8m-8 5h6m-6 5h3',
+    clear: 'm6 6 12 12M18 6 6 18',
     building: 'M3 21h18M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17m0-14h3a1 1 0 0 1 1 1v13M9 7h3m-3 4h3m-3 4h3m-2 6v-2',
     pin: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
     bank: 'm2 8 10-5 10 5H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20',
@@ -821,7 +824,7 @@
   function shopViewLoader(tabId, options = {}) {
     const loaders = {
       'shop-dashboard': () => loadDashboard({ quiet: options.quiet || Boolean(document.querySelector('#tab-shop-dashboard .shop-dashboard-header')) }),
-      'shop-products': () => loadProducts({ quiet: options.quiet }),
+      'shop-products': () => loadProducts({ quiet: options.quiet, refreshMetadata: !options.quiet }),
       'shop-orders': loadOrders,
       'shop-invoices': loadInvoices,
       'shop-inventory': loadInventory,
@@ -951,6 +954,15 @@
       const nextToken = String(event.detail?.token || '');
       if (nextToken !== shopViewAuthToken) {
         shopViewAuthToken = nextToken;
+        clearTimeout(state.productSearchTimer);
+        state.productLoadRequestId++;
+        state.productFilters = {};
+        state.productSort = 'default';
+        state.productFilterGroups = null;
+        state.productFiltersOpen = false;
+        state.productQuery = '';
+        state.pages.products = 1;
+        $('shop-products-content')?.replaceChildren();
         shopViewLoadGeneration += 1;
         shopViewFreshAt.clear();
         shopViewLoads.clear();
@@ -1919,24 +1931,40 @@
   function dashboardMetric(label, value, color, values = [], key = '') { const selected = state.dashboardSeries.has(key); return `<article class="${selected ? 'is-selected' : ''}" style="--metric:${color}" data-dashboard-series="${key}" role="button" tabindex="0" aria-pressed="${selected}"><span class="shop-metric-check">${selected ? '✓' : ''}</span><div class="shop-metric-copy"><i></i><small>${esc(label)}</small><strong>${esc(value)}</strong></div>${dashboardSparkline(values, color)}</article>`; }
 
   async function loadProducts(options = {}) {
+    clearTimeout(state.productSearchTimer);
     const requestId = ++state.productLoadRequestId;
-    const searchInput = $('shop-products-search');
-    const restoreSearchFocus = options.preserveSearchFocus === true && document.activeElement === searchInput;
-    const selectionStart = options.selectionStart ?? searchInput?.selectionStart ?? state.productQuery.length;
-    const selectionEnd = options.selectionEnd ?? searchInput?.selectionEnd ?? selectionStart;
-    if (!options.preserveSearchFocus) loading('shop-products-content', 'Se incarca produsele...');
+    const results = $('shop-products-results');
+    if (!results) loading('shop-products-content', 'Se încarcă produsele…');
+    else results.setAttribute('aria-busy', 'true');
+    const includeMetadata = !state.productFilterGroups || options.refreshMetadata === true;
     try {
-      const bootstrap = await window.SHOP_API.loadProductManager({ page: state.pages.products, page_size: state.pageSizes.products, q: state.productQuery, include_metadata: !state.categories.length });
+      const bootstrap = await window.SHOP_API.loadProductManager({
+        page: state.pages.products, page_size: state.pageSizes.products, q: state.productQuery.trim(),
+        sort: state.productSort, filters: { ...state.productFilters }, include_metadata: includeMetadata,
+      });
       if (requestId !== state.productLoadRequestId) return;
+      if (!bootstrap.product_filters_version && (state.productSort !== 'default' || Object.keys(state.productFilters).length)) {
+        throw new Error('Actualizează API-ul magazinului pentru a folosi filtrele și sortarea.');
+      }
       state.products = Array.isArray(bootstrap.products) ? bootstrap.products : [];
       state.productTotal = Number(bootstrap.total ?? state.products.length);
       state.pages.products = Number(bootstrap.page || state.pages.products || 1);
-      if (bootstrap.categories?.length) state.categories = bootstrap.categories;
-      if (bootstrap.brands?.length) state.brands = bootstrap.brands;
-      if (bootstrap.manufacturers?.length) state.manufacturers = bootstrap.manufacturers;
-      if (bootstrap.sources?.length) state.sources = bootstrap.sources;
-      renderProducts({ restoreSearchFocus, selectionStart, selectionEnd });
-    } catch (error) { if (requestId === state.productLoadRequestId) failure('shop-products-content', error); }
+      if (includeMetadata) {
+        for (const key of ['categories', 'brands', 'manufacturers', 'sources']) {
+          if (Array.isArray(bootstrap[key])) state[key] = bootstrap[key];
+        }
+        state.productFilterGroups = window.cubisCatalog.productFilterGroups(state);
+        if ($('pm-toggle')) renderProductFilters();
+      }
+      renderProducts();
+    } catch (error) {
+      if (requestId !== state.productLoadRequestId) return;
+      if (!results) return failure('shop-products-content', error);
+      results.innerHTML = `<div class="shop-commerce-error" role="alert">${esc(error.message)} <button type="button" class="pm-reset">Reîncearcă</button></div>`;
+      results.querySelector('button').onclick = () => loadProducts();
+    } finally {
+      if (requestId === state.productLoadRequestId) $('shop-products-results')?.removeAttribute('aria-busy');
+    }
   }
   function productExportIcon() {
     return '<img class="excel-icon" src="assets/excel.png" alt="" width="24" height="24" />';
@@ -2135,49 +2163,94 @@
     </tr>`;
   }
 
-  function renderProducts(options = {}) {
+  function changeProductList(delay = 0) {
+    state.pages.products = 1;
+    state.productLoadRequestId++;
+    clearTimeout(state.productSearchTimer);
+    $('shop-products-results')?.setAttribute('aria-busy', 'true');
+    if (delay) state.productSearchTimer = setTimeout(() => loadProducts(), delay);
+    else void loadProducts();
+  }
+
+  function renderProductFilters() {
+    window.renderShopListFilters({
+      host: $('shop-products-content'), groups: state.productFilterGroups || [],
+      filters: state.productFilters, expanded: state.productFiltersOpen, wireInput: wireKeyboardInputRecovery,
+      onToggle: open => { state.productFiltersOpen = open; renderProductFilters(); },
+      onChange: filters => { state.productFilters = filters; renderProductFilters(); changeProductList(); },
+    });
+  }
+
+  function mountProductTools(host) {
+    host.innerHTML = `<section class="pm-tools" aria-label="Instrumente catalog">
+      <div class="pm-bar">
+        <div class="pm-total" aria-live="polite">${editorIcon('box')}<b></b><span></span></div>
+        <label class="pm-query">${editorIcon('search')}<input id="shop-products-search" type="search" autocomplete="off" spellcheck="false"
+          aria-label="Caută produse" placeholder="Nume, SKU, EAN, model sau compatibilitate" /></label>
+        <label class="pm-order">${editorIcon('sortList')}<select id="pm-sort" aria-label="Sortează produsele">${window.cubisCatalog.productSorts.map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join('')}</select>${editorIcon('down')}</label>
+        <button id="pm-toggle" class="pm-toggle" type="button" aria-controls="pm-filter-panel" aria-expanded="false"></button>
+        <button type="button" id="shop-product-export-trigger" class="shop-product-export-trigger" aria-label="Exportă XLSX" title="Exportă catalogul după sursă">${productExportIcon()}<span>Exportă XLSX</span></button>
+      </div>
+      <div id="pm-filter-panel" class="pm-filter-panel" hidden></div><div id="pm-active" class="pm-active" hidden></div>
+    </section><div id="shop-products-results"></div>`;
+    const search = $('shop-products-search');
+    const sort = $('pm-sort');
+    search.value = state.productQuery;
+    sort.value = state.productSort;
+    wireKeyboardInputRecovery(search);
+    search.oninput = () => {
+      state.productQuery = search.value;
+      sort.options[0].text = search.value.trim() ? 'Relevanță' : 'Ordine implicită';
+      changeProductList(search.value.trim() ? 220 : 0);
+    };
+    search.onkeydown = event => {
+      if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); changeProductList(); }
+    };
+    sort.onchange = () => { state.productSort = sort.value; changeProductList(); };
+    $('shop-product-export-trigger').onclick = openProductExport;
+    renderProductFilters();
+  }
+
+  function renderProducts() {
+    const host = $('shop-products-content');
+    if (!$('shop-products-search') || !$('shop-products-results')) mountProductTools(host);
     const pageCount = Math.max(1, Math.ceil(state.productTotal / state.pageSizes.products));
     const rows = state.products.map(catalogRow).join('');
-    const countLabel = state.productQuery
+    const narrowed = Boolean(state.productQuery.trim() || Object.keys(state.productFilters).length);
+    const countLabel = narrowed
       ? (state.productTotal === 1 ? 'rezultat' : 'rezultate')
       : (state.productTotal === 1 ? 'produs' : 'produse');
-    const host = $('shop-products-content');
-    const results = rows ? `<div class="shop-commerce-table-wrap"><table class="shop-commerce-table products" aria-label="Catalog produse"><thead><tr><th>Produs</th><th>Preț</th><th>Stoc online</th><th>Gestiune SmartBill</th><th>Status</th><th>Acțiuni</th></tr></thead><tbody>${rows}</tbody></table></div>${pagination('products', state.productTotal, state.pages.products, pageCount, state.pageSizes.products)}` : empty('Niciun produs relevant', 'Încearcă un termen apropiat, un cod, o marcă sau o compatibilitate.');
-    if (!host.querySelector('#shop-products-search') || !host.querySelector('#shop-products-results')) {
-      host.innerHTML = `<div class="shop-commerce-tools shop-products-tools"><div aria-live="polite">${editorIcon('box')}<b>${state.productTotal}</b><span>${countLabel}</span></div><section class="shop-product-export-search"><input id="shop-products-search" type="search" autocomplete="off" spellcheck="false" value="${esc(state.productQuery)}" aria-label="Caută produse" placeholder="Caută după nume, SKU, model sau compatibilitate" /><button type="button" id="shop-product-export-trigger" class="shop-product-export-trigger">${productExportIcon()}<span>Exportă XLSX</span></button></section></div><div id="shop-products-results">${results}</div>`;
-    } else {
-      const tools = host.querySelector('.shop-products-tools');
-      tools.querySelector('b').textContent = String(state.productTotal);
-      tools.querySelector('span').textContent = countLabel;
-      const currentSearch = $('shop-products-search');
-      if (document.activeElement !== currentSearch) currentSearch.value = state.productQuery;
-      host.querySelector('#shop-products-results').innerHTML = results;
-    }
+    host.querySelector('.pm-total b').textContent = String(state.productTotal);
+    host.querySelector('.pm-total span').textContent = countLabel;
+    const sort = $('pm-sort');
+    sort.options[0].text = state.productQuery.trim() ? 'Relevanță' : 'Ordine implicită';
+    sort.value = state.productSort;
+    const heading = (field, title) => {
+      const active = state.productSort.startsWith(field + '_');
+      const descending = active && state.productSort.endsWith('_desc');
+      return `<th aria-sort="${active ? (descending ? 'descending' : 'ascending') : 'none'}"><button type="button" class="pm-heading" data-sort="${field}_${active && !descending ? 'desc' : 'asc'}">${title}${editorIcon(active ? (descending ? 'downArrow' : 'upArrow') : 'sortList')}</button></th>`;
+    };
+    const results = $('shop-products-results');
+    results.innerHTML = rows ? `<div class="shop-commerce-table-wrap"><table class="shop-commerce-table products" aria-label="Catalog produse"><thead><tr>${heading('name', 'Produs')}${heading('price', 'Preț')}${heading('stock', 'Stoc online')}<th>Gestiune SmartBill</th><th>Status</th><th>Acțiuni</th></tr></thead><tbody>${rows}</tbody></table></div>${pagination('products', state.productTotal, state.pages.products, pageCount, state.pageSizes.products)}`
+      : narrowed ? `<div class="pm-empty">${editorIcon('search')}<strong>Niciun produs găsit</strong><span>Verifică termenii căutării sau elimină un filtru.</span><button type="button" class="pm-reset">Resetează căutarea și filtrele</button></div>`
+      : empty('Catalogul nu conține produse', 'Adaugă primul produs pentru a începe.');
+    results.querySelectorAll('[data-sort]').forEach(button => button.onclick = () => {
+      state.productSort = sort.value = button.dataset.sort;
+      changeProductList();
+    });
+    const reset = results.querySelector('.pm-reset');
+    if (reset) reset.onclick = () => {
+      state.productFilters = {};
+      state.productQuery = '';
+      $('shop-products-search').value = '';
+      $('shop-products-search').focus();
+      renderProductFilters();
+      changeProductList();
+    };
     host.querySelectorAll('[data-open-details]').forEach(button => button.addEventListener('click', () => openProductDetail(button.dataset.openDetails)));
     $('shop-products-content').querySelectorAll('[data-product-edit]').forEach(button => button.addEventListener('click', () => openProduct(button.dataset.productEdit)));
     $('shop-products-content').querySelectorAll('[data-product-delete]').forEach(button => button.addEventListener('click', () => deleteProduct(button.dataset.productDelete)));
     $('shop-products-content').querySelectorAll('[data-product-open]').forEach(row => row.addEventListener('click', event => { if (!event.target.closest('button')) openProductDetail(row.dataset.productOpen); }));
-    const exportTrigger = $('shop-product-export-trigger');
-    if (exportTrigger) exportTrigger.onclick = openProductExport;
-    const productSearch = $('shop-products-search');
-    wireKeyboardInputRecovery(productSearch);
-    if (productSearch && !productSearch.dataset.searchBound) productSearch.addEventListener('input', event => {
-      const input = event.currentTarget;
-      state.productQuery = input.value;
-      state.pages.products = 1;
-      state.productLoadRequestId += 1;
-      clearTimeout(state.productSearchTimer);
-      const selectionStart = input.selectionStart ?? state.productQuery.length;
-      const selectionEnd = input.selectionEnd ?? selectionStart;
-      state.productSearchTimer = setTimeout(() => void loadProducts({ preserveSearchFocus: true, selectionStart, selectionEnd }), state.productQuery.trim() ? 260 : 0);
-    });
-    if (productSearch) productSearch.dataset.searchBound = 'true';
-    if (options.restoreSearchFocus) requestAnimationFrame(() => {
-      const nextInput = $('shop-products-search');
-      if (!nextInput) return;
-      nextInput.focus({ preventScroll: true });
-      nextInput.setSelectionRange?.(Math.min(options.selectionStart ?? state.productQuery.length, state.productQuery.length), Math.min(options.selectionEnd ?? state.productQuery.length, state.productQuery.length));
-    });
     bindPagination('shop-products-content', 'products', loadProducts);
   }
   function isSmartBillProductLinked(product) {

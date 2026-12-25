@@ -30,7 +30,7 @@ document.querySelectorAll("[data-icon]").forEach(node => { node.innerHTML = icon
 const action = key => document.querySelector(`[data-action="${key}"]`);
 const button = (key, glyph, hint, index, disabled = false) => `<button type="button" class="icon ${key === "edit" ? "pencil" : ""}" data-action="${key}" data-index="${index}" title="${esc(hint)}" aria-label="${esc(hint)}" ${disabled ? "disabled" : ""}>${icon(glyph)}</button>`;
 const countLabel = n => n === 1 ? "1 produs" : n + " produse";
-let config, saved, version, busy, conflict, local, categories, byId, products, priceCeiling, scope = "", subset, facts, editing, original, editingIndex, current, onConfirm;
+let config, saved, version, busy, conflict, categories, byId, products, priceCeiling, scope = "", subset, facts, editing, original, editingIndex, current, onConfirm;
 const pageCache = new Map();
 let parentIds;
 // Older drafts may have separate lists. Changing the preview never creates or selects a list to edit.
@@ -96,6 +96,10 @@ function send(type, data = {}) {
 }
 
 function update(message = "", kind = "") {
+  if (conflict && !busy && !message) {
+    message = "Filtrele s-au schimbat pe alt dispozitiv. Reîncarcă versiunea salvată.";
+    kind = "error";
+  }
   $("status").textContent = message || (dirty() ? "Apasă „Salvează” pentru a păstra modificările." : "");
   $("status").parentElement.className = "feedback " + kind;
   $("save").disabled = !!busy || !dirty() || conflict;
@@ -103,7 +107,7 @@ function update(message = "", kind = "") {
   action("reload").hidden = !!busy || (!conflict && !!config);
   $("status").parentElement.hidden = !$("status").textContent && action("reload").hidden;
   $("workspace").inert = !!busy;
-  send("dirty", {value: dirty()});
+  send("dirty", {value: dirty() || $("edit").open || $("visibility").open});
 }
 
 function transact(type) {
@@ -117,12 +121,30 @@ function transact(type) {
   send(type, {version, settings:config, uploads:selectedUploads});
 }
 
+// Never replace a draft (including an open rule dialog) when another device saves.
+let checking = false;
+function checkVersion() {
+  if (!version || checking || busy || conflict || document.hidden) return;
+  checking = true;
+  send("check", {version});
+}
+
 function receive(event) {
   let data = event.data;
   if (typeof data === "string") {
     try { data = JSON.parse(data); } catch { return; }
   }
   if (data?.source !== "cubis-filters-app") return;
+  if (data.type === "sync") return checkVersion();
+  if (data.type === "check") {
+    checking = false;
+    if (busy || data.previous !== version || !data.version || data.version === version) return;
+    if (dirty() || document.querySelector("dialog[open]")) {
+      conflict = true;
+      update();
+    } else transact("load");
+    return;
+  }
   if (data.type === "icon") return applyIcon(data);
   if (data.type === "back") {
     if ($("confirm").open) $("confirm").close();
@@ -132,17 +154,18 @@ function receive(event) {
     else action("back").click();
     return;
   }
-  const refreshing = busy === "refresh" && data.type === "load";
-  if (!busy || (!refreshing && busy !== data.type)) return;
+  const refreshing = busy === "refresh" && data.type === "load" && dirty();
+  if (!busy || (busy === "refresh" ? data.type !== "load" : busy !== data.type)) return;
   busy = null;
-  local = data.local;
   if (data.error) {
     conflict = !!data.conflict || conflict;
     update(data.error, "error");
     return;
   }
+  if (refreshing && data.version !== version) conflict = true;
   if (!refreshing) {
     version = data.version;
+    pickerTicket++;
     uploads.clear();
     conflict = false;
   }
@@ -168,11 +191,12 @@ function receive(event) {
   $("workspace").hidden = false;
   render();
   if (data.attributesUnavailable) update("Nu s-au încărcat toate specificațiile. Actualizează catalogul din previzualizare.", "error");
-  else if (refreshing && conflict) update("Filtrele s-au schimbat pe alt dispozitiv. Reîncarcă versiunea salvată.", "error");
-  if (data.type === "save") update(local ? "Salvat local. Reîncarcă pagina Magazin ca să vezi filtrele." : "Filtrele au fost salvate.", "ok");
+  if (data.type === "save") update("Filtrele au fost salvate.", "ok");
 }
 window.addEventListener("message", receive);
 document.addEventListener("message", receive);
+document.addEventListener("visibilitychange", checkVersion);
+setInterval(checkVersion, 15000);
 
 function lineage(id) {
   const path = [];

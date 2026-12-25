@@ -1426,6 +1426,8 @@ export type ShopInventoryMovement = {
 
 export type ShopProductManagerBootstrap = {
   products: ShopProduct[];
+  product_filters_version?: number;
+  catalog_total?: number | null;
   total: number;
   page: number;
   page_size: number;
@@ -1704,7 +1706,11 @@ export const shopApi = {
   peekDashboardStats: peekShopDashboard,
   loadProductManager: async (
     token: string,
-    options: { page?: number; page_size?: number; q?: string; include_metadata?: boolean } = {},
+    options: {
+      page?: number; page_size?: number; q?: string; include_metadata?: boolean;
+      sort?: import('../shared/catalog').ProductSort;
+      filters?: import('../shared/catalog').ProductFilters;
+    } = {},
   ) => {
     const bootstrap = await shopCall<ShopProductManagerBootstrap>('productManagerBootstrap', token, {
       method: 'POST',

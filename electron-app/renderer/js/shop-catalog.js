@@ -1,5 +1,6 @@
 (function () {
-  const { definitions, sorting, statuses, indexCatalog, filterCatalog, deletionNote } = window.cubisCatalog;
+  const { definitions, catalogSorts, catalogFilterGroups, indexCatalog, filterCatalog, deletionNote } = window.cubisCatalog;
+  const opposite = { asc: 'desc', detail_asc: 'detail_desc', active: 'inactive' };
   const { iconGroups, iconMotions, iconColors, iconLabel, iconSearchQuery, iconName, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp } = window.cubisCatalog;
   const byId = id => document.getElementById(id);
   const keys = Object.keys(definitions);
@@ -12,6 +13,7 @@
     add:'M12 5v14M5 12h14', refresh:'M20 10a8 8 0 1 0 0 5M20 4v6h-6',
     search:'M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0zM16 16l5 5',
     sort:'M7 4v16l-4-4M7 20l4-4M13 5h8M13 10h6M13 15h4',
+    down:'m6 9 6 6 6-6', asc:'M12 20V4m-6 6 6-6 6 6', desc:'M12 4v16m-6-6 6 6 6-6',
     edit:'M13 20h8M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4',
     delete:'M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
     lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
@@ -50,28 +52,55 @@
       <header><i>${icon(key)}</i><div><small>CATALOG PRODUSE</small><h1>${meta.title}</h1><p>${meta.hint}</p></div>
         <div class="rg-tools">${button('refresh','Reîncarcă')}<button class="rg-btn rg-primary" id="${id}-add">${icon('add')} Adaugă ${meta.noun}</button></div>
       </header>
-      <div class="rg-filter">
-        <strong aria-live="polite" id="${id}-count"></strong>
-        <label>${icon('search')}<input type="search" placeholder="${meta.search}" aria-label="Caută în ${meta.title}"></label>
-        <select aria-label="Filtrează după stare">${options(statuses)}</select>
-        <label>${icon('sort')}<select aria-label="Sortează">${options(sorting)}</select></label>
-      </div>
+      <section class="pm-tools" aria-label="Instrumente ${meta.title}">
+        <div class="pm-bar">
+          <div class="pm-total" aria-live="polite">${icon(key)}<strong id="${id}-count"></strong></div>
+          <label class="pm-query">${icon('search')}<input type="search" autocomplete="off" spellcheck="false" placeholder="${meta.search}" aria-label="Caută în ${meta.title}"></label>
+          <label class="pm-order">${icon('sort')}<select aria-label="Sortează">${options(catalogSorts(key))}</select>${icon('down')}</label>
+          <button type="button" class="pm-toggle" aria-controls="${id}-filters" aria-expanded="false"></button>
+        </div>
+        <div id="${id}-filters" class="pm-filter-panel" hidden></div><div class="pm-active" hidden></div>
+      </section>
       <div class="rg-panel">
         <div class="rg-state" id="${id}-state" role="status">Se încarcă…</div>
         <div class="rg-table" id="${id}-table-shell" hidden><table aria-label="${meta.title}"><thead><tr>
-          <th>${category?'Categorie':key==='brands'?'Compatibilitate':'Producător'}</th><th>${category?'Categorie părinte':'Site web'}</th>
-          <th>Stare</th><th>Acțiuni</th></tr></thead><tbody id="${id}-table-body"></tbody></table></div>
+          <th><button type="button" class="pm-heading" data-order="asc">${category?'Categorie':key==='brands'?'Compatibilitate':'Producător'}</button></th>
+          <th><button type="button" class="pm-heading" data-order="detail_asc">${category?'Categorie părinte':'Site web'}</button></th>
+          <th><button type="button" class="pm-heading" data-order="active">Stare</button></th><th>Acțiuni</th></tr></thead><tbody id="${id}-table-body"></tbody></table></div>
         <footer hidden></footer>
       </div>
     </div></div>`;
     const find = selector => page.querySelector(selector);
-    const [status, order] = page.querySelectorAll('select');
-    const view = views[key] = { key, rows: [], page: 1, size: 10, status, order, search: find('input'), count: find('strong'),
+    const view = views[key] = { key, rows: [], page: 1, size: 10, groups: [], filters: {}, expanded: false,
+      host: find('.pm-tools'), order: find('.pm-order select'), search: find('input'), count: find('strong'),
+      headings: page.querySelectorAll('[data-order]'),
       body: find('tbody'), table: find('.rg-table'), message: find('.rg-state'), pager: find('footer'), inner: find('.rg-page') };
     find('.rg-back').dataset.shopOpen = 'shop-dashboard';
     find('.rg-refresh').onclick = () => loadCatalog();
     byId(id+'-add').onclick = () => openEditor(key);
-    view.search.oninput = status.onchange = order.onchange = () => { view.page = 1; render(view); };
+    view.search.oninput = view.order.onchange = () => { view.page = 1; render(view); };
+    for (const heading of view.headings) {
+      heading.onclick = () => {
+        const first = heading.dataset.order;
+        view.order.value = view.order.value === first ? opposite[first] : first;
+        view.order.onchange();
+      };
+    }
+    renderFilters(view);
+  }
+
+  function renderFilters(view) {
+    window.renderShopListFilters({
+      host: view.host, groups: view.groups, filters: view.filters, expanded: view.expanded,
+      onToggle: open => { view.expanded = open; renderFilters(view); },
+      onChange: filters => {
+        if (filters.domain !== view.filters.domain) view.groups = catalogFilterGroups(view.key, view.rows, filters.domain);
+        view.filters = filters;
+        view.page = 1;
+        renderFilters(view);
+        render(view);
+      },
+    });
   }
 
   function protectedCategoryIndicator() {
@@ -80,9 +109,17 @@
   }
 
   function render(view) {
-    const {key, rows, status, order, search, pager, body, table, message, size} = view;
+    const {key, rows, filters, order, search, pager, body, table, message, size} = view;
     const meta = definitions[key];
-    const result = filterCatalog(rows, search.value, status.value, order.value);
+    order.options[0].text = search.value.trim() ? 'Relevanță' : 'Ordinea din catalog';
+    for (const heading of view.headings) {
+      const first = heading.dataset.order;
+      const direction = order.value === first ? 'asc' : order.value === opposite[first] ? 'desc' : null;
+      heading.parentElement.setAttribute('aria-sort', direction ? (direction === 'asc' ? 'ascending' : 'descending') : 'none');
+      heading.querySelector('svg')?.remove();
+      heading.insertAdjacentHTML('beforeend', icon(direction || 'sort'));
+    }
+    const result = filterCatalog(rows, search.value, filters, order.value);
     const total = result.length;
     const pages = Math.max(1, Math.ceil(total / size));
     view.page = Math.min(view.page, pages);
@@ -93,10 +130,10 @@
     table.hidden = pager.hidden = !total;
     if (!total) {
       message.innerHTML = icon(key) + (rows.length
-        ? `<b>Niciun rezultat</b><span>Încearcă alt termen sau schimbă filtrul de stare.</span><button>Resetează filtrele</button>`
+        ? `<b>Niciun rezultat</b><span>Încearcă alt termen sau elimină un filtru.</span><button>Resetează căutarea și filtrele</button>`
         : `<b>Lista este goală</b><span>Folosește „Adaugă ${meta.noun}” pentru a începe.</span>`);
       if (rows.length) message.querySelector('button').onclick = () => {
-        search.value = ''; status.value = 'all'; render(view); search.focus();
+        search.value = ''; view.filters = {}; view.page = 1; renderFilters(view); render(view); search.focus();
       };
       return;
     }
@@ -162,8 +199,11 @@
       categories = secondHandCategoryFirst(lists[0]);
       categoryById = new Map(categories.map(item => [item.id, item]));
       keys.forEach((key, i) => {
-        views[key].rows = indexCatalog(i === 0 ? categories : lists[i]);
-        render(views[key]);
+        const view = views[key];
+        view.rows = indexCatalog(i === 0 ? categories : lists[i]);
+        view.groups = catalogFilterGroups(key, view.rows, view.filters.domain);
+        renderFilters(view);
+        render(view);
       });
     } catch (error) {
       if (ticket !== revision) return;
@@ -191,7 +231,7 @@
     </div>`;
   }
 
-  function browseIcons(draft, onPick, uploadFile, guideTitle, loadPage = window.SHOP_API.listCategoryIcons) {
+  function browseIcons(draft, onPick, uploadFile, guideTitle) {
     const chooser = document.createElement('dialog');
     chooser.className = 'rg-dialog rg-browser';
     chooser.setAttribute('aria-labelledby','rg-icon-title');
@@ -232,7 +272,7 @@
       grid.replaceChildren();
       timer = setTimeout(async () => {
         try {
-          const data = await loadPage(iconSearchQuery(query.value, !!guideTitle),group.value,target);
+          const data = await window.SHOP_API.listCategoryIcons(iconSearchQuery(query.value, !!guideTitle),group.value,target);
           if (current !== revision || !chooser.open) return;
           page = data.page;
           prev.disabled = page <= 1;
@@ -602,7 +642,7 @@
       toast(payload ? 'Modificările au fost salvate.' : 'Elementul a fost șters.');
       if (!item) {
         const v = views[key];
-        v.search.value = ''; v.status.value = 'all'; v.order.value = 'recent'; v.page = 1;
+        v.search.value = ''; v.filters = {}; v.order.value = 'recent'; v.page = 1;
       }
       await loadCatalog();
     } catch (error) {

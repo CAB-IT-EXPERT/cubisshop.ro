@@ -1,10 +1,9 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform } from 'react-native';
-import Constants from 'expo-constants';
+import { AppState, BackHandler, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { SHOP_API_BASE } from '@/services/shopApi';
-import { editorHtml, loadPreviewIcons, request } from '@/shared/catalog-filters';
+import { editorHtml, request } from '@/shared/catalog-filters';
 import { categoryIconDraft, type CategoryIconDraft } from '@/shared/catalog';
 import { IconLibrary } from './ShopCatalogManager';
 
@@ -17,13 +16,6 @@ export default function ShopCatalogFiltersManager({ token, onBack }: Props) {
   const [picker, setPicker] = useState<EditorMessage | null>(null);
   const source = useMemo(() => ({ html: editorHtml() }), []);
   const bridge = useRef<(data: EditorMessage) => void>(() => {});
-  const preview = __DEV__ ? {
-    host: Constants.expoConfig?.hostUri?.split(':')[0] || '127.0.0.1',
-    key: process.env.EXPO_PUBLIC_CUBIS_FILTER_PREVIEW_KEY,
-  } : undefined;
-  const host = preview?.host;
-  const loadPage = useMemo(() => host ? (q:string, group:string, page:number) =>
-    loadPreviewIcons(host, q, group, page) : undefined, [host]);
   function post(result: Record<string, unknown>) {
     if (Platform.OS === 'web') web.current?.contentWindow?.postMessage(result, '*');
     else native.current?.postMessage(JSON.stringify(result));
@@ -36,23 +28,29 @@ export default function ShopCatalogFiltersManager({ token, onBack }: Props) {
     if (data?.source !== 'cubis-filters') return;
     if (data.type === 'back') { onBack(); return; }
     if (data.type === 'pickIcon') { setPicker(data); return; }
-    const result = await request({ base: SHOP_API_BASE, token, preview }, data);
+    const result = await request({ base: SHOP_API_BASE, token }, data);
     if (result) post(result);
   };
 
   useLayoutEffect(() => {
+    const sync = () => post({ source:'cubis-filters-app', type:'sync' });
     if (Platform.OS === 'web') {
       const receive = (e: MessageEvent) => {
         if (web.current && e.source === web.current.contentWindow) bridge.current(e.data);
       };
       window.addEventListener('message', receive);
-      return () => window.removeEventListener('message', receive);
+      window.addEventListener('focus', sync);
+      return () => {
+        window.removeEventListener('message', receive);
+        window.removeEventListener('focus', sync);
+      };
     }
+    const app = AppState.addEventListener('change', state => { if (state === 'active') sync(); });
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       native.current?.postMessage(JSON.stringify({ source: 'cubis-filters-app', type: 'back' }));
       return true;
     });
-    return () => back.remove();
+    return () => { back.remove(); app.remove(); };
   }, []);
 
   return <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f9fe' }}>
@@ -66,7 +64,7 @@ export default function ShopCatalogFiltersManager({ token, onBack }: Props) {
             try { bridge.current(JSON.parse(event.nativeEvent.data)); } catch { /* Ignore malformed frame messages. */ }
           }} />}
     </KeyboardAvoidingView>
-    {picker && <IconLibrary token={token} loadPage={loadPage} hasDefaultIcon
+    {picker && <IconLibrary token={token} hasDefaultIcon
       value={{ ...categoryIconDraft(), key:picker.key || '', cleared:picker.cleared }}
       onChoose={chooseIcon} onClose={() => setPicker(null)} />}
   </SafeAreaView>;

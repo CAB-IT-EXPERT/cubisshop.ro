@@ -3453,8 +3453,7 @@ function productStockOrderSql(): string {
 function productListSql(): string {
     return 'SELECT p.id, p.category_id, p.manufacturer_id, p.source_id, p.sku,
                    p.supplier_product_code, p.ean, p.source_domain, p.name, p.slug,
-                   p.product_model, ' . productSearchColumnsSql() . ',
-                   p.price, p.supplier_base_price, p.sale_price, p.discount_type, p.discount_value, p.currency, p.unit_of_measure,
+                   p.product_model, p.price, p.supplier_base_price, p.sale_price, p.discount_type, p.discount_value, p.currency, p.unit_of_measure,
                    p.stock_mode, p.stock_quantity, p.supplier_stock_quantity,
                    p.accounting_stock_quantity, p.is_accounting_stock_tracked, p.low_stock_threshold, p.is_active,
                    p.smartbill_product_id, p.smartbill_sku, p.smartbill_warehouse_id, p.smartbill_warehouse_name,
@@ -3524,6 +3523,134 @@ function productManagerListRows(PDO $db, array $rows, array $config): array {
     }
     unset($product);
     return $products;
+}
+
+/** Only use fixed SQL fragments. Registry IDs remain bound parameters. */
+function productManagerWhere(PDO $db, array $filters): array {
+    $clauses = [];
+    $params = [];
+    $linked = "(COALESCE(p.smartbill_link_status, '') = 'linked' AND COALESCE(p.smartbill_product_id, '') <> '')";
+    foreach ([
+        'status' => ['active' => 'p.is_active = 1', 'inactive' => 'p.is_active = 0'],
+        'stock' => [
+            'available' => "(p.stock_mode = 'unlimited' OR p.stock_quantity > 0)",
+            'low' => "(p.stock_mode = 'tracked' AND p.stock_quantity > 0 AND p.stock_quantity <= p.low_stock_threshold)",
+            'out' => "(p.stock_mode = 'tracked' AND p.stock_quantity <= 0)",
+            'unlimited' => "p.stock_mode = 'unlimited'",
+        ],
+        'smartbill' => ['linked' => $linked, 'unlinked' => "NOT $linked"],
+        'featured' => ['yes' => 'p.is_featured = 1', 'no' => 'p.is_featured = 0'],
+    ] as $key => $choices) {
+        $value = $filters[$key] ?? '';
+        if ($value === '') continue;
+        if (!is_string($value) || !isset($choices[$value])) throw new InvalidArgumentException('Filtru de produse invalid.');
+        $clauses[] = $choices[$value];
+    }
+    foreach (['manufacturer_id', 'source_id', 'brand_id', 'category_id'] as $key) {
+        $id = $filters[$key] ?? '';
+        if ($id === '') continue;
+        if (!is_string($id) || strlen($id) > 64) throw new InvalidArgumentException('Identificator de filtru invalid.');
+        if ($key === 'category_id') {
+            // A parent includes all descendants and every secondary assignment.
+            $children = [];
+            foreach ($db->query('SELECT id, parent_id FROM shop_categories') as $category) {
+                $children[$category['parent_id']][] = $category['id'];
+            }
+            $ids = [$id];
+            $seen = [$id => true];
+            for ($i = 0; $i < count($ids); $i++) {
+                foreach ($children[$ids[$i]] ?? [] as $child) {
+                    if (isset($seen[$child])) continue;
+                    $seen[$child] = true;
+                    $ids[] = $child;
+                }
+            }
+            $marks = implode(',', array_fill(0, count($ids), '?'));
+            $clauses[] = "(p.category_id IN ($marks) OR EXISTS (SELECT 1 FROM shop_product_categories pc
+                WHERE pc.product_id = p.id AND pc.category_id IN ($marks)))";
+            array_push($params, ...$ids, ...$ids);
+        } elseif ($key === 'source_id' && $id === '__unassigned') {
+            $clauses[] = "COALESCE(p.source_id, '') = ''";
+        } else {
+            $clauses[] = $key === 'brand_id'
+                ? 'EXISTS (SELECT 1 FROM shop_product_brands pb WHERE pb.product_id = p.id AND pb.brand_id = ?)'
+                : "p.$key = ?";
+            $params[] = $id;
+        }
+    }
+    return [$clauses ? ' WHERE ' . implode(' AND ', $clauses) : '', $params];
+}
+
+function productManagerPage(PDO $db, array $options, array $config): array {
+    if (!is_array($options['filters'] ?? []) || !is_string($options['q'] ?? '')) {
+        throw new InvalidArgumentException('Criterii de căutare invalide.');
+    }
+    $pageSize = max(5, min(100, (int)($options['page_size'] ?? 10)));
+    $query = mb_substr(trim((string)($options['q'] ?? '')), 0, 512);
+    $sort = $options['sort'] ?? 'default';
+    $orders = [
+        'default' => productStockOrderSql() . ' ASC, p.updated_at DESC, p.name ASC',
+        'name_asc' => 'p.name ASC', 'name_desc' => 'p.name DESC',
+        'created' => 'p.created_at DESC', 'updated' => 'p.updated_at DESC',
+        'stock_asc' => "(p.stock_mode = 'unlimited') ASC, p.stock_quantity ASC",
+        'stock_desc' => "(p.stock_mode = 'unlimited') DESC, p.stock_quantity DESC",
+        'price_asc' => 'p.name ASC', 'price_desc' => 'p.name ASC',
+    ];
+    if (!is_string($sort) || !isset($orders[$sort])) throw new InvalidArgumentException('Sortare de produse invalidă.');
+    $order = ' ORDER BY ' . $orders[$sort] . ', p.id ASC';
+    [$where, $params] = productManagerWhere($db, $options['filters'] ?? []);
+    $byPrice = $sort === 'price_asc' || $sort === 'price_desc';
+    $ids = null;
+    if ($query !== '' || $byPrice) {
+        // Rank compact candidates, then load images and the full rows only for this page.
+        $columns = 'p.id';
+        $join = '';
+        if ($query !== '') {
+            $columns .= ', p.name, p.slug, p.product_model, p.sku, p.ean, p.smartbill_sku, p.product_identifier,
+                         p.supplier_product_code, p.supplier_external_id, m.name AS manufacturer_name, ' . productSearchColumnsSql();
+            $join = ' LEFT JOIN shop_manufacturers m ON m.id = p.manufacturer_id';
+        }
+        if ($byPrice) $columns .= ', p.price, p.sale_price, p.supplier_base_price';
+        $stmt = $db->prepare("SELECT $columns FROM shop_products p$join$where$order");
+        $stmt->execute($params);
+        $matches = productManagerSearchRows($stmt->fetchAll(), $query, true, $sort);
+        if ($byPrice) {
+            // Sort by the price actually displayed, including temporary promotions.
+            $matches = applyCatalogPromotionPrices($db, $matches, null);
+            $direction = $sort === 'price_asc' ? 1 : -1;
+            foreach ($matches as &$match) {
+                $match['_price'] = (float)($match['promotion_price'] ?? stripeEffectiveProductPrice($match));
+            }
+            unset($match);
+            usort($matches, static fn($a, $b) => $direction * ($a['_price'] <=> $b['_price']));
+        }
+        $ids = array_column($matches, 'id');
+        $total = count($ids);
+        unset($matches);
+    } else {
+        $stmt = $db->prepare('SELECT COUNT(*) FROM shop_products p' . $where);
+        $stmt->execute($params);
+        $total = (int)$stmt->fetchColumn();
+    }
+    $page = max(1, min((int)($options['page'] ?? 1), (int)ceil($total / $pageSize)));
+    $offset = ($page - 1) * $pageSize;
+    $products = [];
+    if ($total > 0) {
+        if ($ids !== null) {
+            $params = array_slice($ids, $offset, $pageSize);
+            $sql = ' WHERE p.id IN (' . implode(',', array_fill(0, count($params), '?')) . ')';
+        } else {
+            $sql = "$where$order LIMIT $pageSize OFFSET $offset";
+        }
+        $stmt = $db->prepare(productListSql() . $sql);
+        $stmt->execute($params);
+        $products = productManagerListRows($db, $stmt->fetchAll(), $config);
+        if ($ids !== null) {
+            $positions = array_flip($params);
+            usort($products, static fn($a, $b) => $positions[$a['id']] <=> $positions[$b['id']]);
+        }
+    }
+    return ['products' => $products, 'total' => $total, 'page' => $page, 'page_size' => $pageSize, 'product_filters_version' => 1];
 }
 
 function reviewRow(array $row): array {
@@ -8155,34 +8282,9 @@ try {
     }
 
     if ($action === 'productManagerBootstrap' && in_array($method, ['GET', 'POST'], true)) {
-        // Catalogul CRM este paginat chiar pe server. In acest fel telefonul nu
-        // mai descarca si nu mai transforma mii de produse doar pentru a afisa
-        // primele zece randuri.
-        $page = max(1, (int)($body['page'] ?? ($_GET['page'] ?? 1)));
-        $pageSize = max(5, min(100, (int)($body['page_size'] ?? ($_GET['page_size'] ?? 10))));
-        $query = mb_substr(trim((string)($body['q'] ?? ($_GET['q'] ?? ''))), 0, 512);
-        $supplierId = trim((string)($body['supplier_id'] ?? ($_GET['supplier_id'] ?? '')));
+        $listing = productManagerPage($db, ($body ?? []) + $_GET, $config);
         $includeMetadata = filter_var($body['include_metadata'] ?? ($_GET['include_metadata'] ?? true), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
         if ($includeMetadata === null) $includeMetadata = true;
-        if ($query !== '') {
-            // Pentru căutare încărcăm doar câmpurile compacte ale catalogului și
-            // cerem potrivirea tuturor termenilor relevanți, inclusiv modelul.
-            // Catalogul curent are o dimensiune sigură pentru această evaluare, iar
-            // pagina trimisă clientului rămâne limitată la dimensiunea cerută.
-            $candidateRows = $db->query(productListSql() . ' ORDER BY ' . productStockOrderSql() . ' ASC, p.updated_at DESC, p.name ASC')->fetchAll();
-            $scored = productManagerSearchRows($candidateRows, $query);
-            $total = count($scored);
-            $lastPage = max(1, (int)ceil($total / $pageSize));
-            $page = min($page, $lastPage);
-            $products = array_slice($scored, ($page - 1) * $pageSize, $pageSize);
-        } else {
-            $total = (int)$db->query('SELECT COUNT(*) FROM shop_products')->fetchColumn();
-            $lastPage = max(1, (int)ceil($total / $pageSize));
-            $page = min($page, $lastPage);
-            $offset = ($page - 1) * $pageSize;
-            $productStmt = $db->query(productListSql() . ' ORDER BY ' . productStockOrderSql() . ' ASC, p.updated_at DESC, p.name ASC LIMIT ' . $pageSize . ' OFFSET ' . $offset);
-            $products = $productStmt->fetchAll();
-        }
         $categories = $includeMetadata ? $db->query("SELECT c.*, p.name AS parent_name FROM shop_categories c LEFT JOIN shop_categories p ON p.id = c.parent_id ORDER BY CASE WHEN c.system_key = 'second_hand_scooters' THEN 0 ELSE 1 END ASC, COALESCE(p.name, c.name) ASC, c.parent_id IS NOT NULL ASC, c.name ASC")->fetchAll() : [];
         $brands = $includeMetadata ? $db->query('SELECT * FROM shop_brands ORDER BY name ASC')->fetchAll() : [];
         $manufacturers = $includeMetadata ? $db->query('SELECT * FROM shop_manufacturers ORDER BY name ASC')->fetchAll() : [];
@@ -8192,14 +8294,8 @@ try {
              FROM shop_product_sources s
              ORDER BY s.is_default DESC, s.sort_order ASC, s.name ASC'
         )->fetchAll() : [];
-        jsonResponse([
-            // Lista CRM afiseaza acelasi pret efectiv ca storefrontul pentru un
-            // vizitator public: promotie automata, reducere, pret Cubis Shop sau,
-            // cand acesta este nesetat, pretul furnizorului.
-            'products' => productManagerListRows($db, $products, $config),
-            'total' => $total,
-            'page' => $page,
-            'page_size' => $pageSize,
+        jsonResponse($listing + [
+            'catalog_total' => $includeMetadata ? (int)$db->query('SELECT COUNT(*) FROM shop_products')->fetchColumn() : null,
             'categories' => array_map(fn(array $row): array => categoryRow($row, $config), $categories),
             'brands' => array_map('brandRow', $brands),
             'manufacturers' => array_map(fn(array $row) => manufacturerRow($row, $config), $manufacturers),

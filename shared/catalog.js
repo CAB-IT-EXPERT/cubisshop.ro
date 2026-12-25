@@ -11,6 +11,39 @@ const sorting = [
 const statuses = [['all', 'Toate stările'], ['active', 'Active'], ['hidden', 'Inactive']];
 const normalize = text => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const compare = new Intl.Collator('ro', { sensitivity: 'base', numeric: true }).compare;
+function catalogSorts(view) {
+  const title = view === 'categories' ? 'Părinte' : 'Site web';
+  return [...sorting, ['oldest', 'Cele mai vechi'], ['inactive', 'Inactive întâi'],
+    ['detail_asc', title + ' A–Z'], ['detail_desc', title + ' Z–A']];
+}
+
+function catalogFilterGroups(view, rows, selectedDomain = '') {
+  const groups = [{ key: 'status', label: 'Stare', options: statuses.slice(1) }];
+  const presence = (key, label, withLabel, withoutLabel) =>
+    ({ key, label, options: [['yes', withLabel], ['no', withoutLabel]] });
+  if (view === 'categories') {
+    const parents = new Set(rows.map(({ item }) => item.parent_id).filter(Boolean));
+    const choices = rows.filter(({ item }) => parents.has(item.id))
+      .map(({ item, path }) => [item.id, path ? path + ' › ' + item.name : item.name])
+      .sort((a, b) => compare(a[1], b[1]));
+    groups.push(
+      { key: 'level', label: 'Tip categorie', options: [['root', 'Principale'], ['child', 'Subcategorii']] },
+      { key: 'parent_id', label: 'Categorie părinte', options: choices },
+      { key: 'icon', label: 'Iconiță', options: [['library', 'Din bibliotecă'], ['custom', 'Încărcată'], ['none', 'Fără iconiță']] },
+      presence('thumbnail', 'Imagine', 'Cu imagine', 'Fără imagine'),
+      presence('description', 'Descriere', 'Cu descriere', 'Fără descriere'),
+    );
+  } else {
+    groups.push(presence('website', 'Site web', 'Cu site web', 'Fără site web'));
+    if (view === 'manufacturers') groups.push(presence('logo', 'Logo', 'Cu logo', 'Fără logo'));
+    const domains = [...new Set(rows.map(row => row.domain).filter(Boolean))].sort(compare);
+    // Keep an active filter removable even if an edit has removed the last entry on that domain.
+    if (domains.length > 1 || selectedDomain) groups.push({ key: 'domain', label: 'Domeniu web', options: domains.map(value => [value, value]) });
+  }
+  return groups;
+}
+
+const withoutProtocol = value => String(value || '').trim().replace(/^(?:https?:\/\/)?(?:www\.)?/i, '');
 function indexCatalog(items) {
   const index = new Map(items.map(item => [item.id, item]));
   return items.map(item => {
@@ -26,21 +59,58 @@ function indexCatalog(items) {
       cursor = parent;
     }
     const path = ancestors.join(' › ');
-    const keywords = normalize([item.name, item.slug, item.description, item.website_url, path].join(' '));
-    return { item, path, keywords };
+    const website = withoutProtocol(item.website_url);
+    const domain = website.split(/[/?#]/)[0].toLowerCase();
+    const name = normalize(item.name);
+    const keywords = normalize([item.name, item.slug, item.description, website, path].join(' '));
+    // Keep model numbers searchable as LP-E8, LP E8 or LPE8 without joining unrelated fields.
+    const compact = [name, normalize(item.slug), normalize(domain), ...ancestors.map(normalize)]
+      .map(value => value.replaceAll(' ', '')).filter(Boolean);
+    return { item, path, domain, name, keywords, compact };
   });
 }
-function filterCatalog(rows, query, status = 'all', order = 'default') {
-  const words = normalize(query).split(' ');
-  const results = rows.filter(({item, keywords}) =>
-    (status === 'all' || Boolean(item.is_active) === (status === 'active')) && words.every(word => keywords.includes(word)));
-  if (order === 'default') return results;
-  return results.sort(({item: a}, {item: b}) => {
+function catalogMatches({ item, domain }, filters) {
+  const present = value => String(value || '').trim() ? 'yes' : 'no';
+  if (filters.status && filters.status !== 'all' && !!item.is_active !== (filters.status === 'active')) return false;
+  if (filters.level && (item.parent_id ? 'child' : 'root') !== filters.level) return false;
+  if (filters.parent_id && item.parent_id !== filters.parent_id) return false;
+  if (filters.icon && (item.icon_key ? 'library' : item.icon_url ? 'custom' : 'none') !== filters.icon) return false;
+  if (filters.thumbnail && present(item.thumbnail_url) !== filters.thumbnail) return false;
+  if (filters.description && present(item.description) !== filters.description) return false;
+  if (filters.website && present(item.website_url) !== filters.website) return false;
+  if (filters.logo && present(item.logo_url) !== filters.logo) return false;
+  return !filters.domain || filters.domain === domain;
+}
+
+function filterCatalog(rows, query = '', filters = {}, order = 'default') {
+  if (typeof filters === 'string') filters = { status: filters };
+  const term = normalize(withoutProtocol(query));
+  if (!term && query.trim()) return [];
+  const words = term.split(' ').filter(Boolean);
+  const joined = words.join('');
+  const results = rows.filter(row => catalogMatches(row, filters) && (!term ||
+    words.every(word => row.keywords.includes(word) || row.compact.some(field => field.includes(word))) ||
+    row.compact.some(field => field.includes(joined))));
+  if (order === 'default') {
+    if (!term) return results;
+    const rank = ({name, compact}) => name === term || compact[0] === joined ? 0
+      : name.startsWith(term) ? 1 : name.includes(term) || compact[0]?.includes(joined) ? 2 : 3;
+    return results.sort((a, b) => rank(a) - rank(b));
+  }
+  return results.sort((left, right) => {
+    const a = left.item, b = right.item;
     const name = compare(a.name, b.name);
-    if (order === 'active') return Number(b.is_active) - Number(a.is_active) || name;
-    if (order === 'recent' || order === 'updated') {
-      const field = order === 'recent' ? 'created_at' : 'updated_at';
-      return String(b[field] || '').localeCompare(String(a[field] || '')) || name;
+    if (order === 'active' || order === 'inactive') {
+      return (order === 'active' ? 1 : -1) * (Number(b.is_active) - Number(a.is_active)) || name;
+    }
+    if (order === 'recent' || order === 'updated' || order === 'oldest') {
+      const field = order === 'updated' ? 'updated_at' : 'created_at';
+      return (order === 'oldest' ? 1 : -1) * String(a[field] || '').localeCompare(String(b[field] || '')) || name;
+    }
+    if (order === 'detail_asc' || order === 'detail_desc') {
+      const x = left.path || left.domain, y = right.path || right.domain;
+      if (!x || !y) return Number(!x) - Number(!y) || name;
+      return (order === 'detail_desc' ? -1 : 1) * compare(x, y) || name;
     }
     return order === 'desc' ? -name : name;
   });
@@ -168,5 +238,46 @@ function categoryIconChanges(category, draft) {
   if (draft.key && draft.color && prev.color !== draft.color) data.icon_color = draft.color;
   return data;
 }
-module.exports = { definitions, sorting, statuses, indexCatalog, filterCatalog, deletionNote,
+// The product list is paged by the API. These are control labels and values only.
+const productSorts = [
+  ['default', 'Ordine implicită'], ['updated', 'Modificate recent'], ['created', 'Cele mai noi'],
+  ['name_asc', 'Nume A–Z'], ['name_desc', 'Nume Z–A'],
+  ['price_asc', 'Preț crescător'], ['price_desc', 'Preț descrescător'],
+  ['stock_asc', 'Stoc crescător'], ['stock_desc', 'Stoc descrescător'],
+];
+function productFilterGroups({ categories, brands, manufacturers, sources }) {
+  const entries = items => (items || []).map(item => [String(item.id), item.name]);
+  const paths = indexCatalog(categories || []).map(({ item, path }) =>
+    [String(item.id), path ? path + ' › ' + item.name : item.name]);
+  return [
+    { key: 'status', label: 'Stare', options: [['active', 'Active'], ['inactive', 'Inactive']] },
+    { key: 'stock', label: 'Stoc online', options: [
+      ['available', 'În stoc'], ['low', 'Stoc redus'], ['out', 'Stoc epuizat'], ['unlimited', 'Stoc nelimitat'],
+    ] },
+    { key: 'category_id', label: 'Categorie', options: paths.sort((a, b) => compare(a[1], b[1])) },
+    { key: 'manufacturer_id', label: 'Producător', options: entries(manufacturers) },
+    { key: 'brand_id', label: 'Compatibilitate', options: entries(brands) },
+    { key: 'source_id', label: 'Sursă', options: [...entries(sources), ['__unassigned', 'Fără sursă asociată']] },
+    { key: 'smartbill', label: 'SmartBill', options: [['linked', 'Asociate'], ['unlinked', 'Neasociate']] },
+    { key: 'featured', label: 'Recomandări', options: [['yes', 'Recomandate'], ['no', 'Nerecomandate']] },
+  ];
+}
+function productFilterLabel(group, filters, compact = false) {
+  const id = filters[group.key];
+  if (!id) return 'Toate';
+  const name = group.options.find(item => item[0] === id)?.[1] || 'Indisponibil';
+  return compact && ['category_id', 'parent_id'].includes(group.key) ? name.split(' › ').pop() : name;
+}
+function productChoices(options, query) {
+  const words = normalize(withoutProtocol(query)).split(' ').filter(Boolean);
+  if (!words.length) return options;
+  const joined = words.join('');
+  return options.filter(([, label]) => {
+    const text = normalize(label);
+    const compact = text.replaceAll(' ', '');
+    return compact.includes(joined) || words.every(word => text.includes(word) || compact.includes(word));
+  });
+}
+module.exports = { definitions, sorting, statuses, catalogSorts, catalogFilterGroups, indexCatalog, filterCatalog, deletionNote,
+  productSorts, productFilterGroups, productFilterLabel, productChoices,
   iconGroups, iconMotions, iconColors, iconSearchQuery, iconName, iconLabel, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp };

@@ -70,10 +70,26 @@ function productMatchScore(array $row, array $query, bool $internal): float {
     if (isset($query['slug'])) {
         return $query['slug'] !== '' && strtolower($row['slug'] ?? '') === $query['slug'] ? 1000000 : 0;
     }
+    $manager = $internal && !empty($query['manager']);
     $codes = productIdentifierValues($row, $internal);
+    if ($manager) {
+        foreach (['smartbill_sku', 'product_identifier', 'supplier_external_id'] as $key) {
+            $code = normalizedProductIdentifier($row[$key] ?? '');
+            if ($code !== '') $codes[] = $code;
+        }
+    }
     if (in_array($query['id'], $codes, true)) return 1000000;
     if (!$query['terms']) return 0;
-    $skus = productIdentifierValues($row, false);
+    $skus = $manager ? $codes : productIdentifierValues($row, false);
+    if ($manager && strlen($query['id']) >= 2) {
+        if ($query['text'] === normalizedSearchText($row['slug'] ?? '')) return 950;
+        foreach ($codes as $code) {
+            if (str_starts_with($code, $query['id'])) return 850;
+        }
+        foreach ($codes as $code) {
+            if (strlen($query['id']) >= 3 && str_contains($code, $query['id'])) return 800;
+        }
+    }
     foreach ($skus as $sku) {
         if (strlen($query['id']) >= 4 && str_ends_with($sku, $query['id'])) return 800;
     }
@@ -81,14 +97,31 @@ function productMatchScore(array $row, array $query, bool $internal): float {
     $score = $name === $query['text'] ? 500 : (str_contains($name, $query['text']) ? 100 : 0);
     $fields = [];
     foreach (['name'=>6, 'product_model'=>6, 'manufacturer_name'=>5, 'search_brand_names'=>5, 'search_short_description'=>2] as $key=>$weight) {
-        if (!empty($row[$key])) $fields[] = [productSearchWords($row[$key]), $weight];
+        if (empty($row[$key])) continue;
+        $words = productSearchWords($row[$key]);
+        if ($manager && $weight > 2 && str_contains($row[$key], '-')) {
+            $words = array_merge($words, explode(' ', normalizedSearchText($row[$key])));
+        }
+        $fields[] = [$words, $weight];
+    }
+    if ($manager && count($query['terms']) > 1) {
+        // Keep individual code segments searchable alongside a name, e.g. "cablu AX 07".
+        $segments = implode(' ', array_map(static fn($field) => (string)($row[$field] ?? ''), [
+            'sku', 'search_variant_skus', 'smartbill_sku', 'product_identifier', 'supplier_product_code', 'supplier_external_id',
+        ]));
+        $fields[] = [explode(' ', normalizedSearchText($segments)), 5];
     }
     foreach ($query['terms'] as $term) {
         $best = 0;
         foreach ($fields as [$words, $weight]) {
             $best = max($best, $weight * productSearchFieldScore($words, $term));
+            if ($manager && !$best && $weight > 2 && preg_match('/^[a-z]{2}$/', $term)) {
+                foreach ($words as $word) if (str_starts_with($word, $term)) { $best = $weight; break; }
+            }
         }
-        if (strlen($term) >= 4) {
+        if ($manager && strlen($term) >= 3) {
+            foreach ($codes as $code) if (str_contains($code, strtoupper($term))) $best = max($best, 20);
+        } elseif (strlen($term) >= 4) {
             foreach ($skus as $sku) if (str_ends_with($sku, strtoupper($term))) $best = max($best, 20);
         }
         if (!$best) return 0;
@@ -101,9 +134,13 @@ function productSemanticSearchScore(array $row, string $query): float {
     return productMatchScore($row, productSearchQuery($query), true);
 }
 
-function productManagerSearchRows(array $rows, string $query, bool $internal = true): array {
+function productManagerSearchRows(array $rows, string $query, bool $internal = true, ?string $managerSort = null): array {
     if (trim($query) === '') return $rows;
+    if ($managerSort !== null) {
+        $query = preg_replace('/^\s*(?:sku|ean|cod)\s*:\s*/i', '', $query);
+    }
     $parsed = productSearchQuery($query);
+    $parsed['manager'] = $managerSort !== null;
     $matches = $exact = [];
     foreach ($rows as $row) {
         $score = productMatchScore($row, $parsed, $internal);
@@ -113,6 +150,9 @@ function productManagerSearchRows(array $rows, string $query, bool $internal = t
         else $matches[] = $row;
     }
     if ($exact) return $exact;
-    usort($matches, static fn($a, $b) => $b['_search_score'] <=> $a['_search_score']);
+    // Explicit manager sorting already orders the candidates before pagination.
+    if ($managerSort === null || $managerSort === 'default') {
+        usort($matches, static fn($a, $b) => $b['_search_score'] <=> $a['_search_score']);
+    }
     return $matches;
 }

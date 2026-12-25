@@ -5,15 +5,17 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LayoutGrid, ArrowRightLeft, AlignLeft, ArrowUpDown, Ban, Check, ChevronDown, ChevronLeft, ChevronRight, Factory, FolderTree, Globe,
+import { LayoutGrid, ArrowRightLeft, AlignLeft, Ban, Check, ChevronLeft, ChevronRight, Factory, FolderTree, Globe,
   ImageIcon, LockKeyhole, Pencil, Plus, RefreshCw, Search, Tags, Trash2, X, type LucideIcon } from 'lucide-react-native';
 import { SvgUri, SvgXml } from 'react-native-svg';
 import { shopApi, type CategoryIcon, type CategoryIconPage, type ShopCategory } from '@/services/shopApi';
-import { definitions, sorting, statuses, indexCatalog, filterCatalog, deletionNote, type CatalogView, type Entry,
+import { definitions, catalogSorts, catalogFilterGroups, indexCatalog, filterCatalog, deletionNote,
+  type CatalogView, type CatalogSort, type CatalogFilters, type Entry,
   categoryIconChanges, categoryIconDraft, iconColors, iconGroups, iconLabel, iconName, iconSearchQuery, iconMotions, homeImageChoice, homeImageOptions, menuImageChoice, menuImagePreference, menuImageOptions, menuImageHelp,
   type CategoryIconDraft, type HomeImageSource, type MenuImageSource } from '../shared/catalog';
 import { ProductInput, ProductLabel } from './ShopProductControls';
 import ShopPagination from './ShopPagination';
+import ShopCatalogListControls from './ShopCatalogListControls';
 import ShopRegistryExportButton from './ShopRegistryExportButton';
 
 const icons = { categories: FolderTree, brands: Tags, manufacturers: Factory };
@@ -125,9 +127,8 @@ function MotionPreview({value}:{value:CategoryIconDraft}) {
   ]}}><IconPicture value={value}/></Animated.View>;
 }
 
-export function IconLibrary({token,value,onChoose,onClose,guideTitle,loadPage,hasDefaultIcon}:{
+export function IconLibrary({token,value,onChoose,onClose,guideTitle,hasDefaultIcon}:{
   token:string; value:CategoryIconDraft; onChoose:(next:CategoryIconDraft)=>void; onClose:()=>void; guideTitle?:string;
-  loadPage?:(q:string,group:string,page:number)=>Promise<CategoryIconPage>;
   hasDefaultIcon?:boolean;
 }) {
   const tint = guideTitle ? '#006ae6' : 'black';
@@ -145,14 +146,14 @@ export function IconLibrary({token,value,onChoose,onClose,guideTitle,loadPage,ha
     setError('');setData(undefined);setPicked(undefined);
     const timer=setTimeout(()=>{
       const query=iconSearchQuery(q, !!guideTitle);
-      (loadPage ? loadPage(query,group,page) : shopApi.listCategoryIcons(token,query,group,page)).then(result=>{
+      shopApi.listCategoryIcons(token,query,group,page).then(result=>{
         if(!live) return;
         setData(result);
         setPicked(result.items.find(x=>x.key===value.key) || result.items[0]);
       }).catch(()=>{if(live)setError('Biblioteca nu a putut fi încărcată.');});
     },q ? 200 : 0);
     return ()=>{live=false;clearTimeout(timer);};
-  },[token,q,group,page,value.key,attempt,guideTitle,loadPage]);
+  },[token,q,group,page,value.key,attempt,guideTitle]);
   const upload=async()=>{
     setBusy(true);setError('');
     try {
@@ -218,17 +219,19 @@ export function IconLibrary({token,value,onChoose,onClose,guideTitle,loadPage,ha
 export default function ShopCatalogManager({view,token,onView}:Props) {
   const meta = definitions[view], Icon = icons[view];
   const insets = useSafeAreaInsets();
-  const wide = useWindowDimensions().width >= 720;
+  const {width} = useWindowDimensions();
+  const wide = width >= 720;
+  const searchHint = width < 370 ? (view === 'categories' ? 'Nume sau părinte' : 'Nume sau site web') : meta.search;
   const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [items,setItems] = useState<Entry[]>([]);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
   const [query,setQuery] = useState('');
-  const [status,setStatus] = useState('all');
-  const [order,setOrder] = useState('default');
+  const [filters,setFilters] = useState<CatalogFilters>({});
+  const [expanded,setExpanded] = useState(false);
+  const [order,setOrder] = useState<CatalogSort>('default');
   const [page,setPage] = useState(1);
   const [size,setSize] = useState(10);
-  const [picker,setPicker] = useState<'order'|'status'|null>(null);
   const [action,setAction] = useState<Action|null>(null);
   const request = useRef(0);
   const refresh = useCallback(async () => {
@@ -244,12 +247,14 @@ export default function ShopCatalogManager({view,token,onView}:Props) {
   },[token,view]);
   useEffect(() => { void refresh(); }, [refresh]);
   const rows = useMemo(()=>indexCatalog(items),[items]);
-  const results = useMemo(()=>filterCatalog(rows,query,status,order),[rows,query,status,order]);
+  const sorts = useMemo(()=>catalogSorts(view),[view]);
+  const groups = useMemo(()=>catalogFilterGroups(view,rows,filters.domain),[rows,view,filters.domain]);
+  const results = useMemo(()=>filterCatalog(rows,query,filters,order),[rows,query,filters,order]);
   const currentPage = Math.max(1,Math.min(page,Math.ceil(results.length/size)));
   const start = (currentPage-1)*size;
   const go = (n:number) => {setPage(n);scroll.current?.scrollTo({y:0,animated:false});};
   const search = (value:string) => {setQuery(value);setPage(1);};
-  const reset = () => {search('');setStatus('all');};
+  const reset = () => {search('');setFilters({});};
   return <View style={s.page}>
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content,{paddingBottom:112+insets.bottom}]}>
       <View style={s.tabs}>
@@ -277,28 +282,23 @@ export default function ShopCatalogManager({view,token,onView}:Props) {
         <View style={s.filter}>
           <View style={s.searchBox}>
             <Search size={18} color={blue}/>
-            <ProductInput accessibilityLabel={`Caută în ${meta.title}`} placeholder={meta.search} value={query} onChangeText={search}
-              returnKeyType="search" autoCorrect={false} style={s.search}/>
+            <ProductInput accessibilityLabel={`Caută în ${meta.title}`} placeholder={searchHint} value={query} onChangeText={search}
+              returnKeyType="search" autoCapitalize="none" autoCorrect={false} style={s.search}/>
             {!!query && <TouchableOpacity accessibilityLabel="Șterge căutarea" hitSlop={9} onPress={()=>search('')}><X size={17} color={blue}/></TouchableOpacity>}
           </View>
-          <View style={s.line}>
-            <Text accessibilityLiveRegion="polite" style={s.count}>{results.length}{results.length!==items.length?` din ${items.length}`:results.length===1?' rezultat':' rezultate'}</Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Filtrează după stare" style={s.control} onPress={()=>setPicker('status')}>
-              <Text style={s.link}>{status==='all'?'Stare':statuses.find(([id])=>id===status)?.[1]}</Text><ChevronDown size={14} color={blue}/>
-            </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Sortează" style={s.control} onPress={()=>setPicker('order')}>
-              <ArrowUpDown size={15} color={blue}/><Text style={s.link}>Sortare</Text>
-            </TouchableOpacity>
-          </View>
-          {order!=='default'&&<TouchableOpacity style={s.sortTag} onPress={()=>setOrder('default')} accessibilityLabel="Restabilește ordinea din catalog">
-            <Text style={s.link}>{sorting.find(([id])=>id===order)?.[1]}</Text><X size={15} color={blue}/>
-          </TouchableOpacity>}
+          <ShopCatalogListControls groups={groups} sorts={sorts} sort={order} filters={filters} searching={!!query.trim()}
+            expanded={expanded} onExpand={setExpanded}
+            onSort={value=>{setOrder(value);setPage(1);}}
+            onFilters={values=>{setFilters(values);setPage(1);}}/>
+          {!loading && !error && <Text accessibilityLiveRegion="polite" style={s.resultCount}>
+            {results.length}{results.length!==items.length?` din ${items.length}`:results.length===1?' rezultat':' rezultate'}
+          </Text>}
         </View>
         {loading ? <ActivityIndicator style={s.empty} color={blue}/> : error ? <View style={s.empty}>
           <Text style={s.note}>{error}</Text><TouchableOpacity onPress={refresh}><Text style={s.link}>Încearcă din nou</Text></TouchableOpacity>
         </View> : !results.length ? <View style={s.empty}>
           <Icon color={blue} size={32}/><Text style={s.name}>{items.length?'Niciun rezultat':'Lista este goală'}</Text>
-          {items.length ? <TouchableOpacity onPress={reset}><Text style={s.link}>Resetează filtrele</Text></TouchableOpacity>
+          {items.length ? <TouchableOpacity onPress={reset}><Text style={s.link}>Resetează căutarea și filtrele</Text></TouchableOpacity>
             : <Text style={s.note}>Apasă „Adaugă {meta.noun}” pentru a începe.</Text>}
         </View> : results.slice(start,start+size).map(({item,path})=>{
           const category = 'parent_id' in item ? item : null;
@@ -330,10 +330,6 @@ export default function ShopCatalogManager({view,token,onView}:Props) {
       {!loading&&!error&&results.length>0&&<ShopPagination numbered page={currentPage} pageSize={size} total={results.length}
         onPageChange={go} onPageSizeChange={n=>{setSize(n);go(1);}}/>}
     </ScrollView>
-    {picker && <Sheet title={picker==='status'?'Filtrează după stare':'Sortează'} icon={ArrowUpDown} onClose={()=>setPicker(null)}>
-      <View>{(picker==='order'?sorting:statuses).map(([id,label])=><Choice key={id} title={label} selected={(picker==='order'?order:status)===id}
-        onPress={()=>{if(picker==='order') setOrder(id);else setStatus(id);setPage(1);setPicker(null);}}/>)}</View>
-    </Sheet>}
     {action && <Editor action={action} view={view} token={token} categories={view==='categories'?items as ShopCategory[]:[]}
       onClose={()=>setAction(null)} onDone={()=>{
         if(action.mode==='add'){reset();setOrder('recent');go(1);}
@@ -585,14 +581,15 @@ const s=StyleSheet.create({
   tool:{...center,width:39,height:39,backgroundColor:soft,borderRadius:12,borderWidth:1,borderColor:'#d6e8fe'},
   dangerTool:{backgroundColor:'#fff3f5',borderColor:'#f9dbe1'},disabled:{opacity:.5},
   panel:{...box,overflow:'hidden'},
-  filter:{padding:12,gap:11},
+  filter:{padding:12,gap:8},
+  resultCount:{...label,fontSize:12,color:muted,paddingLeft:3},
   searchBox:{...line,...box,paddingHorizontal:11,borderRadius:13,backgroundColor:'#f7fafe',gap:7},
   searchFocused:{borderColor:blue,backgroundColor:'#fcfdff'},
   iconSearch:{outlineColor:'transparent',outlineWidth:0,paddingHorizontal:3},
   search:{flex:1,paddingHorizontal:0,minHeight:43,backgroundColor:'transparent',borderWidth:0,fontSize:13},
   count:{...label,flex:1,fontSize:12,color:muted},
   control:{...line,gap:4,paddingHorizontal:8,minHeight:36,borderRadius:10,backgroundColor:soft},
-  link:{...label,color:blue,fontSize:12},sortTag:{...line,alignSelf:'flex-end'},
+  link:{...label,color:blue,fontSize:12},
   row:{padding:13,gap:10,borderTopWidth:1,borderColor:'#e6eef7'},
   wide:{...line,paddingHorizontal:18},tile:{...center,width:44,height:44,borderRadius:13,backgroundColor:soft,overflow:'hidden'},
   logoTile:{...box,width:66,height:42,padding:4}, logoPhoto:{width:96,height:62,backgroundColor:'white',padding:5},

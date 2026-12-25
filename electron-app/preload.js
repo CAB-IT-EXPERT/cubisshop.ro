@@ -3,10 +3,11 @@ const { ipcRenderer } = require('electron');
 const shared = require('fs').existsSync(__dirname + '/shared/hero.js') ? './shared/' : '../shared/';
 window.searchProducts = require(shared === './shared/' ? './shared/cubis-product-search.mjs' : '../website/cubis-product-search.mjs').searchProducts;
 window.cubisCatalog = require(shared + 'catalog');
+const filters = require(shared + 'catalog-filters');
 window.cubisFilters = {
-  html: require(shared + 'catalog-filters').editorHtml,
+  html: filters.editorHtml,
   request: shared === '../shared/'
-    ? require('./filter-preview')
+    ? (token, message) => filters.request({ base: 'https://cubisshop.ro/shop-api', token, send: require('node-fetch') }, message)
     : (token, message) => ipcRenderer.invoke('catalog-filters:request', token, message),
 };
 window.cubisDiscounts = require(shared + 'discounts');

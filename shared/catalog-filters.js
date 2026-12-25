@@ -19,21 +19,19 @@ async function json(url, options = {}, send = fetch) {
   } finally { clearTimeout(timer); }
 }
 
-function loadPreviewIcons(host, q, group, page, send) {
-  const search = 'q=' + encodeURIComponent(q) + '&group=' + encodeURIComponent(group) + '&page=' + Number(page);
-  return json('http://' + host + ':4175/catalog-filters-api.php?library=1&' + search, {}, send);
-}
-
-async function request({ base, token, preview }, message) {
-  if (!token || message?.source !== 'cubis-filters' || !['load','save','names'].includes(message.type)) return null;
-  const reply = { source: 'cubis-filters-app', type: message.type, local: !!preview };
+async function request({ base, token, send }, message) {
+  if (!token || message?.source !== 'cubis-filters' || !['load','save','names','check'].includes(message.type)) return null;
+  const reply = { source: 'cubis-filters-app', type: message.type };
   const save = message.type === 'save';
   try {
-    const endpoint = preview ? 'http://' + preview.host + ':4175' : base;
-    if (save && preview && !preview.key) throw new Error('Pornește serverul local de filtre, apoi redeschide editorul.');
-    const read = (url, options) => json(url, options, preview?.fetch);
+    const endpoint = base + '/catalog-filters-api.php';
+    const read = (url, options) => json(url, options, send);
+    if (message.type === 'check') {
+      const { version } = await read(endpoint);
+      return { ...reply, version, previous: message.version };
+    }
     if (message.type === 'names') {
-      const { names } = await read(endpoint + '/catalog-filters-api.php?names=1');
+      const { names } = await read(endpoint + '?names=1');
       const unique = new Map();
       for (const name of Array.isArray(names) ? names : []) {
         if (typeof name !== 'string') continue;
@@ -42,9 +40,9 @@ async function request({ base, token, preview }, message) {
       }
       return { ...reply, names:[...unique.values()] };
     }
-    const settings = read(endpoint + '/catalog-filters-api.php' + (save ? '' : '?editor=1'), save ? {
+    const settings = read(endpoint + (save ? '' : '?editor=1'), save ? {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(preview ? { 'X-Filter-Preview': preview.key } : { 'X-Auth-Token': token }) },
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': token },
       body: JSON.stringify({ version: message.version, settings: message.settings, uploads: message.uploads }),
     } : {});
     const catalogUrl = base + '/api-v2.php?action=';
@@ -68,7 +66,7 @@ async function request({ base, token, preview }, message) {
     };
   } catch (error) {
     return { ...reply, conflict: !!error.conflict, error: error instanceof TypeError || error.name === 'AbortError' || error.name === 'FetchError'
-      ? (preview ? 'Verifică serverul local de filtre și conexiunea la catalog.' : 'Verifică conexiunea la magazin.') : error.message };
+      ? 'Verifică conexiunea la magazin.' : error.message };
   }
 }
-module.exports = { editorHtml, request, loadPreviewIcons };
+module.exports = { editorHtml, request };

@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, unquote, urlsplit, urlunsplit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WEBSITE_ROOT = PROJECT_ROOT / "website"
-LIVE_API_URL = "https://cubisshop.ro/shop-api/api-v2.php"
+FILTERS_PATH = "/shop-api/catalog-filters-api.php"
 DEMO_FIXTURE_PATH = PROJECT_ROOT / "scripts" / "fixtures" / "cubis-storefront-demo.json"
 DEMO_FIXTURES_ENABLED = False
 
@@ -101,7 +101,13 @@ class CleanUrlHandler(SimpleHTTPRequestHandler):
 
     def _proxy_shop_api(self) -> None:
         parsed = urlsplit(self.path)
-        upstream_url = urlunsplit(("https", "cubisshop.ro", "/shop-api/api-v2.php", parsed.query, ""))
+        filters = parsed.path == FILTERS_PATH
+        # Only the public catalog and its icons are needed by the storefront.
+        if filters and (self.command != "GET" or self.headers.get("Content-Length", "0") != "0"
+                        or set(parse_qs(parsed.query, keep_blank_values=True)) - {"icon"}):
+            return self.send_error(403)
+        upstream_path = FILTERS_PATH if filters else "/shop-api/api-v2.php"
+        upstream_url = urlunsplit(("https", "cubisshop.ro", upstream_path, parsed.query, ""))
         content_length = int(self.headers.get("Content-Length", "0") or 0)
         request_body = self.rfile.read(content_length) if content_length else None
         forwarded_headers = {
@@ -109,7 +115,7 @@ class CleanUrlHandler(SimpleHTTPRequestHandler):
             "User-Agent": "CubisShop-LocalPreview/1.0",
         }
         for header_name in ("Content-Type", "X-Customer-Token", "X-Shop-Device"):
-            if self.headers.get(header_name):
+            if not filters and self.headers.get(header_name):
                 forwarded_headers[header_name] = self.headers[header_name]
         request = urllib.request.Request(
             upstream_url,
@@ -121,6 +127,9 @@ class CleanUrlHandler(SimpleHTTPRequestHandler):
             with urllib.request.urlopen(request, timeout=20) as response:
                 payload = response.read()
                 self.send_response(response.status)
+                if filters:
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
                 self.send_header("Content-Type", response.headers.get("Content-Type", "application/json; charset=utf-8"))
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
@@ -148,7 +157,7 @@ class CleanUrlHandler(SimpleHTTPRequestHandler):
         if request_path == "/__preview__/cubis-product.svg":
             self._serve_demo_product_image()
             return
-        if self._is_shop_api_request():
+        if request_path == FILTERS_PATH or self._is_shop_api_request():
             self._proxy_shop_api()
             return
         super().do_GET()
@@ -203,11 +212,11 @@ class CleanUrlHandler(SimpleHTTPRequestHandler):
 
 
 class MobilePreviewHandler(CleanUrlHandler):
-    """Expose just the home page and its public reads to Expo on the development LAN."""
+    """Expose the home page and catalog with public reads only on the development LAN."""
 
     def send_head(self):
         path = unquote(urlsplit(self.path).path)
-        if path == "/":
+        if path in {"/", "/magazin"}:
             return super().send_head()
         asset = (WEBSITE_ROOT / path.lstrip("/")).resolve()
         if (asset.is_relative_to(WEBSITE_ROOT) and asset.is_file()
@@ -218,6 +227,8 @@ class MobilePreviewHandler(CleanUrlHandler):
         self.send_error(404)
 
     def do_GET(self):
+        if urlsplit(self.path).path == FILTERS_PATH:
+            return self._proxy_shop_api()
         if self._is_shop_api_request():
             params = parse_qs(urlsplit(self.path).query)
             allowed = {"publicCatalogFilters", "publicShopConfig", "publicFreeShippingBanners", "publicProductsPage"}

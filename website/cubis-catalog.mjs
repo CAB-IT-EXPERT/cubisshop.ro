@@ -25,23 +25,40 @@ const state = {
 
 const shellPromise = initShell({ active: "catalog" });
 
-function filterEndpoint() {
-  const local = location.protocol === "http:" && location.port === "4173";
-  return local ? `http://${location.hostname === "localhost" ? "127.0.0.1" : location.hostname}:4175/catalog-filters-api.php`
-    : "/shop-api/catalog-filters-api.php";
-}
+const filterEndpoint = "/shop-api/catalog-filters-api.php";
 
 async function loadFilterConfig() {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 2500);
+  const timeout = setTimeout(() => controller.abort(), 6000);
   try {
-    const response = await fetch(filterEndpoint(), { signal: controller.signal, cache: "no-store", credentials: "omit" });
-    if (!response.ok) return defaultFilters();
-    const { settings, specifications } = await response.json();
-    return Array.isArray(settings?.global) ? { ...settings, specifications } : defaultFilters();
+    const response = await fetch(filterEndpoint, { signal: controller.signal, cache: "no-store", credentials: "omit" });
+    if (!response.ok) return null;
+    const { version, settings, specifications } = await response.json();
+    if (!version || (settings !== null && !Array.isArray(settings?.global))) return null;
+    return { ...(settings || defaultFilters()), specifications, version };
   } catch {
-    return defaultFilters();
+    return null;
   } finally { clearTimeout(timeout); }
+}
+
+function watchFilters() {
+  let loading = false;
+  async function refresh() {
+    if (document.hidden || loading) return;
+    loading = true;
+    try {
+      const next = await loadFilterConfig();
+      if (!next || next.version === state.filterConfig.version) return;
+      state.filterConfig = next;
+      renderFilterGroups(true);
+      renderCatalog();
+    } finally { loading = false; }
+  }
+  window.addEventListener("focus", refresh);
+  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+  document.addEventListener("visibilitychange", refresh);
+  // Keep the local storefront in sync while testing on a second device.
+  if (location.protocol === "http:" && location.port === "4173") setInterval(refresh, 15000);
 }
 
 function identity(row) {
@@ -128,13 +145,25 @@ function paintFilterIcon(fieldset, key) {
     };
   }
   slot.replaceChildren(image);
-  image.src = filterEndpoint() + "?icon=" + encodeURIComponent(key);
+  image.src = filterEndpoint + "?icon=" + encodeURIComponent(key);
 }
 
-function arrangeFilters(selected, products) {
+function arrangeFilters(selected, products, preserve = false) {
   const panel = document.querySelector("[data-filter-panel]");
   const help = panel.querySelector(".cs-filter-help");
-  panel.querySelectorAll("[data-custom-filter]").forEach(node => node.remove());
+  // Generated IDs and option values are positional and can shift after an edit.
+  const previous = new Map();
+  panel.querySelectorAll("[data-custom-filter]").forEach(node => {
+    if (preserve) {
+      const id = node.dataset.customFilter;
+      const selectedOptions = state.custom.get(id).filter(option => state.selections.get(id).has(option.value));
+      previous.set(node.dataset.source, {
+        expanded: !node.classList.contains("is-collapsed"),
+        labels: new Set(selectedOptions.map(option => option.label)),
+      });
+    }
+    node.remove();
+  });
   const groups = {
     category: panel.querySelector("[data-filter-categories]").closest("fieldset"),
     brand: panel.querySelector("[data-filter-brands]").closest("fieldset"),
@@ -149,7 +178,7 @@ function arrangeFilters(selected, products) {
   const filters = filtersForPage(list.filters, selected?.id, state.filters.categories, products, facts);
   state.custom = customOptions(filters, products, state.filters.categories, facts);
   state.selections.clear();
-  for (const { id, label, enabled, icon: symbol } of filters) {
+  for (const { id, label, enabled, icon: symbol, origin, attribute } of filters) {
     if (Object.hasOwn(standardFilters, id)) {
       const fieldset = groups[id];
       fieldset.hidden ||= !enabled;
@@ -166,14 +195,18 @@ function arrangeFilters(selected, products) {
     }
     const options = state.custom.get(id);
     if (!options?.length) continue;
-    state.selections.set(id, new Set());
+    const source = JSON.stringify([origin || id, attribute]);
+    const prior = previous.get(source);
+    const checked = new Set(options.filter(option => prior?.labels.has(option.label)).map(option => option.value));
+    state.selections.set(id, checked);
     const fieldset = document.createElement("fieldset");
-    fieldset.className = "cs-filter-group is-collapsed";
+    fieldset.className = prior?.expanded ? "cs-filter-group" : "cs-filter-group is-collapsed";
+    fieldset.dataset.source = source;
     fieldset.dataset.customFilter = id;
-    fieldset.innerHTML = `<legend><button type="button" data-filter-group-toggle aria-expanded="false">
+    fieldset.innerHTML = `<legend><button type="button" data-filter-group-toggle aria-expanded="${!!prior?.expanded}">
       <span>${icon("filter")}</span><span>${escapeHtml(label)}</span><span class="cs-filter-group__chevron" aria-hidden="true">${icon("chevron")}</span>
       </button></legend><div class="cs-filter-group__body"><div class="cs-filter-options">
-      ${options.map(option => filterOption(id, option.value, option.label, option.matches.size)).join("")}
+      ${options.map(option => filterOption(id, option.value, option.label, option.matches.size, checked.has(option.value))).join("")}
       </div></div>`;
     paintFilterIcon(fieldset, symbol);
     panel.insertBefore(fieldset, help);
@@ -185,7 +218,7 @@ function arrangeFilters(selected, products) {
   document.querySelector(".cs-catalog-layout").classList.toggle("no-filters", empty);
 }
 
-function renderFilterGroups() {
+function renderFilterGroups(preserve = false) {
   const selected = state.filters.categories.find(row => state.categories.has(identity(row)));
   document.getElementById("catalog-page-title").textContent = selected?.name || "Magazin";
   const categories = selected
@@ -218,7 +251,7 @@ function renderFilterGroups() {
   const inStock = products.filter(product => product.inStock).length;
   document.querySelector("[data-count-in-stock]").textContent = String(inStock);
   document.querySelector("[data-count-out-stock]").textContent = String(products.length - inStock);
-  arrangeFilters(selected, products);
+  arrangeFilters(selected, products, preserve);
 }
 
 function matchesSet(set, values) {
@@ -608,7 +641,7 @@ async function initialize() {
   document.querySelectorAll("[data-catalog-trust]").forEach(node => { node.innerHTML = icon(node.dataset.catalogTrust); });
   try {
     const [{ filters }, products, filterConfig] = await Promise.all([shellPromise, data.catalog(), loadFilterConfig()]);
-    state.filterConfig = filterConfig;
+    if (filterConfig) state.filterConfig = filterConfig;
     state.filters = filters;
     state.categoryNames = new Map(filters.categories.map(c => [String(c.id), c.name]));
     state.products = products;
@@ -628,6 +661,7 @@ async function initialize() {
     syncPriceTrack();
     panel.querySelectorAll("input[type='checkbox']").forEach(input => { input.checked = filterSet(input.name)?.has(input.value) || false; });
     renderCatalog();
+    watchFilters();
   } catch (error) {
     document.querySelector("[data-catalog-grid]").innerHTML = `<div class="cs-catalog-empty">${icon("info")}<h2>Catalogul nu a putut fi încărcat</h2><p>${escapeHtml(error.message)}</p><button type="button" onclick="location.reload()">${icon("rotate")} Încearcă din nou</button></div>`;
   }

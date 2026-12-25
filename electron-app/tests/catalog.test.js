@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { indexCatalog, filterCatalog, deletionNote } = require('../../shared/catalog');
+const {
+  indexCatalog, filterCatalog, deletionNote, productFilterGroups, productChoices, productFilterLabel, productSorts,
+  catalogFilterGroups, catalogSorts,
+} = require('../../shared/catalog');
 
 const data = [
   { id: '1', name: 'Cămăși', is_active: true, created_at: '2026-04-10' },
@@ -9,6 +12,19 @@ const data = [
 ];
 const rows = indexCatalog(data);
 const ids = (...args) => filterCatalog(rows, ...args).map(row => row.item.id);
+
+test('Filtrele produselor includ ierarhia, inclusiv categoriile inactive, și pot fi căutate fără diacritice', () => {
+  const groups = productFilterGroups({ categories: data, sources: [{ id: 's1', name: 'Sursa 1' }] });
+  assert.equal(new Set(groups.map(g => g.key)).size, 8);
+  assert.equal(new Set(productSorts.map(([id]) => id)).size, 9);
+  const category = groups.find(g => g.key === 'category_id');
+  const selected = { category_id: '3' };
+  assert.deepEqual(productChoices(category.options, 'Model 2 CAMASI'), [['3', 'Cămăși › Model 10 › Model 2']]);
+  assert.equal(productFilterLabel(category, selected, true), 'Model 2');
+  assert.equal(productFilterLabel(category, {}), 'Toate');
+  assert.equal(productFilterLabel(category, selected), 'Cămăși › Model 10 › Model 2');
+  assert.equal(productFilterLabel(groups.find(g => g.key === 'source_id'), { source_id: '__unassigned' }), 'Fără sursă asociată');
+});
 
 test('Căutarea include strămoși, descriere și domeniu, ignorând diacriticele', () => {
   assert.deepEqual(ids(' ROSU   camasi '), ['2']);
@@ -31,6 +47,58 @@ test('O referință circulară nu blochează catalogul', () => {
   const cyclic = indexCatalog([{...data[0], parent_id:'2'},data[1]]);
   assert.equal(cyclic[0].path, 'Model 10');
   assert.equal(cyclic[1].path, 'Cămăși');
+});
+
+test('Filtrele de categorii se combină cu textul și disting părintele direct și tipul de iconiță', () => {
+  const categories = indexCatalog([
+    data[0], { ...data[1], icon_key: 'camera', icon_url: 'camera.svg', thumbnail_url: 'image.png' },
+    { ...data[2], icon_url: 'uploaded.svg', description: '   ' },
+  ]);
+  const group = catalogFilterGroups('categories', categories).find(item => item.key === 'parent_id');
+  assert.deepEqual(group.options, [['1', 'Cămăși'], ['2', 'Cămăși › Model 10']]);
+  const matching = (filters, query = '') => filterCatalog(categories, query, filters).map(row => row.item.id);
+  assert.deepEqual(matching({ level: 'root', icon: 'none' }), ['1']);
+  assert.deepEqual(matching({ level: 'child', parent_id: '1', status: 'hidden', icon: 'library',
+    thumbnail: 'yes', description: 'yes' }, 'rosu camasi'), ['2']);
+  assert.deepEqual(matching({ thumbnail: 'no', description: 'no', icon: 'custom' }), ['3']);
+  assert.deepEqual(matching({ level: 'root', parent_id: '2' }), []);
+});
+
+test('Compatibilități și producători: număr de model, relevanță, domeniu și logo', () => {
+  const entries = indexCatalog([
+    { id: 'a', name: 'Canon LP-E8', website_url: 'https://www.Canon.ro/support', logo_url: 'canon.png', is_active: true },
+    { id: 'b', name: 'LP E8', website_url: 'http://canon.ro/', is_active: false },
+    { id: 'c', name: 'Canon EOS', website_url: '  ', is_active: true },
+    { id: 'd', name: 'Nikon', website_url: 'https://nikon.ro', is_active: true },
+  ]);
+  const matches = (q, filters = {}, sort) => filterCatalog(entries, q, filters, sort).map(row => row.item.id);
+  for (const q of ['LPE8', 'lp e8', 'LP-E8']) assert.deepEqual(matches(q), ['b', 'a']);
+  assert.deepEqual(productChoices([['a','Canon LP-E8'], ['c','Canon EOS']], 'lpe8 canon'), [['a','Canon LP-E8']]);
+  assert.ok(catalogFilterGroups('brands', [], 'canon.ro').some(group => group.key === 'domain'));
+  assert.deepEqual(matches('lpe8', {}, 'asc'), ['a', 'b']);
+  assert.deepEqual(matches('www.canon.ro', { website: 'yes', logo: 'no', status: 'hidden' }), ['b']);
+  assert.deepEqual(matches('canon', { website: 'no' }), ['c']);
+  assert.deepEqual(matches('', { logo: 'yes', domain: 'canon.ro' }), ['a']);
+  assert.deepEqual(matches('', {}, 'detail_desc'), ['d', 'a', 'b', 'c']);
+  assert.equal(matches('', {}, 'inactive')[0], 'b');
+  assert.deepEqual(catalogFilterGroups('brands', entries).map(g => g.key), ['status', 'website', 'domain']);
+  assert.deepEqual(catalogFilterGroups('manufacturers', entries).find(g => g.key === 'domain').options,
+    [['canon.ro', 'canon.ro'], ['nikon.ro', 'nikon.ro']]);
+  assert.deepEqual(entries.map(row => row.item.id), ['a', 'b', 'c', 'd']);
+});
+
+test('Sortarea și filtrele se aplică pe lista completă înaintea paginării', () => {
+  const entries = indexCatalog(Array.from({ length: 87 }, (_, index) => ({
+    id: String(index), name: 'Model ' + index, is_active: index % 2 === 0,
+    created_at: String(1000 + index), updated_at: String(2000 - index),
+  })));
+  for (const [order] of catalogSorts('brands')) {
+    const list = filterCatalog(entries, 'model', { status: 'active' }, order);
+    assert.equal(new Set(list.map(row => row.item.id)).size, 44);
+    assert.deepEqual(list, filterCatalog(entries, 'model', { status: 'active' }, order));
+  }
+  assert.equal(filterCatalog(entries, 'model', {}, 'oldest')[0].item.id, '0');
+  assert.equal(filterCatalog(entries, 'model', { status: 'active' }, 'desc')[0].item.id, '86');
 });
 
 test('Confirmarea ștergerii explică efectul asupra subcategoriilor', () => {
