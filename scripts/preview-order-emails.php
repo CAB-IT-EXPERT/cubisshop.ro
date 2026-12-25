@@ -6,25 +6,29 @@ require_once __DIR__ . '/../shop-api/order-emails.php';
 require_once __DIR__ . '/../shop-api/order-admin-notifications.php';
 require_once __DIR__ . '/../shop-api/newsletter.php';
 require_once __DIR__ . '/../shop-api/invoice-service.php';
-$target = __DIR__ . '/../reports/order-experience-20260920';
+require_once __DIR__ . '/../shop-api/shipping-note-service.php';
+require_once __DIR__ . '/../shop-api/privacy-requests.php';
+require_once __DIR__ . '/../shop-api/contact.php';
+$target = $argv[1] ?? __DIR__ . '/../reports/order-experience-20260920';
 if (!is_dir($target . '/emails')) mkdir($target . '/emails', 0777, true);
-$config = ['website_base_url'=>'http://127.0.0.1:4174','order_email_logo_url'=>'http://127.0.0.1:4174/assets/logo.png'];
+$config = ['website_base_url'=>'http://127.0.0.1:4174'];
+copy(__DIR__ . '/../shop-api/pdf-assets/invoice-products/real-display-kukirin-g4.jpg', $target . '/display.jpg');
 $order = [
-    'order_number'=>'GT-DEMO-2026', 'tracking_token'=>str_repeat('0',64), 'created_at'=>'2026-09-20 12:30:00',
+    'id'=>'preview', 'order_number'=>'CS-1000', 'tracking_token'=>str_repeat('0',64), 'created_at'=>'2026-09-20 12:30:00',
     'status'=>'confirmed','payment_method'=>'card','payment_status'=>'paid','currency'=>'RON',
     'customer_type'=>'individual','customer_name'=>'Andrei Exemplu','customer_email'=>'client@example.test','customer_phone'=>'07xx xxx xxx',
     'address'=>'Strada Exemplu nr. 12','city'=>'București','county'=>'București','postal_code'=>'000000',
     'shipping_method_name'=>'Curier standard','subtotal'=>398,'shipping_cost'=>25,'discount_total'=>0,'total'=>423,'vat_payer'=>false,
-    'items'=>[['order_item_id'=>'demo-1','product_name'=>'Motor pentru trotinetă electrică','product_slug'=>'motor-demo','product_sku'=>'DEMO-MOTOR',
-        'quantity'=>2,'unit_price'=>199,'line_total'=>398,'image_url'=>'http://127.0.0.1:4174/assets/products/motor-dualhub-x2-2000w.png']],
+    'items'=>[['order_item_id'=>'demo-1','product_name'=>'Display pentru trotinetă electrică KuKirin G4','product_slug'=>'display-kukirin-g4','product_sku'=>'CS-DISP-G4',
+        'quantity'=>2,'unit_price'=>199,'line_total'=>398,'image_url'=>'http://127.0.0.1:4174/display.jpg']],
     'customer_cancellation_reason'=>'Am ales un alt model compatibil.','cancellation_reason'=>'Am ales un alt model compatibil.',
     'refund_status'=>'pending','refund_due_at'=>'2026-10-05','return_reason'=>'Doresc să returnez un produs neutilizat.',
     'return_bank_account_holder'=>'Andrei Exemplu','return_bank_iban'=>'RO49AAAA1B31007593840000','return_bank_iban_masked'=>'RO49 •••• •••• •••• •••• 0000',
     'return_shipping_cost'=>25,'return_refund_amount'=>199,'return_policy_type'=>'b2c_withdrawal','return_requested_at'=>'2026-09-20 14:10:00',
-    'withdrawal_statement'=>'Mă retrag din contractul aferent comenzii GT-DEMO-2026.','withdrawal_submitted_at'=>'2026-09-20 14:10:00',
+    'withdrawal_statement'=>'Mă retrag din contractul aferent comenzii CS-1000.','withdrawal_submitted_at'=>'2026-09-20 14:10:00',
     'return_invoice_id'=>'demo-return','can_cancel'=>false,'can_request_return'=>false,
 ];
-$partial = ['product_name'=>$order['items'][0]['product_name'],'product_sku'=>'DEMO-MOTOR','requested_quantity'=>2,'decision_status'=>'partial','accepted_quantity'=>1,'refused_quantity'=>1,'decision_reason'=>'O bucată prezintă urme de utilizare.'];
+$partial = ['product_name'=>$order['items'][0]['product_name'],'product_sku'=>'CS-DISP-G4','requested_quantity'=>2,'decision_status'=>'partial','accepted_quantity'=>1,'refused_quantity'=>1,'decision_reason'=>'O bucată prezintă urme de utilizare.'];
 $company = array_replace($order,['customer_type'=>'company','company_name'=>'Companie Demonstrativă S.R.L.','company_cui'=>'RO00000000','company_registration_number'=>'J00/0000/2026','company_address'=>'Strada Exemplu nr. 20, București','customer_display_name'=>'Companie Demonstrativă S.R.L.']);
 $emails=[];
 $add=static function(string $id,string $label,array $mail) use (&$emails,$target): void {
@@ -43,7 +47,7 @@ $add('client-confirmed-cod','Confirmată · ramburs',gtBuildOrderEmail(array_rep
 $add('client-company','Comandă persoană juridică',gtBuildOrderEmail($company,$config,'confirmed'));
 $add('client-promotion','Comandă cu reducere',gtBuildOrderEmail(array_replace($order,['discount_total'=>39.8,'promotion_code'=>'DEMO10','total'=>383.2]),$config,'confirmed'));
 foreach(['none'=>'Fără factură','deleted_latest_unsent'=>'Factură netrimisă eliminată','return_invoice_created'=>'Factură de retur emisă'] as $action=>$label) {
-    $add('cancel-'.$action,'Anulare · '.$label,gtBuildOrderCancellationEmail($order,$config,['invoice_action'=>$action,'return_invoice'=>['display_number'=>'GT 000043']]));
+    $add('cancel-'.$action,'Anulare · '.$label,gtBuildOrderCancellationEmail($order,$config,['invoice_action'=>$action,'return_invoice'=>['display_number'=>'CS 000043']]));
 }
 $add('cancel-cod','Anulare · plata ramburs',gtBuildOrderCancellationEmail(array_replace($order,['payment_method'=>'cash_on_delivery','refund_status'=>'none']),$config));
 $add('return-request-pf','Retragere persoană fizică · confirmare',gtBuildOrderReturnRequestEmail($order,$config));
@@ -52,11 +56,33 @@ $add('return-approved','Retur aprobat integral',gtBuildOrderReturnConfirmedEmail
 $add('return-partial','Retur aprobat parțial',gtBuildOrderReturnConfirmedEmail(array_replace($order,['return_items'=>[$partial]]),$config));
 $add('return-no-invoice','Retur fără factură inițială',gtBuildOrderReturnConfirmedEmail(array_replace($order,['return_invoice_id'=>'']),$config));
 foreach(['issued'=>'Factură emisă','paid'=>'Factură achitată','return'=>'Factură de retur'] as $status=>$label) {
-    $add('invoice-'.$status,$label,GtrotsInvoiceService::buildEmail(['series'=>'CS','invoice_number'=>'000042','invoice_type'=>$status==='return'?'return':'standard','document_status'=>$status,'status'=>$status,'customer_name'=>'Andrei Exemplu','currency'=>'RON','total'=>$status==='return'?-199:423,'order_number'=>'CS-DEMO-2026','issue_date'=>'2026-09-20'],$config));
+    $add('invoice-'.$status,$label,GtrotsInvoiceService::buildEmail(['series'=>'CS','invoice_number'=>'000042','invoice_type'=>$status==='return'?'return':'standard','document_status'=>$status,'status'=>$status,'customer_name'=>'Andrei Exemplu','currency'=>'RON','total'=>$status==='return'?-199:423,'order_number'=>'CS-1000','issue_date'=>'2026-09-20'],$config));
 }
 foreach(['new_order_confirmed'=>'Comandă nouă','cancelled_by_customer'=>'Anulare client','return_requested_by_customer'=>'Retur solicitat'] as $event=>$label) $add('internal-'.$event,'Intern · '.$label,gtBuildAdminOrderNotificationEmail($order,$config,$event));
 $add('internal-cod','Intern · comandă ramburs',gtBuildAdminOrderNotificationEmail(array_replace($company,['payment_method'=>'cash_on_delivery','payment_status'=>'unpaid']),$config,'new_order_confirmed'));
 $add('password-reset','Resetarea parolei',gtBuildPasswordResetEmail(['email'=>'client@example.test','full_name'=>'Andrei Exemplu'],$config,str_repeat('a',64)));
-$add('newsletter','Produs nou · newsletter',shopNewsletterProductEmail($config,['full_name'=>'Andrei Exemplu','unsubscribe_token'=>str_repeat('b',64)],['name'=>'Motor pentru trotinetă electrică','slug'=>'motor-demo','price'=>199,'short_description'=>'Putere constantă pentru drumurile de zi cu zi. Verifică modelul și compatibilitatea înainte de comandă.','images'=>[['url'=>$order['items'][0]['image_url']]]]));
+$add('newsletter','Produs nou · newsletter',shopNewsletterProductEmail($config,['full_name'=>'Andrei Exemplu','unsubscribe_token'=>str_repeat('b',64)],['name'=>'Display pentru trotinetă electrică KuKirin G4','slug'=>'display-kukirin-g4','price'=>199,'short_description'=>'Viteza și nivelul bateriei, la o privire. Verifică modelul și compatibilitatea înainte de comandă.','images'=>[['url'=>$order['items'][0]['image_url']]]]));
+$add('shipping-note', 'Aviz de expediție', GtrotsShippingNoteService::buildEmail([
+    'series'=>'AVZ', 'shipping_note_number'=>'0124', 'customer_name'=>'Andrei Exemplu', 'order_number'=>'CS-1000',
+]));
+$add('contact', 'Mesaj din formularul de contact', [
+    'subject'=>'[Cubis Shop] Contact · Compatibilitate produs',
+    'html'=>shopContactEmailHtml('Andrei Exemplu', 'client@example.test', 'Compatibilitate produs',
+        "Bună ziua,\n\nÎmi puteți confirma dacă acest display se potrivește cu trotineta mea KuKirin G4?\n\nMulțumesc!"),
+]);
+foreach (PRIVACY_TYPES as $kind => $type) {
+    $file = match ($kind) {
+        'access' => 'cubis-date-personale.json',
+        'portable' => 'cubis-portabilitate.json',
+        default => null,
+    };
+    foreach ([
+        'code' => ['Confirmare', privacyEmailHtml($kind, '', code: '12678435')],
+        'reply' => ['Răspuns', privacyEmailHtml($kind, 'Am verificat solicitarea ta. Îți răspundem la adresa asociată contului.')],
+        'done' => ['Finalizare', privacyEmailHtml($kind, 'Am finalizat solicitarea ta.', fileName: $file, executed: true)],
+    ] as $step => [$label, $html]) {
+        $add("privacy-$kind-$step", "GDPR · $label · $type", ['subject'=>"Cubis Shop | $label GDPR", 'html'=>$html]);
+    }
+}
 file_put_contents($target.'/fixtures.json',json_encode(['order'=>$order,'company'=>$company,'emails'=>$emails],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
 echo count($emails)." email previews generated. No messages sent.\n";

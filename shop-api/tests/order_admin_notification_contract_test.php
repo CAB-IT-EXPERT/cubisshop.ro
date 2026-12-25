@@ -11,7 +11,6 @@ function adminNotificationAssert(bool $condition, string $message): void
 
 $config = [
     'public_base_url' => 'https://cubisshop.ro/shop-api',
-    'order_email_logo_url' => 'https://cubisshop.ro/assets/logo.png',
     'admin_order_notification_recipient' => 'comenzi@cubisshop.ro',
     'admin_order_smtp_host' => 'mail.example.test',
     'admin_order_smtp_username' => 'sender@example.test',

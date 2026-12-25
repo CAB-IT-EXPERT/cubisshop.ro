@@ -16,7 +16,6 @@ $email = gtBuildPasswordResetEmail(
     ['email' => 'client@example.test', 'full_name' => 'Alex Exemplu'],
     [
         'website_base_url' => 'https://cubisshop.ro',
-        'order_email_logo_url' => 'https://cubisshop.ro/assets/cubis-shop-logo.png',
     ],
     $token
 );
@@ -26,7 +25,7 @@ passwordResetEmailAssert(str_contains((string)$email['html'], 'Salut, Alex!'), '
 passwordResetEmailAssert(str_contains((string)$email['html'], 'Link unic, valabil 30 de minute'), 'Durata de valabilitate trebuie explicată.');
 passwordResetEmailAssert(str_contains((string)$email['html'], 'toate sesiunile existente vor fi închise automat'), 'Închiderea sesiunilor trebuie explicată.');
 passwordResetEmailAssert(str_contains((string)$email['html'], '/resetare-parola?token=' . $token . '&amp;email=client%40example.test'), 'CTA-ul trebuie să folosească ruta publică și tokenul securizat.');
-passwordResetEmailAssert(str_contains((string)$email['html'], 'cubis-shop-logo.png'), 'E-mailul trebuie să folosească sigla Cubis Shop.');
+passwordResetEmailAssert(str_contains($email['html'], CubisBranding::logoUrl()) && str_contains($email['html'], CubisBranding::iconUrl()), 'E-mailul trebuie să folosească imaginile publicate.');
 passwordResetEmailAssert(!preg_match('/G-Trots|GTrots|g-trots/i', $email['subject'] . "\n" . $email['html']), 'E-mailul nu trebuie să expună identitatea veche.');
 
 echo "password-reset-email: OK · branded template, secure route and safety copy\n";

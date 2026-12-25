@@ -8,6 +8,8 @@ final class CubisBranding
 {
     private const DIR = __DIR__ . '/uploads/branding';
     private const BASE = 'https://cubisshop.ro/shop-api/uploads/branding/';
+    private const DEFAULT_LOGO = 'https://cubisshop.ro/assets/cubis-shop-logo.png';
+    private const DEFAULT_ICON = 'https://cubisshop.ro/assets/cubis-shop-icon.png';
     private const SLOTS = [
         'icon' => [1024, 1024, 'Siglă'],
         'logo' => [1200, 800, 'Logo complet'],
@@ -44,14 +46,28 @@ final class CubisBranding
         return self::describe(self::read());
     }
 
-    public static function logoUrl(array $config = []): string
+    public static function logoUrl(): string
     {
-        return self::current()['logo'] ?? ($config['order_email_logo_url'] ?? 'https://cubisshop.ro/assets/cubis-shop-logo.png');
+        return self::current()['logo'] ?? self::DEFAULT_LOGO;
     }
 
     public static function iconUrl(): string
     {
-        return self::current()['icon'] ?? 'https://cubisshop.ro/assets/cubis-shop-icon.png';
+        return self::current()['icon'] ?? self::DEFAULT_ICON;
+    }
+
+    /** One publication per message. A reset always restores the matching Cubis asset. */
+    public static function emailAssets(): array
+    {
+        $slots = self::read();
+        $assets = self::describe($slots);
+        $size = isset($slots['logo']) ? @getimagesize(self::DIR . '/logo-' . $slots['logo'] . '.png') : false;
+        $mark = isset($slots['icon']) ? @getimagesize(self::DIR . '/icon-' . $slots['icon'] . '.png') : false;
+        return [
+            'logo' => $size ? $assets['logo'] : self::DEFAULT_LOGO,
+            'icon' => $mark ? $assets['icon'] : self::DEFAULT_ICON,
+            'wide' => $size && $size[0] >= 4 * $size[1],
+        ];
     }
 
     public static function logoPath(): string

@@ -18,7 +18,6 @@ if (!is_dir($directory) && !mkdir($directory, 0777, true) && !is_dir($directory)
 $config = [
     'website_base_url' => 'https://cubisshop.ro',
     'public_base_url' => 'https://cubisshop.ro/shop-api',
-    'order_email_logo_url' => 'http://127.0.0.1:4173/assets/cubis-shop-logo.png',
 ];
 $order = [
     'id' => 'preview-order',
@@ -49,7 +48,6 @@ $order = [
         'quantity' => 1,
         'unit_price' => 119.90,
         'line_total' => 119.90,
-        'image_url' => 'http://127.0.0.1:4173/assets/cubis-shop-icon.png',
     ]],
 ];
 
@@ -59,7 +57,7 @@ $previews = [
     'anulare.html' => gtBuildOrderCancellationEmail(array_replace($order, ['customer_cancellation_reason' => 'Comanda a fost plasată din greșeală.']), $config)['html'],
     'retur.html' => gtBuildOrderReturnRequestEmail(array_replace($order, ['return_reason' => 'Produsul nu se potrivește.', 'return_bank_account_holder' => 'Alexie Popescu', 'return_bank_iban' => 'RO49AAAA1B31007593840000', 'return_shipping_cost' => 20, 'return_refund_amount' => 92.91]), $config)['html'],
     'factura.html' => GtrotsInvoiceService::buildEmail(['series' => 'CS', 'invoice_number' => '1048', 'currency' => 'RON', 'total' => 112.91, 'document_status' => 'paid', 'customer_name' => 'Alexie Popescu', 'order_number' => 'CS-1000'], $config)['html'],
-    'newsletter.html' => shopNewsletterProductEmail($config, ['full_name' => 'Alexie Popescu', 'unsubscribe_token' => str_repeat('b', 64)], ['name' => 'Termos inox Trek 750 ml', 'slug' => 'termos-inox-trek-750-ml', 'short_description' => 'Un produs nou, verificat și pregătit pentru comenzile Cubis Shop.', 'price' => 119.90, 'images' => [['url' => 'http://127.0.0.1:4173/assets/cubis-shop-icon.png']]])['html'],
+    'newsletter.html' => shopNewsletterProductEmail($config, ['full_name' => 'Alexie Popescu', 'unsubscribe_token' => str_repeat('b', 64)], ['name' => 'Termos inox Trek 750 ml', 'slug' => 'termos-inox-trek-750-ml', 'short_description' => 'Un produs nou, verificat și pregătit pentru comenzile Cubis Shop.', 'price' => 119.90])['html'],
 ];
 
 foreach ($previews as $file => $html) file_put_contents($directory . '/' . $file, $html);

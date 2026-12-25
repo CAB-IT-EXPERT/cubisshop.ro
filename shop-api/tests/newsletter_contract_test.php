@@ -12,7 +12,6 @@ function newsletterAssert(bool $condition, string $message): void {
 $config = [
     'website_base_url' => 'https://cubisshop.ro',
     'public_base_url' => 'https://cubisshop.ro/shop-api',
-    'order_email_logo_url' => 'https://cubisshop.ro/assets/logo.png',
 ];
 $subscriber = [
     'email' => 'client@example.com',

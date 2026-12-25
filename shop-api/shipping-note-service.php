@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/document-branding.php';
+require_once __DIR__ . '/email-presentation.php';
 
 final class GtrotsShippingNoteService
 {
@@ -120,6 +121,27 @@ final class GtrotsShippingNoteService
         return ['url' => (string)$stored['url'], 'file_name' => (string)$stored['file_name'], 'mime_type' => 'application/pdf'];
     }
 
+    /** Render independently of the PDF and the SMTP transport. */
+    public static function buildEmail(array $note): array
+    {
+        $number = trim((string)$note['series'] . ' ' . (string)$note['shipping_note_number']);
+        $display = htmlspecialchars($number, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $buyer = htmlspecialchars((string)($note['customer_name'] ?? $note['buyer_name'] ?? 'client'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $order = htmlspecialchars((string)($note['order_number'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $content = <<<HTML
+        <div style="padding:24px 0 20px">
+          <span style="display:block;color:#0763c8;font-size:12px;font-weight:700;letter-spacing:.13em">DOCUMENT DE LIVRARE</span>
+          <h1 class="cs-title" style="margin:9px 0 12px;color:#062b5b;font-size:34px;line-height:1.15;letter-spacing:-1px">Aviz {$display}</h1>
+          <p style="margin:0;color:#465f80;font-size:15px;line-height:1.7">Bună, {$buyer}. Găsești atașat avizul de însoțire a mărfii pentru comanda <strong style="color:#0763c8">{$order}</strong>.</p>
+        </div>
+        HTML;
+        $content .= CubisEmail::attachment('Avizul este inclus în acest e-mail în format PDF.');
+        return [
+            'subject' => 'Aviz ' . $number . ' – Cubis Shop',
+            'html' => (new CubisEmail())->document('Avizul ' . $number . ' este atașat în format PDF.', 'Aviz de expediție', $content),
+        ];
+    }
+
     public static function sendEmail(PDO $db, string $id, array $config): array
     {
         $note = self::find($db, trim($id));
@@ -132,16 +154,8 @@ final class GtrotsShippingNoteService
         }
         try {
             $attachment = self::download($db, $id, $config);
-            $display = htmlspecialchars(trim((string)$note['series'] . ' ' . (string)$note['shipping_note_number']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $buyer = htmlspecialchars((string)($note['customer_name'] ?? $note['buyer_name'] ?? 'client'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $order = htmlspecialchars((string)($note['order_number'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $logo = htmlspecialchars(CubisBranding::logoUrl($config), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $html = '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><style>body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}table{border-spacing:0;mso-table-lspace:0pt;mso-table-rspace:0pt}@media(max-width:600px){.cs-wrap{padding:10px 7px!important}.cs-shell{border-radius:24px!important}.cs-body{padding:23px 17px 27px!important}.cs-logo{width:145px!important}.cs-title{font-size:32px!important}}</style></head>'
-                . '<body data-gt-email="light-v1" bgcolor="#eaf5ff" style="margin:0;background:#eaf5ff;color:#062b5b;font-family:Arial,\'Segoe UI\',sans-serif"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eaf5ff" style="width:100%;background:#eaf5ff"><tr><td class="cs-wrap" align="center" style="padding:34px 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="cs-shell" bgcolor="#ffffff" style="width:100%;max-width:620px;border:1px solid #b9dcf7;border-radius:34px;background:#ffffff;overflow:hidden;box-shadow:0 24px 70px rgba(4,59,115,.14)"><tr><td style="height:7px;background:#0788f7;background-image:linear-gradient(90deg,#087ff5,#12c3df)"></td></tr><tr><td class="cs-body" style="padding:30px 32px 34px">'
-                . '<img class="cs-logo" src="' . $logo . '" width="165" alt="Cubis Shop" style="display:block;width:165px;max-width:100%;height:auto"><div style="padding:34px 0 22px"><span style="display:block;color:#087ff5;font-size:10px;font-weight:900;letter-spacing:.15em">DOCUMENT DE LIVRARE</span><h1 class="cs-title" style="margin:9px 0 12px;color:#062b5b;font-size:40px;line-height:1.05;letter-spacing:-1.7px">Aviz ' . $display . '</h1><p style="margin:0;color:#52769a;font-size:15px;line-height:1.7">Bună, ' . $buyer . '. Găsești atașat avizul de însoțire a mărfii pentru comanda <strong style="color:#087ff5">' . $order . '</strong>.</p></div>'
-                . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #cfe4f5;border-radius:20px;background:#f0f8ff"><tr><td style="width:48px;padding:14px 0 14px 15px"><span style="display:block;width:38px;height:38px;line-height:38px;text-align:center;border-radius:13px;background:#087ff5;color:#ffffff;font-size:10px;font-weight:900">PDF</span></td><td style="padding:14px"><strong style="display:block;color:#062b5b;font-size:12px">Document atașat</strong><span style="display:block;margin-top:4px;color:#607e9c;font-size:10px;line-height:1.45">Avizul este inclus în acest e-mail în format PDF.</span></td></tr></table><p style="margin:24px 0 0;text-align:center;color:#7892ad;font-size:10px;line-height:1.65">Ai nevoie de ajutor? Răspunde direct la acest mesaj.<br><strong style="color:#365f88">Cubis Shop</strong> · cubisshop.ro</p>'
-                . '</td></tr></table></td></tr></table></body></html>';
-            gtSmtpSend($config, $recipient, 'Aviz ' . trim((string)$note['series'] . ' ' . (string)$note['shipping_note_number']) . ' – Cubis Shop', $html, [[
+            $email = self::buildEmail($note);
+            gtSmtpSend($config, $recipient, $email['subject'], $email['html'], [[
                 'file_name' => (string)$attachment['file_name'],
                 'mime_type' => 'application/pdf',
                 'content' => base64_decode((string)$attachment['content_base64'], true) ?: '',

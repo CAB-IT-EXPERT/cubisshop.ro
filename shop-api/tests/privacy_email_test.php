@@ -27,8 +27,11 @@ foreach (PRIVACY_TYPES as $kind => $type) {
         foreach ($links[1] as $url) {
             assertPrivacyMail(str_starts_with($url, 'https://cubisshop.ro/') && !str_contains($url, $code), 'Unexpected link');
         }
-        foreach (['cubis-shop-icon.png','cubis-privacy-shield.png'] as $image) {
-            assertPrivacyMail(str_contains($body, '/assets/' . $image) && is_file(dirname(__DIR__, 2) . '/website/assets/' . $image), 'Missing artwork');
+        foreach ([CubisBranding::logoUrl(), CubisBranding::iconUrl(), 'https://cubisshop.ro/assets/cubis-privacy-shield.png'] as $url) {
+            assertPrivacyMail(str_contains($body, 'src="' . $url . '"'), 'Missing artwork');
+            if (str_starts_with($url, 'https://cubisshop.ro/assets/')) {
+                assertPrivacyMail(is_file(dirname(__DIR__, 2) . '/website/assets/' . basename($url)), 'Missing fallback artwork');
+            }
         }
     }
 

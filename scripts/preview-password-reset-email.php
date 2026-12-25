@@ -18,7 +18,6 @@ $preview = gtBuildPasswordResetEmail(
     ['email' => 'client@exemplu.ro', 'full_name' => 'Alex'],
     [
         'website_base_url' => 'https://cubisshop.ro',
-        'order_email_logo_url' => 'https://cubisshop.ro/assets/cubis-shop-logo.png',
     ],
     str_repeat('a', 64)
 );

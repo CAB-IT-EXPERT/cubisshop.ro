@@ -17,7 +17,7 @@ $autoload = is_file("$source/lib/dompdf-runtime.phar")
     ? "phar://$source/lib/dompdf-runtime.phar/autoload.inc.php" : "$source/lib/dompdf/autoload.inc.php";
 file_put_contents("$stage/lib/dompdf/autoload.inc.php", '<?php require_once ' . var_export($autoload, true) . ';');
 foreach (['icon', 'logo'] as $slot) copy("$source/pdf-assets/cubis-shop-$slot.jpg", "$stage/pdf-assets/cubis-shop-$slot.jpg");
-foreach (['branding', 'document-branding', 'invoice-pdf', 'invoice-service', 'invoice-theme', 'invoice-xlsx',
+foreach (['branding', 'document-branding', 'email-presentation', 'invoice-pdf', 'invoice-service', 'invoice-theme', 'invoice-xlsx',
     'shipping-note-service', 'shipping-note-pdf', 'nir-service', 'nir-xlsx', 'nir-pdf', 'nir-bundle',
     'product-export', 'inventory-export'] as $module) copy("$source/$module.php", "$stage/$module.php");
 foreach (['invoice-service', 'invoice-pdf', 'invoice-xlsx', 'shipping-note-service', 'nir-bundle',
