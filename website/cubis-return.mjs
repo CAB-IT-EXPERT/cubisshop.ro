@@ -1,5 +1,6 @@
 import { escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261225-4";
 import { orderApi } from "./cubis-commerce-api.mjs?v=20261013-legal-1";
+import { previewReturnEligibility, returnTimeLeft } from "./cubis-return-window.mjs";
 
 const params = new URLSearchParams(location.search);
 const localPreview = ["localhost", "127.0.0.1"].includes(location.hostname) && params.get("preview") === "1";
@@ -102,8 +103,9 @@ function updateTotals() {
 function renderProducts() {
   const business = verified.eligibility.policy_type === "b2b_commercial";
   const deadline = new Date(String(verified.eligibility.deadline_at || "").replace(" ", "T"));
+  const remaining = returnTimeLeft(verified.eligibility);
   document.querySelector("[data-return-order]").textContent = `${verified.order.order_number} · ${verified.order.customer_display_name}`;
-  document.querySelector("[data-return-deadline]").innerHTML = `<span>✓</span><div><strong>${business ? "Retur comercial PJ" : "Retragere PF"}</strong><p>${Number.isNaN(deadline.getTime()) ? "Termen verificat automat" : `Poți trimite solicitarea până la ${escapeHtml(deadline.toLocaleDateString("ro-RO", { dateStyle: "long" }))}, inclusiv`} · ${Number(verified.eligibility.days_remaining || 0)} zile rămase</p></div>`;
+  document.querySelector("[data-return-deadline]").innerHTML = `<span>✓</span><div><strong>${business ? "Retur comercial PJ" : "Retragere PF"}</strong><p>${Number.isNaN(deadline.getTime()) ? "Termen verificat automat" : `Poți trimite solicitarea până la ${escapeHtml(deadline.toLocaleDateString("ro-RO", { dateStyle: "long" }))}, inclusiv`}${remaining ? ` · ${remaining}` : ""}</p></div>`;
   document.querySelector("[data-return-cost-label]").textContent = verified.order.shipping_method_name ? `Retur prin ${verified.order.shipping_method_name}` : "Cost direct retur";
   const reasonRequired = document.querySelector("[data-return-reason-required]");
   reasonRequired.textContent = business ? "*" : "(opțional)";
@@ -136,7 +138,7 @@ function previewValidation() {
         { order_item_id: "demo-2", product_name: "Cablu USB-C Flex 2 m", product_sku: "CUBIS-DEMO-034", quantity: 2, unit_refund_value: 49.9, line_refund_value: 99.8 },
       ],
     },
-    eligibility: { eligible: true, policy_type: "b2c_withdrawal", deadline_at: "2026-11-12 23:59:59", days_remaining: 30, initial_shipping_refundable: true },
+    eligibility: previewReturnEligibility(),
   };
 }
 

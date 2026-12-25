@@ -1,4 +1,5 @@
 import { orderApi } from "./cubis-commerce-api.mjs?v=20261013-track";
+import { previewReturnEligibility, returnTimeLeft } from "./cubis-return-window.mjs";
 import { escapeHtml, icon, initShell, money, productCountLabel } from "./cubis-storefront.mjs?v=20261225-4";
 
 const mainStatuses = [
@@ -258,17 +259,19 @@ function previewOrder() {
   const completedMain = status === "cancelled" ? 1 : Math.max(0, current);
   const history = mainStatuses.slice(0, completedMain + 1).map((item, index) => ({ to_status: item.value, created_at: `2026-10-${String(10 + index).padStart(2, "0")} ${String(9 + index).padStart(2, "0")}:15:00` }));
   if (exceptionalStatuses[status]) history.push({ to_status: status, created_at: "2026-10-13 14:35:00" });
+  const eligibility = status === "completed" ? previewReturnEligibility() : {};
+  if (eligibility.completed_at) history.at(-1).created_at = eligibility.completed_at;
   return {
     order_number: "CS-1000", status, status_label: exceptionalStatuses[status]?.label || mainStatuses.find(item => item.value === status)?.label,
     payment_status: "paid", payment_method: "card", can_cancel: ["new", "confirmed", "processing"].includes(status), can_request_return: status === "completed",
-    return_eligibility: status === "completed" ? { eligible: true, policy_type: "b2c_legal", days_remaining: 12, deadline_at: "2026-10-25 23:59:59", initial_shipping_refundable: true } : {},
+    return_eligibility: eligibility,
     cancellation_reason: status === "cancelled" ? "Comanda a fost plasată din greșeală." : "", refund_status: status === "cancelled" ? "pending" : "none", refund_due_at: "2026-10-28",
     return_reason: status.startsWith("return_") || status === "refunded" ? "Produsul nu corespunde nevoilor mele." : "", return_refund_amount: 112.91,
     configured_return_shipping_cost: 19.99, customer_name: "Alexie Popescu", customer_display_name: "Alexie Popescu", customer_contact_name: "Alexie Popescu",
     customer_phone: "+40 726 285 155", customer_type: "individual", address: "Intrarea Humulești 6A", city: "București", county: "București", postal_code: "050000",
     shipping_method_name: "Livrare rapidă", subtotal: 119.90, discount_total: 11.99, promotion_code: "CUBIS10", promotion_scope: "order", shipping_cost: 5, total: 112.91, vat_payer: true, currency: "RON",
     items: [{ order_item_id: "demo-1", product_name: "Termos inox Trek 750 ml", product_sku: "CUBIS-DEMO-021", quantity: 1, unit_price: 119.90, line_total: 119.90, discount_total: 11.99, discounted_unit_price: 107.91, discounted_line_total: 107.91, image_url: "" }],
-    status_history: history, created_at: "2026-10-10 09:15:00", updated_at: "2026-10-13 14:35:00",
+    status_history: history, created_at: "2026-10-10 09:15:00", updated_at: eligibility.completed_at || "2026-10-13 14:35:00",
   };
 }
 
@@ -384,7 +387,8 @@ function openReturn() {
   returnReasonRequired.hidden = !business;
   returnReasonHelp.textContent = business ? "Pentru returul comercial PJ, motivul este necesar verificării." : "Pentru retragerea PF motivul este opțional.";
   returnConfirm.textContent = business ? "Trimite solicitarea" : "Confirmă retragerea";
-  returnDeadline.innerHTML = `<span>${icon(business ? "package" : "shield")}</span><div><small>${business ? "Retur comercial PJ" : "Drept de retragere PF"}</small><strong>${eligibility.deadline_at ? `Disponibil până la ${escapeHtml(dateOnly(eligibility.deadline_at))}` : "Termen verificat automat"}</strong>${Number.isFinite(Number(eligibility.days_remaining)) ? `<p>${Number(eligibility.days_remaining)} zile rămase</p>` : ""}</div>`;
+  const remaining = returnTimeLeft(eligibility);
+  returnDeadline.innerHTML = `<span>${icon(business ? "package" : "shield")}</span><div><small>${business ? "Retur comercial PJ" : "Drept de retragere PF"}</small><strong>${eligibility.deadline_at ? `Disponibil până la ${escapeHtml(dateOnly(eligibility.deadline_at))}` : "Termen verificat automat"}</strong>${remaining ? `<p>${remaining}</p>` : ""}</div>`;
   returnProducts.innerHTML = (activeOrder.items || []).map(item => `<label data-return-product="${escapeHtml(item.order_item_id)}"><input type="checkbox" checked><span class="cs-track-return-product__media">${item.image_url ? `<img src="${escapeHtml(item.image_url)}" alt="">` : icon("package")}</span><span><strong>${escapeHtml(item.product_name)}</strong><small>${money(item.discounted_unit_price || item.unit_price, activeOrder.currency)} / buc.</small></span><select aria-label="Cantitate pentru ${escapeHtml(item.product_name)}">${Array.from({ length: Number(item.quantity || 1) }, (_, index) => `<option value="${index + 1}">${index + 1} din ${Number(item.quantity || 1)}</option>`).join("")}</select></label>`).join("");
   returnProducts.querySelectorAll("input, select").forEach(control => control.addEventListener("change", updateReturnEstimate));
   returnCourierLabel.textContent = activeOrder.shipping_method_name ? `Retur prin ${activeOrder.shipping_method_name}` : "Cost retur curier";
