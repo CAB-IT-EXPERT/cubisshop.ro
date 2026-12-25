@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/assets/cubis-shop-icon.png?v=20261012">
   <link rel="preload" href="/assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261225-4">
-  <link rel="stylesheet" href="/cubis-auth.css?v=20261225-1">
+  <link rel="stylesheet" href="/cubis-auth.css?v=20261225-2">
   <title>Intră în cont | Cubis Shop</title>
 </head>
 <body class="cs-page cs-auth-page" data-auth-page="login">
@@ -82,8 +82,10 @@
               <button class="cs-auth-submit" type="submit"><span data-submit-label>Intră în cont</span><i data-auth-icon="arrow" aria-hidden="true"></i></button>
             </form>
 
-            <p class="cs-auth-switch">Nu ai încă un cont? <a href="/cont-nou">Creează un cont</a></p>
-            <a class="cs-auth-back" href="/magazin"><i data-auth-icon="arrow" aria-hidden="true"></i>Înapoi la magazin</a>
+            <nav class="cs-auth-links" aria-label="Alte opțiuni">
+              <a class="cs-auth-back" href="/magazin" aria-label="Înapoi la magazin"><i data-auth-icon="arrow" aria-hidden="true"></i>Magazin</a>
+              <p class="cs-auth-switch">Nu ai cont? <a href="/cont-nou">Creează un cont</a></p>
+            </nav>
           </div>
         </article>
       </section>

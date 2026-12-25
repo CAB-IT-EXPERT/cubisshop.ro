@@ -17,6 +17,7 @@ for (const [name, source] of [["login", login], ["register", register]]) {
   assert.doesNotMatch(source, /G-Trots|GTrots|g-trots/i, `${name} must not expose legacy identity`);
   assert.match(source, /autocomplete=/, `${name} fields must expose browser autofill semantics`);
   assert.match(source, /class="cs-auth-parcel__mark" data-cubis-brand="icon"/, `${name} parcel must use the live shop icon`);
+  assert.match(source, /<nav class="cs-auth-links"[^>]*>[\s\S]*?class="cs-auth-back" href="\/magazin"[\s\S]*?class="cs-auth-switch"[\s\S]*?<\/nav>/, `${name} must group the shop and account links`);
   for (const [, id] of source.matchAll(/<input id="([^"]+)"/g)) {
     assert.ok(source.includes(`for="${id}"`), `${name} needs a label for ${id}`);
     assert.ok(source.includes(`id="${id}-error"`), `${name} needs an inline error for ${id}`);
@@ -45,6 +46,9 @@ assert.match(script, /location\.replace\(canonicalLocalUrl\.href\)/, "local OAut
 assert.match(css, /grid-template-columns: minmax\(420px, \.92fr\) minmax\(520px, 1\.08fr\)/, "desktop auth must use the requested split layout");
 assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.cs-auth-story \{ display: none;/, "mobile auth must focus on the form");
 assert.match(css, /@media \(max-width: 620px\)/, "auth must have a phone breakpoint");
-assert.match(css, /\.cs-auth-submit \{[^}]*min-height: 64px/, "primary auth actions must be touch friendly");
+const actionHeight = Number(css.match(/\.cs-auth-submit \{[^}]*min-height: (\d+)px/)?.[1]);
+assert.ok(actionHeight >= 44 && actionHeight <= 50, "primary auth actions must stay compact and touch friendly");
+assert.match(css, /\.cs-auth-main > \.cs-container \{ max-width: 1160px;/, "compact forms must retain the original desktop width");
+assert.match(css, /@media \(max-width: 620px\)[\s\S]*\.cs-auth-form__grid input \{ font-size: 16px;/, "phone inputs must stay readable without focus zoom");
 
 console.log("cubis-auth: OK · login, registration, recovery, safe Google bootstrap and responsive Cubis layout");
