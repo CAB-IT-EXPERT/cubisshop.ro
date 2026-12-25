@@ -41,7 +41,8 @@ function renderSource() {
   $("label-title").textContent = type === "all" ? "Numele grupului în aplicație" : "Numele filtrului în magazin";
   $("label").value = editing.label;
   $("edit-scope").textContent = standard ? "Filtru standard" : type === "manual" ? "Filtru personalizat" : "Actualizare automată din produse";
-  $("standard-note").hidden = !standard;
+  paintEditLimit();
+  $("standard-note").hidden = !standard || !$("edit-limit").hidden;
   $("standard-note").textContent = standard ? standardHints[editing.id] + ". Opțiunile se actualizează automat din catalog." : "";
   $("examples").hidden = type !== "manual" || editingIndex !== -1;
   $("builder").hidden = type !== "manual";

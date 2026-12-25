@@ -12,7 +12,7 @@ function editor(settings, products = [
   const element = key => {
     if (!elements.has(key)) elements.set(key, {
       value:'', parentElement:{}, dataset:{}, addEventListener(){}, setAttribute(){}, replaceChildren(){}, scrollIntoView(){},
-      querySelectorAll:()=>[], querySelector:()=>null,
+      querySelectorAll:()=>[], querySelector:()=>null, focus(){},
       showModal(){ this.open = true; }, close(){ this.open = false; },
     });
     return elements.get(key);
@@ -30,7 +30,7 @@ function editor(settings, products = [
   run(html.slice(html.indexOf('<script>')+8,html.indexOf('</script>')));
   handlers.message({data:{source:'cubis-filters-app',type:'load',settings,version:'v1',products,
     categories:[{id:'root',name:'Piese'},{id:'child',name:'Mufe',parent_id:'root'},{id:'other',name:'Accesorii'}]}});
-  const action = (action,index) => handlers.click({target:{closest:()=>({dataset:{action,index}})}});
+  const action = (action,index,key) => handlers.click({target:{closest:()=>({dataset:{action,index,key},getAttribute:()=>null})}});
   const read = () => JSON.parse(run('JSON.stringify(config)'));
   const visit = id => {
     run(`selectScope(${JSON.stringify(id)});setRulesView(true)`);
@@ -43,6 +43,46 @@ function editor(settings, products = [
   };
   return {run,read,visit,action,change,element};
 }
+
+test('Simplification uses the current category as an example and changes only the chosen list', () => {
+  const ui = editor(undefined, [
+    {category_id:'child', brands:[{name:'G2'},{name:'G2'}], manufacturer_name:'KuKirin'},
+    {category_id:'other', brands:[{name:'X5'}], manufacturer_name:'Insta360'},
+  ]);
+  const initial = ui.read();
+  assert.equal(ui.run('scope'),'root');
+  assert.equal(ui.run('dirty()'),false);
+  assert.equal(ui.element('simple-rows').innerHTML.match(/aria-checked="true"/g).length,3);
+  assert.match(ui.element('sample').innerHTML,/Mufe|G2|KuKirin/);
+  assert.doesNotMatch(ui.element('sample').innerHTML,/Accesorii|X5|Insta360/);
+  for (const [key,label] of [['category','Accesorii'],['brand','X5'],['manufacturer','Insta360']]) {
+    ui.action('simplify',null,key);
+    assert.deepEqual(ui.read().global.filter(row=>row.valueScope).map(row=>row.id),[key]);
+    assert.ok(ui.element('sample').innerHTML.includes(label));
+    const saved = ui.read();
+    assert.deepEqual(editor(saved).read(),saved);
+    ui.action('simplify',null,key);
+    assert.deepEqual(ui.read(),initial);
+    assert.equal(ui.run('dirty()'),false);
+  }
+  assert.doesNotMatch(ui.visit('child'),/data-id="category"/);
+  assert.deepEqual(ui.read(),initial);
+});
+
+test('A legacy API cannot silently discard a changed option scope', () => {
+  const ui = editor();
+  ui.action('simplify',null,'brand');
+  ui.action('save');
+  assert.match(ui.element('status').textContent,/Serverul nu acceptă/);
+  assert.equal(ui.run('busy'),null);
+  assert.equal(ui.run('dirty()'),true);
+  ui.run('supportsValueScope = true');
+  ui.action('save');
+  assert.equal(ui.run('busy'),'save');
+  ui.run('receive({data:{source:"cubis-filters-app",type:"save",version:"v2",settings:defaultFilters()}})');
+  assert.equal(ui.run('dirty() && conflict'),true);
+  assert.match(ui.element('status').textContent,/nu a păstrat/);
+});
 
 function imported() {
   const ui = editor();
@@ -96,6 +136,24 @@ test('A per-page exception changes only one source, supports descendants and can
   reopened.action('reset-attribute',6);
   reopened.action('proceed');
   assert.deepEqual(reopened.read(),initial);
+});
+
+test('Page buttons hide a single branch and undo the override without leaving a detached attribute', () => {
+  const ui = imported();
+  const initial = ui.read();
+  ui.visit('root');
+  const material = () => ui.run('pageEntries.findIndex(e=>e.item.attribute==="Material")');
+  ui.action('set-page-mode',material(),'hide-page');
+  assert.match(ui.element('page-results').innerHTML,/Doar aici/);
+  assert.match(ui.visit('child'),/Cupru/);
+  ui.visit('root');
+  ui.run('setPageMode(pageEntries.findIndex(e=>e.item.attribute==="Material"),"hide-tree",true)');
+  assert.doesNotMatch(ui.visit('child'),/Cupru/);
+  assert.match(ui.visit('other'),/Plastic/);
+  ui.visit('root');
+  ui.action('set-page-mode',material(),'default');
+  assert.deepEqual(ui.read(),initial);
+  assert.match(ui.visit('child'),/Cupru/);
 });
 
 test('Inspecting an automatic rule leaves it intact. A product threshold detaches only that attribute', () => {

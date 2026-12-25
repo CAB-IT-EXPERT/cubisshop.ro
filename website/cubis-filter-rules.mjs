@@ -4,6 +4,35 @@ export const standardFilters = {
   price: "Preț (RON)", availability: "Disponibilitate",
 };
 
+// Existing catalogs already use local options. Persist only an explicit opt-out.
+export function catalogOptions(filters, id, categoryId) {
+  return Boolean(categoryId) && filters.find(row => row.id === id)?.valueScope === "catalog";
+}
+
+// Keep the current category as the navigation anchor, never as a subcategory.
+export function categoryOptions(rows, selectedId, all, count) {
+  if (!selectedId) return rows.filter(row => !row.parent_id);
+  if (!all) return rows.filter(row => String(row.parent_id) === String(selectedId) && count(row) > 0);
+  const children = new Map();
+  for (const row of rows) {
+    const parent = String(row.parent_id || "");
+    if (!children.has(parent)) children.set(parent,[]);
+    children.get(parent).push(row);
+  }
+  const results = [], seen = new Set();
+  const visit = parent => {
+    for (const row of children.get(parent) || []) {
+      const id = String(row.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (id !== String(selectedId) && count(row)) results.push(row);
+      visit(id);
+    }
+  };
+  visit("");
+  return results;
+}
+
 export function defaultFilters() {
   return { global: Object.entries(standardFilters).map(([id, label]) => ({ id, label, enabled: true })), categories: {} };
 }

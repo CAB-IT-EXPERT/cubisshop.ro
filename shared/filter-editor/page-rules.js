@@ -1,9 +1,11 @@
 // The page view reads the same live catalog and evaluated options as the customer preview.
 // Never persist the expanded attributes or their values. Only explicit exceptions become filters.
 let pageEntries = [];
+const draftOrigins = new WeakMap();
 const attributeCount = n => n === 1 ? "1 atribut" : n + " atribute";
 
 function sourceHint(row) {
+  if (row.valueScope === "catalog") return row.id === "category" ? "Toate categoriile cu produse" : "Toate opțiunile din magazin";
   if (row.allAttributes) return "Include automat și specificațiile noi";
   if (row.attribute != null) return "Valori din produse · " + (row.attribute || "Alege o specificație");
   if (row.choices) return row.choices.length === 1 ? "O opțiune cu reguli proprii" : row.choices.length + " opțiuni cu reguli proprii";
@@ -16,10 +18,14 @@ function sourceHint(row) {
   }[row.id] || "Din catalog";
 }
 
-function setRulesView(active) {
+function setRulesView(active, simple = false) {
+  $("simple").hidden = !simple;
+  $("guide-bar").hidden = simple;
+  $("jump").hidden = simple;
+  action("simple").setAttribute("aria-pressed", String(simple));
   $("by-page").hidden = !active;
-  $("rows").hidden = active;
-  action("general").setAttribute("aria-pressed", String(!active));
+  $("rows").hidden = active || simple;
+  action("general").setAttribute("aria-pressed", String(!active && !simple));
   action("by-page").setAttribute("aria-pressed", String(active));
   $("find-rule").value = "";
   render();
@@ -29,9 +35,9 @@ function renderPageRules(filters, pageList, visible) {
   const hasGroup = filters.some(f => f.allAttributes);
   $("guide-title").textContent = $("by-page").hidden ? "Cum aleg ce vede clientul?" : "Cum modific o singură categorie?";
   $("page-note").textContent = scope ?
-    "„Automat” urmează regulile existente. Pentru o excepție alege „Ascunde aici”. Pentru mai multe pagini, deschide „Reguli”." :
-    "Aici alegi filtrele din Magazin. Selectează o categorie de mai sus pentru a vedea ce apare doar acolo.";
-  $("import-attributes").hidden = hasGroup || filters.length >= 40 || !$("by-page").hidden;
+    "Alege „Arată” sau „Ascunde” pentru această pagină. Poți include apoi subcategoriile. „Automat” revine la regula generală." :
+    "Alege ce apare pe pagina Magazin. Pentru o categorie, schimbă pagina de mai sus.";
+  $("import-attributes").hidden = hasGroup || filters.length >= 40 || !$("by-page").hidden || !$("simple").hidden;
   $("import-help").textContent = attributeCount(knownAttributes.length) + " în catalog. Include și atributele viitoare în categoriile cu valori.";
   action("add").disabled = !$("by-page").hidden && pageList.id !== listId;
   if ($("by-page").hidden) return;
@@ -70,6 +76,24 @@ function renderPageRules(filters, pageList, visible) {
   paintPageEntries();
 }
 
+function pageControls(item, index, mode) {
+  const [selected, range = "page"] = mode.split("-");
+  const actions = scope ? {default:"Automat",show:"Arată",hide:"Ascunde"} : {show:"Arată",hide:"Ascunde"};
+  const buttons = Object.entries(actions).map(([key,label]) => {
+    const value = scope && key !== "default" ? key + "-" + range : key;
+    return `<button type="button" data-action="set-page-mode" data-index="${index}" data-key="${value}"
+      aria-pressed="${key === selected}">${label}</button>`;
+  }).join("");
+  return `<div class="page-modes" role="group" aria-label="Afișare ${esc(item.label)}">${buttons}</div>`;
+}
+
+function ruleRange(item, rule) {
+  const choices = {page:"Doar aici", tree:"Aici și în subcategorii", children:"Doar în subcategorii"};
+  const options = Object.entries(choices).map(([key,label]) =>
+    `<option value="${rule.show ? "show" : "hide"}-${key}" ${key===rule.scope ? "selected" : ""}>${label}</option>`);
+  return `<label class="rule-range">Se aplică<select aria-label="Pagini pentru ${esc(item.label)}">${options.join("")}</select></label>`;
+}
+
 function paintPageEntries() {
   const query = folded($("find-rule").value);
   const normal = [], automatic = [], missing = [];
@@ -79,24 +103,21 @@ function paintPageEntries() {
     const current = owner.visibility?.rules.find(r => r.id === scope);
     const mode = !scope ? (owner.visibility?.shop === false ? "hide" : "show")
       : current ? (current.show ? "show-" : "hide-") + current.scope : "default";
-    const choices = scope ? {
-      default:"Automat", "show-page":"Arată aici", "hide-page":"Ascunde aici",
-      "show-tree":"Arată și în subcategorii", "hide-tree":"Ascunde și în subcategorii",
-      "show-children":"Arată doar în subcategorii", "hide-children":"Ascunde doar în subcategorii",
-    } : {show:"Arată în Magazin", hide:"Ascunde în Magazin"};
-    const hint = item.attribute ? countLabel(matches) : sourceHint(item);
+    const hint = item.attribute ? countLabel(matches) : count && simplifiedFilters[item.id]
+      ? (count === 1 ? "1 opțiune" : count + " opțiuni") : sourceHint(item);
     const reset = item.attribute && item.id.startsWith("custom-attr-") && resolved().filters.some(f=>f.allAttributes);
     const line = `<div class="page-row" data-entry="${i}">
       ${artwork(item,true)}
       <div class="title"><strong>${esc(item.label)}</strong>
         <small><span class="outcome" data-visible="${!!count}">${esc(reason)}</span> · ${esc(hint)}</small>
-        ${reset ? `<button class="quiet reset-source" data-action="reset-attribute" data-index="${index}">${icon("undo")}Revino la automat</button>` : ""}
+        ${reset ? `<button class="quiet reset-source" data-action="reset-attribute" data-index="${index}">${icon("undo")}Revino la regulile grupului</button>` : ""}
       </div>
       <div class="rule-actions">
-        ${owner.enabled ? `<select aria-label="Afișare ${esc(item.label)}">${Object.entries(choices).map(([v,label])=>`<option value="${v}" ${v===mode?"selected":""}>${label}</option>`).join("")}</select>`
+        ${owner.enabled ? pageControls(item,i,mode)
           : `<button class="secondary" data-action="toggle" data-index="${index}">${item.origin?"Activează grupul":"Activează filtrul"}</button>`}
         <button class="quiet" data-action="rule-details" data-index="${i}" aria-label="Reguli pentru ${esc(item.label)}" aria-haspopup="dialog">${icon("custom")}Reguli</button>
-      </div></div>`;
+      </div>
+      ${owner.enabled && current ? ruleRange(item,current) : ""}</div>`;
     if (!item.origin) normal.push(line);
     else if (matches || query) automatic.push(line);
     else missing.push(line);
@@ -155,19 +176,33 @@ function changePageRule(entry, value) {
     return false;
   }
   setVisibility(row, data);
-  if (entry.item.origin) resolved().filters.push(row);
+  const rows = resolved().filters;
+  if (entry.item.origin) {
+    draftOrigins.set(row, entry.owner);
+    rows.push(row);
+  }
+  // Undoing a new exception should not leave a permanent copy of an automatic attribute.
+  const origin = draftOrigins.get(row);
+  if (value === "default" && origin && rows.includes(origin) && row.enabled === origin.enabled &&
+      row.icon === origin.icon && JSON.stringify(row.visibility) === JSON.stringify(origin.visibility)) {
+    rows.splice(rows.indexOf(row),1);
+  }
   return true;
+}
+
+function setPageMode(index, value, fromRange = false) {
+  const entry = pageEntries[index];
+  if (!entry || busy) return;
+  if (!changePageRule(entry,value)) return paintPageEntries();
+  render();
+  const next = pageEntries.findIndex(({item}) => entry.item.attribute ? folded(item.attribute || "") === folded(entry.item.attribute) : item.id === entry.item.id);
+  const target = $("page-results").querySelector('[data-entry="' + next + '"]');
+  target?.scrollIntoView({block:"nearest"});
+  target?.querySelector(fromRange ? "select" : '[aria-pressed="true"]')?.focus({preventScroll:true});
 }
 
 $("find-rule").oninput = paintPageEntries;
 $("page-results").onchange = e => {
   const line = e.target.closest("[data-entry]");
-  if (!line || busy) return;
-  const entry = pageEntries[line.dataset.entry];
-  if (!changePageRule(entry,e.target.value)) return paintPageEntries();
-  render();
-  const next = pageEntries.findIndex(({item}) => entry.item.origin ? folded(item.attribute || "") === folded(entry.item.attribute) : item.id === entry.item.id);
-  const target = $("page-results").querySelector('[data-entry="' + next + '"]');
-  target?.scrollIntoView({block:"nearest"});
-  target?.querySelector("select")?.focus({preventScroll:true});
+  if (line) setPageMode(line.dataset.entry,e.target.value,true);
 };

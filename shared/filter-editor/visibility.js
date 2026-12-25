@@ -152,8 +152,7 @@ function testVisibility() {
 function hasFilterOptions(row,id,page) {
   if (row.allAttributes) return dynamicRows(row,id,page).length > 0;
   if (row.choices || row.attribute != null) return !!customOptions([row],page.products,categories,page.facts).get(row.id)?.length;
-  if (row.id === "category") return categories.some(c => (c.parent_id || "") === id && (!id || pageCounts.get(c.id)));
-  if (row.id === "manufacturer" || row.id === "brand") return page.facts.some(f=>f[row.id].some(Boolean));
+  if (["category","manufacturer","brand"].includes(row.id)) return standardOptions([row],id,page.facts)[row.id].length > 0;
   return true;
 }
 

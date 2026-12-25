@@ -353,6 +353,47 @@ footer { justify-content:flex-end; border:0; border-top:1px solid var(--line); p
 .short-preview,.short-guide,.return-editor { display:none }
 .preview { scroll-margin-top:74px }
 .page-row { scroll-margin-block:80px 10px }
+.view-switch { scroll-margin-top:78px }
+#simple { padding:15px 20px 17px }
+#simple h2 { font-size:19px; line-height:1.28; letter-spacing:-.3px; margin-bottom:5px }
+#simple p { color:var(--text); font-size:13px; line-height:1.5 }
+#simple-example { margin:15px 0 3px; width:100%; text-align:left; justify-content:start; background:#f6faff; padding:9px 13px; border-color:#dbe9f9; color:var(--blue); gap:10px }
+#simple-example .title { color:var(--ink); font-size:14px }
+#simple-example .title small { font-weight:400; margin:0 }
+#simple-example:hover { border-color:#89baf2 }
+.simple-row { display:grid; grid-template-columns:36px minmax(0,1fr) 44px; column-gap:12px; align-items:start; padding:15px 2px 12px; border-bottom:1px solid #e8eff7 }
+.simple-row .title strong { font-size:15px; line-height:1.55 }
+.simple-row .tile { margin-top:3px }
+.simple-row .value-sample { grid-column:2/-1; min-width:0 }
+.value-sample small { display:block; font-size:12px; margin:6px 0 3px }
+.simple-row button.sample-link { justify-content:start; font-weight:500; text-align:left; min-width:0; max-width:100%; min-height:32px; padding:3px 0; gap:7px }
+.sample-link span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.sample-link b { font-size:12px; font-weight:600; flex:none; background:#ecf5ff; padding:2px 6px; border-radius:6px }
+.sample-link svg { width:15px; height:15px }
+.sample-link svg:last-child,.next-steps i:last-child { transform:rotate(180deg) }
+.example[aria-disabled=true] { color:#77879a; background:#f5f7fa }
+#simple #simple-help { margin-top:12px; font-size:12.5px }
+#simple .short-preview { margin:7px auto 0 }
+.next-steps { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:14px }
+.next-steps button { padding:10px 11px; text-align:left; gap:10px; align-items:center; justify-content:start; border-radius:11px }
+.next-steps button span { flex:1 }
+.next-steps i { color:var(--blue) }
+.next-steps small { display:block; font-size:12px; font-weight:400; margin-top:3px }
+#edit-limit { display:flex; align-items:center; gap:10px; margin-top:10px; padding:12px 14px; background:#f4f8fc; border-radius:10px }
+@media(max-width:580px) {
+  #simple { padding:12px 13px 15px }
+  #simple h2 { font-size:17px }
+  #simple-example { padding:8px; gap:7px; margin-top:12px }
+  #simple-example .title { font-size:13px }
+  .simple-row { padding:12px 0 9px; column-gap:8px; grid-template-columns:30px minmax(0,1fr) 42px }
+  .simple-row .title strong { font-size:14px }
+  .simple-row button.sample-link { width:100%; min-height:40px; font-size:12px; gap:4px }
+  .simple-row .sample-link span { flex:1 }
+  .next-steps { grid-template-columns:1fr; gap:7px; margin-top:8px }
+  .settings .view-switch { margin-inline:8px; gap:2px }
+  .settings .view-switch button { font-size:12px; line-height:1.25; padding:6px 1px; gap:5px; flex-direction:column }
+  .view-switch i svg { width:16px; height:16px }
+}
 .page-size { flex:none; font-weight:400; font-variant-numeric:tabular-nums }
 #categories .title { line-height:1.35 }
 #categories button { gap:8px; padding-block:10px }
@@ -376,12 +417,19 @@ footer { justify-content:flex-end; border:0; border-top:1px solid var(--line); p
 #page-results h3,#page-results summary { display:flex; gap:8px; align-items:center; background:#f5f8fc; border-radius:9px; font-size:13px; font-weight:600; color:var(--text); padding:8px 10px; margin:10px 0 0 }
 #page-results h3 span { color:var(--blue); font-variant-numeric:tabular-nums }
 #page-results details summary { min-height:42px }
-.page-row { display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid #e8eff7 }
+.page-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px 12px; padding:12px 4px; border-bottom:1px solid #e8eff7 }
 .page-row:last-child { border-bottom:0 }
 .page-row .title small { line-height:1.5 }
 .outcome[data-visible=true] { color:#087558; font-weight:600 }
 .rule-actions { display:flex; align-items:center; gap:8px }
-.rule-actions select,.rule-actions .secondary { width:182px; min-height:38px; padding:6px; font-size:13px }
+.rule-actions .secondary { width:182px; min-height:38px; padding:6px; font-size:13px }
+.page-modes { display:flex; align-items:stretch; padding:3px; border-radius:10px; background:#edf3fa; gap:2px }
+.page-modes button { min-height:32px; border:1px solid transparent; padding:4px 9px; font-size:12.5px; background:transparent; color:var(--text); border-radius:8px; font-weight:500 }
+.page-modes button[aria-pressed=true] { border-color:#dbe5f0; background:#fff; color:var(--blue); font-weight:600 }
+.page-modes button[aria-pressed=true][data-key^=show] { color:#087558; border-color:#afdfcd }
+.page-modes button[aria-pressed=true][data-key^=hide] { color:#b02746; border-color:#f5ced7 }
+.rule-range { grid-column:2/-1; display:flex; align-items:center; gap:8px; margin:0; color:var(--text); font-weight:400; font-size:13px }
+.rule-range select { max-width:192px; min-height:35px; padding:5px 8px; color:var(--ink); font-size:13px }
 .rule-actions .quiet { font-size:13px; gap:6px }
 .rule-actions .quiet:hover { background:#f1f6fc }
 .page-row .reset-source { padding:3px 0; min-height:27px; font-size:12px }
@@ -395,7 +443,6 @@ footer { justify-content:flex-end; border:0; border-top:1px solid var(--line); p
   .guide-bar .short-preview { position:absolute; top:0; right:14px }
   .return-editor { padding-inline:0; margin-top:4px }
   .preview .section-title { padding-top:0 }
-  .rule-actions select { text-overflow:ellipsis }
 }
 #rule-explainer { padding:10px 12px; border-radius:10px; margin-bottom:12px; background:#f2f7fc; font-size:13px }
 .row .title>small { white-space:normal; line-height:1.4 }
@@ -417,7 +464,11 @@ footer { justify-content:flex-end; border:0; border-top:1px solid var(--line); p
   .page-row { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 10px }
   .page-row .tile { align-self:start; margin-top:3px }
   .rule-actions { grid-column:1/-1; gap:6px }
-  .rule-actions select,.rule-actions .secondary { flex:1; width:0; padding:8px; min-height:42px; font-size:14px }
+  .rule-actions .secondary { flex:1; width:0; padding:8px; min-height:42px; font-size:14px }
+  .page-modes { flex:1 }
+  .page-modes button { flex:1 1 auto; padding:4px; min-height:36px }
+  .rule-range { grid-column:1/-1; justify-content:space-between }
+  .rule-range select { min-height:40px }
   .rule-actions .quiet { min-height:42px; padding:7px 10px; background:#f3f8ff }
   #rows .row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:start; column-gap:9px; padding:11px 8px; position:relative }
   #rows .row .title { padding:0 }

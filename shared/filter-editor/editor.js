@@ -111,8 +111,13 @@ function update(message = "", kind = "") {
   send("dirty", {value: dirty() || $("edit").open || $("visibility").open});
 }
 
+let supportsValueScope = false;
 function transact(type) {
   if (busy) return;
+  if (type === "save" && !supportsValueScope && expandedScopes(config).length) {
+    update("Serverul nu acceptă încă listele extinse. Modificările sunt păstrate aici. Actualizează catalogul și încearcă din nou.", "error");
+    return;
+  }
   busy = type;
   update(type === "save" ? "Se salvează…" : "Se încarcă filtrele și catalogul…");
   if (type === "refresh") return send("load");
@@ -163,6 +168,11 @@ function receive(event) {
     update(data.error, "error");
     return;
   }
+  if (data.type === "save" && (!data.settings || JSON.stringify(expandedScopes(data.settings)) !== JSON.stringify(expandedScopes(config)))) {
+    conflict = true;
+    update("Serverul nu a păstrat toate regulile. Verifică modificările înainte de a reîncărca.", "error");
+    return;
+  }
   if (refreshing && data.version !== version) conflict = true;
   if (!refreshing) {
     version = data.version;
@@ -171,6 +181,7 @@ function receive(event) {
     conflict = false;
   }
   if (data.type === "load") {
+    supportsValueScope = data.supportsValueScope === true;
     categories = data.categories;
     if (!refreshing) assets = new Map(Object.entries(data.icons || {}));
     byId = new Map(categories.map(c => [c.id, c]));
@@ -189,6 +200,11 @@ function receive(event) {
     }
     refreshAttributes(data);
     priceCeiling = Math.ceil(catalogFacts.reduce((max,p) => Math.max(max, p.price), 100) / 10) * 10;
+    if (!config && !$("simple").hidden) {
+      // Start with a useful example from this shop, never a saved category restriction.
+      scope = categories.filter(c => !c.parent_id && pageCounts.has(c.id))
+        .sort((a,b) => pageCounts.get(b.id) - pageCounts.get(a.id))[0]?.id || "";
+    }
     if (!byId.has(scope)) scope = "";
     selectScope(scope);
   }
@@ -236,7 +252,9 @@ let choosing = "preview", selectedTargets;
 function openPages(purpose) {
   choosing = purpose;
   selectedTargets = new Set();
-  $("scope-title").textContent = purpose === "targets" ? "Alege categoriile" : purpose === "rules" ? "Alege pagina pentru reguli" : "Alege pagina de previzualizat";
+  $("scope-title").textContent = ({
+    targets:"Alege categoriile", rules:"Alege pagina pentru reguli", example:"Alege o categorie ca exemplu",
+  })[purpose] || "Alege pagina de previzualizat";
   $("choose-footer").hidden = purpose !== "targets";
   $("find").value = "";
   chooseCategory();
@@ -252,7 +270,7 @@ function chooseCategory() {
   }).sort((a,b) => a.path.localeCompare(b.path, "ro"));
   const multi = choosing === "targets";
   const used = new Set(multi ? displayDraft.rules.map(rule=>rule.id) : []);
-  if (!multi) items.unshift({id:"", name:"Pagina Magazin", path:"Magazin", parent:"Toate produsele"});
+  if (!multi && choosing !== "example") items.unshift({id:"", name:"Pagina Magazin", path:"Magazin", parent:"Toate produsele"});
   $("categories").innerHTML = items.filter(c => folded(c.path).includes(query)).map(c => {
     const active = multi ? selectedTargets.has(c.id) : (choosing === "test" ? testId : scope) === c.id;
     return `<button data-action="choose" data-id="${esc(c.id)}" ${multi ? "aria-pressed" : "aria-current"}="${active}" ${used.has(c.id)?"disabled":""}>${tile(c.id ? "category" : "global")}
@@ -300,24 +318,18 @@ function render() {
       <button role="switch" aria-label="${esc(row.label)}" aria-checked="${row.enabled}" data-action="toggle" data-index="${i}"><span></span></button></div>`;
   }).join("");
   const pageList = filterScope(config,scope,categories);
-  const visible = preview(filtersForPage(pageList.filters,scope,categories,subset,facts));
+  const evaluated = filtersForPage(pageList.filters,scope,categories,subset,facts);
+  const options = standardOptions(evaluated, scope, facts);
+  const visible = preview(evaluated,options);
+  if (!$("simple").hidden) renderSimple(pageList, evaluated, options);
   renderPageRules(filters,pageList,visible);
   update();
 }
-function preview(filters) {
+function preview(filters,options) {
   const visible = new Map();
   $("products").textContent = countLabel(subset.length);
   const custom = customOptions(filters, subset, categories, facts);
   const open = new Set([...$("sample").querySelectorAll("details[open]")].map(el => el.dataset.id));
-  const options = {};
-  for (const key of ["brand","manufacturer"]) {
-    const counts = new Map();
-    for (const fact of facts) for (const value of new Set(fact[key].filter(Boolean))) counts.set(value, (counts.get(value) || 0) + 1);
-    options[key] = [...counts].sort((a,b) => a[0].localeCompare(b[0],"ro"));
-  }
-  options.category = categories.filter(c => (c.parent_id || "") === scope).map(c => {
-    return [c.name, pageCounts.get(c.id) || 0];
-  }).filter(([,n]) => !scope || n);
   const inStock = facts.filter(p => p.stock === "yes").length;
   options.availability = [["În stoc", inStock],["Stoc epuizat", facts.length - inStock]];
   options.price = [["0 – " + priceCeiling + " lei", ""]];
@@ -326,7 +338,7 @@ function preview(filters) {
     if (!items?.length) return "";
     visible.set(row.origin ? "attr:" + folded(row.attribute) : row.id, items.length);
     return `<details data-id="${esc(row.id)}" ${open.has(row.id) ? "open" : ""}><summary>${artwork(row)}${esc(row.label)}${icon("down")}</summary>${items.map(([name,n]) =>
-      `<div class="example">${row.id === "price" ? "" : '<span class="box"></span>'}${esc(name)}<small>${n}</small></div>`).join("")}</details>`;
+      `<div class="example"${n === 0 && scope && ["brand","manufacturer"].includes(row.id) ? ' aria-disabled="true"' : ""}>${row.id === "price" ? "" : '<span class="box"></span>'}${esc(name)}<small>${n}</small></div>`).join("")}</details>`;
   }).join("") || "<p>Niciun filtru vizibil aici.</p>";
   return visible;
 }
@@ -541,15 +553,27 @@ document.addEventListener("click", event => {
       else transact("load");
       break;
     case "save": transact("save"); break;
+    case "simple": setRulesView(false,true); break;
     case "general": case "by-page": setRulesView(b.dataset.action === "by-page"); break;
+    case "manage-pages": case "manage-filters":
+      setRulesView(b.dataset.action === "manage-pages");
+      document.querySelector(".view-switch").scrollIntoView({block:"start"});
+      break;
+    case "simplify": switchSimplification(b.dataset.key); break;
+    case "edit-simplify": toggleLimit(editing); paintEditLimit(); break;
+    case "see-values": revealOptions(b.dataset.key); break;
     case "show-attributes": case "inspect-page":
       setRulesView(true);
       $("rule-page").scrollIntoView({block:"center"});
       $("rule-page").focus({preventScroll:true});
       break;
+    case "simple-page": openPages("example"); break;
     case "rule-page": openPages("rules"); break;
     case "page-list": listId = filterScope(config,scope,categories).id; render(); break;
     case "rule-details": editPageRule(i); break;
+    case "set-page-mode":
+      if (b.getAttribute("aria-pressed") !== "true") setPageMode(i,b.dataset.key);
+      break;
     case "reset-attribute": restoreAutomatic(i); break;
     case "refresh-catalog": transact("refresh"); break;
     case "source": changeSource(b.dataset.source); break;
@@ -573,12 +597,12 @@ document.addEventListener("click", event => {
     case "default-icon": delete editing.icon; paintSymbol(); break;
     case "discard": confirmAction("Renunți la modificări?", "Vei reveni la ultima configurație salvată.", "Renunță", () => { config = JSON.parse(saved); render(); }); break;
     case "inherit": confirmAction("Revii la filtrele moștenite?", "Setările proprii acestei categorii vor fi eliminate după salvare.", "Continuă", () => { delete config.categories[listId]; render(); }); break;
-    case "preview":
+    case "simple-preview": case "preview":
       $("preview").scrollIntoView({block:"start"});
       $("pick").focus({preventScroll:true});
       break;
     case "return-editor": {
-      const target = $("by-page").hidden ? action("general") : $("rule-page");
+      const target = !$("simple").hidden ? action("simple") : $("by-page").hidden ? action("general") : $("rule-page");
       target.scrollIntoView({block:"center"});
       target.focus({preventScroll:true});
       break;

@@ -30,10 +30,23 @@
             <button data-action="add" class="secondary"><i data-icon="plus"></i>Adaugă filtru</button>
           </div>
           <div class="view-switch" role="group" aria-label="Organizează filtrele">
-            <button data-action="general" aria-pressed="true" aria-controls="rows"><i data-icon="filter"></i>Toate filtrele</button>
+            <button data-action="simple" aria-pressed="true" aria-controls="simple"><i data-icon="filter"></i>Simplificare</button>
             <button data-action="by-page" aria-pressed="false" aria-controls="by-page"><i data-icon="branch"></i>Pe categorii</button>
+            <button data-action="general" aria-pressed="false" aria-controls="rows"><i data-icon="edit"></i>Toate filtrele</button>
           </div>
-          <div class="guide-bar">
+          <section id="simple" aria-labelledby="simple-title">
+            <h2 id="simple-title">Filtre simplificate în categorii</h2>
+            <p>Cu un comutator pornit, clientul vede doar opțiunile din categoria vizitată. Dacă îl oprești, vede lista din tot magazinul.</p>
+            <button id="simple-example" data-action="simple-page" aria-haspopup="dialog"></button>
+            <div id="simple-rows"></div>
+            <p id="simple-help"></p>
+            <button class="quiet short-preview" data-action="simple-preview"><i data-icon="eye"></i>Vezi cum arată în magazin</button>
+            <div class="next-steps">
+              <button data-action="manage-pages"><i data-icon="branch"></i><span>Unde apare fiecare filtru?<small>Arată sau ascunde filtre pe paginile alese.</small></span><i data-icon="left"></i></button>
+              <button data-action="manage-filters"><i data-icon="edit"></i><span>Personalizează filtrele<small>Schimbă numele, iconițele, ordinea sau atributele.</small></span><i data-icon="left"></i></button>
+            </div>
+          </section>
+          <div class="guide-bar" id="guide-bar" hidden>
           <button class="quiet short-preview" data-action="preview"><i data-icon="eye"></i>Previzualizare</button>
           <details class="quick-guide">
             <summary><i data-icon="info"></i><span id="guide-title">Cum aleg ce vede clientul?</span><span class="short-guide">Ghid rapid</span><i data-icon="down"></i></summary>
@@ -51,7 +64,7 @@
             <span class="title"><strong>Specificații din produse</strong><small id="import-help"></small></span>
             <button class="secondary" data-action="import" aria-haspopup="dialog"><i data-icon="plus"></i>Importă</button>
           </div>
-          <div id="rows"></div>
+          <div id="rows" hidden></div>
           <div id="by-page" hidden>
             <div class="page-tools">
               <button id="rule-page" data-action="rule-page" aria-haspopup="dialog"></button>
@@ -61,7 +74,7 @@
             <p class="page-note" id="page-note"></p>
             <div id="page-results"></div>
           </div>
-          <button class="quiet jump" data-action="preview"><i data-icon="eye"></i>Vezi previzualizarea</button>
+          <button class="quiet jump" id="jump" data-action="preview"><i data-icon="eye"></i>Vezi previzualizarea</button>
         </section>
         <aside class="card preview" id="preview">
           <button class="quiet return-editor" data-action="return-editor"><i data-icon="left"></i>Înapoi la filtre</button>
@@ -70,7 +83,7 @@
           <label for="pick">Pagina pe care o verifici</label>
           <button id="pick" data-action="pick" aria-haspopup="dialog"></button>
           <div id="sample"></div>
-          <p>Valorile provin din produsele paginii și ale subcategoriilor. Numerele arată câte produse corespund fiecărei opțiuni.</p>
+          <p>Numerele arată câte produse corespund fiecărei opțiuni. O opțiune gri nu are produse în categoria aleasă.</p>
           <button class="quiet" data-action="inspect-page"><i data-icon="branch"></i>Verifică regulile acestei pagini</button>
         </aside>
       </div>
@@ -121,6 +134,7 @@
       <button class="edit-visibility" data-action="edit-visibility" aria-haspopup="dialog"><i class="tile" data-icon="branch"></i>
         <span class="title"><strong>Unde apare filtrul?</strong><small id="edit-summary"></small></span><i data-icon="edit"></i></button>
       <p class="standard-note" id="standard-note"></p>
+      <div id="edit-limit" hidden></div>
       <section id="all-source" hidden>
         <div class="split"><strong>Ce atribute apar?</strong><button class="quiet" data-action="allow-all">Include toate</button></div>
         <p id="inclusion-summary"></p>

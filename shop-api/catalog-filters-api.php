@@ -101,6 +101,13 @@ final class CubisCatalogFilters
             }
             $names[$key] = true;
             $result[$id] = compact('id', 'label', 'enabled');
+            if (array_key_exists('valueScope', $item)) {
+                if (!in_array($id, ['category','brand','manufacturer'], true)
+                    || !in_array($item['valueScope'], ['category','catalog'], true)) {
+                    throw new InvalidArgumentException('Alege opțiunile din categorie sau din tot magazinul.');
+                }
+                if ($item['valueScope'] === 'catalog') $result[$id]['valueScope'] = 'catalog';
+            }
             if (array_key_exists('visibility', $item)) {
                 $result[$id]['visibility'] = self::visibility($item['visibility']);
             }
@@ -279,7 +286,7 @@ final class CubisCatalogFilters
             $bytes = @file_get_contents(self::iconFile($dir, $key));
             if ($bytes !== false) $icons[$key] = 'data:' . self::mime($key) . ';base64,' . base64_encode($bytes);
         }
-        return $state + ['icons'=>(object)$icons];
+        return $state + ['icons'=>(object)$icons, 'supportsValueScope'=>true];
     }
 
     public static function serveIcon(mixed $key, string $dir = self::DIR): never

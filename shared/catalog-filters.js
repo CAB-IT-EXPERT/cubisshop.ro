@@ -56,6 +56,7 @@ async function request({ base, token, send }, message) {
       ...reply, settings: result.settings, version: result.version,
       ...(!save && {
         icons: result.icons || {},
+        supportsValueScope: result.supportsValueScope === true,
         categories: catalog.categories.map(({ id, name, parent_id }) => ({ id: String(id), name, parent_id: parent_id ? String(parent_id) : null })),
         attributesUnavailable: result.specifications === null || result.specificationsIncomplete === true,
         products: products.map(p => ({

@@ -1,7 +1,7 @@
 import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-7";
 import { searchProducts } from "./cubis-product-search.mjs";
 import { normalize } from "./cubis-search-normalize.mjs";
-import { customOptions, defaultFilters, filterScope, filtersForPage, productFacts, standardFilters } from "./cubis-filter-rules.mjs";
+import { catalogOptions, categoryOptions, customOptions, defaultFilters, filterScope, filtersForPage, productFacts, standardFilters } from "./cubis-filter-rules.mjs";
 import { bindGuarantees } from "./cubis-guarantees.mjs?v=20261225-7";
 
 const state = {
@@ -78,9 +78,10 @@ function countBy(rows, getter) {
   return counts;
 }
 
-function filterOption(name, value, label, count, checked = false, depth = 0, category = null) {
+function filterOption(name, value, label, count, checked = false, depth = 0, category = null, disabled = false) {
   const safeDepth = Math.max(0, Number(depth || 0));
-  return `<label class="${safeDepth ? "is-child" : "is-root"}" style="--filter-depth:${safeDepth}"><input type="checkbox" name="${name}" value="${escapeHtml(value)}" ${checked ? "checked" : ""}><span>${name === "manufacturer" ? manufacturerLogo(value) : name === "category" ? categoryIcon(category) : ""}${escapeHtml(label)}</span><b>${Number(count || 0)}</b></label>`;
+  const unavailable = disabled ? ' title="Niciun produs în această categorie" aria-disabled="true"' : "";
+  return `<label class="${safeDepth ? "is-child" : "is-root"}"${unavailable} style="--filter-depth:${safeDepth}"><input type="checkbox" name="${name}" value="${escapeHtml(value)}" ${checked ? "checked" : ""}${disabled ? " disabled" : ""}><span>${name === "manufacturer" ? manufacturerLogo(value) : name === "category" ? categoryIcon(category) : ""}${escapeHtml(label)}</span><b>${Number(count || 0)}</b></label>`;
 }
 
 function categoryDepth(category) {
@@ -221,8 +222,10 @@ function arrangeFilters(selected, products, preserve = false) {
 function renderFilterGroups(preserve = false) {
   const selected = state.filters.categories.find(row => state.categories.has(identity(row)));
   document.getElementById("catalog-page-title").textContent = selected?.name || "Magazin";
+  const list = filterScope(state.filterConfig,selected?.id,state.filters.categories);
+  const entireCatalog = key => catalogOptions(list.filters,key,selected?.id);
   const categories = selected
-    ? [selected, ...state.filters.categories.filter(row => String(row.parent_id) === identity(selected) && categoryProductCount(row))]
+    ? [selected, ...categoryOptions(state.filters.categories, identity(selected), entireCatalog("category"), categoryProductCount)]
     : quickCategoryRows();
   const products = productsForCategories(state.categories);
   const brandCounts = countBy(products, product => (product.brands || []).map(identity));
@@ -233,19 +236,21 @@ function renderFilterGroups(preserve = false) {
   categoryHost.innerHTML = categories.map(row => filterOption("category", identity(row), row.name, categoryProductCount(row), row === selected, row === selected ? 0 : categoryDepth(row), row)).join("");
   categoryHost.closest("fieldset").hidden = !categories.length || Boolean(selected && categories.length === 1);
 
-  function renderOptions(host, name, rows, counts) {
+  function renderOptions(host, name, rows, counts, getValues) {
     const checked = filterSet(name);
+    const available = entireCatalog(name) ? countBy(state.products,getValues) : counts;
     // A homepage logo can lead to a manufacturer with no products yet.
-    const options = rows.filter(row => counts.has(identity(row)) ||
+    const options = rows.filter(row => available.has(identity(row)) ||
       (name === "manufacturer" && !state.categories.size && checked.has(identity(row))));
     for (const value of checked) {
-      if (!options.some(row => identity(row) === value)) checked.delete(value);
+      if (!options.some(row => identity(row) === value) || (selected && !counts.has(value))) checked.delete(value);
     }
     host.closest("fieldset").hidden = !options.length;
-    host.innerHTML = options.map(row => filterOption(name, identity(row), row.name, counts.get(identity(row)), checked.has(identity(row)))).join("");
+    host.innerHTML = options.map(row => filterOption(name, identity(row), row.name, counts.get(identity(row)), checked.has(identity(row)), 0, null,
+      selected && !counts.has(identity(row)))).join("");
   }
-  renderOptions(brandHost, "brand", state.filters.brands, brandCounts);
-  renderOptions(manufacturerHost, "manufacturer", state.filters.manufacturers, manufacturerCounts);
+  renderOptions(brandHost, "brand", state.filters.brands, brandCounts, product => (product.brands || []).map(identity));
+  renderOptions(manufacturerHost, "manufacturer", state.filters.manufacturers, manufacturerCounts, product => [product.manufacturer_id, product.manufacturer_slug]);
   document.querySelector("[data-brand-filter-search]").value = "";
   filterBrandOptions("");
   const inStock = products.filter(product => product.inStock).length;

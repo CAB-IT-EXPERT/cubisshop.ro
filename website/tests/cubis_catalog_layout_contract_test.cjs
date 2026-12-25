@@ -228,6 +228,23 @@ assert.match(node('[data-filter-manufacturers]').innerHTML, /data-manufacturer-l
 assert.doesNotMatch(node('[data-filter-brands]').innerHTML, /data-manufacturer-logo/);
 assert.equal(scoped.brands.size, 0);
 assert.equal(node('[data-count-out-stock]').textContent, '0');
+// Expanding a single option list must never change product membership or its sibling filters.
+for (const key of ['category', 'brand', 'manufacturer']) {
+  const row = scoped.filterConfig.global.find(item => item.id === key);
+  row.valueScope = 'catalog';
+  renderScope();
+  const categoriesHtml = node('[data-filter-categories]').innerHTML;
+  const brandsHtml = node('[data-filter-brands]').innerHTML;
+  const manufacturersHtml = node('[data-filter-manufacturers]').innerHTML;
+  assert.equal(categoriesHtml.includes('root-0'), key === 'category');
+  assert.equal(brandsHtml.includes('Model B'), key === 'brand');
+  assert.equal(manufacturersHtml.includes('Maker B'), key === 'manufacturer');
+  assert.equal((categoriesHtml.match(/value="parent"/g) || []).length, 1);
+  if (key === 'brand') assert.match(brandsHtml, /value="b2"[^>]* disabled/);
+  if (key === 'manufacturer') assert.match(manufacturersHtml, /value="m2"[^>]* disabled/);
+  assert.equal(node('[data-count-out-stock]').textContent, '0');
+  delete row.valueScope;
+}
 scoped.categories = new Set(['root-0']);
 renderScope();
 assert.equal(node('catalog-page-title').textContent, 'root-0');

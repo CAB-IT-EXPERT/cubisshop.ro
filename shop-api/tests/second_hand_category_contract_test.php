@@ -108,7 +108,7 @@ secondHandCategoryCheck(
 );
 secondHandCategoryCheck(
     str_contains($catalog, 'state.filters.categories.filter(category => !category.parent_id)')
-    && str_contains($catalog, 'String(row.parent_id) === identity(selected) && categoryProductCount(row)')
+    && str_contains($catalog, 'categoryOptions(state.filters.categories, identity(selected), entireCatalog("category"), categoryProductCount)')
     && str_contains($catalogStyles, '[data-filter-categories] label.is-root')
     && str_contains($catalogStyles, '[data-filter-categories] label.is-child'),
     'Catalogul trebuie să păstreze ordinea din API și să distingă subcategoriile cu produse de categoriile principale.'

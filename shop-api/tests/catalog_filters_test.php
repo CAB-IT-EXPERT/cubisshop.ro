@@ -42,6 +42,19 @@ $group[] = [
     ],
 ];
 $settings = ['global'=>$base, 'categories'=>['scooters'=>$group]];
+$scoped = $settings;
+foreach ([0, 1, 2] as $i) {
+    $scoped['global'][$i]['valueScope'] = 'catalog';
+    $scoped['categories']['scooters'][$i]['valueScope'] = 'category';
+}
+$validated = CubisCatalogFilters::validate($scoped);
+checkFilterTest($validated['global'] === $scoped['global'], 'Preserve independent catalog options');
+checkFilterTest(!isset($validated['categories']->scooters[0]['valueScope']), 'Default category scope must stay backward-compatible');
+foreach ([[0,'wrong'],[1,null],[2,[]],[3,'catalog'],[4,'category'],[5,'catalog']] as [$index,$scope]) {
+    $badScope = $settings;
+    $badScope['categories']['scooters'][$index]['valueScope'] = $scope;
+    expectInvalidFilter($badScope);
+}
 $dir = sys_get_temp_dir() . '/cubis-filter-test-' . bin2hex(random_bytes(8));
 try {
     $empty = CubisCatalogFilters::read($dir);
@@ -154,6 +167,7 @@ try {
     $copy['categories']['scooters'][5]['icon'] = 'lucide:camera';
     $icons = CubisCatalogFilters::save(['version'=>$first['version'],'settings'=>$copy], $dir);
     $editor = CubisCatalogFilters::forEditor($icons, $dir);
+    checkFilterTest($editor['supportsValueScope'] === true, 'Editor knows it can save option scope');
     checkFilterTest(str_starts_with($editor['icons']->{'lucide:camera'}, 'data:image/svg+xml;base64,'), 'Missing editor icon');
     checkFilterTest($icons['settings']['global'][1]['icon'] === 'none', 'Explicitly hidden icon lost');
     unset($copy['global'][0]['icon']);
@@ -162,6 +176,10 @@ try {
     $reset = CubisCatalogFilters::save(['version'=>$categoryOnly['version'], 'settings'=>['global'=>$base,'categories'=>[]]], $dir);
     checkFilterTest(!glob($dir.'/*.svg'), 'Reset did not remove the last icon');
     checkFilterTest(json_encode($reset['settings']['categories']) === '{}', 'Empty category map must stay an object');
+    $scopeSave = CubisCatalogFilters::save(['version'=>$reset['version'], 'settings'=>$scoped], $dir);
+    checkFilterTest(CubisCatalogFilters::read($dir)['settings']['global'] === $scoped['global'], 'Scope round trip failed');
+    $restored = CubisCatalogFilters::save(['version'=>$scopeSave['version'], 'settings'=>$settings], $dir);
+    checkFilterTest($restored['version'] === $first['version'], 'Restoring simplification changed the original revision');
     echo "Catalog filters: dynamic attributes, validation, draft, conflict, icons and reset passed.\n";
 } finally {
     foreach (glob($dir . '/*.svg') as $file) unlink($file);

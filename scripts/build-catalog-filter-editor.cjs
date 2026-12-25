@@ -7,7 +7,7 @@ function read(name) {
 }
 const rules = read('../../website/cubis-filter-rules.mjs').replace(/^export /gm, '');
 const html = read('index.html').replace('/* style */', () => read('editor.css'))
-  .replace('/* scripts */', () => [rules,read('editor.js'),read('attributes.js'),read('visibility.js'),read('page-rules.js')].join('\n'));
+  .replace('/* scripts */', () => [rules,read('editor.js'),read('attributes.js'),read('visibility.js'),read('page-rules.js'),read('simple.js')].join('\n'));
 const file = path.resolve(src, '../catalog-filters-frame.json');
 if (process.argv.includes('--check')) {
   if (JSON.parse(fs.readFileSync(file, 'utf8')).html !== html) throw new Error('Run node scripts/build-catalog-filter-editor.cjs');

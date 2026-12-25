@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compileChoice, customOptions, defaultFilters, filterScope, filtersForPage, productFacts } from "../cubis-filter-rules.mjs";
+import { catalogOptions, categoryOptions, compileChoice, customOptions, defaultFilters, filterScope, filtersForPage, productFacts } from "../cubis-filter-rules.mjs";
 
 const categories = [
   { id: "scooters", name: "Trotinete" },
@@ -8,6 +8,20 @@ const categories = [
   { id: "levers", name: "Manete", parent_id: "parts" },
   { id: "cameras", name: "Camere" },
 ];
+test("Category lists follow API order, exclude empty children and keep the shop roots unchanged", () => {
+  const rows = [...categories, {id:"empty",parent_id:"scooters"}, {id:"batteries",parent_id:"scooters"}];
+  const list = (id, all) => categoryOptions(rows,id,all,row => row.id === "empty" ? 0 : 1).map(row=>row.id);
+  assert.deepEqual(list("scooters",false),["parts","batteries"]);
+  assert.deepEqual(list("parts",false),["levers"]);
+  assert.deepEqual(list("levers",false),[]);
+  assert.deepEqual(list("scooters",true),["parts","levers","batteries","cameras"]);
+  assert.deepEqual(list("",true),["scooters","cameras"]);
+  const filters = [{id:"category",valueScope:"catalog"}];
+  assert.equal(catalogOptions(filters,"brand","scooters"),false);
+  assert.equal(catalogOptions(filters,"category","scooters"),true);
+  assert.equal(catalogOptions(filters,"category",""),false);
+});
+
 const item = {
   name: "Manetă de frână", category_id: "levers", category_ids: ["parts"], manufacturer_name: "KuKirin",
   brands: [{ name: "G3" }, { name: "G2 Master" }], short_description: "Fără cablu", product_model: "2026",
