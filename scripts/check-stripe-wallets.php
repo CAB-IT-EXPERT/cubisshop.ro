@@ -58,6 +58,26 @@ function cubisCheckStripeWallets(callable $request, bool $apply): array {
     ];
 }
 
+function cubisCheckDefaultWalletConfig(callable $request, bool $enableGooglePay): array {
+    $options = $request('GET', 'payment_method_configurations', ['limit'=>100]);
+    $defaults = array_values(array_filter($options['data'], static fn($c) =>
+        !empty($c['is_default']) && !empty($c['livemode']) && !empty($c['active']) && empty($c['parent'])
+    ));
+    if (count($defaults) !== 1 || $options['has_more']) throw new RuntimeException('configuration_target');
+    $entry = $defaults[0];
+    if ($enableGooglePay && !$entry['google_pay']['available']
+        && ($entry['google_pay']['display_preference']['preference'] ?? null) === 'off') {
+        $path = 'payment_method_configurations/' . rawurlencode($entry['id']);
+        $request('POST', $path, ['google_pay' => ['display_preference' => ['preference' => 'on']]]);
+        $entry = $request('GET', $path, []);
+    }
+    return ['default_config' => $entry['active'], 'card_available' => $entry['card']['available'] ?? null,
+        'apple_pay_available' => $entry['apple_pay']['available'] ?? null,
+        'google_pay_available' => $entry['google_pay']['available'] ?? null,
+        'google_pay_preference' => $entry['google_pay']['display_preference']['preference'] ?? null,
+        'google_pay_effective' => $entry['google_pay']['display_preference']['value'] ?? null];
+}
+
 if (realpath($argv[0]) !== __FILE__) return;
 try {
     if (!in_array($argv[1] ?? '', ['--check', '--apply-live'], true)) throw new RuntimeException('usage');
@@ -74,13 +94,9 @@ try {
     $request = static fn($method, $path, $params) => stripeRequest($config, $method, $path, $params);
     $result = cubisCheckStripeWallets($request, $argv[1] === '--apply-live');
     echo json_encode($result, JSON_UNESCAPED_SLASHES) . PHP_EOL;
-    $options = $request('GET', 'payment_method_configurations', ['limit'=>100]);
-    foreach ($options['data'] as $entry) {
-        if (empty($entry['is_default']) || empty($entry['livemode'])) continue;
-        echo json_encode(['default_config' => $entry['active'], 'card_available' => $entry['card']['available'] ?? null,
-            'apple_pay_available' => $entry['apple_pay']['available'] ?? null,
-            'google_pay_available' => $entry['google_pay']['available'] ?? null]) . PHP_EOL;
-    }
+    $enableGooglePay = $argv[1] === '--apply-live' && $settings['google_pay_enabled']
+        && !$result['webhook_missing'] && $result['enabled'] && $result['google_pay'] === 'active';
+    echo json_encode(cubisCheckDefaultWalletConfig($request, $enableGooglePay)) . PHP_EOL;
 } catch (Throwable $e) {
     // Stripe exceptions may contain credentials. Never write provider messages or configuration.
     fwrite(STDERR, 'Stripe check stopped at ' . basename($e->getFile()) . ':' . $e->getLine() . PHP_EOL);

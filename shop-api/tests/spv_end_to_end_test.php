@@ -63,6 +63,8 @@ $db->exec("INSERT INTO shop_company_settings (id,legal_name,trade_name,cui,regis
 GtrotsSpvService::ensureSchema($db);
 
 $config = [
+    'spv_enabled' => true,
+    'automations_enabled' => true,
     'anaf_oauth_client_id' => 'server-only-client',
     'anaf_oauth_client_secret' => 'server-only-secret',
     'spv_encryption_key' => 'spv-end-to-end-test-key-with-32-bytes',

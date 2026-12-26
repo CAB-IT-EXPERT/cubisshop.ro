@@ -41,7 +41,7 @@ complianceCheck(str_contains($legal, 'hasMerchantReturnPolicy') && str_contains(
 complianceCheck(str_contains($legal, 'config?.company') && str_contains($legal, 'config?.shipping_methods') && str_contains($legal, 'config?.payments'), 'Paginile juridice trebuie să folosească configurația publică live.');
 complianceCheck(str_contains($cookies, 'cubis:open-consent') && str_contains($cookies, 'data-cookie-settings'), 'Preferințele cookie trebuie să poată fi redeschise din footer.');
 complianceCheck(str_contains($cookies, 'preferences: Boolean') && str_contains($cookies, 'currentChoice || normalizedChoice()'), 'Preferințele opționale locale trebuie să pornească oprite până la consimțământul explicit.');
-complianceCheck(!str_contains($cookies, 'analytics:') && !str_contains($cookies, 'marketing:'), 'Consimțământul nu trebuie să păstreze categorii pentru integrările de tracking eliminate.');
+complianceCheck(str_contains($cookies, 'analytics: value.analytics === true') && str_contains($cookies, 'name=cookie-analytics') && !str_contains($cookies, 'marketing:'), 'Statisticile GA4 necesită o opțiune explicită, independentă de preferințe și fără marketing.');
 complianceCheck(str_contains($cookies, 'class="cs-cookie-categories"${customize ? "" : " hidden"}'), 'Comutatoarele detaliate trebuie ascunse până când utilizatorul apasă Personalizează.');
 
 $requiredPages = [

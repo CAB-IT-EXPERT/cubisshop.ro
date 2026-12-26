@@ -44,4 +44,19 @@ try {
 } catch (RuntimeException $error) {
     checkResult($error->getMessage() === 'webhook_target' && !$writes);
 }
-echo "PASS read-only, scope, subscriptions, validation, idempotency, environment\n";
+$default = ['id'=>'pmc_cubis','is_default'=>true,'active'=>true,'livemode'=>true,
+    'google_pay'=>['available'=>false,'display_preference'=>['preference'=>'off']]];
+$configMock = static function(string $method, string $path, array $params) use (&$default, &$writes) {
+    if ($path === 'payment_method_configurations' && $method === 'GET') return ['data'=>[$default], 'has_more'=>false];
+    checkResult($path === 'payment_method_configurations/pmc_cubis');
+    if ($method === 'POST') {
+        $writes[] = $path;
+        checkResult($params === ['google_pay'=>['display_preference'=>['preference'=>'on']]]);
+        $default['google_pay'] = ['available'=>true,'display_preference'=>['preference'=>'on','value'=>'on']];
+    }
+    return $default;
+};
+checkResult(!cubisCheckDefaultWalletConfig($configMock, false)['google_pay_available'] && !$writes);
+checkResult(cubisCheckDefaultWalletConfig($configMock, true)['google_pay_available']);
+checkResult(cubisCheckDefaultWalletConfig($configMock, true)['google_pay_available'] && count($writes) === 1);
+echo "PASS read-only, scope, subscriptions, validation, idempotency, environment, Google Pay preference\n";

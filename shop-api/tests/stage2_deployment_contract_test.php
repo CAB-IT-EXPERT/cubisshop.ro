@@ -18,7 +18,8 @@ stage2Assert((bool)preg_match('/const CUBIS_SHOP_SCHEMA_VERSION = [0-9]{10};/', 
 stage2Assert(!str_contains($api, "ensureShopSchema(\$db);"), 'Requestul HTTP nu trebuie să execute migrarea SHOP.');
 stage2Assert(str_contains($api, "getenv('CUBIS_DB_NAME')"), 'SHOP nu citește CUBIS_DB_NAME.');
 stage2Assert(str_contains($api, "SELECT DATABASE()"), 'SHOP nu verifică baza selectată de server.');
-stage2Assert(str_contains($server, 'Migrarea automată prin request HTTP este dezactivată'), 'CRM poate rula încă DDL automat.');
+stage2Assert(str_contains($server, 'FROM app_migrations') && str_contains($server, 'if (!$check->fetchColumn()) throw')
+    && !preg_match('/\b(?:CREATE|ALTER|DROP|TRUNCATE)\s+TABLE\b/i', $server), 'CRM trebuie să verifice migrarea instalată fără DDL prin HTTP.');
 stage2Assert(!str_contains($server, "'api_key' => API_KEY"), 'CRM expune cheia master în răspuns.');
 stage2Assert(str_contains($api, "\$action === 'adminLogin'"), 'Loginul administrativ SHOP lipsește.');
 stage2Assert(str_contains($api, 'shop_admin_login_attempts'), 'Protecția anti brute-force lipsește.');

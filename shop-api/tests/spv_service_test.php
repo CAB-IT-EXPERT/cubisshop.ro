@@ -20,6 +20,7 @@ $db->exec('CREATE TABLE shop_company_settings (id INTEGER PRIMARY KEY, cui TEXT,
 GtrotsSpvService::ensureSchema($db);
 
 $config = [
+    'spv_enabled' => true,
     'anaf_oauth_client_id' => 'server-only-id',
     'anaf_oauth_client_secret' => 'server-only-secret',
     'spv_encryption_key' => 'test-key-with-at-least-thirty-two-bytes',
