@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, screen, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const log = require('electron-log');
@@ -10,6 +10,7 @@ let mainWindow = null;
 let updateCheckInFlight = false;
 let updateDownloadInFlight = false;
 let updateCheckTimer = null;
+let lastUpdateCheckAt = 0;
 const updateStartupTimers = [];
 let pendingOrderDeepLink = null;
 const DESKTOP_READABILITY_ZOOM = 1.08;
@@ -305,8 +306,11 @@ function setupAutoUpdater() {
   // transport only, otherwise Windows may surface an uncaught EPIPE dialog.
   log.transports.console.level = app.isPackaged ? false : 'info';
   autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = false;
-  autoUpdater.autoRunAppAfterInstall = true;
+  // NSIS can reuse unchanged blocks. It falls back to the full installer
+  // when a prior installer or compatible blockmap is unavailable.
+  autoUpdater.disableDifferentialDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoRunAppAfterInstall = false;
   autoUpdater.allowDowngrade = false;
   autoUpdater.disableWebInstaller = true;
   autoUpdater.requestHeaders = {
@@ -358,7 +362,7 @@ function setupAutoUpdater() {
       status: 'downloaded',
       availableVersion: info.version || updateState.availableVersion,
       percent: 100,
-      message: `Versiunea ${info.version || updateState.availableVersion} este pregătită pentru instalare.`,
+      message: `Versiunea ${info.version || updateState.availableVersion} se instalează automat la închiderea aplicației.`,
     });
   });
 
@@ -381,6 +385,11 @@ function updateInProgress() {
 
 function runAutomaticUpdateCheck(source = 'periodic') {
   if (!app.isPackaged || updateInProgress()) return;
+  // Avoid repeated requests while switching between windows. The short
+  // startup retries still run even when GitHub caches an older release.
+  const now = Date.now();
+  if (!source.startsWith('startup-') && now - lastUpdateCheckAt < 60_000) return;
+  lastUpdateCheckAt = now;
   updateCheckInFlight = true;
   autoUpdater.checkForUpdates().catch((error) => {
     updateCheckInFlight = false;
@@ -398,6 +407,7 @@ ipcMain.handle('app-update:check', async () => {
     });
   }
   if (updateInProgress()) return { ...updateState };
+  lastUpdateCheckAt = Date.now();
   updateCheckInFlight = true;
   try {
     await autoUpdater.checkForUpdates();
@@ -462,9 +472,11 @@ app.whenReady().then(() => {
     [4000, 25000, 90000].forEach((delay, index) => {
       updateStartupTimers.push(setTimeout(() => runAutomaticUpdateCheck(`startup-${index + 1}`), delay));
     });
+    app.on('browser-window-focus', () => runAutomaticUpdateCheck('focus'));
+    powerMonitor.on('resume', () => runAutomaticUpdateCheck('resume'));
     updateCheckTimer = setInterval(() => {
       runAutomaticUpdateCheck('periodic');
-    }, 5 * 60 * 1000);
+    }, 2 * 60 * 1000);
   }
 });
 app.on('window-all-closed', () => {

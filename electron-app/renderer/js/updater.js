@@ -47,7 +47,6 @@
   };
   let installTriggered = false;
   let updateWasOffered = false;
-  let automaticOfferShown = false;
 
   const statusLabels = {
     idle: 'Neverificat',
@@ -93,7 +92,7 @@
     }
     if (status === 'downloaded') {
       if (sidebarUpdateTitle) sidebarUpdateTitle.textContent = 'Actualizarea este gata';
-      if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = 'Apasă pentru repornire';
+      if (sidebarUpdateMessage) sidebarUpdateMessage.textContent = 'Se instalează la închidere';
       return;
     }
     if (status === 'installing') {
@@ -159,7 +158,7 @@
       modalCancel.textContent = 'Închide';
       modalCancel.disabled = true;
     }
-    if (modalClose) modalClose.disabled = true;
+    if (modalClose) modalClose.disabled = installTriggered;
     modalCard?.classList.add('is-loading');
   }
 
@@ -173,7 +172,7 @@
     if (modalHint) {
       modalHint.hidden = !hasVersion;
       modalHint.textContent = status === 'downloaded'
-        ? 'Salvează modificările înainte de repornire.'
+        ? 'Se instalează automat la închidere. Dacă repornești acum, salvează mai întâi modificările.'
         : 'Descărcarea pornește automat. Vei putea alege când să repornești aplicația.';
     }
     if (modalCurrent) modalCurrent.textContent = state.currentVersion || '-';
@@ -181,7 +180,7 @@
     if (modalSubtitle) modalSubtitle.textContent = `Cubis Shop Desktop ${state.currentVersion || ''}`.trim();
     if (modalCancel) {
       modalCancel.disabled = false;
-      modalCancel.textContent = hasVersion ? 'Mai târziu' : 'Închide';
+      modalCancel.textContent = status === 'downloaded' ? 'La închidere' : 'Închide';
     }
     if (modalClose) modalClose.disabled = false;
     modalCard?.classList.remove('is-loading');
@@ -223,12 +222,12 @@
     if (status === 'downloading') {
       setModalLoading(
         `Se descarcă versiunea ${state.availableVersion || ''}...`,
-        'Păstrează aplicația deschisă.',
+        'Poți închide această fereastră. Descărcarea continuă în fundal.',
         percent
       );
       return;
     }
-    if (installTriggered) {
+    if (installTriggered || status === 'installing') {
       setModalLoading('Se instalează actualizarea…', 'Aplicația se va închide și va reporni automat.', 100);
       return;
     }
@@ -236,6 +235,7 @@
   }
 
   function render(state = {}) {
+    if (state.status === 'error') installTriggered = false;
     currentState = { ...currentState, ...state };
     renderCard(currentState);
     renderSidebarUpdate(currentState);
@@ -243,12 +243,6 @@
     window.dispatchEvent(new CustomEvent('app-update-state-change', {
       detail: { ...currentState },
     }));
-
-    if (currentState.status === 'downloaded' && !automaticOfferShown) {
-      automaticOfferShown = true;
-      requestAnimationFrame(showModal);
-    }
-
   }
 
   async function installAndRestart() {
@@ -260,7 +254,8 @@
       message: 'Se instalează actualizarea. Aplicația va reporni automat…',
     });
     try {
-      await updater.install();
+      const result = await updater.install();
+      if (result?.success === false) throw new Error(result.message);
     } catch (error) {
       installTriggered = false;
       render({
@@ -280,7 +275,7 @@
   }
 
   function closeModal() {
-    if (!modal || isBusy()) return;
+    if (!modal || installTriggered || currentState.status === 'installing') return;
     modal.classList.remove('visible');
     setTimeout(() => {
       if (!modal.classList.contains('visible')) modal.hidden = true;
@@ -325,7 +320,7 @@
   checkBtn?.addEventListener('click', () => openModal({ check: true }));
   downloadBtn?.addEventListener('click', () => openModal());
   installBtn?.addEventListener('click', () => openModal());
-  sidebarUpdateCard?.addEventListener('click', installAndRestart);
+  sidebarUpdateCard?.addEventListener('click', () => openModal());
   modalConfirm?.addEventListener('click', confirmUpdate);
   modalCancel?.addEventListener('click', closeModal);
   modalClose?.addEventListener('click', closeModal);

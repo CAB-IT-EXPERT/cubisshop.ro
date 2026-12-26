@@ -5,6 +5,7 @@ const path = require('path');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 app.whenReady().then(async () => {
+  ipcMain.handle('branding:read', () => ({}));
   ipcMain.handle('app-update:get-state', () => ({
     status: 'idle',
     currentVersion: '1.2.32',
@@ -25,8 +26,8 @@ app.whenReady().then(async () => {
   });
 
   const errors = [];
-  win.webContents.on('console-message', (_event, level, message) => {
-    if (level >= 2 && !message.includes('No handler registered') && !message.includes('Security Warning')) errors.push(message);
+  win.webContents.on('console-message', ({ level, message }) => {
+    if (level === 'error' && !message.includes('Security Warning')) errors.push(message);
   });
 
   await win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
@@ -74,12 +75,15 @@ app.whenReady().then(async () => {
   fs.writeFileSync(readyScreenshot, (await win.webContents.capturePage()).toPNG());
 
   await win.webContents.executeJavaScript(`(() => {
+    if (!document.getElementById('app-update-modal').hidden) throw new Error('Automatic update interrupted the user');
     window.__qaInstallCalled = false;
     window.desktopUpdater.install = async () => {
       window.__qaInstallCalled = true;
       return { success: true };
     };
     document.getElementById('sidebar-update-card').click();
+    if (window.__qaInstallCalled || document.getElementById('app-update-modal').hidden) throw new Error('Expected restart confirmation');
+    document.getElementById('app-update-modal-confirm').click();
   })()`);
   await sleep(150);
 
@@ -91,6 +95,10 @@ app.whenReady().then(async () => {
       titleAfterClick: document.getElementById('sidebar-update-title').textContent,
     };
   })()`);
+  if (!downloadingMetrics.visible || downloadingMetrics.progress !== '47%' ||
+      !readyMetrics.installCalled || readyMetrics.statusAfterClick !== 'installing' || errors.length) {
+    throw new Error(JSON.stringify({downloadingMetrics, readyMetrics, errors}));
+  }
 
   console.log(JSON.stringify({
     downloading: downloadingMetrics,
