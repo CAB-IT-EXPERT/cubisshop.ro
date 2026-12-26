@@ -103,7 +103,8 @@ for (const htmlFile of htmlFiles) {
 }
 
 const htaccess = fs.readFileSync(path.join(websiteRoot, ".htaccess"), "utf8");
-assert.match(htaccess, /RewriteRule \^magazin\/produs\/\[\^\/\]\+\/\?\$ \/produs\.html \[END\]/);
+assert.match(htaccess, /RewriteRule \^magazin\/produs\/\[\^\/\]\+\/\?\$ \/cubis-discovery\.php \[END\]/);
+assert.match(htaccess, /sitemap-produse.*google-products.*cubis-discovery\.php/);
 assert.doesNotMatch(htaccess, /REQUEST_FILENAME}\/index\.html|legal-footer|GT_PRIVATE_PAGE/);
 
 console.log(`Cubis legacy-removal contract OK (${htmlFiles.length} pagini HTML, ${assetFiles.length} asset-uri).`);

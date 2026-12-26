@@ -57,6 +57,7 @@ async function confirmWallet(wallet, stripe, elements, checkout, current) {
     result = await wallet.order({
       ...checkout.body, amount_minor: checkout.amount, confirmation_token: confirmationToken.id,
     });
+    if (result?.payment_status && result.payment_status !== "failed") checkout.onCreated?.();
     if (result.payment_status === "requires_action") {
       const next = await stripe.handleNextAction({ clientSecret: result.client_secret });
       if (next.error) result = await wallet.status(reference);

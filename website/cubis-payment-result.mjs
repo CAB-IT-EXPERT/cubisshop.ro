@@ -1,5 +1,6 @@
 import { checkoutApi, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261226-wallets";
 import { wallets } from "./cubis-wallets.mjs?v=20261226-wallets";
+import { recordPurchase } from "./cubis-analytics.mjs";
 import { rememberGuestPayment } from "./cubis-cookie-consent.mjs?v=20261226-wallets";
 import { commerce, escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261225-8";
 
@@ -103,6 +104,7 @@ async function confirmPayment() {
     const stored = storedCheckout();
     const matches = order.orderNumber && stored.payment_method === "card" &&
       (wallet ? stored[wallet.value + "_reference"] === reference : stored.order_number === order.orderNumber);
+    if (matches) recordPurchase(order, wallet ? wallet.value : "card");
     const trackingHref = safeTrackingHref(order.trackingUrl)
       || (matches ? safeTrackingHref(stored.tracking_url) || trackingHrefFromToken(stored.tracking_token) : "");
     // A previous receipt can be revisited after the shopper has started another cart.

@@ -22,6 +22,7 @@ function normalizedChoice(value = {}) {
     version: CONSENT_VERSION,
     necessary: true,
     preferences: Boolean(value.preferences),
+    analytics: value.analytics === true,
     saved_at: new Date().toISOString(),
   };
 }
@@ -77,10 +78,11 @@ function openConsent({ customize = true } = {}) {
   layer.innerHTML = `<section class="cs-cookie-dialog" role="dialog" aria-modal="true" aria-labelledby="cookie-dialog-title" aria-describedby="cookie-dialog-description">
     <button class="cs-cookie-close" type="button" data-cookie-close aria-label="Închide preferințele cookie">×</button>
     <div class="cs-cookie-brand"><img src="/assets/cubis-shop-icon.png" width="52" height="52" alt=""><div><small>CONTROLUL TĂU</small><h2 id="cookie-dialog-title">Preferințe de confidențialitate</h2></div></div>
-    <p id="cookie-dialog-description">Folosim stocarea strict necesară pentru cont, coș, securitate și finalizarea comenzilor. Preferințele locale sunt opționale și rămân dezactivate până alegi altfel.</p>
+    <p id="cookie-dialog-description">Folosim stocarea necesară pentru cont, coș și comenzi. Cu acordul tău, putem salva preferințele și folosi Google Analytics pentru a înțelege cum este folosit magazinul.</p>
     <div class="cs-cookie-categories"${customize ? "" : " hidden"}>
       ${category("necessary", "Strict necesare", "Sesiune, securitate, coș și funcțiile solicitate de tine.", true, true)}
       ${category("preferences", "Preferințe", "Memorează alegeri locale neesențiale pentru o experiență mai comodă.", state.preferences)}
+      ${category("analytics", "Statistici · Google Analytics", "Măsoară vizitele, sursele de trafic, interacțiunile și valoarea comenzilor. Poți retrage acordul oricând.", state.analytics === true)}
     </div>
     <div class="cs-cookie-actions">
       <button type="button" data-cookie-choice="reject">Doar necesare</button>
@@ -96,14 +98,17 @@ function openConsent({ customize = true } = {}) {
   const dialog = layer.querySelector(".cs-cookie-dialog");
   const categories = layer.querySelector(".cs-cookie-categories");
   layer.querySelector("[data-cookie-choice=reject]").addEventListener("click", () => persistChoice({ preferences: false }));
-  layer.querySelector("[data-cookie-choice=accept]").addEventListener("click", () => persistChoice({ preferences: true }));
+  layer.querySelector("[data-cookie-choice=accept]").addEventListener("click", () => persistChoice({ preferences: true, analytics: true }));
   layer.querySelector("[data-cookie-choice=customize]").addEventListener("click", event => {
     if (categories.hidden) {
       categories.hidden = false;
       event.currentTarget.textContent = "Salvează selecția";
       return;
     }
-    persistChoice({ preferences: layer.querySelector("[name=cookie-preferences]").checked });
+    persistChoice({
+      preferences: layer.querySelector("[name=cookie-preferences]").checked,
+      analytics: layer.querySelector("[name=cookie-analytics]").checked,
+    });
   });
   layer.querySelector("[data-cookie-close]").addEventListener("click", closeConsent);
   layer.addEventListener("click", event => { if (event.target === layer && currentChoice) closeConsent(); });

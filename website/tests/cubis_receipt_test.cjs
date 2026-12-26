@@ -13,7 +13,7 @@ function receipt(stored, cart = rows, payment = "paid", walletId = null) {
   let cleared = 0;
   const context = {
     card, params: new URLSearchParams("session_id=cs_test_sample&comanda=CS-123&status=cod"),
-    reference: "a".repeat(64), rememberGuestPayment() {},
+    reference: "a".repeat(64), rememberGuestPayment() {}, recordPurchase() {},
     wallet: walletId && { value: walletId, status: async () => ({payment_status:payment, order:{orderNumber:"CS-123",total:99}}) },
     STORAGE_KEYS: {}, localStorage: { getItem: () => null },
     sessionStorage: {

@@ -5,6 +5,7 @@ import { guestPaymentPreference, rememberGuestPayment } from "./cubis-cookie-con
 import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute, renderShippingProgress, safeUrl } from "./cubis-storefront.mjs?v=20261225-8";
 
 import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-8";
+import { checkoutEvent, currentView, measure, recordPurchase } from "./cubis-analytics.mjs";
 
 migrateHistoricalStorage();
 
@@ -466,12 +467,26 @@ function orderPayload() {
   };
 }
 
+// Default choices count on a valid submission. Revalidation by a wallet or
+// a repeated click on the same method must not inflate the checkout funnel.
+const checkoutSteps = new Set();
+function reportStep(name, value) {
+  const key = name + "/" + value;
+  if (!value || checkoutSteps.has(key)) return;
+  const details = name === "add_shipping_info" ? { shipping_tier: value } : { payment_type: value };
+  if (checkoutEvent(name, state.rows, details)) checkoutSteps.add(key);
+}
+
 form.addEventListener("change", event => {
   if (event.target.name === "customer_type") toggleCompanyFields();
-  if (event.target.name === "shipping_method_id") renderTotals();
+  if (event.target.name === "shipping_method_id") {
+    renderTotals();
+    reportStep("add_shipping_info", currentShipping()?.name);
+  }
   if (event.target.name === "payment_method") {
     state.applePayInterrupted = false;
     state.manualMethod = selectedMethod();
+    reportStep("add_payment_info", state.manualMethod);
     updateSubmitButton();
   }
   elements.error.hidden = true;
@@ -506,6 +521,8 @@ function validateCheckout() {
     showSubmitError("Coșul s-a modificat. Reîncarcă pagina și verifică produsele înainte de a trimite comanda.");
     return;
   }
+  reportStep("add_shipping_info", currentShipping().name);
+  reportStep("add_payment_info", selectedMethod());
   return cartSnapshot;
 }
 
@@ -579,7 +596,12 @@ function initWallet() {
     snapshot() {
       if (selectedMethod() !== wallet.value || !state.availableWallets.has(wallet.value)) return;
       const cart = validateCheckout();
-      if (cart) return { cart, amount: state.amountMinor, body: orderPayload() };
+      if (cart) {
+        const body = orderPayload();
+        return { cart, amount: state.amountMinor, body, onCreated() {
+          if (body.newsletter_opt_in) measure("newsletter_signup", { method: "checkout" });
+        } };
+      }
     },
     busy(value) {
       state.submitting = value;
@@ -600,7 +622,9 @@ form.addEventListener("submit", async event => {
   state.submitting = true;
   updateSubmitButton();
   try {
-    const order = await checkoutApi.createOrder(orderPayload());
+    const body = orderPayload();
+    const order = await checkoutApi.createOrder(body);
+    if (body.newsletter_opt_in && order?.order_number) measure("newsletter_signup", { method: "checkout" });
     try {
       sessionStorage.setItem(STORAGE_KEYS.checkout, JSON.stringify({
         order_number: order?.order_number || "",
@@ -622,6 +646,7 @@ form.addEventListener("submit", async event => {
     if (paymentMethod !== "cash_on_delivery" || !orderNumber) {
       throw new Error("Comanda a fost înregistrată, dar răspunsul de confirmare este incomplet. Contactează-ne înainte de a retrimite formularul.");
     }
+    await recordPurchase(order, paymentMethod, true);
     const resultUrl = new URL("/plata-finalizata", location.origin);
     resultUrl.searchParams.set("comanda", orderNumber);
     resultUrl.searchParams.set("metoda", "cash_on_delivery");
@@ -664,6 +689,7 @@ async function boot() {
     try { await refreshQuote(""); } catch { renderTotals(); }
     elements.loading.hidden = true;
     form.hidden = false;
+    currentView("begin_checkout", state.rows);
     initWallet();
     if (state.rows.some(row => !row.product)) showSubmitError("Un produs nu mai este disponibil. Revino în coș pentru a-l elimina.");
   } catch (error) {

@@ -1,5 +1,6 @@
 import { icon, initShell } from "./cubis-storefront.mjs?v=20261225-8";
 import { commerceApiRequest } from "./cubis-commerce-api.mjs";
+import { measure } from "./cubis-analytics.mjs";
 
 import { dialNumber } from "./cubis-phone.mjs?v=20261226-2";
 
@@ -127,6 +128,7 @@ form.addEventListener("submit", async event => {
     try {
       const result = await commerceApiRequest("sendContactMessage", { method: "POST", auth: false, body, timeout: 30000 });
       if (result.success !== true) throw new Error("Trimiterea nu a fost confirmată.");
+      measure("contact_email");
       form.dataset.submitted = "false";
       fields.forEach(field => {
         field.value = "";
@@ -154,7 +156,9 @@ form.addEventListener("submit", async event => {
   whatsappLink.rel = "noopener noreferrer";
   whatsappLink.setAttribute("aria-hidden", "true");
   whatsappLink.tabIndex = -1;
+  whatsappLink.dataset.contactHandoff = "";
   document.body.append(whatsappLink);
+  measure("contact_whatsapp");
   whatsappLink.click();
   whatsappLink.remove();
 

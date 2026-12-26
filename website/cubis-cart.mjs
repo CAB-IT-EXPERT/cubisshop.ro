@@ -1,3 +1,4 @@
+import { currentView } from "./cubis-analytics.mjs";
 import { commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute, renderShippingProgress } from "./cubis-storefront.mjs?v=20261225-8";
 
 const state = { config: null, toastTimer: 0 };
@@ -155,6 +156,7 @@ try {
   const [{ config }] = await Promise.all([shellPromise, data.catalog()]);
   state.config = config;
   renderCart();
+  currentView("view_cart", commerce.cartSummary(config).rows);
 } catch {
   await shellPromise;
   elements.loading.innerHTML = `${icon("info")}<strong>Coșul nu a putut fi încărcat momentan.</strong><button type="button" data-cart-retry>Încearcă din nou</button>`;

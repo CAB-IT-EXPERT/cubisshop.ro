@@ -130,7 +130,8 @@ function renderTax(config) {
 function renderConsentState() {
   const consent = getCookieConsent();
   document.querySelectorAll("[data-cookie-state]").forEach(host => {
-    host.textContent = consent?.preferences ? "Preferințele locale opționale sunt permise." : "Sunt active numai funcțiile strict necesare.";
+    const optional = [consent?.preferences && "preferințe", consent?.analytics && "statistici Google Analytics"].filter(Boolean);
+    host.textContent = optional.length ? "Ai permis și " + optional.join(" și ") + "." : "Sunt active numai funcțiile strict necesare.";
   });
 }
 

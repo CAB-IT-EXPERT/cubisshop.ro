@@ -4,10 +4,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const website = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(website, 'cubis-newsletter.mjs'), 'utf8')
-  .replace(/^import .*;\r?\n/m, '').replace(/export /g, '');
+  .replace(/^import .*;\r?\n/gm, '').replace(/export /g, '');
 const css = fs.readFileSync(path.join(website, 'cubis-storefront.css'), 'utf8');
 const storefront = fs.readFileSync(path.join(website, 'cubis-storefront.mjs'), 'utf8');
-const context = vm.createContext({ commerceApiRequest() { throw new Error('Tests must inject a request'); } });
+const context = vm.createContext({ measure() {}, commerceApiRequest() { throw new Error('Tests must inject a request'); } });
 vm.runInContext(source, context);
 
 function fixture(request, previewDemo = false) {

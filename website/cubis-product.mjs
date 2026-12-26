@@ -1,3 +1,4 @@
+import { currentView } from "./cubis-analytics.mjs";
 import {
   api,
   commerce,
@@ -32,11 +33,12 @@ let syncProductTabs = () => {};
 const shellPromise = initShell({ active: "catalog" });
 
 function productIdentifier() {
+  const match = location.pathname.match(/\/magazin\/produs\/([^/]+)/i);
+  if (match) return decodeURIComponent(match[1]);
   const params = new URLSearchParams(location.search);
   const explicit = params.get("slug") || params.get("id");
   if (explicit) return explicit;
-  const match = location.pathname.match(/\/magazin\/produs\/([^/]+)/i);
-  return match ? decodeURIComponent(match[1]) : document.body.dataset.productId || "";
+  return document.body.dataset.productId || "";
 }
 
 function safeRichText(html) {
@@ -700,6 +702,7 @@ function updateMetadata(product) {
   document.querySelector('meta[name="description"]').content = description;
   const canonical = `https://cubisshop.ro${productRoute(product)}`;
   document.querySelector('link[rel="canonical"]').href = canonical;
+  if (document.getElementById("cubis-product-schema")) return;
   const script = document.createElement("script");
   script.type = "application/ld+json";
   script.textContent = JSON.stringify({
@@ -937,7 +940,7 @@ async function loadProduct() {
   try {
     const identifier = productIdentifier();
     const [catalog, filters] = await Promise.all([data.catalog(), data.filters().catch(() => null)]);
-    const fallback = catalog.find(product => product.slug === identifier || product.apiId === identifier) || catalog[0];
+    const fallback = identifier ? catalog.find(product => product.slug === identifier || product.apiId === identifier) : catalog[0];
     const product = identifier ? await data.product(identifier).catch(() => fallback) : fallback;
     if (!product?.id) throw new Error("Catalogul nu conține momentan un produs public care poate fi afișat.");
     currentProduct = product;
@@ -962,6 +965,7 @@ async function loadProduct() {
     await renderPanels(product, currentConfig);
     await renderRelated(product, catalog);
     updateMetadata(product);
+    currentView("view_item", [{ product: currentProduct, quantity: 1 }]);
     document.querySelector("[data-product-info]").hidden = false;
     loading.hidden = true;
     detail.hidden = false;

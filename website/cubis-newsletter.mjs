@@ -1,4 +1,5 @@
 import { commerceApiRequest } from "./cubis-commerce-api.mjs";
+import { measure } from "./cubis-analytics.mjs";
 
 export const NEWSLETTER_CONSENT_VERSION = "2026-10-12";
 
@@ -135,6 +136,7 @@ export function bindNewsletter({ root = document, previewDemo = false, request =
           body: { email: email.value, consent: true, consent_version: NEWSLETTER_CONSENT_VERSION, website: honeypot?.value || "" },
         });
         if (result?.success !== true) throw new Error("Serverul nu a confirmat abonarea. Încearcă din nou mai târziu.");
+        measure("newsletter_signup", { method: "newsletter" });
         show("Abonarea ta este activă. Mulțumim! Te poți dezabona oricând din emailurile primite.", "success");
         form.reset();
         showNewsletterSuccess({ root });

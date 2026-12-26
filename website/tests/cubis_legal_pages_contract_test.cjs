@@ -48,7 +48,9 @@ assert.match(returnModule, /withdrawal_statement/);
 const cookies = fs.readFileSync(path.join(website, 'cubis-cookie-consent.mjs'), 'utf8');
 assert.match(cookies, /necessary: true/);
 assert.match(cookies, /preferences: Boolean/);
-assert.doesNotMatch(cookies, /analytics|marketing/i);
+assert.match(cookies, /analytics: value\.analytics === true/);
+assert.match(cookies, /category\("analytics", "Statistici · Google Analytics"/);
+assert.doesNotMatch(cookies, /googletagmanager|marketing/i);
 assert.match(cookies, /data-cookie-settings/);
 
 const api = fs.readFileSync(path.join(website, '..', 'shop-api', 'api.php'), 'utf8');

@@ -1,3 +1,4 @@
+import { measure } from "./cubis-analytics.mjs";
 import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-8";
 import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 import { normalize } from "./cubis-search-normalize.mjs";
@@ -656,6 +657,8 @@ function bindFilterDrawer() {
 function applyUrlState() {
   const params = new URLSearchParams(location.search);
   state.query = params.get("q") || "";
+  // Never send a visitor's raw search input. It can contain contact details.
+  if (state.query.trim()) measure("search", { search_term: "catalog", search_length: state.query.length });
   const targets = { category: state.categories, brand: state.brands, manufacturer: state.manufacturers };
   Object.entries(targets).forEach(([name, target]) => {
     const value = params.get(name);

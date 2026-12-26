@@ -3,7 +3,8 @@ import { normalize } from "./cubis-search-normalize.mjs";
 import { floatingVisibility, mountPhone, phonePreferences } from "./cubis-phone.mjs?v=20261226-2";
 import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
-import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261226-wallets";
+import { getCookieConsent, initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261226-wallets";
+import { initMeasurement, itemAction } from "./cubis-analytics.mjs";
 import { applyBranding } from "./cubis-branding.mjs?v=20261223-3";
 import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
 import { bindMiniCart } from "./cubis-mini-cart.mjs?v=20261225-7";
@@ -286,7 +287,8 @@ export function normalizeProduct(raw) {
   const images = (Array.isArray(product.images) ? product.images : [])
     .map(image => typeof image === "string" ? { url: safeUrl(image), alt_text: product.name } : {
       ...image,
-      url: safeUrl(image?.url),
+      url: safeUrl(image?.url).replace(/^https:\/\/cubisshop\.ro\/shop-api\/uploads\/products\/([a-z0-9_-]+\.(?:png|webp|avif|jpe?g))$/i,
+        "https://cubisshop.ro/imagini-produse/$1"),
       alt_text: String(image?.alt_text || product.name || "Produs Cubis Shop"),
     })
     .filter(image => image.url && !(diagnosticProduct && /\b(fictiv|test|diagnostic)\b/i.test(String(image.alt_text || ""))));
@@ -495,7 +497,8 @@ class CommerceStore extends EventTarget {
     const key = String(id || "");
     const current = this.favorites();
     const next = current.includes(key) ? current.filter(value => value !== key) : [...current, key];
-    writeJson(STORAGE.favorites, next);
+    if (!writeJson(STORAGE.favorites, next)) return current.includes(key);
+    if (next.includes(key)) itemAction("add_to_wishlist", this.#cartItem(key).product);
     this.#changed("favorites", next);
     return next.includes(key);
   }
@@ -511,13 +514,17 @@ class CommerceStore extends EventTarget {
     if (found) found.quantity += added;
     else rows.push({ id: key, quantity: added });
     if (!writeJson(STORAGE.cart, rows)) return this.cart();
+    itemAction("add_to_cart", product, added);
     this.#changed("cart", rows, { addedId: key, limited: added < requested });
     return rows;
   }
 
   remove(id) {
-    const rows = this.cart().filter(row => row.id !== String(id || ""));
-    writeJson(STORAGE.cart, rows);
+    const before = this.cart();
+    const removed = before.find(row => row.id === String(id || ""));
+    const rows = before.filter(row => row !== removed);
+    if (!writeJson(STORAGE.cart, rows)) return before;
+    if (removed) itemAction("remove_from_cart", this.#cartItem(removed.id).product, removed.quantity);
     this.#changed("cart", rows);
     return rows;
   }
@@ -532,13 +539,15 @@ class CommerceStore extends EventTarget {
     const found = rows.find(row => row.id === key);
     if (!found) return rows;
     const delta = Math.trunc(Number(change)) || 0;
+    const previous = found.quantity;
     if (delta > 0) {
       const { product, maxQuantity } = this.#cartItem(key);
       if (!product?.inStock || found.quantity >= maxQuantity) return rows;
       found.quantity = Math.min(maxQuantity, found.quantity + delta);
     } else found.quantity = Math.max(0, found.quantity + delta);
     const next = rows.filter(row => row.quantity > 0);
-    writeJson(STORAGE.cart, next);
+    if (!writeJson(STORAGE.cart, next)) return this.cart();
+    itemAction(delta > 0 ? "add_to_cart" : "remove_from_cart", this.#cartItem(key).product, Math.abs(found.quantity - previous));
     this.#changed("cart", next);
     return next;
   }
@@ -1566,7 +1575,10 @@ function bindHeaderHeight(header) {
 
 export async function initShell({ active = "", preview = false } = {}) {
   const phone = phonePreferences(PREVIEW_DEMO);
-  if (!preview) initCookieConsent();
+  if (!preview) {
+    initCookieConsent();
+    if (!PREVIEW_DEMO) initMeasurement(getCookieConsent(), commerce);
+  }
   document.documentElement.dataset.theme = "light";
   document.documentElement.style.colorScheme = "light";
   document.body.classList.toggle("cs-demo-mode", PREVIEW_DEMO);

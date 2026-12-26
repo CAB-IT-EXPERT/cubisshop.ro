@@ -1,6 +1,9 @@
 Options -Indexes
 DirectoryIndex index.html
 ErrorDocument 404 /404.html
+<IfModule mod_mime.c>
+  AddType application/javascript .mjs
+</IfModule>
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
@@ -13,11 +16,16 @@ ErrorDocument 404 /404.html
   RewriteRule ^ https://cubisshop.ro%{REQUEST_URI} [R=301,L]
 
   RewriteRule ^favicon\.ico$ /shop-api/branding-api.php?favicon=1 [END]
+  # Stable image URLs outside the private API prefix, including for cached robots rules.
+  RewriteRule ^imagini-produse/([a-z0-9_-]+\.(?:png|webp|avif|jpe?g))$ /shop-api/uploads/products/$1 [NC,END]
 
-  # Catalogul și fiecare slug de produs sunt randate exclusiv de paginile Cubis.
-  # Regula precede verificarea fișierelor pentru a nu servi HTML legacy regenerat.
-  RewriteRule ^magazin/?$ /magazin.html [END]
-  RewriteRule ^magazin/produs/[^/]+/?$ /produs.html [END]
+  # Include new public products on the very next crawl, even without a static directory.
+  RewriteRule ^(sitemap-produse(-[1-9][0-9]*)?|google-products)\.xml$ /cubis-discovery.php [END]
+  RewriteRule ^magazin/produs/[^/]+/?$ /cubis-discovery.php [END]
+  RewriteRule ^magazin/produs/ /404.html [R=404,L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+  RewriteRule ^([a-z0-9-]+)/?$ /$1.html [END]
   RewriteRule ^produs/?$ /produs.html [END]
 
   RewriteCond %{REQUEST_FILENAME} !-d

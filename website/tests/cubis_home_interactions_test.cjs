@@ -31,7 +31,7 @@ const button = {
 };
 const listeners = [];
 const context = vm.createContext({
-  EventTarget, CustomEvent,
+  EventTarget, CustomEvent, itemAction() {},
   STORAGE: { cart: 'cart', favorites: 'favorites' },
   readJson: (key, fallback) => storage.has(key) ? structuredClone(storage.get(key)) : fallback,
   writeJson: (key, value) => { storage.set(key, structuredClone(value)); return true; },

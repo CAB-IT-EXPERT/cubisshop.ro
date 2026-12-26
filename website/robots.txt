@@ -4,15 +4,26 @@ Allow: /
 User-agent: ChatGPT-User
 Allow: /
 
+User-agent: Googlebot
+User-agent: Googlebot-Image
+User-agent: Storebot-Google
+User-agent: Google-InspectionTool
 User-agent: *
 Allow: /
 Allow: /magazin
 Allow: /magazin/produs/
 Allow: /assets/
+Allow: /imagini-produse/
+Allow: /shop-api/uploads/products/
+Allow: /shop-api/api-v2.php?action=public
+Allow: /shop-api/branding-api.php
+Allow: /shop-api/about-api.php
 Disallow: /shop-api/
 Disallow: /admin/
 Disallow: /config/
 Disallow: /*?*token=
 Disallow: /*?*session=
+Disallow: /*?*session_id=
 
 Sitemap: https://cubisshop.ro/sitemap.xml
+Sitemap: https://cubisshop.ro/sitemap-produse.xml

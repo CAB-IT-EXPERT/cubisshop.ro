@@ -181,6 +181,14 @@ vite.config.ts.timestamp-*
 # Astro generated types
 .astro/
 
+# Keep private Merchant API credentials and runtime data out of source control.
+**/service-account.json
+**/.cubisshop-merchant/
+scripts/merchant/*.json
+scripts/merchant/*.json.tmp
+scripts/merchant/*.lock
+scripts/merchant/api.enabled
+
 # Turbo Repo
 .turbo
 
