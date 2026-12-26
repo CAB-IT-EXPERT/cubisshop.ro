@@ -9,7 +9,7 @@ $root = dirname(__DIR__, 2);
 $api = file_get_contents($root . '/shop-api/api.php');
 $desktop = file_get_contents($root . '/electron-app/renderer/js/shop-commerce.js');
 $mobile = file_get_contents($root . '/components/ShopOrdersManager.tsx');
-$styles = file_get_contents($root . '/electron-app/renderer/style.css');
+$styles = file_get_contents($root . '/electron-app/renderer/theme/orders.css');
 
 orderItemRemovalAssert(is_string($api) && str_contains($api, 'function shopAdminRemoveOrderItems'), 'API-ul nu implementează ștergerea produselor din comandă.');
 orderItemRemovalAssert(str_contains($api, 'Nu poți șterge produse după emiterea facturii. Factura și pozițiile facturate rămân neschimbate.'), 'API-ul nu blochează ștergerea după emiterea oricărei facturi.');
@@ -21,10 +21,16 @@ orderItemRemovalAssert(str_contains($api, 'if ($itemsChanged) {') && str_contain
 orderItemRemovalAssert(is_string($desktop) && str_contains($desktop, 'removed_item_ids:'), 'Aplicația desktop nu trimite produsele șterse către API.');
 orderItemRemovalAssert(str_contains($desktop, 'removedOrderItemIds'), 'Aplicația desktop nu detectează pozițiile șterse.');
 orderItemRemovalAssert(str_contains($desktop, 'Ștergi „${draft.product_name}” din comandă?'), 'Aplicația desktop nu cere confirmarea ștergerii.');
-orderItemRemovalAssert(str_contains($desktop, 'Produsele comenzii nu mai pot fi adăugate, șterse sau înlocuite.'), 'Aplicația desktop nu explică blocarea după facturare.');
-orderItemRemovalAssert(is_string($styles) && str_contains($styles, '.shop-order-item-actions > button.remove'), 'Acțiunea de ștergere nu are stil distinct în desktop.');
+foreach ([$desktop, $mobile] as $source) {
+    orderItemRemovalAssert(str_contains($source, 'Produsele sunt blocate după facturare.'), 'Aplicația nu explică blocarea după facturare.');
+}
+orderItemRemovalAssert(preg_match('/const canAddOrderItems = [^;]*&& !invoiceLocked;/', $desktop) === 1
+    && str_contains($desktop, 'const remove = canAddOrderItems') && str_contains($desktop, 'data-order-item-remove='),
+    'Ștergerea în desktop trebuie blocată la emiterea facturii.');
+orderItemRemovalAssert(is_string($styles) && str_contains($styles, '.od-line-actions .remove'), 'Acțiunea de ștergere nu are stil distinct în desktop.');
 orderItemRemovalAssert(is_string($mobile) && str_contains($mobile, 'removed_item_ids:'), 'Aplicația mobilă nu trimite produsele șterse către API.');
 orderItemRemovalAssert(str_contains($mobile, "Alert.alert('Ștergi produsul?'"), 'Aplicația mobilă nu cere confirmarea ștergerii.');
-orderItemRemovalAssert(str_contains($mobile, '!canAddProducts && styles.disabled'), 'Aplicația mobilă nu blochează ștergerea după facturare.');
+orderItemRemovalAssert(str_contains($mobile, 'disabled={!canAddProducts} style={[styles.itemChangeButton, styles.removeNewItemButton')
+    && str_contains($mobile, 'orderItemDrafts.length <= 1'), 'Aplicația mobilă nu protejează comenzile facturate sau ultima poziție.');
 
 echo "Order item removal contract tests passed.\n";

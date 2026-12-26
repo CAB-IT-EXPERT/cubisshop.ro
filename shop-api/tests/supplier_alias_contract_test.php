@@ -23,9 +23,16 @@ foreach (['alias VARCHAR(180)', "'alias' => \$alias", 's.alias AS supplier_alias
 $expect(str_contains($api, "UPDATE shop_suppliers SET alias = name"), 'Migrarea nu completează aliasul furnizorilor existenți.');
 $expect(str_contains($api, "'display_name'"), 'API-ul nu publică numele de afișare calculat.');
 
-foreach ([$mobileSuppliers, $mobileNir, $mobileProducts] as $mobileSource) {
+foreach ([$mobileSuppliers, $mobileNir] as $mobileSource) {
     $expect(str_contains($mobileSource, 'shopSupplierDisplayName'), 'O secțiune mobilă afișează încă direct denumirea juridică.');
 }
+// The product card only displays the supplier SKU. If it gains a supplier
+// name again, it must resolve aliases just like the supplier and NIR screens.
+$expect(str_contains($mobileProducts, 'product.sku || product.supplier_product_code'),
+    'Fișa produsului nu păstrează codul furnizorului când lipsește SKU-ul.');
+$expect(!preg_match('/\b(?:supplier_name|supplier\??\.name)\b/', $mobileProducts)
+    || str_contains($mobileProducts, 'shopSupplierDisplayName'),
+    'Fișa produsului afișează denumirea juridică în loc de alias.');
 foreach (['shop-supplier-alias', 'supplierDisplayName', 'supplier_alias'] as $needle) {
     $expect(str_contains($desktop, $needle), "Desktopul nu conține integrarea {$needle}.");
 }

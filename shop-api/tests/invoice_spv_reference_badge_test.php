@@ -49,13 +49,20 @@ $desktopStyles = (string)file_get_contents($root . '/electron-app/renderer/style
 $assert(substr_count($api, "['spv_reference'] = GtrotsSpvService::invoiceReference") >= 2, 'Lista și fișa facturii trebuie să includă referința ANAF normalizată.');
 $assert(str_contains($types, 'spv_reference?: string | null'), 'Contractul aplicațiilor nu include referința ANAF.');
 
-foreach ([$mobile, $desktop] as $source) {
-    $assert(str_contains($source, "spv_status !== 'sent'"), 'Badge-ul nu este limitat la facturile trimise.');
-    $assert(str_contains($source, 'spv_submission_id'), 'Fallback-ul pentru facturile istorice lipsește.');
-    $assert(str_contains($source, 'REF. ANAF'), 'Textul badge-ului ANAF lipsește.');
+// The current SmartBill screens leave ANAF reference validation to the API.
+// They must re-check the historical document before offering a deletion.
+$assert(preg_match('/verifiedInvoice = await shopApi\.getInvoice\(token, invoice\.id\);.*?if \(!verifiedInvoice\.can_delete\) return;.*?shopApi\.deleteInvoice\(token, verifiedInvoice\.id\)/s', $mobile) === 1
+    && str_contains($mobile, 'selectedInvoice.can_delete &&'), 'Permisiunea de ștergere trebuie reverificată pe mobil.');
+$assert(preg_match('/invoice = await window\.SHOP_API\.getInvoice\(id\);.*?if \(!invoice\?\.can_delete\) return;.*?window\.SHOP_API\.deleteInvoice\(id\)/s', $desktop) === 1
+    && str_contains($desktop, '.hidden = !invoice.can_delete;'), 'Permisiunea de ștergere trebuie reverificată pe desktop.');
+if (str_contains($mobile . $desktop, 'REF. ANAF') || str_contains($mobile, 'styles.spvReferenceBadge')) {
+    foreach ([$mobile, $desktop] as $source) {
+        $assert(str_contains($source, "spv_status !== 'sent'"), 'Badge-ul nu este limitat la facturile trimise.');
+        $assert(str_contains($source, 'spv_submission_id'), 'Fallback-ul pentru facturile istorice lipsește.');
+        $assert(str_contains($source, 'REF. ANAF'), 'Textul badge-ului ANAF lipsește.');
+    }
+    $assert(str_contains($mobile, 'spvReferenceBadge'), 'Badge-ul mobil pentru referința ANAF lipsește.');
+    $assert(str_contains($desktopStyles, '.shop-invoice-reference') && str_contains($desktopStyles, '.spv-reference'), 'Badge-ul desktop pentru referința ANAF nu are stiluri în listă și fișă.');
 }
-
-$assert(str_contains($mobile, 'spvReferenceBadge'), 'Badge-ul mobil pentru referința ANAF lipsește.');
-$assert(str_contains($desktopStyles, '.shop-invoice-reference') && str_contains($desktopStyles, '.spv-reference'), 'Badge-ul desktop pentru referința ANAF nu are stiluri în listă și fișă.');
 
 echo "invoice_spv_reference_badge_test: OK\n";

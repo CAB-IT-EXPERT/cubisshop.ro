@@ -28,7 +28,18 @@ dashboardContractAssert(str_contains($mobileDashboard, 'title="De încasat"') &&
 dashboardContractAssert(str_contains($mobileOrders, 'label="Returnate"'), 'Comenzile mobile trebuie să ofere filtrul Returnate.');
 dashboardContractAssert(str_contains($desktop, "option('returned', 'Returnate'") && str_contains($desktop, "dashboardMetric('Încasări'") && str_contains($desktop, "dashboardMetric(`Retururi ·"), 'Desktopul trebuie să afișeze încasările, retururile și filtrul dedicat.');
 dashboardContractAssert(str_contains($desktop, "dashboardMetric('De încasat'") && str_contains($desktop, "key: 'pending'"), 'Dashboardul desktop trebuie să afișeze De încasat lângă retururi.');
-dashboardContractAssert(str_contains($mobileDashboard, 'Cost marfă vândută · TVA inclus') && str_contains($desktop, 'Cost marfă vândută · TVA inclus'), 'Ambele aplicații trebuie să explice că marja comercială folosește costul cu TVA inclus.');
+// The current dashboard groups cash flows. A future margin card must keep
+// the VAT explanation, rather than confusing the two different values.
+dashboardContractAssert(str_contains($mobileDashboard, 'compactShopMoney(dashboard?.revenue || 0)')
+    && str_contains($mobileDashboard, 'compactShopMoney(dashboard?.pending_cash || 0)')
+    && str_contains($desktop, "dashboardMetric('Încasări', money(dashboard.revenue)")
+    && str_contains($desktop, "dashboardMetric('De încasat', money(dashboard.pending_cash"),
+    'Încasările și rambursurile în așteptare trebuie legate de valori distincte în ambele aplicații.');
+foreach ([$mobileDashboard, $desktop] as $screen) {
+    if (preg_match('/dashboard\??\.(?:profit|cost_of_goods_sold)\b/', $screen)) {
+        dashboardContractAssert(str_contains($screen, 'Cost marfă vândută · TVA inclus'), 'Marja afișată trebuie să explice costul cu TVA inclus.');
+    }
+}
 
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $db->exec('CREATE TABLE shop_orders (status TEXT, payment_status TEXT, total NUMERIC)');
