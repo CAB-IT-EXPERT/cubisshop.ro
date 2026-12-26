@@ -35,6 +35,8 @@ $endpoint = stripeRequest($config, 'POST', 'webhook_endpoints', [
         'checkout.session.async_payment_succeeded',
         'checkout.session.async_payment_failed',
         'checkout.session.expired',
+        'payment_intent.succeeded',
+        'payment_intent.canceled',
     ],
 ], 'cubisshop-' . $mode . '-webhook-v1');
 

@@ -1200,6 +1200,8 @@ export type ShopPromotionStats = {
 
 export type ShopPaymentSettings = {
   card_enabled: boolean;
+  google_pay_enabled?: boolean;
+  google_pay_configured?: boolean;
   cash_on_delivery_enabled: boolean;
   card_label: string;
   cash_on_delivery_label: string;
@@ -1865,7 +1867,7 @@ export const shopApi = {
   updatePromotion: (token: string, id: string, payload: ShopPromotionPayload) => shopCall<ShopPromotion>('updatePromotion', token, { method: 'PATCH', body: JSON.stringify(payload) }, id),
   deletePromotion: (token: string, id: string) => shopCall<{ success: true }>('deletePromotion', token, { method: 'DELETE' }, id),
   getPaymentSettings: (token: string) => shopCall<ShopPaymentSettings>('getPaymentSettings', token),
-  updatePaymentSettings: (token: string, payload: Pick<ShopPaymentSettings, 'card_enabled' | 'cash_on_delivery_enabled' | 'card_label' | 'cash_on_delivery_label'>) => shopCall<ShopPaymentSettings>('updatePaymentSettings', token, { method: 'PUT', body: JSON.stringify(payload) }),
+  updatePaymentSettings: (token: string, payload: import('../shared/payments').PaymentDraft) => shopCall<ShopPaymentSettings>('updatePaymentSettings', token, { method: 'PUT', body: JSON.stringify(payload) }),
   getInvoiceAutomationSettings: (token: string) => shopCall<ShopInvoiceAutomationSettings>('getInvoiceAutomationSettings', token),
   updateInvoiceAutomationSettings: (token: string, payload: ShopInvoiceAutomationSettings) => shopCall<ShopInvoiceAutomationSettings>('updateInvoiceAutomationSettings', token, { method: 'PUT', body: JSON.stringify(payload) }),
   getInvoiceThemeSettings: (token: string) => shopCall<ShopInvoiceThemeSettings>('getInvoiceThemeSettings', token),

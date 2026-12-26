@@ -69,6 +69,7 @@
           "delivery-fonts.json",
           "discounts.js",
           "payments.js",
+          "payment-icons.json",
           "automations.js",
           "users.js"
         ]

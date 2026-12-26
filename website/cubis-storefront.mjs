@@ -1554,7 +1554,7 @@ export function renderWhatsApp(company, showFloating, device = "both") {
 
 // Shipping, branding and the responsive navigation can all resize the sticky header.
 function bindHeaderHeight(header) {
-  const main = document.querySelector(".cs-catalog-main, .cs-cart-main");
+  const main = document.querySelector(".cs-catalog-main, .cs-cart-main, .cs-checkout-main");
   if (!header || !main) return;
   const measureHeader = () => {
     main.style.setProperty("--cs-header-height", Math.ceil(header.getBoundingClientRect().height) + "px");

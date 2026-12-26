@@ -416,3 +416,5 @@ fclose($pipes[2]);
 $workerExit = proc_close($worker);
 verifyFlow($ready === 'READY' && $blocked && $workerExit === 0 && $workerNumber === 'CS-10002', 'Concurrent numbering failed: ' . $workerError);
 echo "PASS Concurrent transactions receive different, consecutive order numbers\n";
+
+require __DIR__ . '/google_pay_cases.php';

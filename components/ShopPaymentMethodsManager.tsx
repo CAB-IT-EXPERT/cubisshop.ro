@@ -1,38 +1,40 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import {
-  AlertCircle, Check, CreditCard, Eye, Info, RefreshCw, RotateCcw, Truck, Type, Wallet,
+  AlertCircle, Check, Eye, Info, RefreshCw, RotateCcw, Type, Wallet,
 } from 'lucide-react-native';
+import { SvgXml } from 'react-native-svg';
 import { useAuth } from '@/contexts/AuthContext';
 import { shopApi, type ShopPaymentSettings, type ShopStripeSyncProgress, type ShopStripeSyncSummary } from '@/services/shopApi';
 import * as payments from '@/shared/payments';
-import { Action, blue, border, green, ink, muted, panel, red, Sheet, styles as s } from '@/components/ShopRecordUI';
+import { Action, blue, border, green, ink, muted, panel, recordFont, red, Sheet, styles as s } from '@/components/ShopRecordUI';
 
-const icons = { card: CreditCard, cod: Truck };
+function PaymentIcon({ svg, width, height }: payments.Method['icon']) {
+  return <View style={styles.symbol} aria-hidden>
+    <SvgXml xml={svg} width={width} height={height} />
+  </View>;
+}
 
 function PaymentMethod({ method, input, onChange, configured, saving }: {
   method: payments.Method; input: payments.PaymentDraft; onChange: (draft: payments.PaymentDraft) => void;
   configured: boolean; saving: boolean;
 }) {
   const [focused, setFocused] = useState(false);
-  const { id, title, enabled, label } = method;
-  const Icon = icons[id];
-  const missing = id === 'card' && !configured;
-  const on = input[enabled];
+  const { title, enabled, label } = method;
+  const missing = !configured;
+  const on = Boolean(input[enabled]);
   return <View style={[styles.method, !on && styles.muted]}>
     <View style={s.row}>
-      <View style={[s.avatar, id === 'cod' && styles.mint, !on && styles.off]}>
-        <Icon size={21} color={!on ? muted : id === 'card' ? blue : green} />
-      </View>
+      <PaymentIcon {...method.icon} />
       <View style={s.grow}>
-        <Text style={s.name}>{title}</Text>
-        <Text style={s.caption}>{missing ? 'Indisponibilă până la configurarea Stripe.' : method.hint}</Text>
+        <Text style={styles.methodTitle}>{title}</Text>
+        <Text style={styles.methodDescription}>{missing ? 'Indisponibilă până la configurarea Stripe.' : method.hint}</Text>
       </View>
       <Switch {...(Platform.OS === 'web' ? { activeThumbColor: '#fff' } : {})} accessibilityLabel={title} value={on} disabled={saving || (missing && !on)}
         onValueChange={value => onChange({ ...input, [enabled]: value })}
         trackColor={{ true: blue, false: '#a7b9cc' }} thumbColor="#fff" ios_backgroundColor="#a7b9cc" />
     </View>
-    <View style={styles.fieldGroup}>
+    {label && <View style={styles.fieldGroup}>
       <Text style={s.label}>Denumire în magazin</Text>
       <View style={[styles.field, focused && styles.selected]}>
         <Type size={16} color={focused ? blue : muted} />
@@ -41,24 +43,23 @@ function PaymentMethod({ method, input, onChange, configured, saving }: {
           style={styles.input} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           placeholder={title} placeholderTextColor={muted} returnKeyType="done" />
       </View>
-    </View>
+    </View>}
   </View>;
 }
 
 function Preview({ visible, values }: ReturnType<typeof payments.checkout>) {
   return <View style={styles.stack}>
     <Text style={s.caption}>Ce vede clientul la finalizarea comenzii</Text>
-    {visible.map(({ id, label, detail }, index) => {
-      const Icon = icons[id];
-      return <View style={[s.stateRow, { backgroundColor: 'white' }, !index && styles.selected]} key={id}>
-        <Icon size={20} color={blue} />
+    {visible.map(({ id, icon, label, title, detail }, index) =>
+      <View style={[s.stateRow, { backgroundColor: 'white' }, !index && styles.selected]} key={id}>
+        <PaymentIcon {...icon} />
         <View style={s.grow}>
-          <Text style={s.name}>{values[label]}</Text>
+          <Text style={s.name}>{label ? values[label] : title}</Text>
           <Text style={s.caption}>{detail}</Text>
         </View>
         {index === 0 && <View style={styles.check}><Check size={14} color="white" /></View>}
-      </View>;
-    })}
+      </View>
+    )}
     {!visible.length && <Text style={s.error}>Nicio metodă disponibilă</Text>}
   </View>;
 }
@@ -178,7 +179,7 @@ export default function ShopPaymentMethodsManager() {
         <Action label="Actualizează" Icon={RefreshCw} compact disabled={locked} onPress={reload} />
       </View>
       {payments.methods.map(method => <PaymentMethod key={method.id} method={method} input={input} onChange={edit}
-        configured={settings.stripe_configured} saving={saving} />)}
+        configured={payments.available(method, settings)} saving={saving} />)}
       <View style={s.row} accessibilityLiveRegion="polite">
         {warning ? <AlertCircle size={16} color={red} /> : saved ? <Check size={16} color={green} /> : <Info size={16} color={muted} />}
         <Text style={[s.caption, s.grow, warning ? { color: red } : saved && { color: green }]}>
@@ -226,15 +227,16 @@ const styles = StyleSheet.create({
   wide: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
   column: { flex: 1, minWidth: 0 },
   method: { ...panel, gap: 11, padding: 14 },
+  methodTitle: { ...s.name, fontSize: 15, lineHeight: 21, letterSpacing: -0.2 },
+  methodDescription: { ...s.caption, fontSize: 13, lineHeight: 18 },
   muted: { backgroundColor: '#fafbfd' },
-  mint: { backgroundColor: '#e2f8f2' },
-  off: { backgroundColor: '#ecf1f7' },
+  symbol: { width: 52, height: 42, alignItems: 'center', justifyContent: 'center' },
   fieldGroup: { gap: 5 },
   field: { ...s.row, ...panel, paddingHorizontal: 11, borderRadius: 11, backgroundColor: '#f8fbff' },
   input: { ...s.input, height: 44, color: ink, fontSize: 14, paddingHorizontal: 0 },
   selected: { backgroundColor: '#f0f7ff', borderColor: '#4893ea' },
   check: { backgroundColor: blue, padding: 3, borderRadius: 10 },
-  stripe: { fontFamily: 'Inter-ExtraBold', fontSize: 21, letterSpacing: -1.3, color: '#635bff' },
+  stripe: { fontFamily: recordFont('Bold'), fontSize: 21, letterSpacing: -1.3, color: '#635bff' },
   mode: { ...s.label, borderRadius: 8, color: green, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: '#e8f8f0' },
   caution: { color: '#995500', backgroundColor: '#fff4df' },
   stats: { ...s.row, borderBlockColor: border, borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: 10 },

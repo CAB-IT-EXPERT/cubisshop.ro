@@ -1,5 +1,6 @@
 import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
-import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261013-checkout";
+import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261226-gpay";
+import { mountGooglePay } from "./cubis-google-pay.mjs?v=20261226-gpay";
 import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute, renderShippingProgress, safeUrl } from "./cubis-storefront.mjs?v=20261225-8";
 
 import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-8";
@@ -7,6 +8,7 @@ import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-8
 migrateHistoricalStorage();
 
 const form = document.querySelector("[data-checkout-form]");
+const localPreview = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const elements = {
   loading: document.querySelector("[data-checkout-loading]"),
   empty: document.querySelector("[data-checkout-empty]"),
@@ -14,6 +16,8 @@ const elements = {
   shippingMethods: document.querySelector("[data-shipping-methods]"),
   shippingProgress: form.querySelectorAll("[data-checkout-progress]"),
   paymentMethods: document.querySelector("[data-payment-methods]"),
+  paymentNote: document.querySelector("[data-payment-note]"),
+  walletHosts: form.querySelectorAll("[data-google-pay]"),
   savedAddresses: document.querySelector("[data-saved-addresses]"),
   accountNote: document.querySelector("[data-checkout-account-note]"),
   subtotal: document.querySelector("[data-checkout-subtotal]"),
@@ -34,6 +38,8 @@ const elements = {
 const state = {
   cart: commerce.cart(),
   submitting: false,
+  googlePayAvailable: false,
+  amountMinor: 0,
   rows: [],
   config: null,
   quote: null,
@@ -138,19 +144,40 @@ elements.shippingMethods.addEventListener("error", event => {
   if (event.target.matches(".cs-checkout-choice__icon img")) event.target.parentElement.innerHTML = icon("truck");
 }, true);
 
-function renderPaymentMethods() {
+function selectedMethod() {
+  return elements.paymentMethods.querySelector("input:checked")?.value || "";
+}
+
+function renderPaymentMethods(initial = false) {
+  const previous = selectedMethod();
   const payments = state.config?.payments || {};
   const choices = [];
-  if (payments.card_enabled) choices.push({ value: "card", icon: "card", name: String(payments.card_label || "").trim() || "Card online", detail: "Plată rapidă și securizată" });
-  if (payments.cash_on_delivery_enabled) choices.push({ value: "cash_on_delivery", icon: "package", name: String(payments.cash_on_delivery_label || "").trim() || "Ramburs la curier", detail: "Plătești când primești coletul" });
+  if (payments.card_enabled) choices.push({
+    value: "card", name: String(payments.card_label || "").trim() || "Card online",
+    detail: "Plată rapidă și securizată",
+    symbol: '<img src="/assets/cubis-card-online.svg" width="52" height="36" alt="">',
+  });
+  if (payments.cash_on_delivery_enabled) choices.push({
+    value: "cash_on_delivery", name: String(payments.cash_on_delivery_label || "").trim() || "Ramburs la curier",
+    detail: "Plătești când primești coletul",
+    symbol: '<img src="/assets/cubis-cash-on-delivery.svg" width="52" height="36" alt="">',
+  });
+  if (state.googlePayAvailable) choices.push({
+    value: "google_pay", name: "Google Pay", detail: "Folosești un card din Google Wallet",
+    symbol: '<img src="/assets/google-pay-mark.svg" width="90" height="61" alt="">',
+  });
   if (!choices.length) {
     elements.paymentMethods.innerHTML = `<div class="cs-checkout-choice-error">${icon("info")} Nu există momentan o metodă de plată activă.</div>`;
     updateSubmitButton();
     return;
   }
-  elements.paymentMethods.innerHTML = choices.map((choice, index) => `<label class="cs-checkout-choice${choices.length === 1 ? " is-single" : ""}">
-    <input type="radio" name="payment_method" value="${choice.value}" ${index === 0 ? "checked" : ""} required>
-    <span class="cs-checkout-choice__box"><i class="cs-checkout-choice__icon">${icon(choice.icon)}</i><span class="cs-checkout-choice__copy"><strong>${escapeHtml(choice.name)}</strong><small>${choice.detail}</small></span></span>
+  const selected = initial ? choices[0].value : previous;
+  elements.paymentMethods.innerHTML = choices.map((choice, index) => `<label class="cs-checkout-choice${choices.length % 2 && index === choices.length - 1 ? " is-single" : ""}">
+    <input type="radio" name="payment_method" value="${choice.value}" ${choice.value === selected ? "checked" : ""} required>
+    <span class="cs-checkout-choice__box">
+      <i class="cs-payment-icon" data-method="${choice.value}" aria-hidden="true">${choice.symbol}</i>
+      <span class="cs-checkout-choice__copy"><strong>${escapeHtml(choice.name)}</strong><small>${choice.detail}</small></span>
+    </span>
     <i class="cs-checkout-choice__check">${icon("check")}</i>
   </label>`).join("");
   updateSubmitButton();
@@ -161,7 +188,8 @@ function renderTotals() {
   const discount = Math.max(0, Number(state.quote?.discount_total || 0));
   const method = currentShipping();
   const delivery = shippingAmount(method, subtotal) ?? 0;
-  const total = Math.max(0, subtotal - discount + delivery);
+  const total = Math.max(0, subtotal - discount) + delivery;
+  state.amountMinor = method ? Math.round(total * 100) : 0;
   const formatDelivery = cost => cost > 0 ? money(cost) : "Gratuit";
   const methods = activeShippingMethods(state.config);
   elements.shippingMethods.querySelectorAll(".cs-checkout-choice__price").forEach((price, index) => {
@@ -185,12 +213,25 @@ function renderTotals() {
 }
 
 function updateSubmitButton() {
-  const method = form.elements.payment_method?.value || "";
+  const method = selectedMethod();
+  const wallet = method === "google_pay";
   const card = method === "card";
+  elements.paymentNote.textContent = wallet && localPreview
+    ? "Previzualizare Google Pay în modul de test."
+    : wallet
+    ? (state.submitting ? "Confirmăm plata prin Google Pay…" : "Verifică totalul și confirmă plata în Google Pay. Nu stocăm datele cardului.")
+    : card ? "Vei continua pe pagina securizată Stripe. Nu stocăm datele cardului."
+      : method ? "Plătești curierului la primirea coletului." : "Alege o metodă de plată disponibilă.";
+  for (const host of elements.walletHosts) {
+    host.inert = !wallet;
+    host.setAttribute("aria-busy", String(state.submitting || elements.couponApply.disabled));
+  }
+  if (wallet && localPreview) void loadWalletPreview();
   const label = card ? "Continuă către plata securizată" : "Trimite comanda";
   const progress = card ? "Pregătim plata…" : "Înregistrăm comanda…";
   for (const button of elements.submitButtons) {
-    button.disabled = state.submitting || !method || !currentShipping();
+    button.hidden = wallet;
+    button.disabled = wallet || state.submitting || elements.couponApply.disabled || !method || !currentShipping();
     button.classList.toggle("is-loading", state.submitting);
     button.querySelector("[data-submit-label]").textContent = state.submitting ? progress : label;
     button.querySelector("[data-submit-icon]").innerHTML = icon(card ? "card" : "lock");
@@ -269,7 +310,7 @@ async function refreshQuote(couponCode = state.coupon) {
 }
 
 async function handleCoupon() {
-  if (elements.couponApply.disabled) return;
+  if (elements.couponApply.disabled || state.submitting) return;
   const removing = Boolean(state.coupon);
   const code = removing ? "" : String(elements.couponInput.value || "").trim().toUpperCase();
   if (!removing && !code) {
@@ -280,6 +321,7 @@ async function handleCoupon() {
     return;
   }
   elements.couponApply.disabled = true;
+  updateSubmitButton();
   elements.couponApply.textContent = removing ? "Eliminăm…" : "Verificăm…";
   elements.couponStatus.hidden = true;
   try {
@@ -298,6 +340,7 @@ async function handleCoupon() {
     elements.couponApply.textContent = state.coupon ? "Elimină" : "Aplică";
   } finally {
     elements.couponApply.disabled = false;
+    updateSubmitButton();
   }
 }
 
@@ -354,9 +397,8 @@ elements.savedAddresses.addEventListener("click", event => {
 elements.couponApply.addEventListener("click", handleCoupon);
 elements.couponInput.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); void handleCoupon(); } });
 
-form.addEventListener("submit", async event => {
-  event.preventDefault();
-  if (state.submitting || !currentShipping() || !form.elements.payment_method?.value) return;
+function validateCheckout() {
+  if (!currentShipping() || !selectedMethod() || elements.couponApply.disabled) return;
   elements.error.hidden = true;
   if (!form.checkValidity()) {
     form.reportValidity();
@@ -372,6 +414,91 @@ form.addEventListener("submit", async event => {
     showSubmitError("Coșul s-a modificat. Reîncarcă pagina și verifică produsele înainte de a trimite comanda.");
     return;
   }
+  return cartSnapshot;
+}
+
+// The local server proxies the production API. It must never create a live
+// PaymentIntent just to demonstrate the button on a loopback address.
+let previewLoaded = false;
+async function loadWalletPreview() {
+  if (previewLoaded) return;
+  previewLoaded = true;
+  const hosts = elements.walletHosts;
+  hosts.forEach(host => { host.textContent = "Se încarcă Google Pay…"; });
+  try {
+    const { mountPreview } = await import("./cubis-google-pay-preview.mjs?v=20261226-gpay-3");
+    await mountPreview(hosts, () => {
+      if (state.submitting || selectedMethod() !== "google_pay" || elements.couponApply.disabled) return 0;
+      return state.amountMinor;
+    });
+  } catch {
+    previewLoaded = false;
+    hosts.forEach(host => { host.textContent = "Butonul de test nu s-a încărcat. Verifică accesul la pay.google.com și încearcă din nou în Chrome."; });
+  }
+}
+
+function initPreview() {
+  let refreshing = false;
+  function sync() {
+    const enabled = state.config.payments?.google_pay_enabled === true && state.amountMinor > 0;
+    if (enabled !== state.googlePayAvailable) {
+      state.googlePayAvailable = enabled;
+      renderPaymentMethods();
+    }
+  }
+  sync();
+  document.addEventListener("cubis:checkout-totals", sync);
+  // Keep the address and coupon intact when switching back from the admin app.
+  async function refresh() {
+    if (refreshing || state.submitting || document.hidden) return;
+    refreshing = true;
+    try {
+      const { payments } = await catalogApi.config();
+      if (!state.submitting && typeof payments?.google_pay_enabled === "boolean") {
+        state.config.payments = payments;
+        sync();
+      }
+    } catch { /* Keep the last known configuration if offline. */ }
+    finally { refreshing = false; }
+  }
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", refresh);
+}
+
+function initWallet() {
+  if (localPreview) return initPreview();
+  mountGooglePay({
+    payments: state.config.payments, hosts: elements.walletHosts,
+    amount: () => state.amountMinor,
+    available(value) {
+      if (state.googlePayAvailable === value) return;
+      state.googlePayAvailable = value;
+      renderPaymentMethods();
+    },
+    snapshot() {
+      if (selectedMethod() !== "google_pay" || !state.googlePayAvailable) return;
+      const cart = validateCheckout();
+      if (cart) return { cart, amount: state.amountMinor, body: orderPayload() };
+    },
+    busy(value) {
+      state.submitting = value;
+      updateSubmitButton();
+    },
+    showError: showSubmitError,
+  }).catch(() => {
+    // A blocked Stripe script must not interfere with ordinary checkout.
+    if (state.googlePayAvailable) {
+      state.googlePayAvailable = false;
+      renderPaymentMethods();
+    }
+  });
+}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (state.submitting || selectedMethod() === "google_pay") return;
+  const cartSnapshot = validateCheckout();
+  if (!cartSnapshot) return;
   state.submitting = true;
   updateSubmitButton();
   try {
@@ -433,11 +560,12 @@ async function boot() {
     state.rows = state.cart.map(row => ({ ...row, product: cartSelection(byId.get(cartProductId(row.id)), row.id) }));
     renderProducts();
     renderShippingMethods();
-    renderPaymentMethods();
+    renderPaymentMethods(true);
     toggleCompanyFields();
     try { await refreshQuote(""); } catch { renderTotals(); }
     elements.loading.hidden = true;
     form.hidden = false;
+    initWallet();
     if (state.rows.some(row => !row.product)) showSubmitError("Un produs nu mai este disponibil. Revino în coș pentru a-l elimina.");
   } catch (error) {
     await shellPromise;

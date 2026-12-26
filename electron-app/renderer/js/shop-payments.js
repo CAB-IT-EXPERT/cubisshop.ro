@@ -21,7 +21,10 @@
     }
   }
 
-  const methodIcon = id => id === 'card' ? 'card' : 'truck';
+  function methodIcon({ svg, width, height }) {
+    return `<span class="pay-symbol" aria-hidden="true"><img alt="" width="${width}" height="${height}"
+      src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}"></span>`;
+  }
 
   function render(root, settings, icon, esc, refresh, saved = false) {
     let busy = false;
@@ -33,18 +36,18 @@
         <div class="pay-heading"><h2 id="pay-methods">${icon('wallet')}Metode disponibile</h2><span data-count></span></div>
         ${model.methods.map(method => `<div class="pay-method" data-method="${method.id}">
           <div class="pay-heading">
-            <span class="pay-symbol">${icon(methodIcon(method.id))}</span>
+            ${methodIcon(method.icon)}
             <div class="pay-copy"><h3>${method.title}</h3>
-              <p>${method.id === 'card' && !settings.stripe_configured ? 'Indisponibilă până la configurarea Stripe.' : method.hint}</p>
+              <p>${model.available(method, settings) ? method.hint : 'Indisponibilă până la configurarea Stripe.'}</p>
             </div>
             <label class="settings-toggle">
               <input id="shop-payment-${method.id}" type="checkbox" role="switch" name="${method.enabled}" aria-label="${method.title}">
               <span></span>
             </label>
           </div>
-          <label class="pay-label" for="shop-payment-${method.id}-label">Denumire în magazin</label>
+          ${method.label ? `<label class="pay-label" for="shop-payment-${method.id}-label">Denumire în magazin</label>
           <div class="pay-field">${icon('text')}<input id="shop-payment-${method.id}-label" aria-label="Denumire în magazin pentru ${method.title}"
-            name="${method.label}" maxlength="120" type="text" autocomplete="off" placeholder="${method.title}"></div>
+            name="${method.label}" maxlength="120" type="text" autocomplete="off" placeholder="${method.title}"></div>` : ''}
         </div>`).join('')}
         <div class="pay-footer">
           <div class="pay-notice" role="status"></div>
@@ -93,20 +96,20 @@
       for (const method of model.methods) {
         const toggle = form.elements[method.enabled];
         toggle.checked = input[method.enabled];
-        toggle.disabled = busy || (method.id === 'card' && !settings.stripe_configured && !toggle.checked);
-        form.elements[method.label].disabled = busy;
+        toggle.disabled = busy || (!model.available(method, settings) && !toggle.checked);
+        if (method.label) form.elements[method.label].disabled = busy;
         form.querySelector(`[data-method="${method.id}"]`).classList.toggle('is-on', visible.includes(method));
       }
       form.querySelector('.pay-preview').innerHTML = visible.map((method, index) =>
-        `<div class="pay-choice">${icon(methodIcon(method.id))}<div class="pay-copy">
-          <strong>${esc(values[method.label])}</strong><p>${method.detail}</p></div>
+        `<div class="pay-choice">${methodIcon(method.icon)}<div class="pay-copy">
+          <strong>${esc(method.label ? values[method.label] : method.title)}</strong><p>${method.detail}</p></div>
           ${index === 0 ? icon('check') : ''}</div>`
       ).join('') || '<p class="pay-empty">Nicio metodă disponibilă</p>';
     }
 
     function reset(message = '') {
       Object.assign(input, model.draft(settings));
-      for (const method of model.methods) form.elements[method.label].value = input[method.label];
+      for (const method of model.methods) if (method.label) form.elements[method.label].value = input[method.label];
       update(message);
     }
 

@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="/assets/cubis-shop-icon.png?v=20261012">
   <link rel="preload" href="/assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261225-7">
-  <link rel="stylesheet" href="/cubis-checkout.css?v=20261225-8">
+  <link rel="stylesheet" href="/cubis-checkout.css?v=20261226-pay-icons-3">
   <link rel="stylesheet" href="/cubis-order-banner.css?v=20261225-2">
   <link rel="stylesheet" href="/cubis-guarantees.css">
   <title>Finalizare comandă | Cubis Shop</title>
@@ -127,7 +127,7 @@
             </header>
             <div class="cs-checkout-card__body">
               <div class="cs-checkout-choices" data-payment-methods role="radiogroup" aria-label="Metoda de plată"></div>
-              <p class="cs-checkout-payment-note"><span data-inline-icon="lock" aria-hidden="true"></span> Nu stocăm datele cardului. Pentru plata online vei continua în pagina securizată a procesatorului.</p>
+              <p class="cs-checkout-payment-note"><span data-inline-icon="lock" aria-hidden="true"></span><small data-payment-note aria-live="polite"></small></p>
             </div>
           </section>
         </div>
@@ -168,6 +168,7 @@
           <button class="cs-checkout-submit" type="submit" data-checkout-submit>
             <span data-submit-icon aria-hidden="true"></span><b data-submit-label>Trimite comanda</b><i data-submit-arrow aria-hidden="true"></i>
           </button>
+          <div class="cs-google-pay" data-google-pay inert></div>
           <div class="cs-checkout-assurances cs-order-assurances" aria-label="Avantajele comenzii Cubis Shop">
             <article><span data-assurance-icon="shield"></span><p><strong>Comandă protejată</strong><small>Date transmise în siguranță</small></p></article>
             <article><span data-assurance-icon="truck"></span><p><strong>Livrare rapidă</strong><small>Informații clare despre transport</small></p></article>
@@ -180,6 +181,7 @@
           <button class="cs-checkout-submit" type="submit" data-checkout-submit>
             <span data-submit-icon aria-hidden="true"></span><b data-submit-label>Trimite comanda</b><i data-submit-arrow aria-hidden="true"></i>
           </button>
+          <div class="cs-google-pay" data-google-pay inert></div>
         </div>
       </form>
 
@@ -188,6 +190,6 @@
 
   <div class="cs-checkout-toast" data-checkout-toast hidden role="status" aria-live="polite" aria-atomic="true"></div>
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-checkout.mjs?v=20261225-8"></script>
+  <script type="module" src="/cubis-checkout.mjs?v=20261226-pay-icons-3"></script>
 </body>
 </html>

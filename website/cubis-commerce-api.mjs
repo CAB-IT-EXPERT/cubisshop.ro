@@ -99,7 +99,7 @@ export async function commerceApiRequest(action, {
       signal: controller.signal,
     });
     const payload = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(payload?.error || `Cererea nu a putut fi finalizată (${response.status}).`);
+    if (!response.ok) throw Object.assign(new Error(payload?.error || `Cererea nu a putut fi finalizată (${response.status}).`), { status: response.status });
     if (payload === null || payload === undefined) throw new Error("API-ul magazinului a trimis un răspuns incomplet.");
     return payload;
   } catch (error) {
@@ -127,6 +127,8 @@ export const checkoutApi = Object.freeze({
   // Pentru vizitatori cererile rămân publice deoarece headerul se omite automat.
   promotionQuote: body => commerceApiRequest("publicPromotionQuote", { method: "POST", body }),
   createOrder: body => commerceApiRequest("createPublicOrder", { method: "POST", body, timeout: 30000 }),
+  googlePayOrder: body => commerceApiRequest("createGooglePayOrder", { method: "POST", body, timeout: 65000 }),
+  googlePayStatus: reference => commerceApiRequest("googlePayStatus", { method: "POST", auth: false, body: { reference }, timeout: 35000 }),
   stripeStatus: sessionId => commerceApiRequest("stripeCheckoutStatus", { method: "POST", auth: false, body: { session_id: sessionId } }),
   cancelStripe: (orderNumber, token) => commerceApiRequest("cancelStripeCheckout", { method: "POST", auth: false, body: { order_number: orderNumber, token } }),
 });

@@ -1,9 +1,23 @@
-import { checkoutApi, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261013-checkout";
+import { checkoutApi, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261226-gpay";
 import { commerce, escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261225-8";
 
 const mode = document.body.dataset.paymentResult;
 const card = document.querySelector("[data-payment-result-card]");
 const params = new URLSearchParams(location.search);
+const wallet = mode === "success" && params.get("metoda") === "google_pay";
+const reference = location.hash.slice(1);
+if (wallet) {
+  // Don't leave Stripe's 3DS return parameters in the address or retry link.
+  history.replaceState(null, "", location.pathname + "?metoda=google_pay" + location.hash);
+  // Navigating to the same fragment would only scroll, without rechecking.
+  card.addEventListener("click", event => {
+    if (event.target.closest("a")?.href !== location.href) return;
+    event.preventDefault();
+    if (card.getAttribute("aria-busy") === "true") return;
+    card.setAttribute("aria-busy", "true");
+    void confirmPayment();
+  });
+}
 
 function storedCheckout() {
   try {
@@ -68,27 +82,32 @@ async function confirmPayment() {
   const sessionId = String(params.get("session_id") || "").trim();
   // Formatul este verificat aici pentru linkuri deteriorate; API-ul validează
   // ulterior că sesiunea aparține exact modului Stripe configurat (TEST/LIVE).
-  if (!/^cs_(?:test|live)_[A-Za-z0-9]+$/.test(sessionId)) {
+  if (wallet ? !/^[a-f0-9]{64}$/.test(reference) : !/^cs_(?:test|live)_[A-Za-z0-9]+$/.test(sessionId)) {
     render({ type: "error", eyebrow: "Verificare imposibilă", title: "Linkul de confirmare nu este valid", copy: "Nu am găsit identificatorul securizat al plății. Coșul tău a rămas neschimbat.", primaryHref: "/checkout", primaryLabel: "Înapoi la checkout", showAccount: false });
     return;
   }
   try {
-    const result = await checkoutApi.stripeStatus(sessionId);
+    const result = wallet ? await checkoutApi.googlePayStatus(reference) : await checkoutApi.stripeStatus(sessionId);
+    if (wallet && result?.payment_status === "failed") {
+      render({ type: "error", eyebrow: "Google Pay", title: "Plata nu a fost finalizată", copy: "Produsele au rămas în coș. Poți alege alt card sau altă metodă de plată.", primaryHref: "/checkout", primaryLabel: "Revino la comandă", showAccount: false });
+      return;
+    }
     const paid = ["paid", "no_payment_required"].includes(String(result?.payment_status || ""));
     if (!paid) {
-      render({ type: "pending", eyebrow: "Confirmare în curs", title: "Așteptăm confirmarea plății", copy: "Procesatorul nu a confirmat încă plata. Nu retrimite comanda; poți verifica din nou statusul în câteva momente.", orderNumber: result?.order?.orderNumber || params.get("comanda") || "", primaryHref: `${location.pathname}${location.search}`, primaryLabel: "Verifică din nou" });
+      render({ type: "pending", eyebrow: "Confirmare în curs", title: "Așteptăm confirmarea plății", copy: "Procesatorul nu a confirmat încă plata. Verifică din nou în câteva momente, fără să retrimiți comanda.", orderNumber: result?.order?.orderNumber || params.get("comanda") || "", primaryHref: `${location.pathname}${location.search}${location.hash}`, primaryLabel: "Verifică din nou" });
       return;
     }
     const order = result.order || {};
     const stored = storedCheckout();
-    const matches = order.orderNumber && stored.order_number === order.orderNumber && stored.payment_method === "card";
+    const matches = order.orderNumber && stored.payment_method === "card" &&
+      (wallet ? stored.google_pay_reference === reference : stored.order_number === order.orderNumber);
     const trackingHref = safeTrackingHref(order.trackingUrl)
       || (matches ? safeTrackingHref(stored.tracking_url) || trackingHrefFromToken(stored.tracking_token) : "");
     // A previous receipt can be revisited after the shopper has started another cart.
     if (matches && stored.cart_snapshot) {
       try {
         sessionStorage.setItem(STORAGE_KEYS.checkout, JSON.stringify({
-          ...stored, cart_snapshot: undefined, payment_status: result.payment_status, tracking_url: trackingHref,
+          ...stored, order_number: order.orderNumber, cart_snapshot: undefined, payment_status: result.payment_status, tracking_url: trackingHref,
         }));
         if (stored.cart_snapshot === JSON.stringify(commerce.cart())) commerce.clearCart();
       } catch {
@@ -97,7 +116,7 @@ async function confirmPayment() {
     }
     render({ type: "success", eyebrow: "Plată confirmată", title: "Comanda ta este confirmată!", copy: "Am înregistrat plata. Păstrează numărul comenzii pentru a-i urmări starea.", orderNumber: order.orderNumber || params.get("comanda") || "", total: Number(order.total || 0), trackingHref });
   } catch (error) {
-    render({ type: "pending", eyebrow: "Verificare temporar indisponibilă", title: "Confirmarea plății întârzie", copy: error?.message || "Încearcă din nou peste câteva momente. Coșul nu a fost șters.", orderNumber: params.get("comanda") || "", primaryHref: `${location.pathname}${location.search}`, primaryLabel: "Verifică din nou" });
+    render({ type: "pending", eyebrow: "Verificare temporar indisponibilă", title: "Confirmarea plății întârzie", copy: error?.message || "Încearcă din nou peste câteva momente. Coșul nu a fost șters.", orderNumber: params.get("comanda") || "", primaryHref: `${location.pathname}${location.search}${location.hash}`, primaryLabel: "Verifică din nou" });
   }
 }
 

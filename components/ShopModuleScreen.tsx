@@ -318,7 +318,7 @@ const moreAreaGroups = [
   {
     key: 'settings', title: 'CONFIGURARE', color: Theme.colors.brand.secondary,
     areas: [
-      { key: 'payments', title: 'Metode de plată', description: 'Activează plata cu cardul sau ramburs la curier.', Icon: CreditCard, color: Theme.colors.brand.primaryText },
+      { key: 'payments', title: 'Metode de plată', description: 'Configurează plata cu cardul, Google Pay și rambursul.', Icon: CreditCard, color: Theme.colors.brand.primaryText },
       { key: 'invoice-configurator', title: 'Facturare SmartBill', description: 'Serii, emitere și sincronizare direct din SmartBill.', Icon: FileCog, color: Theme.colors.brand.secondary },
       { key: 'automations', title: 'Automatizări', description: 'Emitere și trimitere automată a facturilor.', Icon: Zap, color: Theme.colors.state.warningBright },
       { key: 'company', title: 'Datele firmei', description: 'Identitate juridică, adresă, contact și date bancare.', Icon: Building2, color: Theme.colors.brand.primaryText },

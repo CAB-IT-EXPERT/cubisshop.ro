@@ -20,8 +20,14 @@ export function Metric({ Icon, label, value, color }: { Icon: LucideIcon; label:
 
 export const panel = { backgroundColor: '#fff', borderColor: border, borderWidth: 1, borderRadius: 16 } as const;
 export const centered = { alignItems: 'center', justifyContent: 'center' } as const;
-const caption = { fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 17, color: muted } as const;
-const heading = { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20, color: ink } as const;
+// Native uses Expo's registered font name. Standalone web previews can render
+// before the font files load, so always provide an explicit sans-serif fallback.
+export function recordFont(weight: 'Regular' | 'Medium' | 'SemiBold' | 'Bold') {
+  const name = `Inter-${weight}`;
+  return Platform.OS === 'web' ? `${name}, system-ui, "Segoe UI", Arial, sans-serif` : name;
+}
+const caption = { fontFamily: recordFont('Regular'), fontSize: 12, lineHeight: 17, color: muted } as const;
+const heading = { fontFamily: recordFont('SemiBold'), fontSize: 15, lineHeight: 20, color: ink } as const;
 export const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: 920, alignSelf: 'center', padding: 12, gap: 10 },
   metrics: { ...panel, gap: 10, paddingVertical: 11 },
@@ -37,12 +43,12 @@ export const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   search: { ...panel, flexDirection: 'row', flex: 1, alignItems: 'center', gap: 7, minHeight: 46, borderRadius: 12, backgroundColor: '#f7fafd', paddingHorizontal: 10 },
   focused: { borderColor: '#2581e6', backgroundColor: 'white' },
-  input: { flex: 1, minWidth: 0, color: ink, fontFamily: 'Inter-Regular', fontSize: 13, paddingVertical: 9, paddingHorizontal: 0 },
+  input: { flex: 1, minWidth: 0, color: ink, fontFamily: caption.fontFamily, fontSize: 13, paddingVertical: 9, paddingHorizontal: 0 },
   clear: { ...centered, width: 30, height: 40, marginRight: -6 },
   refresh: { ...centered, width: 44, height: 44, borderRadius: 12, backgroundColor: '#edf5ff' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', padding: 3, gap: 2, backgroundColor: '#f2f6fb', borderRadius: 12 },
   filter: { ...centered, flexDirection: 'row', flexGrow: 1, minHeight: 38, gap: 4, paddingHorizontal: 3, borderRadius: 9, borderWidth: 1, borderColor: 'transparent' },
-  filterLabel: { ...caption, fontFamily: 'Inter-SemiBold', color: '#49627c' },
+  filterLabel: { ...caption, fontFamily: heading.fontFamily, color: '#49627c' },
   chosen: { borderColor: '#c4daf3', backgroundColor: 'white' },
   results: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 3, marginTop: 2 },
   card: { ...panel, paddingVertical: 10, paddingHorizontal: 12, gap: 8 },
@@ -50,7 +56,7 @@ export const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0, gap: 2 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 9 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  statusLabel: { ...caption, fontFamily: 'Inter-SemiBold', fontSize: 11 },
+  statusLabel: { ...caption, fontFamily: heading.fontFamily, fontSize: 11 },
   name: { ...heading, fontSize: 14, lineHeight: 19 },
   narrowRow: { gap: 5 },
   cardBottom: { paddingTop: 8, borderTopColor: '#e6edf5', borderTopWidth: 1 },
@@ -61,7 +67,7 @@ export const styles = StyleSheet.create({
   retry: { ...centered, minHeight: 42, borderRadius: 11, backgroundColor: '#edf5ff', paddingHorizontal: 16 },
   retryText: { ...heading, fontSize: 13, color: blue },
 
-  label: { ...caption, color: ink, fontFamily: 'Inter-Medium' },
+  label: { ...caption, color: ink, fontFamily: recordFont('Medium') },
   avatar: { ...centered, width: 38, height: 38, borderRadius: 12, backgroundColor: '#edf5ff' },
   initials: { ...heading, color: blue, fontSize: 14 },
   failed: { ...caption, color: red },
