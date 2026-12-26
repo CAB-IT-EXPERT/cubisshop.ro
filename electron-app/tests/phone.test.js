@@ -213,3 +213,80 @@ test('the mobile and desktop summary use the same local day as the storefront', 
   assert.equal(todayLabel(week, new Date('2026-12-06T21:40:00Z')), 'Azi · Închis');
   assert.equal(todayLabel(week, new Date('2026-12-06T22:10:00Z')), 'Azi · 09:00–18:00');
 });
+
+test('a special period saves independently of unsaved changes and validates the server confirmation', async () => {
+  const { specialPreset } = require('../../shared/phone');
+  const { editor, state, remote } = fixture();
+  await editor.load();
+  const leave = specialPreset('Concediu', '2026-12-27');
+  const holiday = specialPreset('Crăciun', '2026-12-22');
+  editor.day(0, { from: '22:30' });
+  editor.toggle('menu');
+  editor.togglePage('product');
+  assert.ok(await editor.saveSpecial(-1, leave));
+  assert.ok(await editor.saveSpecial(-1, holiday));
+  assert.deepEqual(remote().specialHours, [holiday, leave]);
+  assert.equal(remote().menu, true);
+  assert.equal(remote().week[0].from, '09:00');
+  assert.equal(remote().phonePages.product, false);
+  assert.ok(state().draft.phonePages.product && state().dirty && state().invalid === 0);
+  assert.equal(await editor.saveSpecial(-1, leave), false);
+  assert.match(state().error, /deja/);
+  editor.reset();
+  assert.equal(state().draft.specialHours.length, 2);
+  assert.ok(await editor.saveSpecial(0, { ...holiday, open: true, label: '  Ore speciale  ' }));
+  assert.equal(remote().specialHours[0].label, 'Ore speciale');
+  assert.ok(await editor.saveSpecial(0, null));
+  assert.ok(await editor.saveSpecial(0, null));
+  assert.deepEqual(remote().specialHours, []);
+  const legacy = createEditor({ company: async () => ({}), settings: async () => ({ ...remote(), specialHours: undefined }) }, () => {});
+  await legacy.load();
+  assert.equal(await legacy.saveSpecial(-1, leave), false);
+});
+
+test('calendar shortcuts, year boundaries, calendar validation, overlaps and duration', async () => {
+  const { specialPreset, moveStart, specialPreview, lastDay } = require('../../shared/phone');
+  const { validDate, validPeriods } = await import('../../website/cubis-schedule.mjs');
+  assert.equal(specialPreset('Mâine', '2026-12-31').start, '2027-01-01');
+  assert.equal(specialPreset('Crăciun', '2026-12-27').start, '2027-12-25');
+  assert.equal(specialPreset('Anul Nou', '2026-12-25').end, '2027-01-02');
+  assert.equal(lastDay('2028-02-27', 3), '2028-02-29');
+  assert.equal(lastDay('2026-03-28', 3), '2026-03-30');
+  const leave = specialPreset('Concediu', '2026-03-27');
+  assert.equal(moveStart(leave, '2026-12-27').end, '2027-01-02');
+  assert.equal(specialPreview(fixture().remote().week, [leave], 0, leave).error, '');
+  assert.match(specialPreview(fixture().remote().week, [leave], -1, { ...leave, start: leave.end }).error, /deja/);
+  for (const date of ['2026-02-29','2026-04-31','2026-13-01','2026-01-00','01-03-2027','',null]) assert.equal(validDate(date), false);
+  for (const rows of [[leave,leave], [{...leave, to:'09:00'}], [{...leave, end:'2024-01-01'}], [null], {}]) assert.equal(validPeriods(rows), false);
+});
+
+test('special hours override weekends, include the last day, respect DST and restore the usual week', async () => {
+  const { openingHours } = await import('../../website/cubis-phone.mjs');
+  const { todayLabel, specialPreset } = require('../../shared/phone');
+  const { week } = fixture().remote();
+  const periods = [specialPreset('Crăciun', '2026-12-01'),
+    {...specialPreset('Azi', '2026-12-27'), open:true, from:'10:30', to:'13:00'}];
+  const at = instant => openingHours(week, new Date(instant), periods);
+  assert.equal(at('2026-12-24T21:59Z').active, undefined);
+  assert.equal(at('2026-12-24T22:00Z').active.label, 'Crăciun');
+  assert.equal(at('2026-12-25T10:00Z').open, false);
+  assert.equal(at('2026-12-26T21:59Z').message[3], 'Deschidem duminică, 27 dec. la 10:30');
+  assert.equal(at('2026-12-27T08:30Z').open, true);
+  assert.equal(at('2026-12-27T11:00Z').open, false);
+  assert.equal(at('2026-12-28T07:00Z').open, true);
+  assert.equal(at('2026-12-28T07:00Z').summary, 'Luni–Vineri · 09:00–18:00');
+  const summer = [{...periods[1], start:'2026-03-29',end:'2026-03-29'}];
+  assert.equal(openingHours(week, new Date('2026-03-29T07:30Z'), summer).open, true);
+  assert.equal(todayLabel(week, new Date('2026-03-29T07:30Z'), summer), 'Azi · 10:30–13:00');
+});
+
+test('next opening skips adjacent closures and handles a fully closed week', async () => {
+  const { nextOpening } = await import('../../website/cubis-schedule.mjs');
+  const { week } = fixture().remote();
+  const closed = week.map(d => ({...d,open:false}));
+  const rows = [{start:'2026-12-23',end:'2027-01-01', open:false}, {start:'2027-01-02',end:'2027-02-15',open:false}];
+  assert.equal(nextOpening(week, rows, '2026-12-26'), 'Deschidem marți, 16 feb. la 09:00');
+  assert.equal(nextOpening(closed, rows, '2026-12-26'), '');
+  rows.push({start:'2027-03-01',end:'2027-03-02',open:true,from:'08:15'});
+  assert.equal(nextOpening(closed, rows, '2026-12-26'), 'Deschidem luni, 1 mart. la 08:15');
+});

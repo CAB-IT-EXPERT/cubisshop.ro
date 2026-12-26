@@ -115,7 +115,42 @@ try {
     $oldClient = CubisPhone::save(['scope'=>'whatsapp', 'version'=>$state['whatsappVersion'], 'whatsappPages'=>$all], $dir);
     if ($savedPhone['whatsappDevice'] !== 'mobile' || $oldClient['whatsappDevice'] !== 'mobile' ||
         $oldClient['floatingDevice'] !== 'desktop') throw new RuntimeException('Cross-editor device change');
-    echo "Phone settings, independent device and page switches, legacy migration and concurrent editors OK\n";
+    if ($oldClient['specialHours'] !== []) throw new RuntimeException('Unexpected special hours after migration');
+    $leave = ['start'=>'2026-12-29','end'=>'2027-01-02','label'=>'Concediu','open'=>false,'from'=>'09:00','to'=>'14:00'];
+    $short = ['start'=>'2026-12-28','end'=>'2026-12-28','label'=>'Program scurt','open'=>true,'from'=>'10:30','to'=>'12:00'];
+    $input = $oldClient;
+    $input['specialHours'] = [$leave, $short];
+    $dates = CubisPhone::save($input, $dir);
+    if ($dates !== CubisPhone::read($dir) || $dates['specialHours'] !== [$short, $leave] ||
+        $dates['week'] !== $oldClient['week'] || $dates['version'] === $oldClient['version'] ||
+        $dates['whatsappVersion'] !== $oldClient['whatsappVersion']) throw new RuntimeException('Lost special hours or preferences');
+    try {
+        CubisPhone::save($oldClient, $dir);
+        throw new RuntimeException('Stale editor removed holidays');
+    } catch (CubisPhoneConflict $expected) {}
+    $invalidPeriods = [null, 'vacation', [null], ['named'=>$short], [$leave, $leave],
+        [$short, ['start'=>'2026-12-28'] + $leave], [['start'=>'2026-02-29'] + $leave],
+        [['end'=>'2026-12-28'] + $leave], [['end'=>'2027-1-2'] + $leave],
+        [['open'=>1] + $short], [['from'=>'12:00'] + $short], [['label'=>str_repeat('ă',49)] + $short],
+        [['label'=>"a\nb"] + $short], array_fill(0,81,$leave)];
+    foreach ($invalidPeriods as $i => $value) {
+        try {
+            CubisPhone::save(['specialHours'=>$value] + $dates, $dir);
+            throw new RuntimeException("Invalid period accepted: $i");
+        } catch (InvalidArgumentException $expected) {}
+    }
+    if (CubisPhone::read($dir) !== $dates) throw new RuntimeException('Invalid save damaged stored periods');
+    $afterMessage = CubisPhone::save(['scope'=>'whatsapp', 'version'=>$dates['whatsappVersion'],
+        'whatsappDevice'=>'desktop','whatsappPages'=>$all], $dir);
+    $legacy = $dates;
+    unset($legacy['specialHours']);
+    $legacy['menu'] = !$dates['menu'];
+    $afterSchedule = CubisPhone::save($legacy, $dir);
+    if ($afterMessage['version'] !== $dates['version'] || $afterSchedule['specialHours'] !== $dates['specialHours']
+        || $afterSchedule['whatsappDevice'] !== 'desktop') throw new RuntimeException('Other settings removed holidays');
+    $removed = CubisPhone::save(['specialHours'=>[]] + $afterSchedule, $dir);
+    if ($removed['specialHours'] || $removed['week'] !== $oldClient['week']) throw new RuntimeException('Regular week not restored');
+    echo "Phone settings, holidays, independent device and page switches, legacy migration and concurrent editors OK\n";
 } finally {
     foreach (['write.lock', 'current.tmp', 'current.json'] as $file) {
         if (is_file($dir . '/' . $file)) unlink($dir . '/' . $file);

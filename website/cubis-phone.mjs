@@ -1,11 +1,9 @@
-const names = ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"];
+import { days as names, hours, romanianTime, addDays, dayOn, periodOn, periodLabel, dateLabel,
+  nextOpening, weekday, validPeriods, validDay } from "./cubis-schedule.mjs";
 const defaults = {
   desktop: true, menu: true, floating: true, floatingDevice: "mobile", floatingPages: "home",
   week: names.map((_, day) => ({ open: day < 5, from: "09:00", to: "18:00" })),
 };
-const localTime = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/Bucharest", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
 
 export function dialNumber(value) {
   const raw = String(value || "").trim();
@@ -36,24 +34,21 @@ export async function phonePreferences(demo) {
     });
     if (!res.ok) return unavailable;
     const data = await res.json();
-    const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
     if (["desktop", "menu", "floating"].every(key => typeof data?.[key] === "boolean") &&
         ["mobile", "desktop", "both"].includes(data.floatingDevice) && ["home", "all"].includes(data.floatingPages) &&
         Array.isArray(data.week) && data.week.length === 7 &&
-        data.week.every(d => typeof d?.open === "boolean" && time.test(d.from) && time.test(d.to) && d.from < d.to)) {
+        data.week.every(validDay) && (data.specialHours === undefined || validPeriods(data.specialHours))) {
       return data;
     }
   } catch { /* Existing contact and footer links still use the company record. */ }
   return unavailable;
 }
 
-const hours = row => row.open ? row.from + "–" + row.to : "Închis";
-
-export function openingHours(week, now = new Date()) {
-  const parts = Object.fromEntries(localTime.formatToParts(now).map(({ type, value }) => [type, value]));
-  const today = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(parts.weekday);
-  const hhmm = parts.hour + ":" + parts.minute;
-  const day = week[today];
+export function openingHours(week, now = new Date(), periods = []) {
+  const { date, time: hhmm } = romanianTime(now);
+  const today = weekday(date);
+  const active = periodOn(periods, date);
+  const day = active || week[today];
   const open = day.open && day.from <= hhmm && hhmm < day.to;
   const start = week.findIndex(d => d.open);
   const end = week.map(d => d.open).lastIndexOf(true);
@@ -63,7 +58,14 @@ export function openingHours(week, now = new Date()) {
     const range = start === end ? names[start] : names[start] + "–" + names[end];
     summary = uniform ? range + " · " + hours(week[start]) : "Azi · " + hours(day);
   }
-  return { summary, open, today };
+  const special = active || periods.find(p => p.start > date);
+  const changesSoon = special && special.start <= addDays(date, 6);
+  if (changesSoon) summary = "Azi · " + hours(day);
+  const message = special ? [
+    special.label || "Program special", periodLabel(special), hours(special),
+    !special.open && nextOpening(week, periods, addDays(special.end, 1)),
+  ].filter(Boolean) : [];
+  return { summary, open, today, date, message, active, changesSoon };
 }
 
 export function mountPhone(company, preferences, icon, showFloating) {
@@ -91,7 +93,8 @@ export function mountPhone(company, preferences, icon, showFloating) {
         '</i><strong></strong></a><button type="button" class="cs-call__hours" aria-controls="' + id +
         '" aria-expanded="false"><span></span>' + icon("chevron") + '</button>' +
         '<div class="cs-call__week" id="' + id + '" hidden><div><b>Program telefonic</b><small></small></div>' +
-        names.map((day, i) => '<div><span>' + day + '</span><b>' + hours(week[i]) + '</b></div>').join("") +
+        '<section class="cs-call__special" hidden><strong></strong><span></span><span></span></section>' +
+        names.map(() => '<div><span></span><b></b></div>').join("") +
         '<footer>Ora României</footer></div>';
       node.querySelector("strong").textContent = display;
       node.querySelector("a").setAttribute("aria-label", label);
@@ -146,17 +149,42 @@ export function mountPhone(company, preferences, icon, showFloating) {
     return;
   }
   if (!boxes.length && !texts.length) return;
+  const periods = preferences.specialHours || [];
   function refreshHours() {
-    const { open, today, summary } = openingHours(week);
+    const { open, today, summary, date, message, active, changesSoon } = openingHours(week, new Date(), periods);
     for (const node of boxes) {
       const button = node.querySelector("button");
       button.querySelector("span").textContent = summary;
-      button.setAttribute("aria-label", "Program telefonic. " + summary + ". Vezi toată săptămâna");
+      button.setAttribute("aria-label", "Program telefonic. " + summary + ". Vezi programul complet");
       node.classList.toggle("is-open", open);
+      node.classList.toggle("has-special", !!active);
       node.querySelector("small").textContent = open ? "Deschis acum" : "Închis acum";
-      node.querySelectorAll(".cs-call__week > div").forEach((row, i) => row.classList.toggle("is-today", i === today + 1));
+      const notice = node.querySelector(".cs-call__special");
+      notice.hidden = !message.length;
+      if (message.length) {
+        notice.children[0].textContent = message[0];
+        notice.children[1].textContent = message[1] + " · " + message[2];
+        notice.children[2].textContent = message[3] || "";
+      }
+      node.querySelectorAll(".cs-call__week > div:not(:first-child)").forEach((row, i) => {
+        const key = addDays(date, changesSoon ? i : i - today);
+        const plan = dayOn(week, periods, key);
+        row.classList.toggle("is-today", key === date);
+        row.classList.toggle("is-special", !!plan.start);
+        row.firstElementChild.textContent = changesSoon ?
+          (date === key ? "Azi" : names[weekday(key)]) + ", " + dateLabel(key) : names[i];
+        row.lastElementChild.textContent = hours(plan);
+      });
     }
-    for (const text of texts) text.textContent = summary;
+    for (const text of texts) {
+      text.textContent = summary;
+      if (message.length && text.closest("[data-direct-phone]")) {
+        const note = document.createElement("span");
+        note.className = "cs-contact-special";
+        note.textContent = message.join(" · ");
+        text.append(note);
+      }
+    }
   }
   refreshHours();
   setInterval(() => { if (!document.hidden) refreshHours(); }, 60000);

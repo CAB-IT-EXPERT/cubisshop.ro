@@ -31,8 +31,177 @@
   });
   const renderPages = window.mountFloatingPages(get('pages'), key => editor?.togglePage(key));
   const renderDevices = window.mountFloatingDevices(get('options'), value => editor?.choose('floatingDevice', value));
+  const special = mountSpecialHours();
 
-  function render({ draft, phone, busy, error, saved, dirty, conflict, invalid }) {
+  function mountSpecialHours() {
+    const { shortcuts, durations, lastDay, moveStart, specialPreset, specialPreview, romanianTime, periodLabel, hours } = window.cubisPhone;
+    const dialog = get('special'), form = dialog.querySelector('form');
+    const preview = get('special-preview'), warning = get('special-error');
+    const fields = ['start','end','from','to','special-label'].map(get);
+    const [start, end, from, to, label] = fields;
+    const submit = get('special-save');
+    let draft, week, index, range, open, deleting, locked, previousStart, saving = false;
+    const paths = [
+      'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
+      'M3 18h18M5 14a7 7 0 1 1 14 0M12 2v3M4 5l2 2m12 0 2-2M2 14h20',
+      'M3 19h18M8 19l4-10M2 8a10 10 0 0 1 19 7L2 8ZM9 10c2-5 5-6 6-5s1 4-1 7',
+      'M12 2 5 11h3l-5 7h18l-5-7h3L12 2ZM12 18v4',
+      'm10 4 2.4 6.6L19 13l-6.6 2.4L10 22l-2.4-6.6L1 13l6.6-2.4ZM19 2v6m-3-3h6',
+    ];
+    const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+    const shortcutsBar = get('shortcuts');
+    shortcuts.forEach((name, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.innerHTML = icon(paths[i]);
+      button.append(name);
+      button.onclick = () => {
+        const preset = specialPreset(name);
+        const match = draft.specialHours.findIndex(p => p.start === preset.start && p.end === preset.end);
+        show(match, draft.specialHours[match] || preset);
+      };
+      shortcutsBar.append(button);
+    });
+    const times = durations.map(duration => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = duration + ' zile';
+      button.onclick = () => { end.value = lastDay(start.value, duration); update(); };
+      get('durations').append(button);
+      return button;
+    });
+    const read = () => ({
+      start: start.value, end: range ? end.value : start.value, label: label.value.trim(), open,
+      from: open ? from.value : '09:00', to: open ? to.value : '14:00',
+    });
+    function update(message = '') {
+      const row = deleting ? draft.specialHours[index] : read();
+      const view = deleting ? { details: periodLabel(row) + ' · ' + hours(row),
+        note: 'În aceste zile se va aplica programul obișnuit.' } :
+        specialPreview(week, draft.specialHours, index, row);
+      get('start-title').textContent = range ? 'Prima zi' : 'Data';
+      end.parentElement.hidden = !range;
+      get('durations').hidden = !range;
+      times.forEach((button, i) => button.setAttribute('aria-pressed', String(!!end.value && end.value === lastDay(start.value, durations[i]))));
+      preview.querySelector('b').hidden = deleting;
+      end.min = start.value;
+      get('special-times').hidden = !open;
+      for (const [key, active] of Object.entries({ single: !range, range, open, closed: !open })) {
+        get(key).setAttribute('aria-pressed', String(active));
+      }
+      warning.textContent = message || view.error || '';
+      warning.hidden = !warning.textContent;
+      preview.hidden = !!view.error;
+      preview.querySelector('strong').textContent = row.label || 'Program special';
+      preview.querySelector('span').textContent = view.details;
+      preview.querySelector('small').textContent = view.note;
+      for (const el of form.elements) el.disabled = saving;
+      submit.disabled = !!view.error || saving || locked;
+      submit.textContent = saving ? 'Se salvează…' : deleting ? 'Șterge perioada' : 'Salvează perioada';
+    }
+    function show(i, row, remove = false) {
+      index = i;
+      deleting = remove;
+      open = row.open;
+      range = row.start !== row.end;
+      start.value = row.start;
+      previousStart = row.start;
+      end.value = row.end;
+      from.value = row.from;
+      to.value = row.to;
+      label.value = row.label;
+      get('special-heading').textContent = remove ? 'Ștergi această perioadă?' : i < 0 ? 'Program special nou' : 'Editează perioada';
+      get('special-fields').hidden = remove;
+      dialog.classList.toggle('is-removing', remove);
+      update();
+      dialog.showModal();
+      (remove ? get('special-cancel') : label).focus();
+    }
+    get('add-special').onclick = () => show(-1, specialPreset());
+    get('special-cancel').onclick = get('special-close').onclick = () => dialog.close();
+    dialog.oncancel = event => { if (saving) event.preventDefault(); };
+    for (const el of fields) el.oninput = () => update();
+    start.oninput = () => {
+      if (start.value) {
+        end.value = moveStart({ start: previousStart, end: end.value }, start.value).end;
+        previousStart = start.value;
+      }
+      update();
+    };
+    get('range').onclick = () => {
+      if (!range && end.value <= start.value) end.value = lastDay(start.value, 2);
+      range = true;
+      update();
+    };
+    get('single').onclick = () => { range = false; update(); };
+    get('closed').onclick = () => { open = false; update(); };
+    get('open').onclick = () => { open = true; update(); };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      saving = true;
+      update();
+      const active = editor;
+      const ok = await active.saveSpecial(index, deleting ? null : read());
+      if (editor !== active) return;
+      saving = false;
+      if (ok || locked) dialog.close();
+      else update(get('feedback').querySelector('span').textContent);
+    };
+    function periodRow(row, i, today) {
+      const line = document.createElement('div');
+      line.className = 'phone-period';
+      const date = document.createElement('span'), name = document.createElement('span');
+      const badge = document.createElement('em');
+      date.textContent = periodLabel(row);
+      name.textContent = row.label || 'Program special';
+      badge.textContent = hours(row);
+      badge.className = row.open ? 'custom-hours' : 'closed-hours';
+      if (row.start <= today && today <= row.end) {
+        line.classList.add('active-period');
+        date.prepend('Azi · ');
+      }
+      line.append(name, date, badge);
+      for (const remove of [false, true]) {
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.innerHTML = icon(remove ? 'M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7' :
+          'm4 16 12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1ZM14 6l4 4M13 21h8');
+        action.title = (remove ? 'Șterge' : 'Editează') + ' · ' + name.textContent + ' · ' + date.textContent;
+        action.setAttribute('aria-label', action.title);
+        action.onclick = () => show(i, row, remove);
+        line.append(action);
+      }
+      return line;
+    }
+    let lastRows, renderedDate;
+    return {
+      close() { dialog.close(); saving = false; },
+      render(value, disabled, publishedWeek) {
+        draft = value;
+        week = publishedWeek;
+        locked = disabled;
+        const today = romanianTime().date;
+        if (lastRows !== draft.specialHours || renderedDate !== today) {
+          lastRows = draft.specialHours;
+          renderedDate = today;
+          const current = get('periods'), past = get('past'), list = past.querySelector('div');
+          current.replaceChildren();
+          list.replaceChildren();
+          lastRows.forEach((row, i) => {
+            const line = periodRow(row, i, today);
+            if (row.end < today) list.prepend(line);
+            else current.append(line);
+          });
+          past.hidden = !list.childElementCount;
+          past.querySelector('summary').textContent = 'Perioade trecute (' + list.childElementCount + ')';
+        }
+        for (const button of panel.querySelectorAll('.special-hours button:not(dialog button)')) button.disabled = locked;
+      },
+    };
+  }
+
+  function render({ draft, publishedWeek, phone, busy, error, saved, dirty, conflict, invalid }) {
     const locked = busy || conflict;
     get('feedback').hidden = !error && !!draft;
     get('feedback').querySelector('span').textContent = error || 'Se încarcă programul…';
@@ -41,7 +210,8 @@
     get('content').hidden = !draft;
     if (!draft) return;
     get('number').textContent = phone || 'Număr necompletat';
-    get('today').querySelector('span').textContent = todayLabel(draft.week);
+    get('today').querySelector('span').textContent = todayLabel(draft.week, new Date(), draft.specialHours);
+    special.render(draft, locked, publishedWeek);
     const count = placements.filter(p => draft[p.key]).length;
     get('count').textContent = count + ' din ' + placements.length + ' active';
     get('note').hidden = window.cubisWhatsApp.validPhone(phone);
@@ -78,10 +248,11 @@
     get('status').classList.toggle('has-error', invalid >= 0);
     get('status').textContent = invalid >= 0 ? days[invalid] + ' · Alege ora de închidere după ora de deschidere.' :
       saved ? 'Programul și afișarea au fost salvate.' : dirty ? 'Modificări nesalvate' : 'Clienții te pot suna și în afara programului.';
-    if (error) get('feedback').scrollIntoView({ block: 'nearest' });
+    if (error && (conflict || !get('special').open)) get('feedback').scrollIntoView({ block: 'nearest' });
   }
 
   function syncPage() {
+    special.close();
     editor?.dispose();
     editor = null;
     if (!panel.classList.contains('active') || !window.AUTH?.isAdmin?.()) {

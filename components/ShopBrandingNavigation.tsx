@@ -166,7 +166,7 @@ export function BrandingOverview({ onLogos, onHero, onWhatsApp, onPhone, onSocia
         <View style={s.tile}><PhoneCall size={23} color={brand.primaryText} /></View>
         <View style={s.copy}>
           <Text style={s.linkTitle}>Telefon și program</Text>
-          <Text style={s.linkDetail}>Apel direct și programul de lucru al magazinului.</Text>
+          <Text style={s.linkDetail}>Apeluri, program de lucru, sărbători și concedii.</Text>
         </View>
         <View style={s.next}><ArrowRight color={text.onBrand} size={19} /></View>
       </TouchableOpacity>

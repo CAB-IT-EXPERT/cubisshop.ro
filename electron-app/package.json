@@ -74,6 +74,7 @@
         ]
       },
       { "from": "../website", "to": "shared", "filter": ["cubis-product-search.mjs", "cubis-search-normalize.mjs", "cubis-social.mjs", "cubis-compliance.mjs"] },
+      { "from": "../website", "to": "website", "filter": ["cubis-schedule.mjs"] },
       "preload.js",
       "package.json",
       "renderer/**/*",

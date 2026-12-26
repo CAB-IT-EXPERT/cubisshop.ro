@@ -50,6 +50,51 @@ final class CubisPhone
         ];
     }
 
+    private static function hours($day): array
+    {
+        $open = $day['open'] ?? null;
+        $from = $day['from'] ?? null;
+        $to = $day['to'] ?? null;
+        $time = '/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D';
+        if (!is_bool($open) || !is_string($from) || !is_string($to) ||
+            !preg_match($time, $from) || !preg_match($time, $to) || $from >= $to) {
+            throw new InvalidArgumentException('Verifică orele de început și de sfârșit.');
+        }
+        return compact('open', 'from', 'to');
+    }
+
+    private static function specialHours($rows): array
+    {
+        if (!is_array($rows) || !array_is_list($rows) || count($rows) > 80) {
+            throw new InvalidArgumentException('Poți păstra cel mult 80 de perioade speciale.');
+        }
+        $result = [];
+        foreach ($rows as $row) {
+            foreach (['start', 'end'] as $field) {
+                $date = $row[$field] ?? null;
+                if (!is_string($date) || !preg_match('/^([1-9][0-9]{3})-([0-9]{2})-([0-9]{2})$/D', $date, $parts)
+                    || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+                    throw new InvalidArgumentException('Alege date calendaristice valide.');
+                }
+            }
+            if ($row['end'] < $row['start']) {
+                throw new InvalidArgumentException('Data de sfârșit nu poate fi înaintea datei de început.');
+            }
+            $label = $row['label'] ?? '';
+            if (!is_string($label) || mb_strlen($label, 'UTF-8') > 48 || preg_match('/[[:cntrl:]]/u', $label)) {
+                throw new InvalidArgumentException('Denumirea poate conține cel mult 48 de caractere, pe un singur rând.');
+            }
+            $result[] = ['start' => $row['start'], 'end' => $row['end'], 'label' => trim($label)] + self::hours($row);
+        }
+        usort($result, static fn($a, $b) => $a['start'] <=> $b['start']);
+        foreach ($result as $i => $item) {
+            if ($i && $item['start'] <= $result[$i - 1]['end']) {
+                throw new InvalidArgumentException('Două perioade speciale se suprapun. Verifică datele alese.');
+            }
+        }
+        return $result;
+    }
+
     private static function validate(array $body): array
     {
         $data = [];
@@ -68,16 +113,9 @@ final class CubisPhone
             throw new InvalidArgumentException('Completează programul pentru toate cele șapte zile.');
         }
         foreach ($week as $day) {
-            $open = $day['open'] ?? null;
-            $from = $day['from'] ?? null;
-            $to = $day['to'] ?? null;
-            $time = '/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D';
-            if (!is_bool($open) || !is_string($from) || !is_string($to) ||
-                !preg_match($time, $from) || !preg_match($time, $to) || $from >= $to) {
-                throw new InvalidArgumentException('Verifică orele de început și de sfârșit.');
-            }
-            $data['week'][] = compact('open', 'from', 'to');
+            $data['week'][] = self::hours($day);
         }
+        if (array_key_exists('specialHours', $body)) $data['specialHours'] = self::specialHours($body['specialHours']);
         foreach (['phonePages', 'whatsappPages'] as $field) {
             if (array_key_exists($field, $body)) $data[$field] = self::pages($body[$field]);
         }
@@ -94,12 +132,17 @@ final class CubisPhone
         $device = $data['whatsappDevice'] ?? 'both';
         unset($data['whatsappPages'], $data['whatsappDevice']);
         $data['phonePages'] ??= self::phoneDefaults($data['floatingPages']);
+        // Keep the original revision for existing installations with a regular week only.
+        $special = $data['specialHours'] ?? [];
+        unset($data['specialHours']);
+        if ($special) $data['specialHours'] = $special;
         // The two editors can save independently without replacing each other's settings.
         return [
             'version' => hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)),
             'whatsappVersion' => hash('sha256', json_encode([$whatsapp, $device], JSON_THROW_ON_ERROR)),
             'whatsappDevice' => $device,
             'whatsappPages' => $whatsapp,
+            'specialHours' => $special,
         ] + $data;
     }
 
@@ -134,6 +177,7 @@ final class CubisPhone
                     $data['phonePages'] = self::phoneDefaults($data['floatingPages']);
                 }
                 $data['phonePages'] ??= $current['phonePages'];
+                $data['specialHours'] ??= $current['specialHours'];
                 $data['whatsappPages'] = $current['whatsappPages'];
                 $data['whatsappDevice'] = $current['whatsappDevice'];
             }
@@ -170,7 +214,7 @@ if ($method !== 'POST') {
     jsonResponse(['error' => 'Metodă indisponibilă.'], 405);
 }
 if (requestHeader('X-Auth-Token') === '') jsonResponse(['error' => 'Autentifică-te din nou.'], 401);
-if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 4096) jsonResponse(['error' => 'Cerere prea mare.'], 413);
+if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 65536) jsonResponse(['error' => 'Cerere prea mare.'], 413);
 try {
     $config = shopConfig();
     $user = validateAuthToken(shopDb($config), $config, []);

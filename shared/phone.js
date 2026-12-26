@@ -1,5 +1,6 @@
 // Monday is always the first day. Only the company editor owns the phone number.
-const days = ['Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă', 'Duminică'];
+const { days, hours, validDay, validDate, romanianTime, addDays, dayOn, periodLabel, periodError,
+  validPeriods, nextOpening } = require('../website/cubis-schedule.mjs');
 const placements = [
   { key: 'desktop', name: 'Bara de navigare', hint: 'Lângă „Contul meu”, pe desktop' },
   { key: 'menu', name: 'Meniul mobil', hint: 'Deasupra opțiunii „Urmărire comandă”' },
@@ -86,14 +87,52 @@ function placementPreview(key, enabled) {
     bar + (key === 'menu' ? drawer : key === 'floating' ? bubble : '') + '</svg>';
 }
 
-function todayLabel(week, now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Bucharest', weekday: 'short' }).format(now);
-  const current = week[['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(parts)];
+function todayLabel(week, now = new Date(), periods = []) {
+  const current = dayOn(week, periods, romanianTime(now).date);
   if (!validDay(current)) return 'Verifică programul';
-  return current.open ? 'Azi · ' + current.from + '–' + current.to : 'Azi · Închis';
+  return 'Azi · ' + hours(current);
 }
-const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const validDay = day => typeof day?.open === 'boolean' && time.test(day.from) && time.test(day.to) && day.from < day.to;
+
+const shortcuts = ['Azi', 'Mâine', 'Concediu', 'Crăciun', 'Anul Nou'];
+const durations = [2, 3, 7, 14];
+function lastDay(start, duration) {
+  if (!validDate(start)) return '';
+  const date = addDays(start, duration - 1);
+  return validDate(date) ? date : '';
+}
+function moveStart(period, start) {
+  const { start: previous, end } = period;
+  const span = validDate(previous) && validDate(end) && end >= previous ? (Date.parse(end) - Date.parse(previous)) / 86400000 : 0;
+  return { ...period, start, end: lastDay(start, span + 1) || start };
+}
+function specialPreset(name, today = romanianTime().date) {
+  let start = name === 'Mâine' ? addDays(today, 1) : today;
+  let length = name === 'Concediu' ? 7 : 1;
+  if (name === 'Crăciun' || name === 'Anul Nou') {
+    const monthDay = name === 'Crăciun' ? '-12-25' : '-01-01';
+    const year = Number(today.slice(0, 4));
+    start = year + monthDay;
+    if (addDays(start, 1) < today) start = (year + 1) + monthDay;
+    length = 2;
+  }
+  const label = ['Concediu', 'Crăciun', 'Anul Nou'].includes(name) ? name : '';
+  return { start, end: addDays(start, length - 1), label, open: false, from: '09:00', to: '14:00' };
+}
+
+function specialPreview(week, rows, index, input) {
+  const others = rows.filter((_, i) => i !== index);
+  const error = periodError(input, others);
+  if (error) return { error, details: '', note: '' };
+  const details = periodLabel(input) + ' · ' + hours(input);
+  const note = input.open ? (input.start === input.end ? 'Doar în această zi, în locul programului obișnuit.' :
+    'Aceste ore se aplică în fiecare zi selectată, inclusiv în weekend.') :
+    nextOpening(week, others, addDays(input.end, 1)) || 'După această perioadă se aplică din nou programul obișnuit.';
+  return { error, details, note };
+}
+
+const byDate = (a, b) => a.start.localeCompare(b.start);
+const samePeriods = (rows, expected) => rows.length === expected.length &&
+  rows.every((p, i) => ['start', 'end', 'label', 'open', 'from', 'to'].every(key => p[key] === expected[i][key]));
 
 async function request(base, token, draft) {
   if (draft && !token) throw new Error('Autentifică-te din nou.');
@@ -121,16 +160,19 @@ function createEditor(api, render) {
   let original = null, draft = null, phone = '', busy = false, disposed = false, conflict = false;
   const dirty = () => JSON.stringify(draft) !== JSON.stringify(original);
   const publish = (error = '', saved = false) => {
-    if (!disposed) render({ draft, phone, busy, conflict, error, saved, dirty: dirty(),
+    if (!disposed) render({ draft, publishedWeek: original?.week, phone, busy, conflict, error, saved, dirty: dirty(),
       invalid: draft ? draft.week.findIndex(day => !validDay(day)) : -1 });
   };
-  async function send(save) {
-    if (disposed || busy || (save && (!draft || conflict || !dirty() || !draft.week.every(validDay)))) return false;
+  async function send(save, periods) {
+    if (disposed || busy || (save && (!draft || conflict))) return false;
+    if (save && !periods && (!dirty() || !draft.week.every(validDay))) return false;
     busy = true;
     publish();
     let error = '';
     try {
-      const [data, company] = await Promise.all([api.settings(save ? draft : undefined), save ? null : api.company()]);
+      // Saving the dialog must not publish other, still unfinished form edits.
+      const body = periods ? { ...original, specialHours: periods } : draft;
+      const [data, company] = await Promise.all([api.settings(save ? body : undefined), save ? null : api.company()]);
       if (disposed) return false;
       if (data?.error) {
         conflict = !!data.conflict;
@@ -141,20 +183,27 @@ function createEditor(api, render) {
           options.some(({ key, choices }) => !Object.keys(choices).includes(data[key]))) {
         throw new Error('Programul nu a fost confirmat. Reîncarcă setările.');
       }
+      if (data.specialHours === undefined) data.specialHours = [];
+      if (!validPeriods(data.specialHours) || (save && !samePeriods(data.specialHours, body.specialHours))) {
+        throw new Error('Programul special nu a fost confirmat de magazin. Reîncarcă setările.');
+      }
       if (data.phonePages === undefined) data.phonePages = defaultPhonePages(data.floatingPages);
-      if (!validPages(data.phonePages) || (save && !matchesPages(data.phonePages, draft.phonePages))) {
+      if (!validPages(data.phonePages) || (save && !matchesPages(data.phonePages, body.phonePages))) {
         throw new Error('Nu am putut confirma paginile butonului flotant. Reîncarcă setările.');
       }
       if (!save) phone = String(company?.phone || '').trim();
       conflict = false;
-      draft = original = data;
+      draft = periods ? { ...data, week: draft.week, phonePages: draft.phonePages,
+        desktop: draft.desktop, menu: draft.menu, floating: draft.floating,
+        floatingDevice: draft.floatingDevice, floatingPages: draft.floatingPages } : data;
+      original = data;
       return true;
     } catch (reason) {
       error = reason?.message || 'Nu am putut sincroniza programul.';
       return false;
     } finally {
       busy = false;
-      publish(error, save && !error);
+      publish(error, save && !error && !dirty());
     }
   }
   function edit(changes) {
@@ -165,6 +214,16 @@ function createEditor(api, render) {
   return {
     load: () => send(false),
     save: () => send(true),
+    async saveSpecial(index, period) {
+      if (!draft || !Number.isInteger(index) || index < -1 || index >= draft.specialHours.length || (!period && index === -1)) return false;
+      const rows = draft.specialHours.filter((_, i) => i !== index);
+      if (period) {
+        const error = periodError(period, rows);
+        if (error) { publish(error); return false; }
+        rows.push({ ...period, label: period.label.trim() });
+      }
+      return send(true, rows.sort(byDate));
+    },
     toggle: key => edit({ [key]: !draft[key] }),
     togglePage(key) {
       if (draft && pages.some(page => page.key === key)) edit({ phonePages: { ...draft.phonePages, [key]: !draft.phonePages[key] } });
@@ -185,4 +244,5 @@ function createEditor(api, render) {
   };
 }
 
-module.exports = { createEditor, createWhatsAppPages, devices, pages, request, placements, options, placementPreview, todayLabel, days, validDay };
+module.exports = { createEditor, createWhatsAppPages, devices, pages, request, placements, options, placementPreview, todayLabel, days, validDay,
+  shortcuts, durations, lastDay, moveStart, specialPreset, specialPreview, romanianTime, periodLabel, hours };

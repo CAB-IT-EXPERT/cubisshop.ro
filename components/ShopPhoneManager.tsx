@@ -9,6 +9,7 @@ import { shopApi, SHOP_API_BASE } from '@/services/shopApi';
 import { createEditor, days, placements, placementPreview, todayLabel, request, validDay, type PhoneState } from '@/shared/phone';
 import { validPhone } from '@/shared/whatsapp';
 import ShopFloatingPages, { FloatingDevices } from './ShopFloatingPages';
+import ShopSpecialHours from './ShopSpecialHours';
 
 const { brand, border, surface, text } = Theme.colors;
 const { regular, semibold, bold } = Theme.typography;
@@ -96,7 +97,7 @@ export default function ShopPhoneManager({ token, onConfigure }: { token: string
         <View style={s.copy}>
           <Text style={s.caption}>Telefonul firmei</Text>
           <Text selectable adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1} style={[s.number, narrow && { fontSize: 15 }]}>{phone || 'Necompletat'}</Text>
-          <View style={s.today}><Clock3 size={12} color="#d9efff" /><Text style={s.caption}>{todayLabel(draft.week)}</Text></View>
+          <View style={s.today}><Clock3 size={12} color="#d9efff" /><Text style={s.caption}>{todayLabel(draft.week, new Date(), draft.specialHours)}</Text></View>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={phone ? 'Modifică' : 'Adaugă'} accessibilityHint="Deschide câmpul Telefon din Datele firmei"
           disabled={busy || dirty} onPress={onConfigure} style={({ pressed }) => [s.edit, (pressed || busy || dirty) && s.pressed]}>
@@ -105,6 +106,8 @@ export default function ShopPhoneManager({ token, onConfigure }: { token: string
       </View>
       {!validPhone(phone) && <Text style={s.notice}>Pentru apel direct, completează un număr valid în Datele firmei.</Text>}
     </LinearGradient>
+    <ShopSpecialHours week={state.publishedWeek ?? draft.week} rows={draft.specialHours} locked={locked} busy={busy} error={state.error}
+      onSave={(index, period) => editor.current?.saveSpecial(index, period) ?? Promise.resolve(false)} />
     <View style={s.card}>
       <View style={s.heading}>
         <View style={s.icon}><Eye color={brand.primaryText} size={18} /></View><Text style={s.title}>Afișare pe site</Text>
