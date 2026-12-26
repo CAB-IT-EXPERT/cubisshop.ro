@@ -1198,10 +1198,16 @@ export type ShopPromotionStats = {
   }[];
 };
 
+export type ShopPaymentMethod = 'card' | 'cash_on_delivery' | 'google_pay' | 'apple_pay';
+
 export type ShopPaymentSettings = {
+  method_order?: ShopPaymentMethod[];
+  first_order_method?: ShopPaymentMethod | null;
   card_enabled: boolean;
   google_pay_enabled?: boolean;
   google_pay_configured?: boolean;
+  apple_pay_enabled?: boolean;
+  apple_pay_configured?: boolean;
   cash_on_delivery_enabled: boolean;
   card_label: string;
   cash_on_delivery_label: string;

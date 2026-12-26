@@ -61,6 +61,8 @@ async function test() {
   await run('('+function(){
     window.fx = {settings:{
       card_enabled:true, cash_on_delivery_enabled:true, card_label:'Card online', cash_on_delivery_label:'Ramburs la curier',
+      google_pay_configured:true, google_pay_enabled:false, apple_pay_configured:true, apple_pay_enabled:false,
+      method_order:['card','cash_on_delivery','google_pay','apple_pay'], first_order_method:'card',
       stripe_configured:true, stripe_test_mode:false, stripe_mode:'live', stripe_synced_products:25, stripe_sync_errors:0,
     }};
     window.AUTH={...window.AUTH,isAdmin:()=>true,isLoggedIn:()=>true,getToken:()=>'qa'};
@@ -90,6 +92,27 @@ async function test() {
   assert.equal(await count('.pay-choice'),2);
   assert.equal(await count(save+':disabled'),1);
   await snap('lista');
+  await click('#shop-payment-apple_pay');
+  assert.equal(await count('.pay-choice'),3);
+  await click('#shop-payment-google_pay');
+  assert.equal(await count('.pay-choice'),4);
+  await click('[data-method=apple_pay] [data-default]');
+  await click('[data-method=apple_pay] [data-move="-1"]');
+  assert.equal(await run(el('.pay-choice.is-selected strong')+'.textContent'),'Apple Pay');
+  assert.equal(await count('.pay-list .pay-method:nth-child(3)[data-method=apple_pay]'),1);
+  await snap('wallets');
+  await click(save);
+  await waitFor('.pay-notice.saved');
+  await click(refresh);
+  await waitFor('#shop-payment-apple_pay:checked');
+  assert.equal(await count('#shop-payment-google_pay:checked'),1);
+  assert.equal(await run('fx.payload.first_order_method'),'apple_pay');
+  assert.deepEqual(await run('fx.payload.method_order'),['card','cash_on_delivery','apple_pay','google_pay']);
+  await click('[data-method=apple_pay] [data-move="1"]');
+  await click('#shop-payment-apple_pay');
+  await click('#shop-payment-google_pay');
+  await click(save);
+  await waitFor('.pay-notice.saved');
   await click('#shop-payment-card');
   await click('#shop-payment-cod');
   assert.equal(await count(save+':disabled'),1);
@@ -98,7 +121,7 @@ async function test() {
   await click('[data-undo]');
   assert.equal(await count('.pay-choice'),2);
   await input('#shop-payment-card-label','<img src=qa>');
-  assert.equal(await count('.pay-preview img'),0);
+  assert.equal(await count('.pay-preview img:not(.pay-symbol img)'),0);
   await input('#shop-payment-card-label','Plată online cu cardul');
   await click('#shop-payment-cod');
   assert.equal(await count('.pay-choice'),1);
@@ -110,7 +133,8 @@ async function test() {
   await run('fx.fail=false');
   await click(save);
   await waitFor('.pay-notice.saved');
-  assert.deepEqual(await run('fx.payload'), {card_enabled:true,cash_on_delivery_enabled:false,card_label:'Plată online cu cardul',cash_on_delivery_label:'Ramburs la curier'});
+  assert.deepEqual(await run('fx.payload'), {card_enabled:true,cash_on_delivery_enabled:false,google_pay_enabled:false,apple_pay_enabled:false,
+    method_order:['card','cash_on_delivery','google_pay','apple_pay'],first_order_method:'card',card_label:'Plată online cu cardul',cash_on_delivery_label:'Ramburs la curier'});
   await click('[data-stripe-sync]');
   await snap('confirmare');
   await click('.pay-dialog [data-close]');

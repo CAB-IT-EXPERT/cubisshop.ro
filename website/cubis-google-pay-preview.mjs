@@ -55,13 +55,13 @@ export async function mountPreview(hosts, currentAmount) {
 
   for (const host of hosts) {
     const button = document.createElement("div");
-    button.className = "cs-google-pay__demo";
+    button.className = "cs-wallet__demo";
     button.append(client.createButton({
       buttonType: "pay", buttonColor: "black", buttonSizeMode: "fill", buttonRadius: 14,
       allowedPaymentMethods: [card], onClick,
     }));
     const notice = document.createElement("p");
-    notice.className = "cs-google-pay__notice";
+    notice.className = "cs-wallet__notice";
     notice.setAttribute("role", "status");
     notice.hidden = true;
     notices.push(notice);

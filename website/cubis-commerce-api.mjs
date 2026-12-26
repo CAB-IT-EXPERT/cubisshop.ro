@@ -129,6 +129,8 @@ export const checkoutApi = Object.freeze({
   createOrder: body => commerceApiRequest("createPublicOrder", { method: "POST", body, timeout: 30000 }),
   googlePayOrder: body => commerceApiRequest("createGooglePayOrder", { method: "POST", body, timeout: 65000 }),
   googlePayStatus: reference => commerceApiRequest("googlePayStatus", { method: "POST", auth: false, body: { reference }, timeout: 35000 }),
+  applePayOrder: body => commerceApiRequest("createApplePayOrder", { method: "POST", body, timeout: 65000 }),
+  applePayStatus: reference => commerceApiRequest("applePayStatus", { method: "POST", auth: false, body: { reference }, timeout: 35000 }),
   stripeStatus: sessionId => commerceApiRequest("stripeCheckoutStatus", { method: "POST", auth: false, body: { session_id: sessionId } }),
   cancelStripe: (orderNumber, token) => commerceApiRequest("cancelStripeCheckout", { method: "POST", auth: false, body: { order_number: orderNumber, token } }),
 });

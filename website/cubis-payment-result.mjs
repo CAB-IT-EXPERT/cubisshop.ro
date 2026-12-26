@@ -1,14 +1,16 @@
-import { checkoutApi, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261226-gpay";
+import { checkoutApi, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261226-wallets";
+import { wallets } from "./cubis-wallets.mjs?v=20261226-wallets";
+import { rememberGuestPayment } from "./cubis-cookie-consent.mjs?v=20261226-wallets";
 import { commerce, escapeHtml, icon, initShell, money } from "./cubis-storefront.mjs?v=20261225-8";
 
 const mode = document.body.dataset.paymentResult;
 const card = document.querySelector("[data-payment-result-card]");
 const params = new URLSearchParams(location.search);
-const wallet = mode === "success" && params.get("metoda") === "google_pay";
+const wallet = mode === "success" && wallets.find(item => item.value === params.get("metoda"));
 const reference = location.hash.slice(1);
 if (wallet) {
   // Don't leave Stripe's 3DS return parameters in the address or retry link.
-  history.replaceState(null, "", location.pathname + "?metoda=google_pay" + location.hash);
+  history.replaceState(null, "", location.pathname + "?metoda=" + wallet.value + location.hash);
   // Navigating to the same fragment would only scroll, without rechecking.
   card.addEventListener("click", event => {
     if (event.target.closest("a")?.href !== location.href) return;
@@ -87,9 +89,9 @@ async function confirmPayment() {
     return;
   }
   try {
-    const result = wallet ? await checkoutApi.googlePayStatus(reference) : await checkoutApi.stripeStatus(sessionId);
+    const result = wallet ? await wallet.status(reference) : await checkoutApi.stripeStatus(sessionId);
     if (wallet && result?.payment_status === "failed") {
-      render({ type: "error", eyebrow: "Google Pay", title: "Plata nu a fost finalizată", copy: "Produsele au rămas în coș. Poți alege alt card sau altă metodă de plată.", primaryHref: "/checkout", primaryLabel: "Revino la comandă", showAccount: false });
+      render({ type: "error", eyebrow: wallet.name, title: "Plata nu a fost finalizată", copy: "Produsele au rămas în coș. Poți alege alt card sau altă metodă de plată.", primaryHref: "/checkout", primaryLabel: "Revino la comandă", showAccount: false });
       return;
     }
     const paid = ["paid", "no_payment_required"].includes(String(result?.payment_status || ""));
@@ -100,11 +102,12 @@ async function confirmPayment() {
     const order = result.order || {};
     const stored = storedCheckout();
     const matches = order.orderNumber && stored.payment_method === "card" &&
-      (wallet ? stored.google_pay_reference === reference : stored.order_number === order.orderNumber);
+      (wallet ? stored[wallet.value + "_reference"] === reference : stored.order_number === order.orderNumber);
     const trackingHref = safeTrackingHref(order.trackingUrl)
       || (matches ? safeTrackingHref(stored.tracking_url) || trackingHrefFromToken(stored.tracking_token) : "");
     // A previous receipt can be revisited after the shopper has started another cart.
     if (matches && stored.cart_snapshot) {
+      rememberGuestPayment(wallet ? wallet.value : "card");
       try {
         sessionStorage.setItem(STORAGE_KEYS.checkout, JSON.stringify({
           ...stored, order_number: order.orderNumber, cart_snapshot: undefined, payment_status: result.payment_status, tracking_url: trackingHref,

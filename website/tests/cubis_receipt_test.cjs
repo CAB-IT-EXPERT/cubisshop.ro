@@ -8,11 +8,13 @@ const source = readFileSync(join(__dirname, "../cubis-payment-result.mjs"), "utf
 const handlers = source.slice(source.indexOf("function storedCheckout"), source.indexOf("async function cancelPayment"));
 const rows = [{ id: "set::blue", quantity: 2 }];
 
-function receipt(stored, cart = rows, payment = "paid") {
+function receipt(stored, cart = rows, payment = "paid", walletId = null) {
   const card = { setAttribute() {} };
   let cleared = 0;
   const context = {
     card, params: new URLSearchParams("session_id=cs_test_sample&comanda=CS-123&status=cod"),
+    reference: "a".repeat(64), rememberGuestPayment() {},
+    wallet: walletId && { value: walletId, status: async () => ({payment_status:payment, order:{orderNumber:"CS-123",total:99}}) },
     STORAGE_KEYS: {}, localStorage: { getItem: () => null },
     sessionStorage: {
       getItem: () => JSON.stringify(stored),
@@ -54,6 +56,19 @@ test("only the original paid card checkout can clear the unchanged cart, once", 
   await pending.confirmPayment();
   assert.equal(pending.cleared(), 0);
   assert.equal(pending.stored().cart_snapshot, order.cart_snapshot);
+});
+
+test("wallet receipts only clear the original matching cart, even after switching wallets", async () => {
+  for (const wallet of ["apple_pay", "google_pay"]) {
+    const stored = { [wallet + "_reference"]: "a".repeat(64), payment_method: "card", cart_snapshot: JSON.stringify(rows) };
+    const other = receipt(stored, rows, "paid", wallet === "apple_pay" ? "google_pay" : "apple_pay");
+    await other.confirmPayment();
+    assert.equal(other.cleared(), 0);
+    const original = receipt(stored, rows, "paid", wallet);
+    await original.confirmPayment();
+    await original.confirmPayment();
+    assert.equal(original.cleared(), 1);
+  }
 });
 
 test("a previous payment cannot reuse the latest order's tracking link or overwrite it", async () => {

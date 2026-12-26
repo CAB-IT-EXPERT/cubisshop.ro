@@ -417,4 +417,6 @@ $workerExit = proc_close($worker);
 verifyFlow($ready === 'READY' && $blocked && $workerExit === 0 && $workerNumber === 'CS-10002', 'Concurrent numbering failed: ' . $workerError);
 echo "PASS Concurrent transactions receive different, consecutive order numbers\n";
 
-require __DIR__ . '/google_pay_cases.php';
+foreach (['google_pay' => 'google', 'apple_pay' => 'apple'] as $wallet => $testPrefix) {
+    require __DIR__ . '/stripe_wallet_cases.php';
+}

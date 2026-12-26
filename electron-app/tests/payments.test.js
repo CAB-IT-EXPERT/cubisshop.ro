@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { draft, checkout, stripe, elapsed, methods } = require('../../shared/payments');
+const { draft, checkout, stripe, elapsed, methods, move } = require('../../shared/payments');
 const buildIcons = require('../../scripts/build-payment-icons.cjs');
 
 test('Both admin apps bundle the current checkout artwork for each method', () => {
@@ -45,18 +45,47 @@ test('Stripe mode never labels a test, missing or unknown connection as Live', (
   assert.equal(elapsed(65), '01:05');
 });
 
-test('Google Pay is optional, requires configured Stripe and never replaces the fallback', () => {
-  for (const configured of [true, false]) for (const enabled of [true, false]) {
-    for (const card of [true, false]) for (const cod of [true, false]) {
-      const current = { ...settings, google_pay_configured: configured, google_pay_enabled: false };
-      const preview = checkout(current, {
-        ...current, google_pay_enabled: enabled, card_enabled: card, cash_on_delivery_enabled: cod,
-      });
-      assert.equal(preview.visible.some(m => m.id === 'google_pay'), configured && enabled);
-      assert.equal(preview.values.google_pay_enabled, enabled);
-      assert.equal(preview.changed, enabled || !card || !cod);
-      assert.equal(Boolean(preview.error), !card && !cod);
-      assert.equal('google_pay_configured' in preview.values, false);
-    }
+test('Wallet switches are independent and cannot replace card or cash on delivery', () => {
+  for (let mask = 0; mask < 128; mask++) {
+    const [stripeOn, googleReady, appleReady, google, apple, card, cod] =
+      Array.from({ length: 7 }, (_, index) => Boolean(mask & (1 << index)));
+    const current = { ...settings, stripe_configured: stripeOn,
+      google_pay_configured: googleReady, google_pay_enabled: false,
+      apple_pay_configured: appleReady, apple_pay_enabled: false };
+    const preview = checkout(current, {
+      ...current, google_pay_enabled: google, apple_pay_enabled: apple, card_enabled: card, cash_on_delivery_enabled: cod,
+    });
+    const ids = preview.visible.map(m => m.id);
+    assert.equal(ids.includes('google_pay'), stripeOn && googleReady && google);
+    assert.equal(ids.includes('apple_pay'), stripeOn && appleReady && apple);
+    assert.equal(preview.values.google_pay_enabled, google);
+    assert.equal(preview.values.apple_pay_enabled, apple);
+    assert.equal(preview.changed, google || apple || !card || !cod);
+    assert.equal(Boolean(preview.error), !(stripeOn && card) && !cod);
+    assert.equal('google_pay_configured' in preview.values || 'apple_pay_configured' in preview.values, false);
+  }
+  assert.equal('apple_pay_enabled' in draft({ ...settings, google_pay_enabled: true }), false);
+});
+
+test('All 24 payment orders support each default independently and preserve inactive entries', () => {
+  const permutations = list => list.length === 0 ? [[]] :
+    list.flatMap(value => permutations(list.filter(x => x !== value)).map(tail => [value, ...tail]));
+  const orders = permutations(['card', 'cash_on_delivery', 'google_pay', 'apple_pay']);
+  for (const order of orders) for (const preferred of order) {
+    const current = { ...settings, method_order: order, first_order_method: preferred,
+      apple_pay_enabled: true, apple_pay_configured: true, google_pay_enabled: true, google_pay_configured: true };
+    const input = draft(current);
+    const view = checkout(current, input);
+    assert.equal(view.changed, false);
+    assert.equal(view.selected.value, preferred);
+    assert.deepEqual(view.visible.map(m => m.value), order);
+    assert.equal(move(input, order[0], -1), input);
+    const moved = checkout(current, move(input, order[1], -1));
+    assert.deepEqual(moved.values.method_order, [order[1], order[0], ...order.slice(2)]);
+    assert.equal(moved.changed, true);
+    assert.equal(moved.selected.value, preferred);
+    const off = checkout(current, { ...input, [view.selected.enabled]: false });
+    assert.deepEqual(off.ordered.map(m => m.value), order);
+    assert.equal(off.values.first_order_method, order.find(value => value !== preferred));
   }
 });

@@ -8,7 +8,7 @@ function icon(file, width) {
   // The same mark can appear in the editor and its preview at the same time.
   const svg = source.slice(source.indexOf('<svg')).trim().replace(/\r\n/g, '\n')
     .replace(/\s+id="[^"]*"/g, '');
-  const [, w, h] = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+  const [, w, h] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
   return { svg, width, height: Math.round(width * h / w) };
 }
 
@@ -18,6 +18,7 @@ function build() {
     cod: icon('cubis-cash-on-delivery.svg', 44),
     // The official mark includes clear space inside its viewBox.
     google_pay: icon('google-pay-mark.svg', 74),
+    apple_pay: icon('apple-pay-mark.svg', 48),
   };
 }
 

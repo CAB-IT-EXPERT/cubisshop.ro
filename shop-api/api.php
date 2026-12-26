@@ -39,6 +39,7 @@ require_once __DIR__ . '/spv-service.php';
 require_once __DIR__ . '/product-variants.php';
 require_once __DIR__ . '/smartbill-service.php';
 require_once __DIR__ . '/stripe.php';
+require_once __DIR__ . '/stripe-wallets.php';
 require_once __DIR__ . '/order-cancellation.php';
 require_once __DIR__ . '/order-return.php';
 require_once __DIR__ . '/order-return-confirmation.php';
@@ -53,7 +54,7 @@ if (is_file($nirBundlePath) && filesize($nirBundlePath) > 0) require_once $nirBu
 const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
 require_once __DIR__ . '/category-icons.php';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026122601;
+const CUBIS_SHOP_SCHEMA_VERSION = 2026122602;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 // Document revisions shown at checkout. The actual consent time is recorded separately.
 const CUBIS_TERMS_VERSION = '2026-12-25';
@@ -1319,6 +1320,9 @@ function ensureShopSchema(PDO $db): void {
             id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
             card_enabled TINYINT(1) NOT NULL DEFAULT 0,
             google_pay_enabled TINYINT(1) NOT NULL DEFAULT 0,
+            apple_pay_enabled TINYINT(1) NOT NULL DEFAULT 0,
+            method_order VARCHAR(128) NULL,
+            first_order_method VARCHAR(24) NULL,
             cash_on_delivery_enabled TINYINT(1) NOT NULL DEFAULT 1,
             card_label VARCHAR(120) NOT NULL DEFAULT 'Card online',
             cash_on_delivery_label VARCHAR(120) NOT NULL DEFAULT 'Ramburs la curier',
@@ -1327,6 +1331,15 @@ function ensureShopSchema(PDO $db): void {
     );
     if (!$db->query("SHOW COLUMNS FROM shop_payment_settings LIKE 'google_pay_enabled'")->fetch()) {
         $db->exec('ALTER TABLE shop_payment_settings ADD COLUMN google_pay_enabled TINYINT(1) NOT NULL DEFAULT 0 AFTER card_enabled');
+    }
+    if (!$db->query("SHOW COLUMNS FROM shop_payment_settings LIKE 'apple_pay_enabled'")->fetch()) {
+        $db->exec('ALTER TABLE shop_payment_settings ADD COLUMN apple_pay_enabled TINYINT(1) NOT NULL DEFAULT 0 AFTER google_pay_enabled');
+    }
+    if (!$db->query("SHOW COLUMNS FROM shop_payment_settings LIKE 'method_order'")->fetch()) {
+        $db->exec('ALTER TABLE shop_payment_settings ADD COLUMN method_order VARCHAR(128) NULL AFTER apple_pay_enabled');
+    }
+    if (!$db->query("SHOW COLUMNS FROM shop_payment_settings LIKE 'first_order_method'")->fetch()) {
+        $db->exec('ALTER TABLE shop_payment_settings ADD COLUMN first_order_method VARCHAR(24) NULL AFTER method_order');
     }
     $db->exec(
         "CREATE TABLE IF NOT EXISTS shop_invoice_settings (
@@ -4185,15 +4198,47 @@ function syncProductImages(PDO $db, string $productId, array $images, string $de
     }
 }
 
+const SHOP_PAYMENT_METHODS = ['card', 'cash_on_delivery', 'google_pay', 'apple_pay'];
+
+function paymentMethodAvailable(string $method, array $settings): bool {
+    if (!in_array($method, SHOP_PAYMENT_METHODS, true) || empty($settings[$method . '_enabled'])) return false;
+    if ($method === 'cash_on_delivery') return true;
+    return !empty($settings[$method === 'card' ? 'stripe_configured' : $method . '_configured']);
+}
+
+// Called only for the authenticated customer's own account. Never expose a token
+// or allow a guest to look up past orders using an email address.
+function customerLastPaymentMethod(PDO $db, string $email): ?string {
+    $query = $db->prepare('SELECT payment_method, LEFT(stripe_payment_token, 3) AS wallet_prefix
+        FROM shop_orders WHERE LOWER(customer_email) = ? AND status <> "cancelled"
+        AND (payment_method = "cash_on_delivery" OR payment_status = "paid")
+        ORDER BY created_at DESC, LENGTH(order_number) DESC, order_number DESC LIMIT 1');
+    $query->execute([mb_strtolower($email)]);
+    $last = $query->fetch();
+    if (!$last) return null;
+    if ($last['payment_method'] === 'card') {
+        foreach (STRIPE_CARD_WALLETS as $wallet => $details) {
+            if ($last['wallet_prefix'] === $details['prefix']) return $wallet;
+        }
+    }
+    return in_array($last['payment_method'], SHOP_PAYMENT_METHODS, true) ? $last['payment_method'] : null;
+}
+
 function paymentSettings(PDO $db, ?array $config = null): array {
     $row = $db->query('SELECT * FROM shop_payment_settings WHERE id = 1')->fetch();
     $stripeConfigured = $config !== null && stripeIsConfigured($config);
+    $walletsConfigured = $stripeConfigured && stripeWalletConfigured($config);
     $stripeSyncedProducts = $stripeConfigured ? (int)$db->query('SELECT COUNT(*) FROM shop_products WHERE stripe_product_id IS NOT NULL AND stripe_sync_error IS NULL')->fetchColumn() : 0;
     $stripeSyncErrors = $stripeConfigured ? (int)$db->query('SELECT COUNT(*) FROM shop_products WHERE stripe_sync_error IS NOT NULL')->fetchColumn() : 0;
-    return [
+    $order = explode(',', (string)($row['method_order'] ?? ''));
+    $settings = [
+        'method_order' => array_values(array_unique(array_merge(array_intersect($order, SHOP_PAYMENT_METHODS), SHOP_PAYMENT_METHODS))),
+        'first_order_method' => null,
         'card_enabled' => (bool)($row['card_enabled'] ?? false),
         'google_pay_enabled' => (bool)($row['google_pay_enabled'] ?? false),
-        'google_pay_configured' => $stripeConfigured && googlePayConfigured($config),
+        'google_pay_configured' => $walletsConfigured,
+        'apple_pay_enabled' => (bool)($row['apple_pay_enabled'] ?? false),
+        'apple_pay_configured' => $walletsConfigured,
         'cash_on_delivery_enabled' => (bool)($row['cash_on_delivery_enabled'] ?? true),
         'card_label' => (string)($row['card_label'] ?? 'Card online'),
         'cash_on_delivery_label' => (string)($row['cash_on_delivery_label'] ?? 'Ramburs la curier'),
@@ -4204,25 +4249,61 @@ function paymentSettings(PDO $db, ?array $config = null): array {
         'stripe_sync_errors' => $stripeSyncErrors,
         'updated_at' => $row['updated_at'] ?? null,
     ];
+    foreach ([$row['first_order_method'] ?? '', ...$settings['method_order']] as $method) {
+        if (paymentMethodAvailable($method, $settings)) {
+            $settings['first_order_method'] = $method;
+            break;
+        }
+    }
+    return $settings;
 }
 
 function savePaymentSettings(PDO $db, array $body, array $config): array {
     $card = boolValue($body['card_enabled'] ?? false);
     $cod = boolValue($body['cash_on_delivery_enabled'] ?? true, true);
     if (!$cod && (!$card || !stripeIsConfigured($config))) {
-        throw new InvalidArgumentException('Păstrează cardul sau rambursul pentru clienții fără Google Pay.');
+        throw new InvalidArgumentException('Păstrează cardul sau rambursul pentru clienții fără un portofel digital compatibil.');
     }
-    // Older versions of the apps omit the wallet field. Preserve it atomically.
-    $updateWallet = array_key_exists('google_pay_enabled', $body);
-    if ($updateWallet && !is_bool($body['google_pay_enabled'])) throw new InvalidArgumentException('Setare Google Pay invalidă.');
-    $wallet = $body['google_pay_enabled'] ?? false;
-    if ($wallet && !googlePayConfigured($config)) throw new InvalidArgumentException('Configurează cheile Stripe și webhook-ul înainte de activarea Google Pay.');
-    $stmt = $db->prepare('INSERT INTO shop_payment_settings (id, card_enabled, cash_on_delivery_enabled, card_label, cash_on_delivery_label, google_pay_enabled)
-        VALUES (1, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE card_enabled = VALUES(card_enabled), cash_on_delivery_enabled = VALUES(cash_on_delivery_enabled),
+    // Older apps omit one or both wallet fields. Preserve each omitted value atomically.
+    foreach (STRIPE_CARD_WALLETS as $wallet => $details) {
+        $field = $wallet . '_enabled';
+        if (!array_key_exists($field, $body)) continue;
+        if (!is_bool($body[$field])) throw new InvalidArgumentException('Setare invalidă pentru ' . $details['name'] . '.');
+        if ($body[$field] && !stripeWalletConfigured($config)) {
+            throw new InvalidArgumentException('Configurează cheile Stripe și webhook-ul înainte de activarea ' . $details['name'] . '.');
+        }
+    }
+    $order = $body['method_order'] ?? null;
+    if (array_key_exists('method_order', $body) && (!is_array($order) || array_values($order) !== $order
+        || count($order) !== count(SHOP_PAYMENT_METHODS) || array_filter($order, 'is_string') !== $order
+        || array_diff(SHOP_PAYMENT_METHODS, $order))) {
+        throw new InvalidArgumentException('Include fiecare metodă de plată o singură dată.');
+    }
+    $preferred = $body['first_order_method'] ?? null;
+    if (array_key_exists('first_order_method', $body)) {
+        $next = paymentSettings($db, $config);
+        $next['card_enabled'] = $card;
+        $next['cash_on_delivery_enabled'] = $cod;
+        foreach (STRIPE_CARD_WALLETS as $wallet => $_) {
+            $field = $wallet . '_enabled';
+            $next[$field] = $body[$field] ?? $next[$field];
+        }
+        if (!is_string($preferred) || !paymentMethodAvailable($preferred, $next)) {
+            throw new InvalidArgumentException('Alege o metodă activă pentru prima comandă.');
+        }
+    }
+    $stmt = $db->prepare('INSERT INTO shop_payment_settings (id, card_enabled, cash_on_delivery_enabled, card_label, cash_on_delivery_label, google_pay_enabled, apple_pay_enabled, method_order, first_order_method)
+        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE card_enabled = VALUES(card_enabled), cash_on_delivery_enabled = VALUES(cash_on_delivery_enabled),
         card_label = VALUES(card_label), cash_on_delivery_label = VALUES(cash_on_delivery_label),
-        google_pay_enabled = IF(?, VALUES(google_pay_enabled), google_pay_enabled)');
+        google_pay_enabled = IF(?, VALUES(google_pay_enabled), google_pay_enabled),
+        apple_pay_enabled = IF(?, VALUES(apple_pay_enabled), apple_pay_enabled),
+        method_order = COALESCE(VALUES(method_order), method_order),
+        first_order_method = COALESCE(VALUES(first_order_method), first_order_method)');
     $stmt->execute([(int)$card, (int)$cod, mb_substr(trim((string)($body['card_label'] ?? 'Card online')), 0, 120),
-        mb_substr(trim((string)($body['cash_on_delivery_label'] ?? 'Ramburs la curier')), 0, 120), (int)$wallet, (int)$updateWallet]);
+        mb_substr(trim((string)($body['cash_on_delivery_label'] ?? 'Ramburs la curier')), 0, 120),
+        (int)($body['google_pay_enabled'] ?? false), (int)($body['apple_pay_enabled'] ?? false),
+        $order ? implode(',', $order) : null, $preferred,
+        (int)isset($body['google_pay_enabled']), (int)isset($body['apple_pay_enabled'])]);
     return paymentSettings($db, $config);
 }
 
@@ -5723,7 +5804,7 @@ function nextShopOrderNumber(PDO $db): string {
     return 'CS-' . $db->query("SELECT last_number FROM shop_order_sequences WHERE series = 'CS'")->fetchColumn();
 }
 
-function createPublicOrder(PDO $db, array $body, array $config, ?int $googlePayAmount = null): array {
+function createPublicOrder(PDO $db, array $body, array $config, ?int $walletAmount = null): array {
     if (!boolValue($body['accept_terms'] ?? false)) {
         throw new InvalidArgumentException('Acceptă Termenii și condițiile și Politica de retur pentru a plasa comanda.');
     }
@@ -5747,10 +5828,8 @@ function createPublicOrder(PDO $db, array $body, array $config, ?int $googlePayA
     if (!$items || count($items) > 50) throw new InvalidArgumentException('Comanda trebuie sa contina intre 1 si 50 de produse.');
     $payments = paymentSettings($db, $config);
     $paymentMethod = trim((string)($body['payment_method'] ?? 'cash_on_delivery'));
-    if ($googlePayAmount !== null) {
-        if ($paymentMethod !== 'google_pay' || !$payments['google_pay_enabled'] || !$payments['google_pay_configured']) {
-            throw new InvalidArgumentException('Google Pay nu este disponibil momentan.');
-        }
+    if ($walletAmount !== null) {
+        stripeWalletRequireEnabled($payments, $paymentMethod);
         // The wallet funds a Stripe card payment. Keep the existing fiscal flow.
         $paymentMethod = 'card';
     } elseif ($paymentMethod === 'card' && (!$payments['card_enabled'] || !$payments['stripe_configured'])) {
@@ -5816,7 +5895,7 @@ function createPublicOrder(PDO $db, array $body, array $config, ?int $googlePayA
         $shippingCost = (float)$shipping['cost'];
         if (shopFreeShippingEligible($subtotal, $shipping['free_above'])) $shippingCost = 0.0;
         $total = round(max(0, $subtotal - $discountTotal) + $shippingCost, 2);
-        if ($googlePayAmount !== null && ($googlePayAmount <= 0 || stripeMinorAmount($total, 'RON') !== $googlePayAmount)) {
+        if ($walletAmount !== null && ($walletAmount <= 0 || stripeMinorAmount($total, 'RON') !== $walletAmount)) {
             throw new InvalidArgumentException('Totalul comenzii s-a schimbat. Reîncarcă pagina și verifică suma înainte de plată.');
         }
         $companyTax = $db->query('SELECT vat_payer, vat_rate FROM shop_company_settings ORDER BY is_default DESC, id ASC LIMIT 1')->fetch() ?: [];
@@ -6279,7 +6358,8 @@ try {
         $orderCount->execute([mb_strtolower((string)$customer['email'])]);
         $addressCount = $db->prepare('SELECT COUNT(*) FROM shop_customer_addresses WHERE customer_id = ?');
         $addressCount->execute([$customer['id']]);
-        jsonResponse(['customer' => customerPublicRow($customer), 'counts' => ['orders' => (int)$orderCount->fetchColumn(), 'addresses' => (int)$addressCount->fetchColumn()]]);
+        jsonResponse(['customer' => customerPublicRow($customer), 'counts' => ['orders' => (int)$orderCount->fetchColumn(), 'addresses' => (int)$addressCount->fetchColumn()],
+            'last_payment_method' => customerLastPaymentMethod($db, (string)$customer['email'])]);
     }
 
     if ($action === 'customerProfile' && $method === 'PATCH') {
@@ -6672,7 +6752,10 @@ try {
         $publicPayments = paymentSettings($db, $config);
         $publicPayments['card_enabled'] = $publicPayments['card_enabled'] && $publicPayments['stripe_configured'];
         $publicPayments['google_pay_enabled'] = $publicPayments['google_pay_enabled'] && $publicPayments['google_pay_configured'];
-        if ($publicPayments['google_pay_enabled']) $publicPayments['stripe_publishable_key'] = trim($config['stripe_publishable_key']);
+        $publicPayments['apple_pay_enabled'] = $publicPayments['apple_pay_enabled'] && $publicPayments['apple_pay_configured'];
+        if ($publicPayments['google_pay_enabled'] || $publicPayments['apple_pay_enabled']) {
+            $publicPayments['stripe_publishable_key'] = trim($config['stripe_publishable_key']);
+        }
         unset($publicPayments['stripe_synced_products'], $publicPayments['stripe_sync_errors']);
         jsonResponse([
             'payments' => $publicPayments,
@@ -6766,12 +6849,14 @@ try {
         jsonResponse($request);
     }
 
-    if ($action === 'createGooglePayOrder' && $method === 'POST') {
-        jsonResponse(createGooglePayOrder($db, $config, $body));
+    if (in_array($action, ['createGooglePayOrder', 'createApplePayOrder'], true) && $method === 'POST') {
+        $wallet = $action === 'createApplePayOrder' ? 'apple_pay' : 'google_pay';
+        jsonResponse(createStripeWalletOrder($db, $config, $wallet, $body));
     }
 
-    if ($action === 'googlePayStatus' && $method === 'POST') {
-        jsonResponse(googlePayStatus($db, $config, (string)($body['reference'] ?? '')));
+    if (in_array($action, ['googlePayStatus', 'applePayStatus'], true) && $method === 'POST') {
+        $wallet = $action === 'applePayStatus' ? 'apple_pay' : 'google_pay';
+        jsonResponse(stripeWalletStatus($db, $config, $wallet, (string)($body['reference'] ?? '')));
     }
 
     if ($action === 'createPublicOrder' && $method === 'POST') {

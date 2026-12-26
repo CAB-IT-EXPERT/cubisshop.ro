@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/google-pay.php';
+require_once __DIR__ . '/stripe-wallets.php';
 
 /**
  * Integrarea Stripe folosește API-ul REST direct pentru a evita o dependență
@@ -648,7 +648,7 @@ function stripeApplyCheckoutSession(PDO $db, array $session, ?array $config = nu
     return stripeApplyOrderPayment($db, $config, $orderId, $sessionId, $paymentStatus, $session['payment_intent'] ?? null);
 }
 
-function stripeApplyOrderPayment(PDO $db, array $config, string $orderId, string $sessionId, string $paymentStatus, ?string $intentId, ?array $googlePayIntent = null): ?array {
+function stripeApplyOrderPayment(PDO $db, array $config, string $orderId, string $sessionId, string $paymentStatus, ?string $intentId, ?array $stripeWalletIntent = null): ?array {
     $historyId = null;
     $shouldNotify = false;
     $db->beginTransaction();
@@ -660,9 +660,9 @@ function stripeApplyOrderPayment(PDO $db, array $config, string $orderId, string
             $db->commit();
             return null;
         }
-        if ($googlePayIntent !== null) {
-            googlePayValidateIntent($googlePayIntent, $order, $config);
-            if ($googlePayIntent['status'] !== 'succeeded' || $order['payment_status'] !== 'pending' || $order['stripe_paid_at'] !== null) {
+        if ($stripeWalletIntent !== null) {
+            stripeWalletValidateIntent($stripeWalletIntent, $order, $config);
+            if ($stripeWalletIntent['status'] !== 'succeeded' || $order['payment_status'] !== 'pending' || $order['stripe_paid_at'] !== null) {
                 $db->commit();
                 return $order;
             }
@@ -827,8 +827,8 @@ function stripeProcessWebhook(PDO $db, array $config, string $payload, string $s
         $session = is_array($event['data']['object'] ?? null) ? $event['data']['object'] : [];
         if (in_array($eventType, ['payment_intent.succeeded', 'payment_intent.canceled'], true)
             && ($session['metadata']['cubisshop_project'] ?? '') === 'cubisshop'
-            && ($session['metadata']['cubisshop_wallet'] ?? '') === 'google_pay') {
-            googlePayApplyIntent($db, $config, $session);
+            && in_array($session['metadata']['cubisshop_wallet'] ?? null, array_keys(STRIPE_CARD_WALLETS), true)) {
+            stripeWalletApplyIntent($db, $config, $session);
         } elseif (in_array($eventType, ['checkout.session.completed', 'checkout.session.async_payment_succeeded'], true)) {
             stripeApplyCheckoutSession($db, $session, $config);
         } elseif (in_array($eventType, ['checkout.session.async_payment_failed', 'checkout.session.expired'], true)) {

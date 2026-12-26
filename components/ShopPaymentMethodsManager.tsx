@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import {
-  AlertCircle, Check, Eye, Info, RefreshCw, RotateCcw, Type, Wallet,
+  AlertCircle, ArrowDown, ArrowUp, Check, Eye, Info, RefreshCw, RotateCcw, Star, Type, Wallet,
 } from 'lucide-react-native';
 import { SvgXml } from 'react-native-svg';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,15 +15,15 @@ function PaymentIcon({ svg, width, height }: payments.Method['icon']) {
   </View>;
 }
 
-function PaymentMethod({ method, input, onChange, configured, saving }: {
+function PaymentMethod({ method, input, onChange, configured, saving, selected, index }: {
   method: payments.Method; input: payments.PaymentDraft; onChange: (draft: payments.PaymentDraft) => void;
-  configured: boolean; saving: boolean;
+  configured: boolean; saving: boolean; selected: boolean; index: number;
 }) {
   const [focused, setFocused] = useState(false);
   const { title, enabled, label } = method;
   const missing = !configured;
   const on = Boolean(input[enabled]);
-  return <View style={[styles.method, !on && styles.muted]}>
+  return <View style={[styles.method, !on && styles.muted, selected && styles.preferred]}>
     <View style={s.row}>
       <PaymentIcon {...method.icon} />
       <View style={s.grow}>
@@ -44,23 +44,44 @@ function PaymentMethod({ method, input, onChange, configured, saving }: {
           placeholder={title} placeholderTextColor={muted} returnKeyType="done" />
       </View>
     </View>}
+    {input.method_order && <View style={styles.tools}>
+      <Pressable accessibilityRole="button" accessibilityLabel={'Implicită pentru prima comandă – ' + title}
+        accessibilityState={{ selected, disabled: saving || missing || !on }}
+        disabled={saving || missing || !on} onPress={() => onChange({ ...input, first_order_method: method.value })}
+        style={({ pressed }) => [styles.tool, styles.star, (selected || pressed) && styles.selected, (!on || missing || saving) && styles.disabled]}>
+        <Star size={16} color={selected ? blue : muted} fill={selected ? blue : 'none'} />
+        <Text style={[styles.toolText, selected && { color: blue }]}>{selected ? 'Implicită' : 'Setează implicită'}</Text>
+      </Pressable>
+      <Text style={[s.caption, styles.position]}>{index + 1} / {input.method_order.length}</Text>
+      {[-1, 1].map(delta => {
+        const Icon = delta < 0 ? ArrowUp : ArrowDown;
+        const disabled = saving || !input.method_order?.[index + delta];
+        return <Pressable key={delta} accessibilityRole="button" disabled={disabled}
+          accessibilityLabel={(delta < 0 ? 'Mută mai sus – ' : 'Mută mai jos – ') + title}
+          onPress={() => onChange(payments.move(input, method.value, delta))}
+          style={({ pressed }) => [styles.tool, pressed && styles.selected, disabled && styles.disabled]}>
+          <Icon size={17} color={ink} />
+        </Pressable>;
+      })}
+    </View>}
   </View>;
 }
 
-function Preview({ visible, values }: ReturnType<typeof payments.checkout>) {
+function Preview({ visible, selected, values }: ReturnType<typeof payments.checkout>) {
   return <View style={styles.stack}>
-    <Text style={s.caption}>Ce vede clientul la finalizarea comenzii</Text>
-    {visible.map(({ id, icon, label, title, detail }, index) =>
-      <View style={[s.stateRow, { backgroundColor: 'white' }, !index && styles.selected]} key={id}>
+    <Text style={s.caption}>Prima comandă pe un dispozitiv compatibil</Text>
+    {visible.map(({ id, icon, label, title, detail }) =>
+      <View style={[s.stateRow, { backgroundColor: 'white' }, id === selected?.id && styles.selected]} key={id}>
         <PaymentIcon {...icon} />
         <View style={s.grow}>
           <Text style={s.name}>{label ? values[label] : title}</Text>
           <Text style={s.caption}>{detail}</Text>
         </View>
-        {index === 0 && <View style={styles.check}><Check size={14} color="white" /></View>}
+        {id === selected?.id && <View style={styles.check}><Check size={14} color="white" /></View>}
       </View>
     )}
     {!visible.length && <Text style={s.error}>Nicio metodă disponibilă</Text>}
+    {!!values.method_order && <Text style={s.caption}>Dacă metoda implicită nu este disponibilă, se selectează prima metodă compatibilă din listă.</Text>}
   </View>;
 }
 
@@ -178,7 +199,9 @@ export default function ShopPaymentMethodsManager() {
         {!wide && <Action label="Previzualizare" compact={width < 420} Icon={Eye} onPress={() => setDialog('preview')} />}
         <Action label="Actualizează" Icon={RefreshCw} compact disabled={locked} onPress={reload} />
       </View>
-      {payments.methods.map(method => <PaymentMethod key={method.id} method={method} input={input} onChange={edit}
+      {input.method_order && <Text style={s.caption}>Mută metodele cu săgețile. Steaua arată ce este selectat la prima comandă. Clientul poate alege oricând altă metodă.</Text>}
+      {checkout.ordered.map((method, index) => <PaymentMethod key={method.id} method={method} input={input} onChange={edit}
+        index={index} selected={checkout.selected === method}
         configured={payments.available(method, settings)} saving={saving} />)}
       <View style={s.row} accessibilityLiveRegion="polite">
         {warning ? <AlertCircle size={16} color={red} /> : saved ? <Check size={16} color={green} /> : <Info size={16} color={muted} />}
@@ -227,6 +250,13 @@ const styles = StyleSheet.create({
   wide: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
   column: { flex: 1, minWidth: 0 },
   method: { ...panel, gap: 11, padding: 14 },
+  preferred: { borderColor: '#8fbffa' },
+  tools: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tool: { minHeight: 40, minWidth: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1, borderColor: border, backgroundColor: 'white' },
+  star: { paddingHorizontal: 9, flexShrink: 1, gap: 6 },
+  toolText: { fontFamily: recordFont('Medium'), fontSize: 13, lineHeight: 17, color: ink, flexShrink: 1 },
+  position: { marginLeft: 'auto', marginRight: 4, fontVariant: ['tabular-nums'] },
+  disabled: { opacity: 0.46 },
   methodTitle: { ...s.name, fontSize: 15, lineHeight: 21, letterSpacing: -0.2 },
   methodDescription: { ...s.caption, fontSize: 13, lineHeight: 18 },
   muted: { backgroundColor: '#fafbfd' },

@@ -29,12 +29,14 @@
   function render(root, settings, icon, esc, refresh, saved = false) {
     let busy = false;
     const stripe = model.stripe(settings);
-    const input = model.draft(settings);
+    let input = model.draft(settings);
+    const editableOrder = Array.isArray(input.method_order);
     const errors = Number(settings.stripe_sync_errors) || 0;
     root.innerHTML = `<form class="pay-workspace">
       <section class="pay-panel pay-options" aria-labelledby="pay-methods">
         <div class="pay-heading"><h2 id="pay-methods">${icon('wallet')}Metode disponibile</h2><span data-count></span></div>
-        ${model.methods.map(method => `<div class="pay-method" data-method="${method.id}">
+        ${editableOrder ? '<p class="pay-help">Mută metodele cu săgețile. Steaua arată ce este selectat la prima comandă. Clientul poate alege oricând altă metodă.</p>' : ''}
+        <div class="pay-list">${model.methods.map(method => `<div class="pay-method" data-method="${method.id}">
           <div class="pay-heading">
             ${methodIcon(method.icon)}
             <div class="pay-copy"><h3>${method.title}</h3>
@@ -48,7 +50,15 @@
           ${method.label ? `<label class="pay-label" for="shop-payment-${method.id}-label">Denumire în magazin</label>
           <div class="pay-field">${icon('text')}<input id="shop-payment-${method.id}-label" aria-label="Denumire în magazin pentru ${method.title}"
             name="${method.label}" maxlength="120" type="text" autocomplete="off" placeholder="${method.title}"></div>` : ''}
-        </div>`).join('')}
+          ${editableOrder ? `<div class="pay-tools">
+            <button type="button" class="pay-default" data-default aria-label="Implicită pentru prima comandă – ${method.title}">
+              ${icon('star')}<span></span>
+            </button>
+            <span class="pay-position"></span>
+            <button type="button" data-move="-1" aria-label="Mută mai sus – ${method.title}" title="Mută mai sus">${icon('upArrow')}</button>
+            <button type="button" data-move="1" aria-label="Mută mai jos – ${method.title}" title="Mută mai jos">${icon('downArrow')}</button>
+          </div>` : ''}
+        </div>`).join('')}</div>
         <div class="pay-footer">
           <div class="pay-notice" role="status"></div>
           <button type="button" class="pay-btn" data-undo>${icon('refund')}Resetează</button>
@@ -58,8 +68,9 @@
       <aside class="pay-aside">
         <section class="pay-panel">
           <h2>${icon('eye')}Previzualizare</h2>
-          <p>Ce vede clientul la finalizarea comenzii</p>
+          <p>Prima comandă pe un dispozitiv compatibil</p>
           <div class="pay-preview"></div>
+          ${editableOrder ? '<p class="pay-help">Dacă metoda implicită nu este disponibilă, se selectează prima metodă compatibilă din listă.</p>' : ''}
         </section>
         <section class="pay-panel">
           <div class="pay-heading">
@@ -82,7 +93,7 @@
     const undo = form.querySelector('[data-undo]');
     const notice = form.querySelector('.pay-notice');
     function update(message = '', failed = false) {
-      const { visible, changed, values, error } = model.checkout(settings, input);
+      const { visible, ordered, selected, changed, values, error } = model.checkout(settings, input);
       form.toggleAttribute('data-protected', busy || changed);
       refresh.disabled = busy || changed;
       sync.disabled = busy || changed || !settings.stripe_configured;
@@ -93,17 +104,38 @@
       notice.innerHTML = icon(error || failed ? 'alert' : message ? 'check' : 'info') +
         `<span>${esc(message || error || (changed ? 'Modificări nesalvate' : 'Denumirile apar în magazin după salvare.'))}</span>`;
       form.querySelector('[data-count]').textContent = `${visible.length} din ${model.methods.length} active`;
-      for (const method of model.methods) {
+      const list = form.querySelector('.pay-list');
+      ordered.forEach((method, index) => {
         const toggle = form.elements[method.enabled];
         toggle.checked = input[method.enabled];
         toggle.disabled = busy || (!model.available(method, settings) && !toggle.checked);
         if (method.label) form.elements[method.label].disabled = busy;
-        form.querySelector(`[data-method="${method.id}"]`).classList.toggle('is-on', visible.includes(method));
-      }
-      form.querySelector('.pay-preview').innerHTML = visible.map((method, index) =>
-        `<div class="pay-choice">${methodIcon(method.icon)}<div class="pay-copy">
+        const row = list.querySelector(`[data-method="${method.id}"]`);
+        row.classList.toggle('is-on', visible.includes(method));
+        if (!editableOrder) return;
+        if (list.children[index] !== row) list.insertBefore(row, list.children[index]);
+        const star = row.querySelector('[data-default]');
+        star.disabled = busy || !visible.includes(method);
+        star.title = method === selected ? 'Metodă implicită la prima comandă' : 'Setează ca metodă implicită la prima comandă';
+        star.setAttribute('aria-pressed', String(method === selected));
+        star.querySelector('span').textContent = method === selected ? 'Implicită' : 'Setează implicită';
+        star.onclick = () => { input.first_order_method = method.value; update(); };
+        row.querySelector('.pay-position').textContent = (index + 1) + ' / ' + ordered.length;
+        for (const button of row.querySelectorAll('[data-move]')) {
+          const delta = Number(button.dataset.move);
+          button.disabled = busy || !ordered[index + delta];
+          button.onclick = () => {
+            input = model.move(input, method.value, delta);
+            update();
+            (button.disabled ? row.querySelector('[data-move]:enabled') : button)?.focus({ preventScroll: true });
+            row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          };
+        }
+      });
+      form.querySelector('.pay-preview').innerHTML = visible.map(method =>
+        `<div class="pay-choice${method === selected ? ' is-selected' : ''}">${methodIcon(method.icon)}<div class="pay-copy">
           <strong>${esc(method.label ? values[method.label] : method.title)}</strong><p>${method.detail}</p></div>
-          ${index === 0 ? icon('check') : ''}</div>`
+          ${method === selected ? icon('check') : ''}</div>`
       ).join('') || '<p class="pay-empty">Nicio metodă disponibilă</p>';
     }
 
@@ -124,7 +156,7 @@
       busy = true;
       update('Se salvează…');
       try {
-        const result = await window.SHOP_API.updatePaymentSettings(model.draft(input));
+        const result = await window.SHOP_API.updatePaymentSettings(model.checkout(settings, input).values);
         render(root, result, icon, esc, refresh, true);
       } catch (error) {
         busy = false;

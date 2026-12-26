@@ -1,6 +1,7 @@
 import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
-import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261226-gpay";
-import { mountGooglePay } from "./cubis-google-pay.mjs?v=20261226-gpay";
+import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261226-wallets";
+import { mountStripeWallet, wallets } from "./cubis-wallets.mjs?v=20261226-wallets";
+import { guestPaymentPreference, rememberGuestPayment } from "./cubis-cookie-consent.mjs?v=20261226-wallets";
 import { commerce, cartProductId, cartSelection, escapeHtml, icon, initShell, money, normalizeProduct, productRoute, renderShippingProgress, safeUrl } from "./cubis-storefront.mjs?v=20261225-8";
 
 import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-8";
@@ -17,7 +18,7 @@ const elements = {
   shippingProgress: form.querySelectorAll("[data-checkout-progress]"),
   paymentMethods: document.querySelector("[data-payment-methods]"),
   paymentNote: document.querySelector("[data-payment-note]"),
-  walletHosts: form.querySelectorAll("[data-google-pay]"),
+  walletHosts: [...form.querySelectorAll("[data-wallet]")],
   savedAddresses: document.querySelector("[data-saved-addresses]"),
   accountNote: document.querySelector("[data-checkout-account-note]"),
   subtotal: document.querySelector("[data-checkout-subtotal]"),
@@ -38,7 +39,9 @@ const elements = {
 const state = {
   cart: commerce.cart(),
   submitting: false,
-  googlePayAvailable: false,
+  availableWallets: new Set(),
+  lastMethod: guestPaymentPreference(),
+  manualMethod: "",
   amountMinor: 0,
   rows: [],
   config: null,
@@ -148,7 +151,7 @@ function selectedMethod() {
   return elements.paymentMethods.querySelector("input:checked")?.value || "";
 }
 
-function renderPaymentMethods(initial = false) {
+function renderPaymentMethods() {
   const previous = selectedMethod();
   const payments = state.config?.payments || {};
   const choices = [];
@@ -162,16 +165,19 @@ function renderPaymentMethods(initial = false) {
     detail: "Plătești când primești coletul",
     symbol: '<img src="/assets/cubis-cash-on-delivery.svg" width="52" height="36" alt="">',
   });
-  if (state.googlePayAvailable) choices.push({
-    value: "google_pay", name: "Google Pay", detail: "Folosești un card din Google Wallet",
-    symbol: '<img src="/assets/google-pay-mark.svg" width="90" height="61" alt="">',
-  });
+  choices.push(...wallets.filter(wallet => state.availableWallets.has(wallet.value)));
+  const order = Array.isArray(payments.method_order) ? payments.method_order : [];
+  const position = choice => order.includes(choice.value) ? order.indexOf(choice.value) : order.length;
+  choices.sort((a, b) => position(a) - position(b));
   if (!choices.length) {
     elements.paymentMethods.innerHTML = `<div class="cs-checkout-choice-error">${icon("info")} Nu există momentan o metodă de plată activă.</div>`;
     updateSubmitButton();
     return;
   }
-  const selected = initial ? choices[0].value : previous;
+  // Stripe can finish eligibility checks after a customer has made a choice.
+  // Never replace a manual selection when another wallet becomes available.
+  const preferred = state.submitting ? previous : state.manualMethod || state.lastMethod || payments.first_order_method;
+  const selected = choices.some(choice => choice.value === preferred) ? preferred : choices[0].value;
   elements.paymentMethods.innerHTML = choices.map((choice, index) => `<label class="cs-checkout-choice${choices.length % 2 && index === choices.length - 1 ? " is-single" : ""}">
     <input type="radio" name="payment_method" value="${choice.value}" ${choice.value === selected ? "checked" : ""} required>
     <span class="cs-checkout-choice__box">
@@ -214,24 +220,24 @@ function renderTotals() {
 
 function updateSubmitButton() {
   const method = selectedMethod();
-  const wallet = method === "google_pay";
+  const wallet = wallets.find(item => item.value === method);
   const card = method === "card";
   elements.paymentNote.textContent = wallet && localPreview
-    ? "Previzualizare Google Pay în modul de test."
+    ? `Previzualizare ${wallet.name} în modul de test.`
     : wallet
-    ? (state.submitting ? "Confirmăm plata prin Google Pay…" : "Verifică totalul și confirmă plata în Google Pay. Nu stocăm datele cardului.")
+    ? (state.submitting ? `Confirmăm plata prin ${wallet.name}…` : `Verifică totalul și confirmă plata în ${wallet.name}. Nu stocăm datele cardului.`)
     : card ? "Vei continua pe pagina securizată Stripe. Nu stocăm datele cardului."
       : method ? "Plătești curierului la primirea coletului." : "Alege o metodă de plată disponibilă.";
   for (const host of elements.walletHosts) {
-    host.inert = !wallet;
+    host.inert = host.dataset.wallet !== method;
     host.setAttribute("aria-busy", String(state.submitting || elements.couponApply.disabled));
   }
-  if (wallet && localPreview) void loadWalletPreview();
+  if (wallet && localPreview) void loadWalletPreview(wallet);
   const label = card ? "Continuă către plata securizată" : "Trimite comanda";
   const progress = card ? "Pregătim plata…" : "Înregistrăm comanda…";
   for (const button of elements.submitButtons) {
-    button.hidden = wallet;
-    button.disabled = wallet || state.submitting || elements.couponApply.disabled || !method || !currentShipping();
+    button.hidden = Boolean(wallet);
+    button.disabled = Boolean(wallet) || state.submitting || elements.couponApply.disabled || !method || !currentShipping();
     button.classList.toggle("is-loading", state.submitting);
     button.querySelector("[data-submit-label]").textContent = state.submitting ? progress : label;
     button.querySelector("[data-submit-icon]").innerHTML = icon(card ? "card" : "lock");
@@ -286,6 +292,7 @@ async function loadCustomer() {
       customerApi.addresses().catch(() => []),
     ]);
     if (!me?.customer) return;
+    state.lastMethod = me.last_payment_method || null;
     state.addresses = Array.isArray(addresses) ? addresses : [];
     applyCustomerData(me.customer, state.addresses);
     elements.accountNote.classList.add("is-logged-in");
@@ -381,7 +388,10 @@ function orderPayload() {
 form.addEventListener("change", event => {
   if (event.target.name === "customer_type") toggleCompanyFields();
   if (event.target.name === "shipping_method_id") renderTotals();
-  if (event.target.name === "payment_method") updateSubmitButton();
+  if (event.target.name === "payment_method") {
+    state.manualMethod = selectedMethod();
+    updateSubmitButton();
+  }
   elements.error.hidden = true;
 });
 
@@ -419,31 +429,39 @@ function validateCheckout() {
 
 // The local server proxies the production API. It must never create a live
 // PaymentIntent just to demonstrate the button on a loopback address.
-let previewLoaded = false;
-async function loadWalletPreview() {
-  if (previewLoaded) return;
-  previewLoaded = true;
-  const hosts = elements.walletHosts;
-  hosts.forEach(host => { host.textContent = "Se încarcă Google Pay…"; });
+const previewLoaded = new Set();
+const walletHosts = wallet => elements.walletHosts.filter(host => host.dataset.wallet === wallet.value);
+async function loadWalletPreview(wallet) {
+  if (previewLoaded.has(wallet.value)) return;
+  previewLoaded.add(wallet.value);
+  const hosts = walletHosts(wallet);
+  hosts.forEach(host => { host.textContent = `Se încarcă ${wallet.name}…`; });
   try {
-    const { mountPreview } = await import("./cubis-google-pay-preview.mjs?v=20261226-gpay-3");
+    const { mountPreview } = wallet.value === "apple_pay"
+      ? await import("./cubis-apple-pay-preview.mjs?v=20261226-wallets")
+      : await import("./cubis-google-pay-preview.mjs?v=20261226-wallets");
     await mountPreview(hosts, () => {
-      if (state.submitting || selectedMethod() !== "google_pay" || elements.couponApply.disabled) return 0;
+      if (state.submitting || selectedMethod() !== wallet.value || elements.couponApply.disabled) return 0;
       return state.amountMinor;
     });
   } catch {
-    previewLoaded = false;
-    hosts.forEach(host => { host.textContent = "Butonul de test nu s-a încărcat. Verifică accesul la pay.google.com și încearcă din nou în Chrome."; });
+    previewLoaded.delete(wallet.value);
+    hosts.forEach(host => { host.textContent = `Butonul ${wallet.name} nu s-a încărcat. Verifică conexiunea sau alege altă metodă.`; });
   }
+}
+
+function setWalletAvailable(wallet, enabled) {
+  if (enabled === state.availableWallets.has(wallet.value)) return;
+  if (enabled) state.availableWallets.add(wallet.value);
+  else state.availableWallets.delete(wallet.value);
+  renderPaymentMethods();
 }
 
 function initPreview() {
   let refreshing = false;
   function sync() {
-    const enabled = state.config.payments?.google_pay_enabled === true && state.amountMinor > 0;
-    if (enabled !== state.googlePayAvailable) {
-      state.googlePayAvailable = enabled;
-      renderPaymentMethods();
+    for (const wallet of wallets) {
+      setWalletAvailable(wallet, state.config.payments?.[wallet.value + "_enabled"] === true && state.amountMinor > 0);
     }
   }
   sync();
@@ -454,9 +472,10 @@ function initPreview() {
     refreshing = true;
     try {
       const { payments } = await catalogApi.config();
-      if (!state.submitting && typeof payments?.google_pay_enabled === "boolean") {
+      if (!state.submitting && payments && wallets.some(wallet => typeof payments[wallet.value + "_enabled"] === "boolean")) {
         state.config.payments = payments;
         sync();
+        renderPaymentMethods();
       }
     } catch { /* Keep the last known configuration if offline. */ }
     finally { refreshing = false; }
@@ -467,16 +486,12 @@ function initPreview() {
 
 function initWallet() {
   if (localPreview) return initPreview();
-  mountGooglePay({
-    payments: state.config.payments, hosts: elements.walletHosts,
+  for (const wallet of wallets) mountStripeWallet({
+    wallet, payments: state.config.payments, hosts: walletHosts(wallet),
     amount: () => state.amountMinor,
-    available(value) {
-      if (state.googlePayAvailable === value) return;
-      state.googlePayAvailable = value;
-      renderPaymentMethods();
-    },
+    available: value => setWalletAvailable(wallet, value),
     snapshot() {
-      if (selectedMethod() !== "google_pay" || !state.googlePayAvailable) return;
+      if (selectedMethod() !== wallet.value || !state.availableWallets.has(wallet.value)) return;
       const cart = validateCheckout();
       if (cart) return { cart, amount: state.amountMinor, body: orderPayload() };
     },
@@ -487,16 +502,13 @@ function initWallet() {
     showError: showSubmitError,
   }).catch(() => {
     // A blocked Stripe script must not interfere with ordinary checkout.
-    if (state.googlePayAvailable) {
-      state.googlePayAvailable = false;
-      renderPaymentMethods();
-    }
+    setWalletAvailable(wallet, false);
   });
 }
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
-  if (state.submitting || selectedMethod() === "google_pay") return;
+  if (state.submitting || wallets.some(wallet => wallet.value === selectedMethod())) return;
   const cartSnapshot = validateCheckout();
   if (!cartSnapshot) return;
   state.submitting = true;
@@ -528,6 +540,7 @@ form.addEventListener("submit", async event => {
     resultUrl.searchParams.set("comanda", orderNumber);
     resultUrl.searchParams.set("metoda", "cash_on_delivery");
     resultUrl.searchParams.set("status", "cod");
+    rememberGuestPayment(paymentMethod);
     if (JSON.stringify(commerce.cart()) === cartSnapshot) commerce.clearCart();
     location.assign(`${resultUrl.pathname}${resultUrl.search}`);
   } catch (error) {
@@ -560,7 +573,7 @@ async function boot() {
     state.rows = state.cart.map(row => ({ ...row, product: cartSelection(byId.get(cartProductId(row.id)), row.id) }));
     renderProducts();
     renderShippingMethods();
-    renderPaymentMethods(true);
+    renderPaymentMethods();
     toggleCompanyFields();
     try { await refreshQuote(""); } catch { renderTotals(); }
     elements.loading.hidden = true;

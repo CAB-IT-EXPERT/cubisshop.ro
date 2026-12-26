@@ -55,6 +55,7 @@ const assetFiles = files
   .sort();
 assert.deepEqual(assetFiles, [
   "assets/anpc-sal.png",
+  "assets/apple-pay-mark.svg",
   "assets/brands/anker.svg",
   "assets/brands/garmin.svg",
   "assets/brands/gopro.svg",
@@ -69,6 +70,8 @@ assert.deepEqual(assetFiles, [
   "assets/catalog-empty.svg",
   "assets/cubis-about-cover.webp",
   "assets/cubis-account-parcel.webp",
+  "assets/cubis-card-online.svg",
+  "assets/cubis-cash-on-delivery.svg",
   "assets/cubis-favicon.png",
   "assets/cubis-hero-icons.svg",
   "assets/cubis-home-hero-background.png",
@@ -84,6 +87,7 @@ assert.deepEqual(assetFiles, [
   "assets/fonts/manrope-latin.woff2",
   "assets/garantie-legala-ue-ro.pdf",
   "assets/garantie-legala-ue-ro.png",
+  "assets/google-pay-mark.svg",
   "assets/mufe-si-porturi-de-incarcare.jpg",
   "assets/payments/apple-pay.svg",
   "assets/payments/google-pay.svg",

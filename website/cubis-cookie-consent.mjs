@@ -1,5 +1,7 @@
 import { applyBranding } from "./cubis-branding.mjs?v=20261223-3";
+import { STORAGE_KEYS } from "./cubis-commerce-api.mjs";
 const STORAGE_KEY = "cubis-shop-cookie-consent-v1";
+const GUEST_PAYMENT_KEY = "cubis-guest-payment-v1";
 const CONSENT_VERSION = 1;
 
 let currentChoice = readChoice();
@@ -27,12 +29,27 @@ function normalizedChoice(value = {}) {
 function persistChoice(value) {
   currentChoice = normalizedChoice(value);
   try {
+    if (!currentChoice.preferences) localStorage.removeItem(GUEST_PAYMENT_KEY);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(currentChoice));
   } catch {
     // Magazinul rămâne utilizabil și când stocarea locală este blocată.
   }
   closeConsent();
   window.dispatchEvent(new CustomEvent("cubis:consent-changed", { detail: { ...currentChoice } }));
+}
+
+// Only a payment method name, never an address, card or payment token.
+export function guestPaymentPreference() {
+  try { return readChoice()?.preferences ? localStorage.getItem(GUEST_PAYMENT_KEY) : null; }
+  catch { return null; }
+}
+
+export function rememberGuestPayment(method) {
+  try {
+    if (readChoice()?.preferences && !localStorage.getItem(STORAGE_KEYS.customerToken)) {
+      localStorage.setItem(GUEST_PAYMENT_KEY, method);
+    }
+  } catch { /* Optional preferences can be blocked. */ }
 }
 
 function closeConsent() {

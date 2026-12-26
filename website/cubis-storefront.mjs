@@ -3,7 +3,7 @@ import { normalize } from "./cubis-search-normalize.mjs";
 import { floatingVisibility, mountPhone, phonePreferences } from "./cubis-phone.mjs?v=20261226-2";
 import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
-import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-3";
+import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261226-wallets";
 import { applyBranding } from "./cubis-branding.mjs?v=20261223-3";
 import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
 import { bindMiniCart } from "./cubis-mini-cart.mjs?v=20261225-7";
