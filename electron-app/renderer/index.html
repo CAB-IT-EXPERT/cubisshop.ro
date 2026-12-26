@@ -7,7 +7,7 @@
   <title>Cubis Shop CRM</title>
   <link rel="stylesheet" href="shop-product-variants.css">
   <link rel="stylesheet" href="shop-compliance.css">
-  <link rel="icon" href="../assets/cubis-shop-icon.png" />
+  <link rel="icon" data-cubis-brand="favicon" />
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
@@ -142,9 +142,9 @@
 
 <div class="startup-loader" id="startup-loader">
   <div class="startup-card">
-    <img class="startup-wordmark" src="../assets/cubis-shop-logo.png" alt="Cubis Shop" />
+    <img class="startup-wordmark" data-cubis-brand="logo" alt="Cubis Shop" />
     <div class="startup-progress" role="progressbar" aria-label="Se încarcă aplicația"><span></span></div>
-    <div class="startup-subtitle">Se pregateste aplicatia desktop...</div>
+    <div class="startup-subtitle">Se pregătește aplicația desktop…</div>
   </div>
 </div>
 
@@ -157,7 +157,7 @@
   <form class="auth-card" id="auth-login-form">
     <section class="auth-showcase" aria-label="Cubis Shop CRM">
       <div class="auth-showcase-brand">
-        <span class="auth-logo-tile"><img class="auth-mark" src="../assets/cubis-shop-icon.png" alt="" /></span>
+        <span class="auth-logo-tile"><img class="auth-mark" data-cubis-brand="icon" alt="" /></span>
         <span class="auth-showcase-name">
           <strong>Cubis Shop</strong>
           <small>CONTROL CENTER</small>
@@ -189,7 +189,7 @@
 
     <section class="auth-login-panel">
       <div class="auth-mobile-brand" aria-hidden="true">
-        <img src="../assets/cubis-shop-logo.png" alt="" />
+        <img data-cubis-brand="logo" alt="Cubis Shop" />
       </div>
 
       <header class="auth-brand">
@@ -260,7 +260,7 @@
 <!-- SIDEBAR -->
 <aside class="sidebar">
   <div class="sidebar-logo">
-    <img class="logo-icon" src="../assets/cubis-shop-icon.png" alt="Cubis Shop" />
+    <img class="logo-icon" data-cubis-brand="icon" alt="Cubis Shop" />
     <div>
       <div class="logo-title">Cubis Shop</div>
       <div class="logo-sub" id="sidebar-logo-version">v1.2.69</div>
@@ -479,8 +479,8 @@
       <nav class="branding-options" aria-label="Secțiuni de personalizare">
         <button class="branding-link branding-feature" type="button" data-shop-open="shop-logos">
           <span class="branding-art branding-identity" aria-hidden="true">
-            <span class="branding-wordmark"><img src="../assets/cubis-shop-logo.png" alt=""></span>
-            <img class="branding-symbol" src="../assets/cubis-shop-icon.png" alt="">
+            <span class="branding-wordmark"><img data-cubis-brand="logo" alt=""></span>
+            <img class="branding-symbol" data-cubis-brand="icon" alt="">
           </span>
           <span class="branding-link-copy">Logo-uri<small>Sigla și logo-ul pentru site, aplicații și e-mailuri.</small></span>
         </button>
@@ -842,7 +842,7 @@
           </footer>
         </section>
         <section class="accounts-panel" id="app-update-card" data-status="idle" aria-label="Versiune și actualizări">
-          <div class="account-app-icon"><img class="version-logo" data-cubis-brand="icon" src="../assets/cubis-shop-icon.png" alt=""/></div>
+          <div class="account-app-icon"><img class="version-logo" data-cubis-brand="icon" alt=""/></div>
           <div class="account-app-info">
             <div><h2>Cubis Shop CRM</h2><span id="app-update-badge">Desktop</span></div>
             <p>Desktop · Versiunea <strong id="app-current-version">—</strong> · cubisshop.ro/shop-api</p>
@@ -1078,7 +1078,7 @@
     <div class="business-modal-head">
       <div>
         <span class="business-modal-icon app-update-modal-icon">
-          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          <img data-cubis-brand="icon" width="36" height="36" alt="" />
         </span>
         <span>
           <strong id="app-update-modal-title">Actualizare aplicație</strong>
@@ -1100,7 +1100,7 @@
         <span id="app-update-modal-hint" hidden></span>
       </div>
       <div class="app-update-loading-view" id="app-update-loading-view" hidden>
-        <span class="app-update-spinner"></span>
+        <span class="cubis-update-progress"><img data-cubis-brand="logo" alt="Cubis Shop" /></span>
         <strong id="app-update-loading-title" role="status">Se pregătește actualizarea…</strong>
         <small id="app-update-loading-message">Păstrează aplicația deschisă.</small>
         <div class="app-update-modal-progress">
@@ -1126,13 +1126,13 @@
 </script>
 <script src="js/api.js"></script>
 <script src="js/shop-api.js"></script>
+<script src="js/shop-branding.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/shell.js"></script>
 <script src="js/updater.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/shop-list-filters.js"></script>
 <script src="js/shop-catalog.js"></script>
-<script src="js/shop-branding.js"></script>
 <script src="js/shop-hero.js"></script>
 <script src="js/shop-privacy.js"></script>
 <script src="js/shop-product-variants.js"></script>

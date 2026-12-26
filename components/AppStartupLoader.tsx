@@ -1,98 +1,61 @@
-import { BrandImage } from '@/contexts/BrandingContext';
-import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeOut,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-  ZoomIn,
-} from 'react-native-reanimated';
+import { useEffect, useState, type PropsWithChildren } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { Colors, Theme } from '@/constants/colors';
-import { AppAuroraGlows, appAuroraStyles } from '@/components/AppAuroraBackground';
+import { Theme } from '@/constants/colors';
+import { useAuth } from '@/contexts/AuthContext';
+import { BrandImage } from '@/contexts/BrandingContext';
 
-type AppStartupLoaderProps = {
-  overlay?: boolean;
-};
+const LOGO_VISIBLE_MS = 850;
+const LOGO_TIMEOUT_MS = 1200;
 
-export default function AppStartupLoader({
-  overlay = false,
-}: AppStartupLoaderProps) {
-  const rotation = useSharedValue(0);
+export default function AppStartupLoader({ children, fontsReady }: PropsWithChildren<{ fontsReady: boolean }>) {
+  const { initializing } = useAuth();
+  const [logo, setLogo] = useState<'loading' | 'visible' | 'fallback'>('loading');
+  const [finished, setFinished] = useState(false);
 
   useEffect(() => {
-    rotation.value = withRepeat(
-      withTiming(360, { duration: 950, easing: Easing.linear }),
-      -1,
-      false
-    );
-  }, [rotation]);
+    // A slow branding image must never hold the native splash indefinitely.
+    if (logo === 'loading') {
+      const timeout = setTimeout(() => setLogo('fallback'), LOGO_TIMEOUT_MS);
+      return () => clearTimeout(timeout);
+    }
 
-  const spinnerStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotation.value}deg` }],
-  }));
+    SplashScreen.hideAsync().catch(() => {});
+    const timer = setTimeout(() => setFinished(true), LOGO_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [logo]);
+
+  if (finished && fontsReady && !initializing) return <>{children}</>;
 
   return (
-    <Animated.View
-      entering={FadeIn.duration(180)}
-      exiting={FadeOut.duration(360)}
-      style={[appAuroraStyles.screen, styles.screen, overlay && styles.overlay]}>
+    <View style={styles.screen}>
       <StatusBar style="dark" />
-      <AppAuroraGlows />
-      <Animated.View
-        entering={ZoomIn.duration(420).springify().damping(18).stiffness(135)}
-        exiting={FadeOut.duration(220)}
-        style={styles.spinner}>
-        <Animated.View style={[styles.spinnerRing, spinnerStyle]} />
-        <BrandImage
-          style={styles.logo}
-          accessibilityLabel="Cubis Shop"
-        />
-      </Animated.View>
-    </Animated.View>
+      <BrandImage
+        kind="logo"
+        preview={logo === 'fallback' ? null : undefined}
+        accessibilityLabel="Cubis Shop"
+        style={styles.logo}
+        fadeDuration={0}
+        onLoad={() => setLogo(state => state === 'loading' ? 'visible' : state)}
+      />
+      <ActivityIndicator
+        accessibilityLabel="Se încarcă aplicația"
+        size="small"
+        color={Theme.colors.brand.primary}
+        style={styles.progress}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 20,
-  },
-  spinner: {
-    width: 136,
-    height: 136,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  spinnerRing: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: 68,
-    borderWidth: 3,
-    borderColor: Theme.colors.border.default,
-    borderTopColor: Colors.orange,
-    borderRightColor: Colors.orangeLight,
-  },
-  logo: {
-    width: 88,
-    height: 88,
-    borderRadius: 27,
     backgroundColor: Theme.colors.surface.base,
-    boxShadow: '0 12px 34px rgba(21,75,119,0.18)',
   },
+  logo: { width: '74%', maxWidth: 280, height: 156 },
+  progress: { position: 'absolute', bottom: '14%' },
 });

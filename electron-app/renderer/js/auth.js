@@ -132,9 +132,10 @@
     }
   }
 
-  function hideStartupLoader() {
+  async function hideStartupLoader() {
+    await Promise.race([window.cubisBrandReady, new Promise(resolve => setTimeout(resolve, 1200))]);
     const elapsed = Date.now() - startupStartedAt;
-    const delay = Math.max(900 - elapsed, 0);
+    const delay = Math.max(900 - elapsed, 350);
     setTimeout(() => {
       if (startupLoader) {
         startupLoader.classList.add('startup-hidden');

@@ -31,7 +31,8 @@
   };
   const defaults = key => '../assets/cubis-shop-' + key + '.png';
   const cacheKey = 'cubisshop.branding.v1';
-  const allowed = value => /^https:\/\/cubisshop\.ro\/shop-api\/uploads\/branding\/(icon|logo|favicon)-[a-f0-9]{32}\.png$/.test(value);
+  const allowed = (key, value) => typeof value === 'string' &&
+    /^https:\/\/cubisshop\.ro\/shop-api\/uploads\/branding\/(icon|logo|favicon)-[a-f0-9]{32}\.png$/.exec(value)?.[1] === key;
   let current = {};
   let pending = {};
   let loading = false;
@@ -40,38 +41,56 @@
   let sequence = 0;
   let version = '';
   const changed = () => Object.keys(pending).length > 0;
-  const source = key => allowed(current[key]) ? current[key] : defaults(key);
+  const source = key => allowed(key, current[key]) ? current[key] : defaults(key);
 
   function status(text = '', error = false) {
     find('status').textContent = text;
     find('status').classList.toggle('is-error', error);
   }
-  function apply(data) {
-    current = data;
-    for (const key of Object.keys(fields)) {
-      document.querySelectorAll('[data-cubis-brand="' + key + '"]').forEach(img => {
-        img.onerror = () => { img.onerror = null; img.src = defaults(key); };
-        img.src = source(key);
-      });
-    }
-    const favicon = document.querySelector('link[rel="icon"]');
-    if (favicon) favicon.href = allowed(data.favicon) ? data.favicon : defaults('icon');
+  const selector = 'img[data-cubis-brand]';
+  const favicon = document.querySelector('link[data-cubis-brand="favicon"]');
+  function loadingIcon(url) {
+    const src = new URL(url, document.baseURI).href;
+    document.documentElement.style.setProperty('--cubis-loading-icon', `url("${src}")`);
+  }
+  function bindImage(img) {
+    const key = img.dataset.cubisBrand;
+    if (!Object.hasOwn(fields, key)) return;
+    const url = source(key);
+    if (img.getAttribute('src') === url) return;
+    img.onerror = url === defaults(key) ? null : () => {
+      img.onerror = null;
+      img.src = defaults(key);
+      if (img.classList.contains('logo-icon')) loadingIcon(img.src);
+    };
+    img.src = url;
   }
 
-  for (const key of Object.keys(fields)) {
-    document.querySelectorAll('img[src="' + defaults(key) + '"]').forEach(img => { img.dataset.cubisBrand = key; });
-  }
-  // Also cover the temporary export overlays and invoice preview created after startup.
-  document.addEventListener('load', event => {
-    const img = event.target;
-    if (img.matches?.('img[data-cubis-mark]') && img.getAttribute('src') === defaults('icon') && allowed(current.icon)) {
-      img.dataset.cubisBrand = 'icon';
-      img.removeAttribute('data-cubis-mark');
-      img.onerror = () => { img.onerror = null; img.src = defaults('icon'); };
-      img.src = current.icon;
+  function apply(data) {
+    current = data;
+    loadingIcon(source('icon'));
+    document.querySelectorAll(selector).forEach(bindImage);
+    if (favicon) {
+      const url = allowed('favicon', data.favicon) ? data.favicon : source('icon');
+      favicon.onerror = () => { favicon.onerror = null; favicon.href = source('icon'); };
+      if (favicon.getAttribute('href') !== url) favicon.href = url;
     }
-  }, true);
-  try { apply(JSON.parse(localStorage.getItem(cacheKey)) || {}); } catch { /* use packaged artwork */ }
+  }
+
+  // Dialogs, SEO previews and progress panels are rebuilt after the initial render.
+  // Bind their images before paint, without first requesting the packaged artwork.
+  new MutationObserver(records => {
+    for (const record of records) for (const node of record.addedNodes) {
+      if (!(node instanceof HTMLElement)) continue;
+      if (node.matches(selector)) bindImage(node);
+      else if (node.childElementCount) node.querySelectorAll(selector).forEach(bindImage);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+
+  try {
+    const cached = JSON.parse(localStorage.getItem(cacheKey));
+    if (cached?.version) apply(cached);
+  } catch { /* The first API read can still restore the branding. */ }
 
   function paint() {
     const busy = loading || saving || reading;
@@ -236,5 +255,15 @@
   });
   // Let a pending native file chooser change event finish before synchronizing.
   window.addEventListener('focus', () => setTimeout(refresh, 300));
-  refresh();
+  window.addEventListener('online', refresh);
+  // Do not block sign-in if the store is offline. Keep the latest saved pair on refresh errors.
+  const firstRead = refresh();
+  window.cubisBrandReady = (async () => {
+    if (!current.version) {
+      await Promise.race([firstRead, new Promise(resolve => setTimeout(resolve, 750))]);
+      if (!current.version) apply({});
+    }
+    const wordmark = document.querySelector('.startup-wordmark');
+    if (wordmark) await wordmark.decode().catch(() => {});
+  })();
 })();

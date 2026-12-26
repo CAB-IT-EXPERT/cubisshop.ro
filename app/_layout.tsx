@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { LogBox, Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Stack } from 'expo-router';
@@ -37,10 +36,6 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   useFrameworkReady();
-  const [startupStartedAt] = useState(() => Date.now());
-  const [appMounted, setAppMounted] = useState(false);
-  const [showStartupLoader, setShowStartupLoader] = useState(true);
-
   const [fontsLoaded, fontError] = useFonts({
     'Inter-Regular': Inter_400Regular,
     'Inter-Medium': Inter_500Medium,
@@ -48,40 +43,18 @@ export default function RootLayout() {
     'Inter-Bold': Inter_700Bold,
   });
 
-  useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    if (!fontsLoaded && !fontError) return;
-
-    const elapsed = Date.now() - startupStartedAt;
-    const delay = Math.max(60 - elapsed, 0);
-    let hideTimer: ReturnType<typeof setTimeout> | undefined;
-    const mountTimer = setTimeout(() => {
-      setAppMounted(true);
-      hideTimer = setTimeout(() => setShowStartupLoader(false), 20);
-    }, delay);
-
-    return () => {
-      clearTimeout(mountTimer);
-      if (hideTimer) clearTimeout(hideTimer);
-    };
-  }, [fontsLoaded, fontError, startupStartedAt]);
-
   return (
     <GestureHandlerRootView style={styles.root}>
       <BrandingProvider>
-        {appMounted ? (
-          <AuthProvider>
+        <AuthProvider>
+          <AppStartupLoader fontsReady={fontsLoaded || !!fontError}>
             <MobileLoginGate>
               <ShopNavigationProvider>
                 <ShopApp />
               </ShopNavigationProvider>
             </MobileLoginGate>
-          </AuthProvider>
-        ) : null}
-        {showStartupLoader ? <AppStartupLoader overlay={appMounted} /> : null}
+          </AppStartupLoader>
+        </AuthProvider>
       </BrandingProvider>
     </GestureHandlerRootView>
   );

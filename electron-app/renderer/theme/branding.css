@@ -54,6 +54,19 @@
 .branding-status:empty { display: none; }
 .branding-status.is-error { color: #b01837; }
 img[data-cubis-brand] { object-fit: contain !important; clip-path: none !important; }
+.startup-wordmark[data-cubis-brand] { max-height: 160px; padding: 6px; border-radius: 0; box-shadow: none; }
+.startup-card .startup-progress { background: #e4f0fe; }
+.startup-wordmark:not([src]) { visibility: hidden; }
+.auth-mobile-brand img[data-cubis-brand] { max-height: 100%; object-position: left center; }
+.shop-invoice-theme-paper > header .paper-wordmark { display: block; width: 100%; max-width: 94px; height: 28px; object-position: left center; }
+.shop-nir-export-progress .shop-nir-export-progress-orb { background: #fff; border-color: #d8eaff; }
+.shop-nir-export-progress-orb img { width: 48px; height: 48px; }
+.shop-nir-export-progress .shop-nir-export-progress-orb i { border-top-color: #086bdc; border-right-color: #09c9e5; }
+.shop-commerce-loading { align-content: center; gap: 12px; }
+.shop-commerce-loading::before, .pay-message[role="status"]::before {
+  content: ""; width: 36px; height: 36px; flex: none;
+  background: var(--cubis-loading-icon, none) center / contain no-repeat;
+}
 @media (max-width: 860px) {
   .branding-item { grid-template-columns: 75px 1fr auto; gap: 12px; }
   .branding-preview { height: 62px; }

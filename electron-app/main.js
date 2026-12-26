@@ -4,6 +4,7 @@ const fs = require('fs');
 const log = require('electron-log');
 const { autoUpdater } = require('electron-updater');
 const { clampWindowBounds } = require('./window-bounds');
+const branding = require('./branding');
 
 let mainWindow = null;
 let updateCheckInFlight = false;
@@ -135,7 +136,6 @@ function saveWindowState(win) {
 }
 
 function createWindow() {
-  const iconPath = path.join(__dirname, 'assets', process.platform === 'win32' ? 'cubis-shop-icon.ico' : 'cubis-shop-icon.png');
   const savedState = readWindowState();
   const win = new BrowserWindow({
     width: savedState.bounds?.width || 1280,
@@ -146,9 +146,9 @@ function createWindow() {
     minHeight: 560,
     show: false,
     paintWhenInitiallyHidden: true,
-    backgroundColor: '#080706',
+    backgroundColor: '#f5f9fd',
     title: 'Cubis Shop CRM',
-    icon: iconPath,
+    icon: branding.startupIcon(),
     autoHideMenuBar: true,
     webPreferences: {
       nodeIntegration: true,
@@ -219,7 +219,7 @@ app.on('child-process-gone', (_event, details) => {
 });
 
 // Handle save-file dialog for Excel export
-require('./branding').registerBranding(() => mainWindow);
+branding.registerBranding(() => mainWindow);
 
 ipcMain.handle('save-excel', async (_event, { defaultName, buffer }) => {
   const { filePath, canceled } = await dialog.showSaveDialog({

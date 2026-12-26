@@ -26,7 +26,7 @@ import AppAuroraBackground from '@/components/AppAuroraBackground';
 const cabItLogo = require('../assets/images/cab-it-logo.png');
 
 export default function MobileLoginGate({ children }: { children: React.ReactNode }) {
-  const { user, login, loading, initializing, rememberedUsername, rememberedLogin } = useAuth();
+  const { user, login, loading, rememberedUsername, rememberedLogin } = useAuth();
   const usernameRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [username, setUsername] = useState(rememberedUsername);
@@ -41,21 +41,6 @@ export default function MobileLoginGate({ children }: { children: React.ReactNod
   }, [rememberedUsername, username]);
 
   React.useEffect(() => setRememberMe(rememberedLogin), [rememberedLogin]);
-
-  if (initializing) {
-    return (
-      <AppAuroraBackground>
-        <StatusBar style="dark" />
-        <View style={styles.initialLoader}>
-          <View style={styles.initialLoaderMark}>
-            <BrandImage style={styles.initialLoaderImage} />
-          </View>
-          <ActivityIndicator size="small" color={Theme.colors.brand.primary} />
-          <Text style={styles.initialLoaderText}>Pregătim spațiul tău de lucru…</Text>
-        </View>
-      </AppAuroraBackground>
-    );
-  }
 
   if (user) return <AppAuroraBackground>{children}</AppAuroraBackground>;
 
@@ -282,13 +267,6 @@ export default function MobileLoginGate({ children }: { children: React.ReactNod
 }
 
 const styles = StyleSheet.create({
-  initialLoader: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 13 },
-  initialLoaderMark: {
-    width: 76, height: 76, overflow: 'hidden', borderRadius: 23,
-    backgroundColor: Theme.colors.surface.base, ...Theme.shadow.card,
-  },
-  initialLoaderImage: { width: 76, height: 76 },
-  initialLoaderText: { color: Theme.colors.text.secondary, fontSize: 12, fontFamily: Theme.typography.medium },
   keyboard: { flex: 1 },
   scroll: { flex: 1 },
   scrollContent: {

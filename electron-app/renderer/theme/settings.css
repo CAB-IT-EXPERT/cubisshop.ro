@@ -160,7 +160,7 @@
     display: grid; place-items: center; flex: none; border-radius: 12px; padding: 0;
     & svg { width: 20px; height: 20px; flex: none; }
   }
-  .app-update-modal-icon { background: #0965cf; color: white; width: 42px; height: 42px; }
+  .app-update-modal-icon { background: white; border: 1px solid #d7e4f0; width: 42px; height: 42px; }
   .business-close-btn { width: 36px; height: 36px; background: white; color: #58708a; border: 1px solid #d7e4f0; }
   .app-update-modal-body { padding: 22px 20px; overflow-wrap: anywhere; }
   .app-update-version-flow { margin-bottom: 6px; }
@@ -171,7 +171,7 @@
   .app-update-version-flow > span.new strong, .app-update-version-flow svg, #app-update-modal-progress-label { color: #0965cf; }
   #app-update-modal-message, #app-update-loading-title { color: #14324e; font-size: 15px; line-height: 1.45; }
   #app-update-modal-hint, #app-update-loading-message { color: #58708a; font-size: 13px; }
-  .app-update-spinner { border-color: #d7eaff; border-top-color: #0965cf; width: 38px; height: 38px; }
+  .cubis-update-progress img { display: block; width: 144px; height: 68px; }
   .app-update-modal-progress > span { background: #e7f2fe; }
   #app-update-modal-progress-fill { background: #0965cf; }
   .app-update-modal-actions { border-top: 1px solid #d7e4f0; background: white; display: flex; justify-content: flex-end; gap: 9px; padding: 13px 18px; }

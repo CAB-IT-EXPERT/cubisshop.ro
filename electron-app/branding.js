@@ -1,12 +1,21 @@
 const { app, ipcMain, nativeImage } = require('electron');
+const fs = require('node:fs');
 const path = require('path');
-const about = require(require('fs').existsSync(path.join(__dirname, 'shared/about.js')) ? './shared/about' : '../shared/about');
-const delivery = require(require('fs').existsSync(path.join(__dirname, 'shared/delivery.js')) ? './shared/delivery' : '../shared/delivery');
-const compliance = require(require('fs').existsSync(path.join(__dirname, 'shared/cubis-compliance.mjs')) ? './shared/cubis-compliance.mjs' : '../website/cubis-compliance.mjs');
-const social = require(require('fs').existsSync(path.join(__dirname, 'shared/cubis-social.mjs')) ? './shared/cubis-social.mjs' : '../website/cubis-social.mjs');
-const phone = require(require('fs').existsSync(path.join(__dirname, 'shared/phone.js')) ? './shared/phone' : '../shared/phone');
+const about = require(fs.existsSync(path.join(__dirname, 'shared/about.js')) ? './shared/about' : '../shared/about');
+const delivery = require(fs.existsSync(path.join(__dirname, 'shared/delivery.js')) ? './shared/delivery' : '../shared/delivery');
+const compliance = require(fs.existsSync(path.join(__dirname, 'shared/cubis-compliance.mjs')) ? './shared/cubis-compliance.mjs' : '../website/cubis-compliance.mjs');
+const social = require(fs.existsSync(path.join(__dirname, 'shared/cubis-social.mjs')) ? './shared/cubis-social.mjs' : '../website/cubis-social.mjs');
+const phone = require(fs.existsSync(path.join(__dirname, 'shared/phone.js')) ? './shared/phone' : '../shared/phone');
 
 const endpoint = 'https://cubisshop.ro/shop-api/branding-api.php';
+const cachedIconPath = () => path.join(app.getPath('userData'), 'cubis-window-icon.png');
+const bundledIcon = () => path.join(__dirname, 'assets', process.platform === 'win32' ? 'cubis-shop-icon.ico' : 'cubis-shop-icon.png');
+
+// BrowserWindow needs an icon before the renderer and its branding request exist.
+exports.startupIcon = () => {
+  const cached = nativeImage.createFromPath(cachedIconPath());
+  return cached.isEmpty() ? bundledIcon() : cached;
+};
 
 exports.registerBranding = getWindow => {
   ipcMain.handle('catalog-filters:request', (event, token, message) => {
@@ -14,26 +23,43 @@ exports.registerBranding = getWindow => {
     if (!app.isPackaged || !token) return null;
     return require('./shared/catalog-filters').request({ base: 'https://cubisshop.ro/shop-api', token }, message);
   });
-  let lastIcon;
-  async function applyIcon(url) {
-    if (url === lastIcon) return;
-    lastIcon = url;
+  const activeIcons = new WeakMap();
+  let revision = 0;
+  async function applyIcon(data, requestId) {
     const window = getWindow();
     if (!window || window.isDestroyed()) return;
-    if (!url) {
-      window.setIcon(path.join(__dirname, 'assets', 'cubis-shop-icon.png'));
-      return;
+    const sources = ['favicon', 'icon'].filter(key => typeof data[key] === 'string' &&
+      /^https:\/\/cubisshop\.ro\/shop-api\/uploads\/branding\/(favicon|icon)-[a-f0-9]{32}\.png$/.exec(data[key])?.[1] === key);
+    const url = sources.length ? data[sources[0]] : null;
+    if (activeIcons.get(window) === url) return;
+    let image;
+    let loadedUrl = null;
+    for (const key of sources) {
+      try {
+        const res = await fetch(data[key], { redirect: 'error', signal: AbortSignal.timeout(10000) });
+        if (!res.ok) continue;
+        const candidate = nativeImage.createFromBuffer(Buffer.from(await res.arrayBuffer()));
+        if (candidate.isEmpty()) continue;
+        image = candidate;
+        loadedUrl = data[key];
+        break;
+      } catch { /* The full icon can also serve as the window icon. */ }
     }
-    if (!/^https:\/\/cubisshop\.ro\/shop-api\/uploads\/branding\/favicon-[a-f0-9]{32}\.png$/.test(url)) return;
-    const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000) });
-    if (!res.ok) throw new Error('Icon unavailable');
-    const icon = nativeImage.createFromBuffer(Buffer.from(await res.arrayBuffer()));
-    if (lastIcon === url && !window.isDestroyed() && !icon.isEmpty()) window.setIcon(icon);
+    if (url && !image) return;
+    if (requestId !== revision || window !== getWindow() || window.isDestroyed()) return;
+    if (process.platform === 'darwin') app.dock?.setIcon(image || bundledIcon());
+    else window.setIcon(image || bundledIcon());
+    activeIcons.set(window, loadedUrl);
+    try {
+      if (image) fs.writeFileSync(cachedIconPath(), image.toPNG());
+      else fs.rmSync(cachedIconPath(), { force: true });
+    } catch { /* The active icon still works with a read-only profile. */ }
   }
 
   // Only the fixed Cubis endpoint can receive this session. No renderer-provided URLs.
   async function request(event, token, changes) {
     if (event.sender !== getWindow()?.webContents) throw new Error('Fereastră necunoscută.');
+    const requestId = ++revision;
     const res = await fetch(endpoint, {
       redirect: 'error',
       signal: AbortSignal.timeout(changes ? 45000 : 10000),
@@ -45,7 +71,7 @@ exports.registerBranding = getWindow => {
     });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data?.version) return { conflict: data?.conflict === true, error: data?.error || 'Nu s-a putut accesa serviciul de personalizare.' };
-    applyIcon(data.favicon).catch(() => { lastIcon = undefined; });
+    if (requestId === revision) applyIcon(data, requestId).catch(() => { /* Retry on the next read. */ });
     return data;
   }
 
