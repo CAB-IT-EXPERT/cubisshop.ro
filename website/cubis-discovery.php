@@ -97,9 +97,55 @@ function discoveryDelivery(PDO $db): ?array {
     return $delivery;
 }
 
+// Ads uses the first product type for grouping. Keep the primary branch first,
+// even when the editor also assigns parents or unrelated secondary categories.
+function discoveryClassification(array $product, array $categories): array {
+    $primary = (string)($product['category_id'] ?? '');
+    $assigned = array_unique(array_merge([$primary], $product['category_ids'] ?? []));
+    $paths = $ancestors = [];
+    foreach ($assigned as $leaf) {
+        $id = (string)$leaf;
+        if ($id === '') continue;
+        $trail = [];
+        while ($id !== '') {
+            // An inactive parent, a broken link or a cycle must not leak a private
+            // category or turn a child into an unrelated top-level category.
+            if (!isset($categories[$id]) || isset($trail[$id])) continue 2;
+            $node = $categories[$id];
+            $name = str_replace('>', '›', shopProductSeoText($node['name']));
+            if ($name === '') continue 2;
+            $trail[$id] = $name;
+            $id = (string)($node['parent_id'] ?? '');
+        }
+        $paths[$leaf] = array_reverse($trail, true);
+        $ancestors += array_slice($trail, 1, null, true);
+    }
+    $paths = array_diff_key($paths, $ancestors);
+    // Stable ordering prevents a DB row-order change from moving a product between ads.
+    ksort($paths, SORT_STRING);
+    uasort($paths, static function(array $a, array $b) use ($primary): int {
+        return (isset($b[$primary]) <=> isset($a[$primary])) ?: (count($b) <=> count($a));
+    });
+    $types = $labels = [];
+    foreach ($paths as $path) {
+        if (!$types) {
+            foreach (array_slice($path, 0, 5) as $name) {
+                $labels[] = mb_strlen($name) <= 100 ? $name
+                    : mb_substr($name, 0, 90) . '… ' . substr(hash('sha256', $name), 0, 8);
+            }
+        }
+        $type = implode(' > ', $path);
+        if (mb_strlen($type) > 750) $type = rtrim(mb_substr($type, 0, 749), ' >') . '…';
+        if (!in_array($type, $types, true)) $types[] = $type;
+        if (count($types) === 5) break;
+    }
+    return ['product_types'=>$types, 'category_labels'=>$labels];
+}
+
 // Both Merchant API and the XML fallback consume this exact public inventory.
 function discoveryOffers(PDO $db, array $config, array $ids): Generator {
     $delivery = discoveryDelivery($db);
+    $categories = array_column(shopProductSeoCategories($db), null, 'id');
     foreach (array_chunk($ids, 250) as $batch) {
         $stmt = $db->prepare(publicCatalogProductSelectSql() . ' WHERE p.is_active = 1 AND p.id IN ('
             . implode(',', array_fill(0, count($batch), '?')) . ') ORDER BY p.slug');
@@ -107,8 +153,10 @@ function discoveryOffers(PDO $db, array $config, array $ids): Generator {
         $rows = publicCatalogRows($db, $stmt->fetchAll(), $config);
         foreach (applyCatalogPromotionPrices($db, $rows, null) as $row) {
             if (empty($row['slug'])) continue;
-            $item = discoveryProduct(publicCatalogProductRow($row));
+            $product = publicCatalogProductRow($row);
+            $item = discoveryProduct($product);
             if (!$item['image'] || (float)$item['price'] <= 0) continue;
+            $item += discoveryClassification($product, $categories);
             $item['delivery'] = $delivery;
             yield $item;
         }
@@ -123,11 +171,17 @@ function discoveryFeedItem(array $item): string {
         'g:image_link' => $item['image'], 'g:price' => $item['price'] . ' ' . $item['currency'],
         'g:availability' => $item['available'] ? 'in_stock' : 'out_of_stock',
         'g:brand' => $item['brand'], 'g:gtin' => $item['gtin'],
-        'g:product_type' => $item['category'] ?? '',
     ];
     $result = '<item>';
     foreach ($fields as $tag => $value) {
         if ($value !== null && $value !== '') $result .= "<$tag>" . discoveryEscape((string)$value) . "</$tag>";
+    }
+    foreach ($item['product_types'] ?? [] as $type) {
+        $result .= '<g:product_type>' . discoveryEscape($type) . '</g:product_type>';
+    }
+    foreach ($item['category_labels'] ?? [] as $level => $name) {
+        $tag = 'g:custom_label_' . $level;
+        $result .= "<$tag>" . discoveryEscape($name) . "</$tag>";
     }
     if ($d = $item['delivery'] ?? null) {
         $result .= '<g:shipping><g:country>RO</g:country><g:service>' . discoveryEscape($d['service'])

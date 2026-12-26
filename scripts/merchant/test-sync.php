@@ -91,3 +91,24 @@ $processed['productAttributes']['availability']='IN_STOCK';
 $review=audit($reader,$target());
 check($review['matched']===0 && $review['differences']===['availability'=>1,'amountMicros'=>1], 'report differences between store and Google');
 check(audit($reader,[])['unexpected']===1,'read-back cannot remove a remote-only offer');
+
+$row['category_labels'] = ['Foto & video','Camere','Insta360','X5'];
+$row['product_types'] = ['Foto & video > Camere > Insta360 > X5','Sport'];
+check($tick($target())['upserts']===1 && $tick($target())['upserts']===0, 'send hierarchy once');
+$processed = input($row) + ['dataSource'=>SOURCE];
+$attr = $processed['productAttributes'];
+check($attr['productTypes']===$row['product_types'] && $attr['customLabel0']==='Foto & video'
+    && $attr['customLabel3']==='X5' && !isset($attr['customLabel4']), 'primary Ads levels and alternative product types');
+$review = audit($reader,$target());
+check($review['matched']===1 && $review['by_root']===['Foto & video'=>1] && $review['by_depth']===[4=>1]
+    && $review['with_product_type']===1, 'read processed Google groups');
+$row['category_labels'] = ['Camere','Insta360','X5'];
+$row['product_types'] = ['Camere > Insta360 > X5'];
+check($tick($target())['upserts']===1 && $tick($target())['upserts']===0, 'move or rename parent refreshes child without changing product id');
+$review = audit($reader,$target());
+check($review['matched']===0 && isset($review['differences']['productTypes'], $review['differences']['customLabel3']),
+    'detect an obsolete product type and removed levels in read-back');
+$row['product_types'] = $row['category_labels'] = [];
+$cleared = input($row)['productAttributes'];
+check(!isset($cleared['productTypes']) && !isset($cleared['customLabel0']) && $tick($target())['upserts']===1,
+    'remove stale category grouping while keeping the offer');

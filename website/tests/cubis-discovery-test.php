@@ -22,17 +22,48 @@ function verify(bool $condition, string $test): void {
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
 $db->exec('CREATE TABLE shop_shipping_methods (name TEXT, cost NUMERIC, free_above NUMERIC, eta_label TEXT, is_active INT, sort_order INT)');
 $db->exec("INSERT INTO shop_shipping_methods VALUES ('Pickup',0,NULL,'',1,0),('FAN Courier',25,399.99,'1-2 zile lucratoare',1,1)");
-$db->exec('CREATE TABLE shop_products (id TEXT, slug TEXT, name TEXT, price NUMERIC, sale_price NUMERIC, stock_quantity INT, is_active INT)');
-$db->exec("INSERT INTO shop_products VALUES ('p-1','camera','Cameră & accesorii',140,114.99,2,1), ('p-2','ascuns','Hidden',1,NULL,0,0)");
+$db->exec('CREATE TABLE shop_categories (id TEXT, parent_id TEXT, name TEXT, slug TEXT, is_active INT)');
+$db->exec("INSERT INTO shop_categories VALUES ('a',NULL,'Foto & video','foto',1), ('b','a','Acțiune','actiune',1),
+    ('c','b','Insta360','insta',1), ('d','c','Insta360 X5','x5',1), ('e',NULL,'Accesorii','acc',1),
+    ('f',NULL,'Ascuns','hidden',0), ('g','f','Subcategorie','sub',1), ('h','h','Ciclu','loop',1)");
+$db->exec('CREATE TABLE shop_products (id TEXT, slug TEXT, name TEXT, price NUMERIC, sale_price NUMERIC, stock_quantity INT, is_active INT, category_id TEXT)');
+$db->exec("INSERT INTO shop_products VALUES ('p-1','camera','Cameră & accesorii',140,114.99,2,1,'d'), ('p-2','ascuns','Hidden',1,NULL,0,0,NULL)");
 $map = fn() => simplexml_load_string(discoveryXml($db, [], false, 0));
 $feed = fn() => simplexml_load_string(discoveryXml($db, [], true, 0))->channel->item;
 verify(count($map()->url) === 1 && (string)$map()->url[0]->loc === 'https://cubisshop.ro/magazin/produs/camera/', 'canonical active product, exclude inactive');
 verify(count($feed()) === 1 && (string)$feed()[0]->title === 'Cameră & accesorii', 'XML escaping and visibility');
 $attrs = $feed()[0]->children('g', true);
+verify((string)$attrs->product_type === 'Foto & video > Acțiune > Insta360 > Insta360 X5'
+    && (string)$attrs->custom_label_0 === 'Foto & video' && (string)$attrs->custom_label_1 === 'Acțiune'
+    && (string)$attrs->custom_label_2 === 'Insta360' && (string)$attrs->custom_label_3 === 'Insta360 X5'
+    && !isset($attrs->custom_label_4), 'full primary path and individual Google Ads levels');
+$cats = array_column(shopProductSeoCategories($db), null, 'id');
+$classify = fn($id, $ids) => discoveryClassification(['category_id'=>$id,'category_ids'=>$ids], $cats);
+$branches = $classify('d', ['a','b','d','e','a']);
+verify($branches['product_types'] === ['Foto & video > Acțiune > Insta360 > Insta360 X5','Accesorii']
+    && $branches === $classify('b',['d','b','a','e']) && $branches === $classify('d',['e','d']),
+    'deduplicate ancestor assignments, recover missing levels and preserve primary branch');
+verify($classify('e',['b','c','e'])['product_types'] === ['Accesorii','Foto & video > Acțiune > Insta360'],
+    'short primary branch takes precedence over a longer unrelated one');
+verify($classify('f',['g','h','missing']) === ['product_types'=>[],'category_labels'=>[]],
+    'private, incomplete or cyclic categories are omitted');
+$long = $cats;
+for ($i=1; $i<=6; $i++) {
+    $long['p'.$i] = ['name'=>str_repeat('î',150).' > '.$i,'parent_id'=>$i>1?'p'.($i-1):null];
+}
+$limited = discoveryClassification(['category_id'=>'p6'], $long);
+verify(count($limited['category_labels'])===5 && mb_strlen($limited['category_labels'][0])===100
+    && count(array_unique($limited['category_labels']))===5 && mb_strlen($limited['product_types'][0])===750
+    && str_contains($limited['product_types'][0], '› 1 > '), 'Unicode limits and reserved hierarchy delimiters');
+$db->exec("UPDATE shop_categories SET name='Camere sport', parent_id='e' WHERE id='b'");
+$moved = $feed()[0]->children('g',true);
+verify((string)$moved->product_type === 'Accesorii > Camere sport > Insta360 > Insta360 X5'
+    && (string)$moved->custom_label_0 === 'Accesorii', 'parent rename and move without product edit');
 verify((string)$attrs->price === '114.99 RON' && (string)$attrs->availability === 'in_stock', 'discounted price and availability');
 verify((string)$attrs->shipping->price === '25.00 RON' && (string)$attrs->free_shipping_threshold->price_threshold === '399.99 RON', 'dynamic courier and threshold, not pickup');
 verify(discoveryImageUrl('/shop-api/uploads/products/ab-1234.png') === 'https://cubisshop.ro/imagini-produse/ab-1234.png', 'public product images');
-$db->exec("INSERT INTO shop_products VALUES ('p-3','nou','Nou',55,NULL,0,1)");
+$db->exec("INSERT INTO shop_products VALUES ('p-3','nou','Nou',55,NULL,0,1,NULL)");
+verify(!isset($feed()[1]->children('g',true)->product_type), 'uncategorized product stays in feed');
 verify(count($map()->url) === 2 && count($feed()) === 2 && (string)$feed()[1]->children('g', true)->availability === 'out_of_stock', 'new product picked up, including out of stock');
 $db->exec("UPDATE shop_products SET is_active=0 WHERE id='p-1'");
 verify(count($map()->url) === 1 && count($feed()) === 1 && (string)$feed()[0]->title === 'Nou', 'automatically removes unpublished products');

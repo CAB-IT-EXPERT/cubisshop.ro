@@ -20,6 +20,20 @@ Scripturile din `scripts/merchant/` rulează exclusiv în PHP CLI. În producți
 
 Fiecare rulare compară o citire coerentă a catalogului cu ultimele valori acceptate. Produsele publicate sau modificate sunt trimise prin `productInputs:insert` cu un ID stabil. Dezactivările, arhivările și ștergerile elimină oferta prin `productInputs.delete`. Stocul zero actualizează disponibilitatea. Produsele fără imagine sau preț pozitiv nu sunt eligibile. Blocarea între rulări evită suprapunerile. Erorile sunt reluate cu pauze progresive, iar ofertele neschimbate se reînnoiesc după 20 de zile.
 
+## Campanii pentru o singură categorie
+
+În Google Ads, deschide grupurile de produse din Shopping sau grupurile de înregistrări din Performance Max. Subîmparte „Toate produsele” după „Tipul produsului”. Selectează ramura dorită și exclude grupul cu toate celelalte produse la fiecare nivel. Verifică și celelalte grupuri de elemente din campanie înainte de activare.
+
+- Pentru toate trotinetele și accesoriile lor, păstrează grupul **TROTINETE ELECTRICE** cu toate produsele din interior.
+- Pentru încărcătoare, continuă prin **Baterii și încărcătoare** până la **Încărcătoare**. Produsele noi din ramura selectată intră automat în grup după sincronizare și aprobare.
+- Poți filtra și după etichete personalizate. Eticheta 0 este categoria principală, 1 este prima subcategorie, iar 2, 3 și 4 sunt nivelurile următoare. Pentru nume identice în ramuri diferite, restrânge întâi categoria părinte.
+
+Magazinul reconstruiește ierarhia categoriilor active la fiecare sincronizare, inclusiv când se mută sau se redenumește un părinte. După o redenumire verifică filtrele din campaniile existente, care folosesc numele. La un produs cu mai multe ramuri, alege în administrare categoria principală după care vrei să faci reclamă. Google Ads folosește primul traseu din `productTypes`. În Merchant API și XML, ramurile suplimentare se transmit separat în limita a cinci trasee. Categoria standard Google rămâne separată.
+
+Verificarea `--audit` compară și traseele și etichetele procesate de Google. `by_root` arată câte produse are fiecare categorie principală, iar `by_depth` le grupează după numărul de niveluri etichetate.
+
+[Grupuri de produse](https://support.google.com/google-ads/answer/6275317?hl=ro) · [Tipul produsului](https://support.google.com/merchants/answer/6324406?hl=ro) · [Etichete personalizate](https://support.google.com/merchants/answer/6324473?hl=ro)
+
 ## Teste
 
 Comenzile pornesc din rădăcina proiectului. Pentru testul web sunt necesare Playwright și Chrome. Opțiunea `--verify-gtag` descarcă scriptul public Google și interceptează local toate cererile Analytics, inclusiv comenzile simulate.

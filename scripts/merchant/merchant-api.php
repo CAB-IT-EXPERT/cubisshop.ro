@@ -33,7 +33,13 @@ function input(array $item): array {
     ];
     if (!empty($item['brand'])) $attrs['brand'] = $item['brand'];
     if (!empty($item['gtin'])) $attrs['gtins'] = [$item['gtin']];
-    if (!empty($item['category'])) $attrs['productTypes'] = [$item['category']];
+    // Older storefronts only supplied a leaf. An explicitly empty list on the
+    // current storefront means no public path, so don't re-add a hidden leaf.
+    $types = $item['product_types'] ?? (!empty($item['category']) ? [$item['category']] : []);
+    if ($types) $attrs['productTypes'] = $types;
+    foreach ($item['category_labels'] ?? [] as $level => $name) {
+        $attrs['customLabel' . $level] = $name;
+    }
     if ($d = $item['delivery'] ?? null) {
         $service = ['country' => 'RO', 'service' => $d['service'], 'price' => money($d['cost'])];
         if (isset($d['min'])) {
@@ -124,7 +130,8 @@ function verifySource(callable $api): void {
 function audit(callable $api, array $offers): array {
     verifySource($api);
     $result = ['expected'=>count($offers),'on_source'=>0,'matched'=>0,'other_source'=>0,
-        'unexpected'=>0,'differences'=>[],'issues'=>[],'free_listings'=>[]];
+        'unexpected'=>0,'differences'=>[],'issues'=>[],'free_listings'=>[],
+        'with_product_type'=>0,'by_root'=>[], 'by_depth'=>[]];
     $seen = [];
     $token = '';
     do {
@@ -144,7 +151,18 @@ function audit(callable $api, array $offers): array {
             if (!isset($offers[$id])) { $result['unexpected']++; continue; }
             $attrs = $product['productAttributes'] ?? [];
             $expected = $offers[$id]['productAttributes'];
-            $fields = ['title', 'link', 'imageLink', 'availability'];
+            $fields = ['title', 'link', 'imageLink', 'availability', 'productTypes'];
+            if (!empty($attrs['productTypes'])) $result['with_product_type']++;
+            $depth = 0;
+            for ($i = 0; $i < 5; $i++) {
+                $fields[] = 'customLabel' . $i;
+                if (isset($attrs['customLabel' . $i])) $depth++;
+            }
+            $result['by_depth'][$depth] = 1 + ($result['by_depth'][$depth] ?? 0);
+            if (isset($attrs['customLabel0'])) {
+                $root = $attrs['customLabel0'];
+                $result['by_root'][$root] = 1 + ($result['by_root'][$root] ?? 0);
+            }
             foreach (['amountMicros','currencyCode'] as $name) {
                 $fields[] = $name;
                 $attrs[$name] = $attrs['price'][$name] ?? null;
@@ -152,7 +170,7 @@ function audit(callable $api, array $offers): array {
             }
             $ok = true;
             foreach ($fields as $field) {
-                if (($attrs[$field] ?? null) === $expected[$field]) continue;
+                if (($attrs[$field] ?? null) === ($expected[$field] ?? null)) continue;
                 $ok = false;
                 $result['differences'][$field] = 1 + ($result['differences'][$field] ?? 0);
             }

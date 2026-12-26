@@ -1,6 +1,8 @@
 """Read-only post-deployment check. Run explicitly, not during offline tests."""
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from collections import Counter
+from html import unescape
 import json
 import re
 from urllib.request import Request, urlopen
@@ -28,6 +30,40 @@ def sitemap(name):
     return [node.text for node in root.iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
 
 
+def check_categories(expected, listed):
+    taxonomy = json.loads(get('/shop-api/api-v2.php?action=publicCatalogFilters'))['categories']
+    cats = {c['id']:c for c in taxonomy if c['is_active']}
+    roots, paths = Counter(), Counter()
+    for url, product in expected.items():
+        item = listed[url]
+        types = item.findall(G+'product_type')
+        assert len(types) <= 5 and len(types) == len(set(t.text for t in types)), url
+        primary = product.get('category_id')
+        if not primary and not product.get('category_ids'):
+            assert not types and item.find(G+'custom_label_0') is None, url
+            continue
+        trail, seen = [], set()
+        while primary:
+            assert primary in cats and primary not in seen, (url, primary)
+            seen.add(primary)
+            node = cats[primary]
+            trail.insert(0, ' '.join(unescape(node['name']).split()).replace('>', '›'))
+            primary = node['parent_id']
+        assert types and all(0 < len(t.text) <= 750 for t in types), url
+        path = types[0].text.split(' > ')
+        assert path[:len(trail)] == trail, (url, path, trail)
+        for i in range(5):
+            name = path[i] if i < len(path) else None
+            label = item.findtext(G+'custom_label_'+str(i))
+            if name and len(name) > 100:
+                assert label and len(label)==100 and label.startswith(name[:90]), url
+            else:
+                assert label == name, (url, i, name, label)
+        roots[path[0]] += 1
+        paths[types[0].text] += 1
+    print('Category paths:', len(paths), 'Roots:', dict(roots))
+
+
 def main():
     robots = get('/robots.txt')
     for route in ['sitemap.xml','sitemap-produse.xml']:
@@ -42,6 +78,7 @@ def main():
     expected = {BASE + '/magazin/produs/' + p['slug'] + '/':p for p in catalog}
     assert sorted(expected) == sorted(products), set(products) ^ set(expected)
     assert sorted(products) == sorted(item.findtext('link') for item in feed), set(products) ^ set(listed)
+    check_categories(expected, listed)
 
     def verify(url):
         html = get(url)
