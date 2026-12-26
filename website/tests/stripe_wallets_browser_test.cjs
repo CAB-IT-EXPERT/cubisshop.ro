@@ -30,6 +30,9 @@ const mock = () => {
               else events.availablepaymentmethodschange({ paymentMethods: { googlePay: { available: window.eligible } } });
             },
             destroy() {},
+            availability(available) {
+              events.availablepaymentmethodschange({ paymentMethods: { [apple ? "applePay" : "googlePay"]: { available } } });
+            },
             click() {
               events.click({ expressPaymentType: method, resolve() {}, reject() { window.qa.rejected++; } });
             },
@@ -55,7 +58,7 @@ async function run(apple) {
     page.setDefaultTimeout(5500);
     const errors = [], orders = [];
     let enabled = false, both = false, eligible = true, loads = 0, fail = false, receipt = false, action = false;
-    let orderSettings = {}, lastMethod = null;
+    let orderSettings = {}, lastMethod = null, appleScriptLoads = 0, blockAppleScript = false;
     page.on("pageerror", e => errors.push(e.message));
     await page.addInitScript(() => {
       if (location.pathname === "/checkout") {
@@ -71,6 +74,8 @@ async function run(apple) {
     await page.route("**/*", async route => {
       const req = route.request(), url = new URL(req.url());
       if (url.href === "https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js") {
+        appleScriptLoads++;
+        if (blockAppleScript) return route.abort();
         return route.fulfill({ contentType: "text/javascript", body:
           'customElements.define("apple-pay-button", class extends HTMLElement { connectedCallback() { this.textContent = "Apple Pay"; } });' });
       }
@@ -91,7 +96,7 @@ async function run(apple) {
             async loadPaymentData(data) { window.demoRequest = data; }
           } } } };` });
       }
-      if (![host, "http://localhost:4173"].includes(url.origin)) return route.abort();
+      if (![host, "http://localhost:4173", "https://localhost:4173"].includes(url.origin)) return route.abort();
       if (url.pathname.startsWith("/shop-api/")) {
         const name = url.searchParams.get("action");
         const item = { id: "p1", slug: "cablu", name: "Cablu", price: 99.99, sku: "TEST", currency: "RON", is_active: true, stock_mode: "unlimited" };
@@ -166,6 +171,22 @@ async function run(apple) {
       assert.deepEqual(await page.locator("[data-wallet]:not([inert])").evaluateAll(nodes => nodes.map(n => n.dataset.wallet)), [id, id]);
       assert.equal(await ordinary.count(), 0);
     }
+    if (apple) {
+      const eligibility = available => page.evaluate(value => {
+        qa.buttons.find(b => b.config.paymentMethods.applePay === "auto").availability(value);
+      }, available);
+      await eligibility(false);
+      assert.equal(await page.locator("[name=payment_method]:checked").count(), 0, "Never silently change payment");
+      assert.equal(await ordinary.count(), 0);
+      const picker = page.locator(".cs-checkout-summary .cs-wallet__picker");
+      await picker.locator("summary").click();
+      await picker.locator("[data-switch-payment=card]").click();
+      await eligibility(true);
+      assert.equal(await chosen(), "card", "A new choice survives temporary ineligibility");
+      assert.equal(await ordinary.count(), 1);
+      assert.equal(await picker.count(), 0);
+      assert.equal(orders.length, 0);
+    }
     both = false;
     orderSettings = {};
     console.log("PASS independent selection of both wallets, testing", label);
@@ -226,7 +247,8 @@ async function run(apple) {
     console.log("PASS delivery, coupon, cancel, decline, 3DS, double confirm, pending and verified receipt");
     enabled = false;
     const stripeLoads = loads;
-    await page.goto("http://localhost:4173/checkout");
+    const previewOrigin = apple ? "https://localhost:4173" : "http://localhost:4173";
+    await page.goto(previewOrigin + "/checkout");
     await page.locator("[data-checkout-form]").waitFor();
     assert.equal(await wallet.count(), 0);
     await page.fill("input[name=city]", "Brașov");
@@ -243,7 +265,10 @@ async function run(apple) {
     await demo.click();
     if (apple) {
       assert.equal(await demo.getAttribute("type"), "plain");
+      assert.equal(await page.locator(".cs-wallet__unavailable:visible").count(), 0);
       assert.match(await page.locator(".cs-wallet__notice").last().innerText(), /Nu s-a trimis/);
+      await demo.evaluate(button => { button.hidden = true; });
+      await page.locator(".cs-checkout-bottom .cs-wallet__unavailable").getByText(/Apple Wallet/).waitFor();
     } else {
       const preview = await page.evaluate(() => [window.previewMode, window.demoRequest]);
       assert.equal(preview[0], "TEST");
@@ -255,6 +280,59 @@ async function run(apple) {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await wallet.waitFor({ state: "detached" });
     assert.equal(await page.inputValue("input[name=city]"), "Brașov");
+    if (apple) {
+      both = enabled = true;
+      orderSettings.cash_on_delivery_label = "Plată la livrare";
+      const appleLoads = appleScriptLoads;
+      for (const [width, next] of [[1400, "card"], [390, "cash_on_delivery"], [320, "google_pay"]]) {
+        await page.setViewportSize({ width, height: 870 });
+        await page.goto("http://localhost:4173/checkout");
+        const area = page.locator(width > 900 ? ".cs-checkout-summary" : ".cs-checkout-bottom");
+        const picker = area.locator(".cs-wallet__picker");
+        await picker.waitFor();
+        await page.fill("input[name=city]", "Brașov");
+        await page.fill("#checkout-coupon", "TEST");
+        await page.click("[data-coupon-apply]");
+        await page.locator("[data-checkout-discount-row]").waitFor();
+        const total = await page.locator("[data-checkout-total]").textContent();
+        assert.equal(await chosen(), "apple_pay");
+        assert.equal(await page.locator(".cs-wallet__unavailable:visible").count(), width > 900 ? 1 : 2);
+        assert.match(await area.locator(".cs-wallet__explanation").innerText(), /HTTPS/);
+        assert.equal(await ordinary.count(), 0);
+        await picker.locator("summary").click();
+        const alternatives = picker.locator("button");
+        assert.deepEqual(await alternatives.evaluateAll(nodes => nodes.map(n => n.dataset.switchPayment)), customOrder.filter(m => m !== method));
+        assert.equal(await alternatives.first().innerText(), "Plată la livrare");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await picker.locator('[data-switch-payment="' + next + '"]').click();
+        assert.equal(await chosen(), next);
+        assert.equal(await page.locator(".cs-wallet__picker[open]").count(), 0);
+        if (next === "google_pay") {
+          await area.locator("[data-google-pay]:not([inert]) .cs-wallet__demo button").waitFor();
+          assert.equal(await ordinary.count(), 0);
+        } else {
+          assert.equal(await ordinary.count(), width > 900 ? 1 : 2);
+          assert.match(await ordinary.first().innerText(), next === "card" ? /Continuă/ : /Trimite comanda/);
+        }
+        assert.equal(await page.inputValue("input[name=city]"), "Brașov");
+        assert.equal(await page.inputValue("#checkout-coupon"), "TEST");
+        assert.equal(await page.locator("[data-checkout-total]").textContent(), total);
+      }
+      assert.equal(appleScriptLoads, appleLoads, "HTTP preview skips the Apple SDK");
+      both = false;
+      blockAppleScript = true;
+      orderSettings.card_enabled = false;
+      await page.goto(previewOrigin + "/checkout");
+      const fallback = page.locator(".cs-checkout-bottom .cs-wallet__unavailable");
+      await fallback.getByText(/nu s-a încărcat/).waitFor();
+      await fallback.locator("summary").press("Enter");
+      assert.equal(await fallback.locator("button:visible").count(), 1);
+      orderSettings.cash_on_delivery_enabled = false;
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await fallback.locator("summary").waitFor({ state: "hidden" });
+      assert.equal(await chosen(), "apple_pay");
+      console.log("PASS Apple Pay fallback, admin choices, alternate payments, retained checkout data and layout");
+    }
     assert.equal(orders.length, 2);
     assert.equal(loads, stripeLoads);
     assert.deepEqual(errors, []);

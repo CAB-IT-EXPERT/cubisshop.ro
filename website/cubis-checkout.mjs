@@ -40,6 +40,8 @@ const state = {
   cart: commerce.cart(),
   submitting: false,
   availableWallets: new Set(),
+  paymentChoices: [],
+  applePayInterrupted: false,
   lastMethod: guestPaymentPreference(),
   manualMethod: "",
   amountMinor: 0,
@@ -169,6 +171,7 @@ function renderPaymentMethods() {
   const order = Array.isArray(payments.method_order) ? payments.method_order : [];
   const position = choice => order.includes(choice.value) ? order.indexOf(choice.value) : order.length;
   choices.sort((a, b) => position(a) - position(b));
+  state.paymentChoices = choices;
   if (!choices.length) {
     elements.paymentMethods.innerHTML = `<div class="cs-checkout-choice-error">${icon("info")} Nu există momentan o metodă de plată activă.</div>`;
     updateSubmitButton();
@@ -177,7 +180,8 @@ function renderPaymentMethods() {
   // Stripe can finish eligibility checks after a customer has made a choice.
   // Never replace a manual selection when another wallet becomes available.
   const preferred = state.submitting ? previous : state.manualMethod || state.lastMethod || payments.first_order_method;
-  const selected = choices.some(choice => choice.value === preferred) ? preferred : choices[0].value;
+  const selected = state.applePayInterrupted ? ""
+    : choices.some(choice => choice.value === preferred) ? preferred : choices[0].value;
   elements.paymentMethods.innerHTML = choices.map((choice, index) => `<label class="cs-checkout-choice${choices.length % 2 && index === choices.length - 1 ? " is-single" : ""}">
     <input type="radio" name="payment_method" value="${choice.value}" ${choice.value === selected ? "checked" : ""} required>
     <span class="cs-checkout-choice__box">
@@ -218,11 +222,86 @@ function renderTotals() {
   document.dispatchEvent(new CustomEvent("cubis:checkout-totals", { detail: summary }));
 }
 
+function applePayNotice(reason) {
+  const panel = document.createElement("section");
+  panel.className = "cs-wallet__unavailable";
+  panel.innerHTML = `
+    <div class="cs-wallet__explanation" role="status">
+      <div class="cs-wallet__title">
+        <img src="/assets/apple-pay-mark.svg" width="46" height="30" alt="">
+        <span>Apple Pay nu este disponibil</span>
+      </div>
+      <p></p>
+    </div>
+    <details class="cs-wallet__picker" hidden>
+      <summary>${icon("card")}<span>Alege altă metodă de plată</span>${icon("chevron")}</summary>
+      <div data-wallet-alternatives></div>
+    </details>`;
+  panel.querySelector("p").textContent = reason;
+  const picker = panel.querySelector("details");
+  picker.addEventListener("toggle", () => {
+    if (picker.open) picker.scrollIntoView({ block: "nearest" });
+  });
+  picker.addEventListener("click", switchPayment);
+  return panel;
+}
+
+// Use the original radio so both checkout summaries and the order stay in sync.
+function switchPayment(event) {
+  const button = event.target.closest("[data-switch-payment]");
+  if (!button || state.submitting || elements.couponApply.disabled) return;
+  const input = elements.paymentMethods.querySelector(`input[value="${button.dataset.switchPayment}"]`);
+  if (!input) return;
+  const summary = button.closest(".cs-checkout-summary, .cs-checkout-bottom");
+  input.click();
+  const target = summary.querySelector("[data-checkout-submit]:not([hidden]), [data-wallet]:not([inert])");
+  if (!target) return;
+  if (target.matches("[data-wallet]")) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "nearest" });
+}
+
+function updatePaymentPicker(host) {
+  const list = host.querySelector("[data-wallet-alternatives]");
+  if (!list) return;
+  const picker = list.closest("details");
+  if (host.inert) {
+    picker.open = false;
+    return;
+  }
+  const choices = state.paymentChoices.filter(choice => choice.value !== "apple_pay");
+  picker.hidden = !choices.length;
+  if (picker.hidden) picker.open = false;
+  list.innerHTML = choices.map(choice => `
+    <button type="button" data-switch-payment="${choice.value}">
+      <i data-method="${choice.value}" aria-hidden="true">${choice.symbol}</i>
+      <span>${escapeHtml(choice.name)}</span>${icon("arrow")}
+    </button>`).join("");
+}
+
+function updateApplePayInterruption(button) {
+  let notice = button.parentElement.querySelector(":scope > .cs-wallet__unavailable");
+  if (!state.applePayInterrupted) {
+    notice?.remove();
+    return;
+  }
+  if (!notice) {
+    notice = applePayNotice(state.config.payments.apple_pay_enabled
+      ? "Nu am putut confirma disponibilitatea Apple Pay pe acest dispozitiv. Am păstrat datele comenzii tale."
+      : "Magazinul a dezactivat această metodă de plată. Am păstrat datele comenzii tale.");
+    button.after(notice);
+  }
+  updatePaymentPicker(notice);
+}
+
 function updateSubmitButton() {
   const method = selectedMethod();
   const wallet = wallets.find(item => item.value === method);
   const card = method === "card";
-  elements.paymentNote.textContent = wallet && localPreview
+  const needsHttps = localPreview && method === "apple_pay" && location.protocol !== "https:";
+  elements.paymentNote.textContent = needsHttps
+    ? "Pentru Apple Pay ai nevoie de o conexiune securizată (HTTPS)."
+    : wallet && localPreview
     ? `Previzualizare ${wallet.name} în modul de test.`
     : wallet
     ? (state.submitting ? `Confirmăm plata prin ${wallet.name}…` : `Verifică totalul și confirmă plata în ${wallet.name}. Nu stocăm datele cardului.`)
@@ -231,12 +310,14 @@ function updateSubmitButton() {
   for (const host of elements.walletHosts) {
     host.inert = host.dataset.wallet !== method;
     host.setAttribute("aria-busy", String(state.submitting || elements.couponApply.disabled));
+    if (localPreview) updatePaymentPicker(host);
   }
   if (wallet && localPreview) void loadWalletPreview(wallet);
   const label = card ? "Continuă către plata securizată" : "Trimite comanda";
   const progress = card ? "Pregătim plata…" : "Înregistrăm comanda…";
   for (const button of elements.submitButtons) {
-    button.hidden = Boolean(wallet);
+    updateApplePayInterruption(button);
+    button.hidden = Boolean(wallet) || state.applePayInterrupted;
     button.disabled = Boolean(wallet) || state.submitting || elements.couponApply.disabled || !method || !currentShipping();
     button.classList.toggle("is-loading", state.submitting);
     button.querySelector("[data-submit-label]").textContent = state.submitting ? progress : label;
@@ -389,6 +470,7 @@ form.addEventListener("change", event => {
   if (event.target.name === "customer_type") toggleCompanyFields();
   if (event.target.name === "shipping_method_id") renderTotals();
   if (event.target.name === "payment_method") {
+    state.applePayInterrupted = false;
     state.manualMethod = selectedMethod();
     updateSubmitButton();
   }
@@ -438,20 +520,24 @@ async function loadWalletPreview(wallet) {
   hosts.forEach(host => { host.textContent = `Se încarcă ${wallet.name}…`; });
   try {
     const { mountPreview } = wallet.value === "apple_pay"
-      ? await import("./cubis-apple-pay-preview.mjs?v=20261226-wallets")
+      ? await import("./cubis-apple-pay-preview.mjs?v=20261226-wallet-notice")
       : await import("./cubis-google-pay-preview.mjs?v=20261226-wallets");
     await mountPreview(hosts, () => {
       if (state.submitting || selectedMethod() !== wallet.value || elements.couponApply.disabled) return 0;
       return state.amountMinor;
-    });
+    }, applePayNotice);
   } catch {
     previewLoaded.delete(wallet.value);
-    hosts.forEach(host => { host.textContent = `Butonul ${wallet.name} nu s-a încărcat. Verifică conexiunea sau alege altă metodă.`; });
+    const reason = `Butonul ${wallet.name} nu s-a încărcat. Verifică conexiunea la internet și încearcă din nou.`;
+    hosts.forEach(host => host.replaceChildren(wallet.value === "apple_pay" ? applePayNotice(reason) : reason));
   }
+  hosts.forEach(updatePaymentPicker);
 }
 
 function setWalletAvailable(wallet, enabled) {
   if (enabled === state.availableWallets.has(wallet.value)) return;
+  // An unavailable wallet should not silently switch a customer to a different payment.
+  if (wallet.value === "apple_pay") state.applePayInterrupted = !enabled && selectedMethod() === wallet.value;
   if (enabled) state.availableWallets.add(wallet.value);
   else state.availableWallets.delete(wallet.value);
   renderPaymentMethods();
