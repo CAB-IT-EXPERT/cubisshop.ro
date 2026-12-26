@@ -22,13 +22,13 @@ try {
 
     $packages = [
         'desktop' => [
-            'path' => __DIR__ . '/files/CubisShopSetup-1.2.72.exe',
-            'name' => 'CubisShopSetup-1.2.72.exe',
+            'path' => __DIR__ . '/files/CubisShopSetup-1.2.73.exe',
+            'name' => 'CubisShopSetup-1.2.73.exe',
             'type' => 'application/vnd.microsoft.portable-executable',
         ],
         'mobile' => [
-            'path' => __DIR__ . '/files/CubisShop-Admin-1.2.23.apk',
-            'name' => 'CubisShop-Admin-1.2.23.apk',
+            'path' => __DIR__ . '/files/CubisShop-Admin-1.2.24.apk',
+            'name' => 'CubisShop-Admin-1.2.24.apk',
             'type' => 'application/vnd.android.package-archive',
         ],
     ];
