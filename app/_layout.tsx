@@ -15,6 +15,7 @@ import { BrandingProvider } from '@/contexts/BrandingContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import MobileLoginGate from '@/components/MobileLoginGate';
 import MobileUpdateStartupNotifier from '@/components/MobileUpdateStartupNotifier';
+import OtaUpdateManager from '@/components/OtaUpdateManager';
 import SmartBillAutoSync from '@/components/SmartBillAutoSync';
 import AppStartupLoader from '@/components/AppStartupLoader';
 import { ShopNavigationProvider } from '@/contexts/ShopNavigationContext';
@@ -45,6 +46,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
+      <OtaUpdateManager />
       <BrandingProvider>
         <AuthProvider>
           <AppStartupLoader fontsReady={fontsLoaded || !!fontError}>
