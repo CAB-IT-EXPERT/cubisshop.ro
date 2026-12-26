@@ -2461,11 +2461,29 @@ i[data-category-icon][data-icon-color="blue"] > img { filter:url(#cs-icon-blue);
 .cs-call__week .is-today { background:#ebf5ff; color:#065fcb; }
 .cs-call__week .is-special b, .cs-call.has-special .cs-call__hours { color:#075cc4; }
 .cs-call__week .is-special span::before { content:""; display:inline-block; width:6px; height:6px; background:#0b80ef; border-radius:50%; vertical-align:middle; margin-right:5px; }
-.cs-call__special:not([hidden]) { display:grid; margin:9px 0; gap:3px; padding:11px; border-radius:12px; background:#edf6ff; color:#264f83; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
-.cs-call__special strong { color:#045ac9; font-size:13px; }
-.cs-call__special span:empty { display:none; }
+.cs-call__hours i:empty { display:none; }
+.cs-call.has-special .cs-call__hours { font-size:12px; }
+.cs-call__hours i svg { display:block; width:17px; height:17px; }
+.cs-call__week > div:first-child b { font-size:14px; letter-spacing:-.02em; }
+.cs-call__week > div:first-child small { display:flex; align-items:center; gap:5px; }
+.cs-call__week > div:first-child small::before { content:""; width:7px; height:7px; background:#899db7; border-radius:50%; }
+.cs-call.is-open .cs-call__week small::before { background:#0abb77; }
+.cs-call__special:not([hidden]), .cs-contact-special {
+  display:flex; flex-wrap:wrap; align-items:center; gap:9px 10px; padding:12px;
+  background:linear-gradient(112deg,#eef5ff,#eafaff); border:1px solid #d5e9ff; border-radius:14px;
+  font-size:13px; line-height:1.45; color:#284f7c; text-align:left; overflow-wrap:anywhere;
+}
+.cs-call__special:not([hidden]) { margin:10px 0; }
+:is(.cs-call__special, .cs-contact-special) > i {
+  display:grid; width:40px; height:40px; place-items:center; background:white;
+  border:1px solid #dcecff; border-radius:12px; box-shadow:0 3px 8px #246fc30e;
+}
+:is(.cs-call__special, .cs-contact-special) > i svg { display:block; width:27px; height:27px; }
+:is(.cs-call__special, .cs-contact-special) > span:first-of-type { flex:1; min-width:0; }
+:is(.cs-call__special, .cs-contact-special) b { display:block; font-size:15px; letter-spacing:-.02em; color:#0845a1; }
+.cs-special-reopen { flex:0 0 100%; padding-top:8px; border-top:1px solid #cfe4fc; font-weight:600; color:#0a528f; }
 .cs-call--desktop .cs-call__week { max-height:calc(100dvh - 180px); overflow:auto; }
-.cs-contact-special { display:block; margin-top:6px; line-height:1.55; color:#fff; overflow-wrap:anywhere; }
+.cs-call--desktop .cs-call__week:has(.cs-call__special:not([hidden])) { width:322px; left:-40px; }
 .cs-call__week footer { margin:6px 9px 0; color:#56708e; font-size:11px; }
 .cs-call--desktop { display:none; margin-right:2px; }
 .cs-call--desktop .cs-call__week { position:absolute; z-index:130; width:300px; top:calc(100% + 10px); left:-16px; box-shadow:0 12px 40px #07305c20; }

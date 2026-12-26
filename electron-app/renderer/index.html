@@ -672,9 +672,16 @@
                 <button type="button" aria-label="Închide" id="phone-special-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
               </header>
               <div id="phone-special-fields">
-                <label>Denumire afișată pe site <small>(opțional)</small>
-                  <input id="phone-special-label" type="text" maxlength="48" autocomplete="off" placeholder="De exemplu, Concediu de vară">
-                </label>
+                <div class="period-fields">
+                  <label>Denumire pe site <small>(opțional)</small>
+                    <input id="phone-special-label" type="text" maxlength="48" autocomplete="off" placeholder="De exemplu, Concediu de vară">
+                  </label>
+                  <div class="period-icon-field">Iconiță
+                    <button id="phone-icon-pick" type="button" aria-controls="phone-icon-picker">
+                      <i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                  </div>
+                </div>
                 <div class="period-choice" role="group" aria-label="Durată">
                   <button type="button" id="phone-single">O zi</button>
                   <button type="button" id="phone-range">Mai multe zile</button>
@@ -693,13 +700,29 @@
                   <label>Închidere<input id="phone-to" type="time"></label>
                 </div>
               </div>
-              <div id="phone-special-preview" aria-live="polite"><b>Program afișat clienților</b><strong></strong><span></span><small></small></div>
+              <div id="phone-special-preview" aria-live="polite"><b>Program afișat clienților</b><i></i><strong></strong><span></span><small></small></div>
               <p id="phone-special-error" role="alert" hidden></p>
               <footer>
                 <button type="button" id="phone-special-cancel">Renunță</button>
                 <button type="submit" id="phone-special-save">Salvează perioada</button>
               </footer>
             </form>
+            <section id="phone-icon-picker" aria-labelledby="phone-icon-heading" hidden>
+              <header>
+                <button type="button" id="phone-icon-back" aria-label="Înapoi la perioadă"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+                <div><h2 id="phone-icon-heading">Alege o iconiță</h2><p>Se va vedea lângă program, pe site.</p></div>
+              </header>
+              <label class="period-icon-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                <input type="search" id="phone-icon-search" aria-label="Caută o iconiță" autocomplete="off" placeholder="Caută după sărbătoare, dată sau simbol">
+              </label>
+              <div id="phone-icon-groups" role="group" aria-label="Categorii de iconițe"></div>
+              <div id="phone-icon-grid" role="group" aria-label="Iconițe"></div>
+              <footer>
+                <button type="button" id="phone-icon-auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm9 11v7m-3.5-3.5h7"/></svg>Automat</button>
+                <button type="button" id="phone-icon-none"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg>Fără iconiță</button>
+              </footer>
+            </section>
           </dialog>
         </section>
         <div class="phone-layout">

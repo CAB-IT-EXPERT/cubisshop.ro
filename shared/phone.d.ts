@@ -12,7 +12,12 @@ export function createWhatsAppPages(settings: (draft?: WhatsAppPageRequest) => R
   refresh(): Promise<void>; toggle(key: PageKey): Promise<void>; choose(device: FloatingDevice): Promise<void>; dispose(): void;
 };
 export type Day = { open: boolean; from: string; to: string };
-export type SpecialHours = Day & { start: string; end: string; label: string };
+export type SpecialHours = Day & { start: string; end: string; label: string; icon?: string };
+export type ScheduleIcon = { id: string; name: string };
+export const scheduleGroups: string[];
+export function findScheduleIcons(query?: string, group?: string): ScheduleIcon[];
+export function periodIcon(row: Pick<SpecialHours, 'icon' | 'label'>): ScheduleIcon | null;
+export function scheduleIconSvg(id: string): string;
 export type Schedule = { version: string; week: Day[]; specialHours: SpecialHours[]; phonePages: PageVisibility; whatsappPages: PageVisibility; whatsappDevice: FloatingDevice; whatsappVersion: string } & Record<Placement, boolean> & Floating;
 export type PhoneState = {
   draft: Schedule | null; publishedWeek?: Day[]; phone: string; busy: boolean; conflict: boolean;

@@ -1,7 +1,7 @@
 import { icon, initShell } from "./cubis-storefront.mjs?v=20261225-8";
 import { commerceApiRequest } from "./cubis-commerce-api.mjs";
 
-import { dialNumber } from "./cubis-phone.mjs?v=20261226-1";
+import { dialNumber } from "./cubis-phone.mjs?v=20261226-2";
 
 const directWhatsApp = document.querySelector("[data-direct-whatsapp]");
 const directPhone = document.querySelector("[data-direct-phone]");

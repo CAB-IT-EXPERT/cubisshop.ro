@@ -1,5 +1,5 @@
 import { days as names, hours, romanianTime, addDays, dayOn, periodOn, periodLabel, dateLabel,
-  nextOpening, weekday, validPeriods, validDay } from "./cubis-schedule.mjs";
+  nextOpening, weekday, validPeriods, validDay, periodIcon, scheduleIconSvg } from "./cubis-schedule.mjs?v=20261226-2";
 const defaults = {
   desktop: true, menu: true, floating: true, floatingDevice: "mobile", floatingPages: "home",
   week: names.map((_, day) => ({ open: day < 5, from: "09:00", to: "18:00" })),
@@ -65,7 +65,20 @@ export function openingHours(week, now = new Date(), periods = []) {
     special.label || "Program special", periodLabel(special), hours(special),
     !special.open && nextOpening(week, periods, addDays(special.end, 1)),
   ].filter(Boolean) : [];
-  return { summary, open, today, date, message, active, changesSoon };
+  return { summary, open, today, date, message, active, special, changesSoon };
+}
+
+function renderSpecial(notice, message, art) {
+  notice.hidden = !message.length;
+  if (!message.length) {
+    notice.replaceChildren();
+    return;
+  }
+  notice.innerHTML = (art ? '<i aria-hidden="true">' + art + '</i>' : '') +
+    '<span><b></b><span></span></span>' + (message[3] ? '<span class="cs-special-reopen"></span>' : '');
+  notice.querySelector("b").textContent = message[0];
+  notice.querySelector("b + span").textContent = message[1] + " · " + message[2];
+  if (message[3]) notice.lastElementChild.textContent = message[3];
 }
 
 export function mountPhone(company, preferences, icon, showFloating) {
@@ -91,9 +104,9 @@ export function mountPhone(company, preferences, icon, showFloating) {
       const id = "cs-hours-" + kind;
       node.innerHTML = '<a class="cs-call__link" href="tel:' + number + '"><i>' + icon("phone") +
         '</i><strong></strong></a><button type="button" class="cs-call__hours" aria-controls="' + id +
-        '" aria-expanded="false"><span></span>' + icon("chevron") + '</button>' +
+        '" aria-expanded="false"><i aria-hidden="true"></i><span></span>' + icon("chevron") + '</button>' +
         '<div class="cs-call__week" id="' + id + '" hidden><div><b>Program telefonic</b><small></small></div>' +
-        '<section class="cs-call__special" hidden><strong></strong><span></span><span></span></section>' +
+        '<section class="cs-call__special" hidden></section>' +
         names.map(() => '<div><span></span><b></b></div>').join("") +
         '<footer>Ora României</footer></div>';
       node.querySelector("strong").textContent = display;
@@ -107,7 +120,7 @@ export function mountPhone(company, preferences, icon, showFloating) {
       };
       button.addEventListener("click", () => {
         show(panel.hidden);
-        if (!panel.hidden && kind === "menu") panel.scrollIntoView({ block: "nearest" });
+        if (!panel.hidden && kind === "menu") node.scrollIntoView({ block: "center" });
       });
       node.addEventListener("keydown", event => {
         if (event.key === "Escape" && !panel.hidden) {
@@ -151,21 +164,17 @@ export function mountPhone(company, preferences, icon, showFloating) {
   if (!boxes.length && !texts.length) return;
   const periods = preferences.specialHours || [];
   function refreshHours() {
-    const { open, today, summary, date, message, active, changesSoon } = openingHours(week, new Date(), periods);
+    const { open, today, summary, date, message, active, special, changesSoon } = openingHours(week, new Date(), periods);
+    const art = special ? scheduleIconSvg(periodIcon(special)?.id) : "";
     for (const node of boxes) {
       const button = node.querySelector("button");
+      button.querySelector("i").innerHTML = active ? art : "";
       button.querySelector("span").textContent = summary;
       button.setAttribute("aria-label", "Program telefonic. " + summary + ". Vezi programul complet");
       node.classList.toggle("is-open", open);
       node.classList.toggle("has-special", !!active);
       node.querySelector("small").textContent = open ? "Deschis acum" : "Închis acum";
-      const notice = node.querySelector(".cs-call__special");
-      notice.hidden = !message.length;
-      if (message.length) {
-        notice.children[0].textContent = message[0];
-        notice.children[1].textContent = message[1] + " · " + message[2];
-        notice.children[2].textContent = message[3] || "";
-      }
+      renderSpecial(node.querySelector(".cs-call__special"), message, art);
       node.querySelectorAll(".cs-call__week > div:not(:first-child)").forEach((row, i) => {
         const key = addDays(date, changesSoon ? i : i - today);
         const plan = dayOn(week, periods, key);
@@ -178,11 +187,14 @@ export function mountPhone(company, preferences, icon, showFloating) {
     }
     for (const text of texts) {
       text.textContent = summary;
-      if (message.length && text.closest("[data-direct-phone]")) {
-        const note = document.createElement("span");
+      const card = text.closest("[data-direct-phone]");
+      if (!card) continue;
+      card.querySelector(".cs-contact-special")?.remove();
+      if (message.length) {
+        const note = document.createElement("div");
         note.className = "cs-contact-special";
-        note.textContent = message.join(" · ");
-        text.append(note);
+        renderSpecial(note, message, art);
+        card.append(note);
       }
     }
   }

@@ -35,6 +35,7 @@
 
   function mountSpecialHours() {
     const { shortcuts, durations, lastDay, moveStart, specialPreset, specialPreview, romanianTime, periodLabel, hours } = window.cubisPhone;
+    const { scheduleGroups, findScheduleIcons, periodIcon, scheduleIconSvg } = window.cubisPhone;
     const dialog = get('special'), form = dialog.querySelector('form');
     const preview = get('special-preview'), warning = get('special-error');
     const fields = ['start','end','from','to','special-label'].map(get);
@@ -49,6 +50,59 @@
       'm10 4 2.4 6.6L19 13l-6.6 2.4L10 22l-2.4-6.6L1 13l6.6-2.4ZM19 2v6m-3-3h6',
     ];
     const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+    const picker = get('icon-picker'), trigger = get('icon-pick'), search = get('icon-search'), grid = get('icon-grid');
+    let selected, group;
+    function renderIcons() {
+      for (const button of get('icon-groups').children) {
+        button.setAttribute('aria-pressed', String(group === button.textContent));
+      }
+      grid.replaceChildren();
+      for (const { id, name } of findScheduleIcons(search.value, group)) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.innerHTML = scheduleIconSvg(id);
+        button.append(name);
+        button.setAttribute('aria-pressed', String(selected === id));
+        button.onclick = () => chooseIcon(id);
+        grid.append(button);
+      }
+      if (!grid.children.length) {
+        const empty = document.createElement('p');
+        empty.textContent = 'Niciun rezultat. Încearcă alt cuvânt sau alege „Toate”.';
+        grid.append(empty);
+      }
+      grid.scrollTop = 0;
+    }
+    for (const name of scheduleGroups) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      button.onclick = () => { group = name; renderIcons(); };
+      get('icon-groups').append(button);
+    }
+    function togglePicker(visible) {
+      form.hidden = visible;
+      picker.hidden = !visible;
+      dialog.setAttribute('aria-labelledby', visible ? 'phone-icon-heading' : 'phone-special-heading');
+      if (!visible) return trigger.focus();
+      group = scheduleGroups[0];
+      search.value = '';
+      get('icon-auto').setAttribute('aria-pressed', String(!selected));
+      get('icon-none').setAttribute('aria-pressed', String(selected === 'none'));
+      renderIcons();
+      search.focus();
+      grid.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+    }
+    function chooseIcon(id) {
+      selected = id;
+      update();
+      togglePicker(false);
+    }
+    trigger.onclick = () => togglePicker(true);
+    get('icon-back').onclick = () => togglePicker(false);
+    get('icon-auto').onclick = () => chooseIcon(undefined);
+    get('icon-none').onclick = () => chooseIcon('none');
+    search.oninput = renderIcons;
     const shortcutsBar = get('shortcuts');
     shortcuts.forEach((name, i) => {
       const button = document.createElement('button');
@@ -71,7 +125,7 @@
       return button;
     });
     const read = () => ({
-      start: start.value, end: range ? end.value : start.value, label: label.value.trim(), open,
+      start: start.value, end: range ? end.value : start.value, label: label.value.trim(), open, icon: selected,
       from: open ? from.value : '09:00', to: open ? to.value : '14:00',
     });
     function update(message = '') {
@@ -92,6 +146,12 @@
       warning.textContent = message || view.error || '';
       warning.hidden = !warning.textContent;
       preview.hidden = !!view.error;
+      const symbol = periodIcon(row);
+      const art = scheduleIconSvg(symbol?.id);
+      preview.querySelector('i').innerHTML = art;
+      trigger.querySelector('i').innerHTML = art || get('icon-none').querySelector('svg').outerHTML;
+      trigger.title = symbol ? (selected ? '' : 'Automat · ') + symbol.name : 'Fără iconiță';
+      trigger.setAttribute('aria-label', 'Alege o iconiță · ' + trigger.title);
       preview.querySelector('strong').textContent = row.label || 'Program special';
       preview.querySelector('span').textContent = view.details;
       preview.querySelector('small').textContent = view.note;
@@ -110,6 +170,10 @@
       from.value = row.from;
       to.value = row.to;
       label.value = row.label;
+      selected = row.icon;
+      form.hidden = false;
+      picker.hidden = true;
+      dialog.setAttribute('aria-labelledby', 'phone-special-heading');
       get('special-heading').textContent = remove ? 'Ștergi această perioadă?' : i < 0 ? 'Program special nou' : 'Editează perioada';
       get('special-fields').hidden = remove;
       dialog.classList.toggle('is-removing', remove);
@@ -119,7 +183,10 @@
     }
     get('add-special').onclick = () => show(-1, specialPreset());
     get('special-cancel').onclick = get('special-close').onclick = () => dialog.close();
-    dialog.oncancel = event => { if (saving) event.preventDefault(); };
+    dialog.oncancel = event => {
+      if (saving || !picker.hidden) event.preventDefault();
+      if (!picker.hidden) togglePicker(false);
+    };
     for (const el of fields) el.oninput = () => update();
     start.oninput = () => {
       if (start.value) {
@@ -155,6 +222,7 @@
       const badge = document.createElement('em');
       date.textContent = periodLabel(row);
       name.textContent = row.label || 'Program special';
+      name.insertAdjacentHTML('afterbegin', scheduleIconSvg(periodIcon(row)?.id));
       badge.textContent = hours(row);
       badge.className = row.open ? 'custom-hours' : 'closed-hours';
       if (row.start <= today && today <= row.end) {

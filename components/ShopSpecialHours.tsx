@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { CalendarDays, ChevronDown, CircleMinus, Clock3, Pencil, Plus, Sparkles, Sun, Sunrise, Trash2, TreePalm, TreePine, X } from 'lucide-react-native';
+import { Ban, CalendarDays, ChevronDown, CircleMinus, Clock3, Pencil, Plus, Sparkles, Sun, Sunrise, Trash2, TreePalm, TreePine, X } from 'lucide-react-native';
 import { Theme } from '@/constants/colors';
-import { durations, hours, lastDay, moveStart, periodLabel, romanianTime, shortcuts, specialPreset, specialPreview, type Day, type SpecialHours } from '@/shared/phone';
+import { durations, hours, lastDay, moveStart, periodIcon, periodLabel, romanianTime, shortcuts, specialPreset, specialPreview, type Day, type SpecialHours } from '@/shared/phone';
+import ShopScheduleIcons, { PeriodSymbol } from './ShopScheduleIcons';
 
 const { brand, border, surface, text } = Theme.colors;
 const { regular, semibold } = Theme.typography;
@@ -22,6 +23,7 @@ export default function ShopSpecialHours({ week, rows, locked, busy, error, onSa
   const [editing, setEditing] = useState<Editing | null>(null);
   const [picker, setPicker] = useState<{ key: Field; date: Date; mode: 'date' | 'time' } | null>(null);
   const [history, setHistory] = useState(false);
+  const [choosingIcon, setChoosingIcon] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const today = romanianTime().date;
   function show(index: number, row: SpecialHours, remove = false) {
@@ -31,6 +33,7 @@ export default function ShopSpecialHours({ week, rows, locked, busy, error, onSa
   function close() {
     setEditing(null);
     setPicker(null);
+    setChoosingIcon(false);
   }
   function change(patch: Partial<SpecialHours>) {
     if (!editing) return;
@@ -73,6 +76,7 @@ export default function ShopSpecialHours({ week, rows, locked, busy, error, onSa
     const name = row.label || 'Program special';
     const summary = name + ', ' + periodLabel(row);
     return <View key={row.start} style={[s.row, s.item, active && s.active]}>
+      <PeriodSymbol row={row} size={25} />
       <View style={s.flex}>
         <Text style={s.title}>{name}</Text>
         <Text style={s.muted}>{active ? 'Azi · ' : ''}{periodLabel(row)}</Text>
@@ -90,7 +94,13 @@ export default function ShopSpecialHours({ week, rows, locked, busy, error, onSa
   const preview = editing && input && (editing.remove ?
     { details: periodLabel(input) + ' · ' + hours(input), note: 'În aceste zile se va aplica programul obișnuit.', error: '' } :
     specialPreview(week, rows, editing.index, input));
-  const dismiss = () => { if (!busy) { if (picker) setPicker(null); else close(); } };
+  const symbol = input && periodIcon(input);
+  const dismiss = () => {
+    if (busy) return;
+    if (choosingIcon) setChoosingIcon(false);
+    else if (picker) setPicker(null);
+    else close();
+  };
   return <View style={s.card}>
     <View style={s.row}>
       <View style={s.icon}><CalendarDays size={19} color={brand.primaryText} /></View>
@@ -127,6 +137,10 @@ export default function ShopSpecialHours({ week, rows, locked, busy, error, onSa
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityLabel="Închide fereastra" />
         <View style={s.modal}>
+          {choosingIcon ? <ShopScheduleIcons selected={input.icon} onBack={dismiss} onChoose={icon => {
+            change({ icon });
+            setChoosingIcon(false);
+          }} /> : <>
           <View style={[s.row, s.header]}>
             <View style={s.icon}><CalendarDays size={19} color={brand.primaryText} /></View>
             <View style={s.flex}>
@@ -137,9 +151,18 @@ export default function ShopSpecialHours({ week, rows, locked, busy, error, onSa
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
             {!editing.remove && !(picker && Platform.OS === 'ios') && <>
-              <View><Text style={s.label}>Denumire pe site <Text style={s.muted}>(opțional)</Text></Text>
-                <TextInput value={editing.row.label} onChangeText={label => change({ label })} style={[s.field, s.value]}
-                  maxLength={48} accessibilityLabel="Denumire pe site" placeholder="De exemplu, Concediu de vară" placeholderTextColor={text.secondary} /></View>
+              <View style={[s.row, { alignItems: 'flex-end' }]}>
+                <View style={s.flex}><Text style={s.label}>Denumire pe site <Text style={s.muted}>(opțional)</Text></Text>
+                  <TextInput value={editing.row.label} onChangeText={label => change({ label })} style={[s.field, s.value]}
+                    maxLength={48} accessibilityLabel="Denumire pe site" placeholder="Ex. Concediu de vară" placeholderTextColor={text.secondary} /></View>
+                <View><Text style={s.label}>Iconiță</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={'Alege o iconiță · ' + (symbol?.name || 'Fără iconiță')}
+                    style={[s.field, { backgroundColor:'#f6faff' }]} onPress={() => setChoosingIcon(true)}>
+                    {symbol ? <PeriodSymbol row={input} /> : <Ban size={23} color={text.secondary} />}
+                    <ChevronDown size={14} color={brand.primaryText} />
+                  </Pressable>
+                </View>
+              </View>
               <View style={s.segment}>
                 {option('O zi', !editing.range, () => setEditing({ ...editing, range: false }))}
                 {option('Mai multe zile', editing.range, () => setEditing({ ...editing, range: true,
@@ -173,8 +196,14 @@ export default function ShopSpecialHours({ week, rows, locked, busy, error, onSa
             {preview.error ? <Text accessibilityRole="alert" style={s.error}>{preview.error}</Text> :
               <View style={[s.active, s.preview]}>
                 {!editing.remove && <Text style={s.muted}>Program afișat clienților</Text>}
-                <Text style={[s.title, s.blue]}>{input.label || 'Program special'}</Text>
-                <Text style={s.value}>{preview.details}</Text><Text style={s.muted}>{preview.note}</Text>
+                <View style={s.row}>
+                  {symbol && <View style={s.symbol}><PeriodSymbol row={input} /></View>}
+                  <View style={[s.flex, { gap: 3 }]}>
+                    <Text style={[s.title, s.blue]}>{input.label || 'Program special'}</Text>
+                    <Text style={s.value}>{preview.details}</Text>
+                  </View>
+                </View>
+                <Text style={s.muted}>{preview.note}</Text>
               </View>}
             {attempted && !!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
           </ScrollView>
@@ -195,6 +224,7 @@ export default function ShopSpecialHours({ week, rows, locked, busy, error, onSa
                 <Text style={s.white}>{busy ? 'Se salvează…' : editing.remove ? 'Șterge perioada' : 'Salvează perioada'}</Text>
               </Pressable>}
           </View>
+          </>}
         </View>
       </KeyboardAvoidingView>
     </Modal>}
@@ -235,6 +265,7 @@ const s = StyleSheet.create({
   webInput: { minHeight: 45, borderRadius: 11, marginTop: 6, borderWidth: 1, borderColor: '#cdddf1', padding: 8, fontFamily: regular, fontSize: 13, color: text.primary },
   segment: { flexDirection: 'row', alignItems: 'stretch', padding: 4, backgroundColor: '#edf3fb', borderRadius: 14 },
   selected: { backgroundColor: '#fff', elevation: 1 },
-  preview: { gap: 4, padding: 13 },
+  preview: { gap: 8, padding: 13 },
+  symbol: { width: 41, height: 41, borderRadius: 12, backgroundColor: '#fff', justifyContent: 'center', alignItems: 'center' },
   error: { fontSize: 13, color: '#aa2031', backgroundColor: '#fff0f2', padding: 12, borderRadius: 12, fontFamily: regular },
 });

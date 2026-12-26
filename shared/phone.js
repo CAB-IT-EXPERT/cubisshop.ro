@@ -1,6 +1,6 @@
 // Monday is always the first day. Only the company editor owns the phone number.
 const { days, hours, validDay, validDate, romanianTime, addDays, dayOn, periodLabel, periodError,
-  validPeriods, nextOpening } = require('../website/cubis-schedule.mjs');
+  validPeriods, nextOpening, scheduleGroups, findScheduleIcons, periodIcon, scheduleIconSvg } = require('../website/cubis-schedule.mjs');
 const placements = [
   { key: 'desktop', name: 'Bara de navigare', hint: 'Lângă „Contul meu”, pe desktop' },
   { key: 'menu', name: 'Meniul mobil', hint: 'Deasupra opțiunii „Urmărire comandă”' },
@@ -132,7 +132,7 @@ function specialPreview(week, rows, index, input) {
 
 const byDate = (a, b) => a.start.localeCompare(b.start);
 const samePeriods = (rows, expected) => rows.length === expected.length &&
-  rows.every((p, i) => ['start', 'end', 'label', 'open', 'from', 'to'].every(key => p[key] === expected[i][key]));
+  rows.every((p, i) => ['start', 'end', 'label', 'open', 'from', 'to', 'icon'].every(key => p[key] === expected[i][key]));
 
 async function request(base, token, draft) {
   if (draft && !token) throw new Error('Autentifică-te din nou.');
@@ -220,7 +220,9 @@ function createEditor(api, render) {
       if (period) {
         const error = periodError(period, rows);
         if (error) { publish(error); return false; }
-        rows.push({ ...period, label: period.label.trim() });
+        const row = { ...period, label: period.label.trim() };
+        if (!row.icon) delete row.icon;
+        rows.push(row);
       }
       return send(true, rows.sort(byDate));
     },
@@ -245,4 +247,5 @@ function createEditor(api, render) {
 }
 
 module.exports = { createEditor, createWhatsAppPages, devices, pages, request, placements, options, placementPreview, todayLabel, days, validDay,
+  scheduleGroups, findScheduleIcons, periodIcon, scheduleIconSvg,
   shortcuts, durations, lastDay, moveStart, specialPreset, specialPreview, romanianTime, periodLabel, hours };

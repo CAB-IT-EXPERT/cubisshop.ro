@@ -1,6 +1,6 @@
 import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 import { normalize } from "./cubis-search-normalize.mjs";
-import { floatingVisibility, mountPhone, phonePreferences } from "./cubis-phone.mjs?v=20261226-1";
+import { floatingVisibility, mountPhone, phonePreferences } from "./cubis-phone.mjs?v=20261226-2";
 import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 import { initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261223-3";

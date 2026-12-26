@@ -128,7 +128,18 @@ try {
         CubisPhone::save($oldClient, $dir);
         throw new RuntimeException('Stale editor removed holidays');
     } catch (CubisPhoneConflict $expected) {}
+    $icons = CubisPhone::save(['specialHours'=>[['icon'=>'none'] + $short, ['icon'=>'new-year'] + $leave]] + $dates, $dir);
+    if ($icons !== CubisPhone::read($dir) || array_column($icons['specialHours'], 'icon') !== ['none', 'new-year'] ||
+        $dates['version'] === $icons['version'] || $dates['whatsappVersion'] !== $icons['whatsappVersion']) {
+        throw new RuntimeException('Lost icons or version during icon-only edit');
+    }
+    $dates = CubisPhone::save(['specialHours'=>[$short, ['icon'=>'beach'] + $leave]] + $icons, $dir);
+    if (isset($dates['specialHours'][0]['icon']) || $dates['specialHours'][1]['icon'] !== 'beach') {
+        throw new RuntimeException('Cannot reset to automatic icon');
+    }
     $invalidPeriods = [null, 'vacation', [null], ['named'=>$short], [$leave, $leave],
+        [['icon'=>'<svg>'] + $leave], [['icon'=>['url']] + $leave], [['icon'=>null] + $leave],
+        [['icon'=>'https://example.org/a.png'] + $leave], [['icon'=>str_repeat('a',41)] + $leave],
         [$short, ['start'=>'2026-12-28'] + $leave], [['start'=>'2026-02-29'] + $leave],
         [['end'=>'2026-12-28'] + $leave], [['end'=>'2027-1-2'] + $leave],
         [['open'=>1] + $short], [['from'=>'12:00'] + $short], [['label'=>str_repeat('ă',49)] + $short],

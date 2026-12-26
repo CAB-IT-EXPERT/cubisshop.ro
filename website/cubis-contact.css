@@ -276,6 +276,11 @@
 .cs-contact-methods strong { margin-top: 4px; color: #fff; font-size: 17px; font-weight: 700; line-height: 1.35; }
 .cs-contact-methods em { margin-top: 3px; color: #e0efff; font-size: 14px; font-style: normal; line-height: 1.45; }
 .cs-contact-methods em:empty { display: none; }
+.cs-contact-methods > a:has(.cs-contact-special) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.cs-contact-methods .cs-contact-special { grid-column: 1 / -1; width: 100%; }
 @container (max-width: 285px) {
   .cs-contact-methods > a > span { width: 40px; height: 40px; border-radius: 12px; }
   .cs-contact-methods strong { font-size: 16px; }
@@ -302,6 +307,7 @@
 }
 
 @media (min-width: 761px) and (max-width: 990px) {
+  .cs-contact-methods > a:has(.cs-contact-special) { display: flex; }
   .cs-contact-methods > a { flex-direction: column; padding: 16px 10px; text-align: center; }
   .cs-contact-methods > a > i { display: none; }
 }

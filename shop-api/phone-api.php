@@ -84,7 +84,15 @@ final class CubisPhone
             if (!is_string($label) || mb_strlen($label, 'UTF-8') > 48 || preg_match('/[[:cntrl:]]/u', $label)) {
                 throw new InvalidArgumentException('Denumirea poate conține cel mult 48 de caractere, pe un singur rând.');
             }
-            $result[] = ['start' => $row['start'], 'end' => $row['end'], 'label' => trim($label)] + self::hours($row);
+            $item = ['start' => $row['start'], 'end' => $row['end'], 'label' => trim($label)] + self::hours($row);
+            // Only portable keys are stored. Each client owns the SVG catalogue.
+            if (array_key_exists('icon', $row)) {
+                if (!is_string($row['icon']) || !preg_match('/^[a-z][a-z0-9-]{0,39}$/D', $row['icon'])) {
+                    throw new InvalidArgumentException('Alege o iconiță din listă.');
+                }
+                $item['icon'] = $row['icon'];
+            }
+            $result[] = $item;
         }
         usort($result, static fn($a, $b) => $a['start'] <=> $b['start']);
         foreach ($result as $i => $item) {

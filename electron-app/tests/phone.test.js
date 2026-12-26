@@ -280,6 +280,53 @@ test('special hours override weekends, include the last day, respect DST and res
   assert.equal(todayLabel(week, new Date('2026-03-29T07:30Z'), summer), 'Azi · 10:30–13:00');
 });
 
+test('Romanian holiday icons are searchable and the site only renders local artwork', async () => {
+  const { scheduleGroups, findScheduleIcons, periodIcon, scheduleIconSvg } = require('../../shared/phone');
+  const { periodIcon: websiteIcon } = await import('../../website/cubis-schedule.mjs');
+  const all = findScheduleIcons();
+  assert.equal(new Set(all.map(({ id }) => id)).size, all.length);
+  for (const { id, name } of all) {
+    assert.match(id, /^[a-z][a-z0-9-]{0,39}$/);
+    assert.match(scheduleIconSvg(id), /^<svg .*<\/svg>$/);
+    assert.equal(websiteIcon({ icon: id, label: 'Alt nume' }).id, id);
+    assert.equal(periodIcon({ label: name }).id, id, name);
+  }
+  for (const group of scheduleGroups) assert.ok(findScheduleIcons('', group).length);
+  assert.deepEqual(findScheduleIcons('01 decembrie').map(item => item.id), ['romania']);
+  assert.equal(periodIcon({ label: 'Sfântul Andrei' }).id, 'andrew');
+  for (const [query, expected] of [['craciun', 'christmas'], ['MĂRȚIȘOR', 'martisor'], ['1 decembrie', 'romania'],
+    ['Învierea', 'easter'], ['VACANTA', 'beach'], ['munte', 'mountain'], ['tricolor', 'romania']]) {
+    assert.ok(findScheduleIcons(query).some(item => item.id === expected), query);
+  }
+  assert.equal(periodIcon({ label: 'Concediu' }).id, 'beach');
+  assert.equal(periodIcon({ label: 'Crăciun', icon: 'none' }), null);
+  for (const id of ['constructor', 'unknown', '__proto__', '<img onerror=alert(1)>']) {
+    assert.equal(scheduleIconSvg(id), '');
+    assert.equal(periodIcon({ label: 'Inventar', icon: id }).id, 'calendar');
+  }
+});
+
+test('explicit icons persist, can be removed, and cannot be silently lost on save', async () => {
+  const { specialPreset } = require('../../shared/phone');
+  const { openingHours } = await import('../../website/cubis-phone.mjs');
+  const { editor, remote } = fixture();
+  const period = specialPreset('Crăciun', '2026-12-01');
+  await editor.load();
+  assert.equal(await editor.saveSpecial(-1, { ...period, icon: '<svg>' }), false);
+  for (const icon of ['eve', 'none', undefined]) {
+    assert.ok(await editor.saveSpecial(remote().specialHours?.length ? 0 : -1, { ...period, icon }));
+    const data = remote();
+    assert.deepEqual(data.specialHours, [icon ? { ...period, icon } : period]);
+    const at = date => openingHours(data.week, new Date(date + 'T09:00Z'), data.specialHours);
+    assert.equal(at('2026-12-24').special.icon, icon);
+    assert.equal(at('2026-12-25').active.icon, icon);
+    assert.equal(at('2026-12-27').special, undefined);
+  }
+  const legacy = createEditor({ company: async () => ({}), settings: async () => remote() }, () => {});
+  await legacy.load();
+  assert.equal(await legacy.saveSpecial(0, { ...period, icon: 'christmas' }), false);
+});
+
 test('next opening skips adjacent closures and handles a fully closed week', async () => {
   const { nextOpening } = await import('../../website/cubis-schedule.mjs');
   const { week } = fixture().remote();
