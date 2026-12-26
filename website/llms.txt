@@ -1,0 +1,16 @@
+# Cubis Shop
+
+> Magazin online din România. Prețurile sunt în RON. Fiecare pagină de produs indică prețul și disponibilitatea curentă.
+
+## Catalog
+
+- [Magazin](https://cubisshop.ro/magazin)
+- [Catalog public JSON cu produse, specificații, imagini și disponibilitate](https://cubisshop.ro/ai-catalog.json)
+- [Paginile produselor](https://cubisshop.ro/sitemap-produse.xml)
+- [Categorii și subcategorii](https://cubisshop.ro/sitemap-categorii.xml)
+
+## Informații pentru clienți
+
+- [Livrare și plată](https://cubisshop.ro/livrare-si-plata)
+- [Politica de retur](https://cubisshop.ro/politica-de-retur)
+- [Contact](https://cubisshop.ro/contact)

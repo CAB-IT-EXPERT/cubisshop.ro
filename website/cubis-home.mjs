@@ -387,6 +387,7 @@ async function initialize() {
     const [{ filters }, products] = await Promise.all([shellPromise, data.catalog()]);
     renderDepartments(filters.categories || [], products);
     renderProducts(products);
+    document.body.removeAttribute("data-server-rendered");
     if (location.hash === "#brands-title") {
       await document.fonts.ready;
       requestAnimationFrame(() => document.getElementById("brands-title").scrollIntoView({ block: "center", behavior: "instant" }));

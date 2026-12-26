@@ -1,9 +1,7 @@
 User-agent: OAI-SearchBot
-Allow: /
-
 User-agent: ChatGPT-User
-Allow: /
-
+User-agent: Claude-SearchBot
+User-agent: Claude-User
 User-agent: Googlebot
 User-agent: Googlebot-Image
 User-agent: Storebot-Google
@@ -27,3 +25,4 @@ Disallow: /*?*session_id=
 
 Sitemap: https://cubisshop.ro/sitemap.xml
 Sitemap: https://cubisshop.ro/sitemap-produse.xml
+Sitemap: https://cubisshop.ro/sitemap-categorii.xml

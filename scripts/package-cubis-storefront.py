@@ -11,7 +11,7 @@ def build():
     source = repo / 'website'
     public = {'.html', '.css', '.js', '.mjs'}
     assets = {'.jpg', '.png', '.svg', '.webp', '.woff2', '.pdf', '.txt', '.avif'}
-    files = [source / name for name in ('cubis-discovery.php', 'sitemap.xml', 'robots.txt')]
+    files = [source / name for name in ('cubis-render.php', 'cubis-feeds.php', 'cubis-discovery.php', 'sitemap.xml', 'robots.txt', 'llms.txt')]
     files += sorted(f for f in source.glob('*') if f.is_file() and f.suffix in public)
     files += sorted(f for f in (source / 'assets').rglob('*') if f.is_file() and f.suffix in assets)
     files.append(source / '.htaccess')  # Activate public routes last.

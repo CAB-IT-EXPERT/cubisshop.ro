@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 // Read-only public catalog endpoints. The server and browser use the same product template.
 const CUBIS_SITE = 'https://cubisshop.ro';
+require_once __DIR__ . '/cubis-render.php';
+require_once __DIR__ . '/cubis-feeds.php';
 
 function discoveryEscape(string $s): string {
     return htmlspecialchars($s, ENT_QUOTES | ENT_XML1 | ENT_SUBSTITUTE, 'UTF-8');
@@ -20,7 +22,9 @@ function discoveryImageUrl(string $path): string {
 }
 
 function discoveryProduct(array $p): array {
-    $stock = ($p['stock_mode'] ?? '') === 'unlimited' || (int)($p['stock_quantity'] ?? 0) > 0;
+    $tracked = ($p['stock_mode'] ?? 'tracked') !== 'unlimited';
+    $quantity = max(0, (int)($p['stock_quantity'] ?? 0));
+    $stock = !$tracked || $quantity > 0 || !empty($p['stock_available']);
     $variants = $p['variants'] ?? [];
     $available = static fn($v) => empty($v['sku']) ? $stock : (int)($v['stock_quantity'] ?? 0) > 0;
     $selection = null;
@@ -31,10 +35,14 @@ function discoveryProduct(array $p): array {
     $image = $p['images'][0]['url'] ?? '';
     if ($selection) {
         $stock = $available($selection);
+        if (!empty($selection['sku'])) {
+            $tracked = true;
+            $quantity = max(0, (int)($selection['stock_quantity'] ?? 0));
+        }
         if (isset($selection['price'])) $price = (float)($selection['promotion_price'] ?? $selection['price']);
         $image = ($selection['image_url'] ?? '') ?: $image;
-        foreach ($p['images'] as $img) {
-            if (isset($selection['image_ids'][0]) && $selection['image_ids'][0] === $img['id']) $image = $img['url'];
+        foreach ($p['images'] ?? [] as $img) {
+            if (isset($selection['image_ids'][0]) && $selection['image_ids'][0] === ($img['id'] ?? null)) $image = $img['url'];
         }
     }
     $description = shopProductSeoText($p['meta_description'] ?? '') ?: shopProductSeoText($p['short_description'] ?? '');
@@ -46,11 +54,12 @@ function discoveryProduct(array $p): array {
         'image' => discoveryImageUrl($image),
         'brand' => shopProductSeoText($p['manufacturer_name'] ?? ''), 'gtin' => $gtin,
         'price' => number_format($price, 2, '.', ''), 'currency' => $p['currency'] ?? 'RON', 'available' => $stock,
+        'quantity' => $tracked && $quantity > 0 ? $quantity : null,
         'category' => shopProductSeoText($p['category_name'] ?? ''),
     ];
 }
 
-function discoveryHtml(array $p): string {
+function discoveryHtml(array $p, array $categories = []): string {
     $item = discoveryProduct($p);
     $url = $item['url'];
     $schema = [
@@ -66,6 +75,10 @@ function discoveryHtml(array $p): string {
     if ($item['sku']) $schema['sku'] = $item['sku'];
     if ($item['brand']) $schema['brand'] = ['@type' => 'Brand', 'name' => $item['brand']];
     if ($item['gtin']) $schema['gtin' . strlen($item['gtin'])] = $item['gtin'];
+    if ($item['category']) $schema['category'] = $item['category'];
+    foreach (shopProductSeoCatalogSpecifications($p) as $spec) {
+        $schema['additionalProperty'][] = ['@type'=>'PropertyValue'] + $spec;
+    }
     $html = file_get_contents(__DIR__ . '/produs.html');
     $title = shopProductSeoText($p['meta_title'] ?? '') ?: $item['name'] . ' | Cubis Shop';
     $html = preg_replace_callback('~<title>.*?</title>~s', static fn() => '<title>' . discoveryEscape($title) . '</title>', $html, 1);
@@ -77,10 +90,7 @@ function discoveryHtml(array $p): string {
         . json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR)
         . '</script>';
     $html = str_replace('</head>', $markup . "\n</head>", $html);
-    $fallback = '<article><h1>' . discoveryEscape($item['name']) . '</h1><p>' . discoveryEscape($item['description'])
-        . '</p><p>' . discoveryEscape($item['price'] . ' ' . $item['currency']) . ' · ' . ($item['available'] ? 'În stoc' : 'Stoc epuizat') . '</p>';
-    if ($item['image']) $fallback .= '<img src="' . discoveryEscape($item['image']) . '" alt="' . discoveryEscape($item['name']) . '">';
-    return str_replace('<noscript data-static-product></noscript>', '<noscript data-static-product>' . $fallback . '</article></noscript>', $html);
+    return cubisRenderProduct($html, $p, $item, $categories);
 }
 
 // Use the paid home delivery option, never the free pickup price.
@@ -142,10 +152,8 @@ function discoveryClassification(array $product, array $categories): array {
     return ['product_types'=>$types, 'category_labels'=>$labels];
 }
 
-// Both Merchant API and the XML fallback consume this exact public inventory.
-function discoveryOffers(PDO $db, array $config, array $ids): Generator {
-    $delivery = discoveryDelivery($db);
-    $categories = array_column(shopProductSeoCategories($db), null, 'id');
+// All storefront listings, Merchant API and the XML feed share public rows and prices.
+function discoveryCatalogProducts(PDO $db, array $config, array $ids): Generator {
     foreach (array_chunk($ids, 250) as $batch) {
         $stmt = $db->prepare(publicCatalogProductSelectSql() . ' WHERE p.is_active = 1 AND p.id IN ('
             . implode(',', array_fill(0, count($batch), '?')) . ') ORDER BY p.slug');
@@ -153,13 +161,20 @@ function discoveryOffers(PDO $db, array $config, array $ids): Generator {
         $rows = publicCatalogRows($db, $stmt->fetchAll(), $config);
         foreach (applyCatalogPromotionPrices($db, $rows, null) as $row) {
             if (empty($row['slug'])) continue;
-            $product = publicCatalogProductRow($row);
-            $item = discoveryProduct($product);
-            if (!$item['image'] || (float)$item['price'] <= 0) continue;
-            $item += discoveryClassification($product, $categories);
-            $item['delivery'] = $delivery;
-            yield $item;
+            yield publicCatalogProductRow($row);
         }
+    }
+}
+
+function discoveryOffers(PDO $db, array $config, array $ids): Generator {
+    $delivery = discoveryDelivery($db);
+    $categories = array_column(shopProductSeoCategories($db), null, 'id');
+    foreach (discoveryCatalogProducts($db, $config, $ids) as $product) {
+        $item = discoveryProduct($product);
+        if (!$item['image'] || (float)$item['price'] <= 0) continue;
+        $item += discoveryClassification($product, $categories);
+        $item['delivery'] = $delivery;
+        yield $item;
     }
 }
 
@@ -234,12 +249,23 @@ require_once (is_file(__DIR__ . '/shop-api/api.php') ? __DIR__ : dirname(__DIR__
 try {
     $config = shopConfig();
     $db = shopDb($config);
-    if (preg_match('~^/magazin/produs/([^/]+)/?$~D', $path, $match)) {
+    if (in_array($path, ['/', '/index.html', '/magazin', '/magazin/', '/magazin.html', '/magazin/index.html'], true)) {
+        $result = cubisRenderListing($db, $config, $path === '/' || $path === '/index.html', $_GET);
+        header('Content-Type: text/html; charset=utf-8');
+    } elseif (preg_match('~^/magazin/produs/([^/]+)/?$~D', $path, $match)) {
         $slug = shopProductSeoSafeSlug(rawurldecode($match[1]));
         $product = findProduct($db, $slug, $config, true, false);
         if ($product['slug'] !== $slug) throw new InvalidArgumentException();
-        $result = discoveryHtml(applyCatalogPromotionPrices($db, [$product], null)[0]);
+        $result = discoveryHtml(applyCatalogPromotionPrices($db, [$product], null)[0], shopProductSeoCategories($db));
         header('Content-Type: text/html; charset=utf-8');
+    } elseif (in_array($path, ['/ai-catalog.json', '/openai-products.jsonl', '/openai-products.jsonl.gz', '/openai-products-status.json'], true)) {
+        $result = cubisCatalogExport($db, $config, $path);
+        $type = str_ends_with($path, '.gz') ? 'application/gzip'
+            : (str_ends_with($path, '.jsonl') ? 'application/x-ndjson; charset=utf-8' : 'application/json; charset=utf-8');
+        header('Content-Type: ' . $type);
+    } elseif ($path === '/sitemap-categorii.xml') {
+        $result = cubisCategorySitemap($db);
+        header('Content-Type: application/xml; charset=utf-8');
     } elseif (preg_match('~^/sitemap-produse(?:-([1-9]\d*))?\.xml$~D', $path, $match) || $path === '/google-products.xml') {
         $result = discoveryXml($db, $config, $path === '/google-products.xml', (int)($match[1] ?? 0));
         header('Content-Type: application/xml; charset=utf-8');

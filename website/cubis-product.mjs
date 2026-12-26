@@ -934,9 +934,10 @@ async function loadProduct() {
   const loading = document.querySelector("[data-product-loading]");
   const error = document.querySelector("[data-product-error]");
   const detail = document.querySelector("[data-product-detail]");
-  loading.hidden = false;
+  const serverPage = document.body.hasAttribute("data-server-rendered");
+  loading.hidden = serverPage;
   error.hidden = true;
-  detail.hidden = true;
+  detail.hidden = !serverPage;
   try {
     const identifier = productIdentifier();
     const [catalog, filters] = await Promise.all([data.catalog(), data.filters().catch(() => null)]);
@@ -967,13 +968,19 @@ async function loadProduct() {
     updateMetadata(product);
     currentView("view_item", [{ product: currentProduct, quantity: 1 }]);
     document.querySelector("[data-product-info]").hidden = false;
+    document.querySelector("[data-server-details]")?.remove();
+    document.body.removeAttribute("data-server-rendered");
     loading.hidden = true;
     detail.hidden = false;
     requestAnimationFrame(syncProductTabs);
   } catch (failure) {
     loading.hidden = true;
     error.hidden = false;
-    document.querySelector("[data-product-error-message]").textContent = failure?.message || "Produsul nu a putut fi încărcat.";
+    document.querySelector("[data-product-error-title]").textContent = serverPage
+      ? "Opțiunile de cumpărare nu s-au încărcat" : "Produsul nu poate fi afișat";
+    document.querySelector("[data-product-error-message]").textContent = serverPage
+      ? "Poți citi detaliile produsului mai jos. Reîncearcă pentru a-l adăuga în coș."
+      : failure?.message || "Produsul nu a putut fi încărcat.";
   }
 }
 

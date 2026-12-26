@@ -3,10 +3,12 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from collections import Counter
 from html import unescape
+import gzip
 import json
 import re
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
+from urllib.parse import urljoin, parse_qs, urlsplit
 import xml.etree.ElementTree as ET
 
 BASE = 'https://cubisshop.ro'
@@ -27,7 +29,29 @@ def get(path, head=False):
 
 def sitemap(name):
     root = ET.fromstring(get(name))
-    return [node.text for node in root.iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+    locations = [node.text for node in root.iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+    if root.tag.endswith('}sitemapindex'):
+        return [page for child in locations for page in sitemap(child)]
+    return locations
+
+
+def product_links(html):
+    return {urljoin(BASE, unescape(link)) for link in re.findall(r'<a [^>]*href="([^"]*/magazin/produs/[^"]+)"', html)}
+
+
+def check_listing(url, targets):
+    links = set()
+    seen = set()
+    while url:
+        assert url not in seen, ('pagination cycle', url)
+        seen.add(url)
+        html = get(url)
+        assert 'name="robots" content="noindex' not in html and 'data-server-rendered' in html, url
+        assert unescape(re.search(r'rel="canonical" href="(.*?)"', html)[1]) == url, url
+        links.update(product_links(html))
+        following = re.search(r'<a href="([^"]+)">Pagina următoare</a>', html)
+        url = urljoin(BASE, unescape(following[1])) if following else None
+    assert links == targets, (seen, links ^ targets)
 
 
 def check_categories(expected, listed):
@@ -62,12 +86,56 @@ def check_categories(expected, listed):
         roots[path[0]] += 1
         paths[types[0].text] += 1
     print('Category paths:', len(paths), 'Roots:', dict(roots))
+    inventories = {}
+    for url, p in expected.items():
+        for key in [p.get('category_id'), *(p.get('category_ids') or [])]:
+            seen = set()
+            while key in cats and key not in seen:
+                seen.add(key)
+                inventories.setdefault(cats[key]['slug'] or key, set()).add(url)
+                key = cats[key]['parent_id']
+    categories = sitemap('/sitemap-categorii.xml')
+    assert len(categories) == len(set(categories)) == len(inventories)
+    for url in categories:
+        key = parse_qs(urlsplit(url).query)['category'][0]
+        check_listing(url, inventories[key])
+    print('Category sitemap and HTML inventories:',len(categories))
+
+
+def check_public_exports(expected, listed):
+    general = json.loads(get('/ai-catalog.json'))
+    by_url = {p['url']:p for p in general['products']}
+    assert len(by_url)==len(general['products']) and by_url.keys()==expected.keys()
+    assert general['publisher']['name']=='Cubis Shop'
+    assert BASE+'/ai-catalog.json' in get('/llms.txt')
+    for url, p in by_url.items():
+        assert p['id']==expected[url]['id'] and p['image']==listed[url].findtext(G+'image_link'),url
+        assert Decimal(str(p['price']))==Decimal(listed[url].findtext(G+'price').split()[0]),url
+        assert p['availability'].endswith('InStock' if listed[url].findtext(G+'availability')=='in_stock' else 'OutOfStock'),url
+    status = json.loads(get('/openai-products-status.json'))
+    feed = get('/openai-products.jsonl')
+    with urlopen(BASE + '/openai-products.jsonl.gz',timeout=20) as response:
+        assert gzip.decompress(response.read()).decode('utf-8')==feed
+    records = [json.loads(line) for line in feed.splitlines()]
+    assert len(records)==status['products']==len({r['item_id'] for r in records})
+    for r in records:
+        url = r['url'].split('?')[0]
+        assert url in by_url and r['seller_name']=='Cubis Shop' and r['brand']==by_url[url]['manufacturer'] and r['brand']
+        assert r['target_countries']==['RO']
+        if not r.get('group_id'):
+            assert r.get('sale_price',r['price'])==listed[url].findtext(G+'price')
+            assert r['availability']==listed[url].findtext(G+'availability')
+    assert not re.search(r'g[- ]trots', feed + json.dumps(general), re.I)
+    print('Public JSON:',len(by_url),'JSONL and gzip:',len(records),'Missing brand:',status['excluded_missing_brand'])
 
 
 def main():
     robots = get('/robots.txt')
-    for route in ['sitemap.xml','sitemap-produse.xml']:
+    for route in ['sitemap.xml','sitemap-produse.xml','sitemap-categorii.xml']:
         assert 'Sitemap: ' + BASE + '/' + route in robots
+    for bot in ['OAI-SearchBot', 'ChatGPT-User', 'Googlebot', 'Claude-User', 'Claude-SearchBot']:
+        assert 'User-agent: ' + bot + '\n' in robots.replace('\r\n','\n')
+    assert 'Allow: /magazin/produs/' in robots and 'Allow: /imagini-produse/' in robots
     catalog = json.loads(get('/shop-api/api.php?action=publicProducts'))
     print('Public API:', len(catalog))
     pages = sitemap('/sitemap.xml')
@@ -78,7 +146,12 @@ def main():
     expected = {BASE + '/magazin/produs/' + p['slug'] + '/':p for p in catalog}
     assert sorted(expected) == sorted(products), set(products) ^ set(expected)
     assert sorted(products) == sorted(item.findtext('link') for item in feed), set(products) ^ set(listed)
+    homepage = product_links(get('/'))
+    assert homepage and homepage.issubset(set(products)), homepage - set(products)
+    check_listing(BASE+'/magazin', set(products))
+    print('Direct HTML links: home',len(homepage),'catalog',len(products))
     check_categories(expected, listed)
+    check_public_exports(expected, listed)
 
     def verify(url):
         html = get(url)
@@ -90,12 +163,25 @@ def main():
         matches = re.findall(r'<script id="cubis-product-schema" type="application/ld\+json">(.*?)</script>',html,re.S)
         assert len(matches)==1, url
         info = json.loads(matches[0])
+        assert 'data-product-detail>' in html and 'data-server-rendered' in html and html.count('<h1') == 1, url
+        assert unescape(re.search(r'<h1 data-product-title>(.*?)</h1>',html,re.S)[1]) == info['name'], url
+        if info.get('sku'):
+            assert 'SKU: ' + info['sku'] in unescape(html), url
+        crumbs = json.loads(re.search(r'<script [^>]*data-gt-breadcrumb-schema>(.*?)</script>',html,re.S)[1])
+        assert crumbs['@type']=='BreadcrumbList' and len(crumbs['itemListElement']) >= 2, url
+        price = f"{Decimal(info['offers']['price']):,.2f}".translate(str.maketrans(',.', '.,'))
+        assert 'data-product-price><strong>' + price + ' RON</strong>' in html, url
+        assert 'data-product-stock><strong>' + ('În stoc' if item.findtext(G+'availability')=='in_stock' else 'Stoc epuizat') in html, url
+        assert unescape(re.search(r'data-product-image src="([^"]+)"',html)[1]) == info['image'][0], url
+        assert 'data-server-details' in html, url
         assert info['url']==url and info['@type']=='Product' and info['name'][:150]==item.findtext('title'), url
         assert customer['id']==item.findtext(G+'id'), url
         assert item.findtext(G+'price')==info['offers']['price']+' RON', url
         if not customer.get('variants'):
             assert Decimal(info['offers']['price'])==Decimal(str(customer.get('promotion_price') or customer.get('sale_price') or customer['price'])), url
             in_stock = customer.get('stock_mode') == 'unlimited' or customer.get('stock_quantity',0)>0
+            if in_stock and customer.get('stock_mode') == 'tracked':
+                assert '<small>' + str(customer['stock_quantity']) + ' buc' in html, url
             assert item.findtext(G+'availability')==('in_stock' if in_stock else 'out_of_stock'), url
         assert info['offers']['availability'].endswith('InStock' if item.findtext(G+'availability')=='in_stock' else 'OutOfStock'), url
         assert info['image'][0]==item.findtext(G+'image_link'),url

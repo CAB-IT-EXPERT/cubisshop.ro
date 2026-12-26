@@ -2559,3 +2559,45 @@ body:not(.cs-menu-open,.cs-cookie-open) .cs-call-float--both { display:grid; }
   body:has(.cs-call-float:not(.cs-call-float--desktop)) .cs-hero .cs-hero__benefits .cs-icon { width:18px; height:18px; }
   body:has(.cs-call-float:not(.cs-call-float--desktop)) .cs-hero .cs-hero__benefits > span:nth-child(even) { padding-right:29px; }
 }
+
+/* Public catalog while the interactive modules load, or without scripting. */
+.cs-shell-placeholder:has(> .cs-native-header) { min-height:0; }
+.cs-native-header, .cs-native-header a, .cs-native-links, .cs-native-stock {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+}
+.cs-native-header { min-height:68px; padding-block:12px; gap:clamp(12px,3vw,32px); font-size:14px; border-bottom:1px solid #e1edfc; }
+.cs-native-header a { color:#085fd9; font-weight:600; }
+.cs-native-header a:first-child { margin-right:auto; font-size:clamp(16px,3vw,21px); color:#092852; font-weight:750; }
+.cs-native-links, [data-server-rendered] [data-home-categories] { display:flex; flex-wrap:wrap; gap:8px; margin-block:18px; }
+.cs-native-links a, [data-server-rendered] [data-home-categories] a, [data-server-rendered] .cs-pagination a {
+  display:inline-flex; align-items:center; min-height:40px; padding:9px 14px; font-size:14px; line-height:1.4;
+  color:#064db7; background:#f2f8ff; border:1px solid #cee2fa; border-radius:12px;
+}
+.cs-native-header a:hover, .cs-native-links a:hover, [data-server-rendered] .cs-pagination a:hover { text-decoration:underline; }
+.cs-native-stock { gap:3px 8px; line-height:1.45; color:#08794f; font-size:14px; }
+.cs-native-stock small { color:#506580; font-size:13px; }
+.cs-native-stock.is-out { color:#ad3232; }
+.cs-native-info { font-size:16px; line-height:1.7; color:#304c72; margin:24px auto; overflow-wrap:anywhere; }
+.cs-native-info section { padding-block:18px; border-top:1px solid #dfebfb; }
+.cs-native-info h2, .cs-native-info h3 { margin:0 0 12px; color:#092852; font-size:clamp(20px,3vw,25px); }
+.cs-native-info h3 { font-size:17px; }
+.cs-native-info p { margin:0 0 12px; max-width:90ch; }
+[data-server-rendered] .cs-product-main-image { cursor:default; pointer-events:none; }
+[data-server-rendered] .cs-product-summary { min-width:0; overflow-wrap:anywhere; }
+[data-server-rendered] .cs-product-stock { grid-template-columns:auto; justify-items:center; }
+[data-server-rendered] .cs-product-stock small { font-size:11px; }
+.cs-catalog-page .cs-breadcrumb { flex-wrap:wrap; }
+.cs-catalog-page .cs-breadcrumb a + a::before { content:"›"; margin-right:10px; }
+[data-server-rendered] :is(.cs-gallery-nav, [data-product-zoom-label], .cs-product-actions, [data-product-compliance], .cs-product-rating:empty,
+  .cs-carousel-controls, .cs-newsletter, .cs-mobile-catalog-controls, [data-filter-panel], .cs-catalog-toolbar label, .cs-pagination-row label) { display:none !important; }
+[data-server-rendered] .cs-catalog-layout { display:block; }
+[data-server-rendered] .cs-pagination-row:has(.cs-pagination a) { display:flex; justify-content:center; }
+[data-server-rendered] .cs-pagination:has(a) { display:flex; gap:8px; flex-wrap:wrap; }
+[data-server-rendered] [data-assistance-icon]:empty::before { content:"?"; color:white; font-size:22px; font-weight:700; }
+[data-server-rendered] .cs-departments__link span:empty::before { content:"→"; color:#0864df; }
+@media (scripting: none) {
+  .cs-home-page[data-server-rendered] .cs-hero { margin-top:14px; border-radius:18px; }
+  .cs-home-page[data-server-rendered] .cs-hero__grid { min-height:0; padding-block:28px; }
+  .cs-home-page[data-server-rendered] :is(.cs-hero__visual, .cs-hero__benefits):empty,
+  .cs-home-page[data-server-rendered] .cs-hero__grid::after { display:none; }
+}

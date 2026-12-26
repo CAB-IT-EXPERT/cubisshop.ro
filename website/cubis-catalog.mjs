@@ -1,4 +1,5 @@
 import { measure } from "./cubis-analytics.mjs";
+import { breadcrumbMarkup, productTrail } from "./cubis-product-breadcrumbs.mjs";
 import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-8";
 import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 import { normalize } from "./cubis-search-normalize.mjs";
@@ -254,6 +255,11 @@ function arrangeFilters(selected, products, preserve = false) {
 function renderFilterGroups(preserve = false) {
   const selected = state.filters.categories.find(row => state.categories.has(identity(row)));
   document.getElementById("catalog-page-title").textContent = selected?.name || "Magazin";
+  const nav = document.querySelector(".cs-catalog-main .cs-breadcrumb");
+  if (nav) {
+    nav.innerHTML = breadcrumbMarkup(productTrail({ category_id: selected?.id }, state.filters.categories), escapeHtml, previewUrl);
+    nav.lastElementChild?.setAttribute("aria-current", "page");
+  }
   const list = filterScope(state.filterConfig,selected?.id,state.filters.categories);
   const entireCatalog = key => catalogOptions(list.filters,key,selected?.id);
   const categories = selected
@@ -656,6 +662,8 @@ function bindFilterDrawer() {
 
 function applyUrlState() {
   const params = new URLSearchParams(location.search);
+  const page = Number(params.get("page"));
+  if (Number.isSafeInteger(page) && page > 0) state.page = page;
   state.query = params.get("q") || "";
   // Never send a visitor's raw search input. It can contain contact details.
   if (state.query.trim()) measure("search", { search_term: "catalog", search_length: state.query.length });
@@ -707,8 +715,11 @@ async function initialize() {
     syncPriceTrack();
     panel.querySelectorAll("input[type='checkbox']").forEach(input => { input.checked = filterSet(input.name)?.has(input.value) || false; });
     renderCatalog();
+    document.querySelector("[data-server-categories]")?.remove();
+    document.body.removeAttribute("data-server-rendered");
     watchFilters();
   } catch (error) {
+    if (document.querySelector("[data-catalog-grid] .cs-native-card")) return;
     document.querySelector("[data-catalog-grid]").innerHTML = `<div class="cs-catalog-empty">${icon("info")}<h2>Catalogul nu a putut fi încărcat</h2><p>${escapeHtml(error.message)}</p><button type="button" onclick="location.reload()">${icon("rotate")} Încearcă din nou</button></div>`;
   }
 }

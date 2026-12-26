@@ -68,8 +68,65 @@ verify(count($map()->url) === 2 && count($feed()) === 2 && (string)$feed()[1]->c
 $db->exec("UPDATE shop_products SET is_active=0 WHERE id='p-1'");
 verify(count($map()->url) === 1 && count($feed()) === 1 && (string)$feed()[0]->title === 'Nou', 'automatically removes unpublished products');
 $row = publicCatalogProductRow($db->query("SELECT * FROM shop_products WHERE id='p-1'")->fetch());
-$html = discoveryHtml($row);
-verify(str_contains($html, '<link rel="canonical" href="https://cubisshop.ro/magazin/produs/camera/">') && str_contains($html, '<noscript data-static-product><article>'), 'HTML visible without JS');
+$html = discoveryHtml($row + [
+    'sku'=>'TEST-1', 'description_html'=>'<p>Text &amp; detalii</p><script>leak()</script><p onclick="leak()">Text 2</p>',
+    'specifications'=>[['label'=>'Culoare', 'value'=>'Albastru']],
+    'questions'=>[['question'=>'Este compatibil?', 'answer'=>'Da.']],
+], shopProductSeoCategories($db));
+verify(str_contains($html, '<link rel="canonical" href="https://cubisshop.ro/magazin/produs/camera/">')
+    && str_contains($html, 'data-product-detail>') && str_contains($html, '<h1 data-product-title>Cameră &amp; accesorii</h1>')
+    && substr_count($html, '<h1') === 1 && str_contains($html, 'SKU: TEST-1') && str_contains($html, '114,99 RON')
+    && str_contains($html, '2 bucăți disponibile') && str_contains($html, 'data-product-image src="https://')
+    && str_contains($html, 'data-gt-breadcrumb-schema') && str_contains($html, 'href="/magazin?category=x5"'),
+    'Single visible product, breadcrumbs, SKU, price, quantity and image before JS');
+verify(str_contains($html, 'Text &amp; detalii') && str_contains($html, '<p>Text 2</p>') && !str_contains($html,'leak()')
+    && str_contains($html, '<dd>Albastru</dd>') && str_contains($html, 'Este compatibil?'), 'Safe description, specs and questions');
 preg_match('~<script id="cubis-product-schema" type="application/ld\+json">(.*?)</script>~s', $html, $matches);
 $schema = json_decode($matches[1],true,512,JSON_THROW_ON_ERROR);
 verify($schema['offers']['price']==='114.99' && $schema['image'][0] === 'https://cubisshop.ro/shop-api/uploads/products/photo.png?a=1&b=2', 'Product schema matches offer and image');
+verify(cubisOfferRecord($row + ['brands'=>[['name'=>'Compatibilitate']]],null) === null
+    && cubisCatalogRecord($row)['manufacturer'] === '', 'Missing manufacturers never replaced with compatibilities');
+$branded = $row + ['manufacturer_name'=>'Marca reală','sku'=>'CS-123','supplier_product_code'=>'PRIVATE'];
+$export = cubisOfferRecord($branded, null);
+verify($export['seller_name'] === 'Cubis Shop' && $export['brand'] === 'Marca reală'
+    && $export['price'] === '140.00 RON' && $export['sale_price'] === '114.99 RON'
+    && $export['target_countries'] === ['RO'] && !isset($export['mpn'])
+    && !str_contains(json_encode([$export, cubisCatalogRecord($branded)]),'PRIVATE'), 'Public fields, regular and sale prices and real identity');
+$variant = cubisOfferRecord($branded, ['id'=>'v1', 'sku'=>'CS-V1','price'=>120,'stock_quantity'=>0,'attribute'=>'Culoare','value'=>'Alb']);
+verify($variant['item_id']==='v1' && $variant['group_id']==='p-1' && str_contains($variant['url'],'optiune=v1')
+    && $variant['availability']==='out_of_stock' && $variant['price']==='120.00 RON', 'Variant URLs, prices and stock');
+
+$db->exec('ALTER TABLE shop_products ADD COLUMN view_count INT DEFAULT 0');
+$db->exec('ALTER TABLE shop_products ADD COLUMN created_at TEXT');
+$db->exec('CREATE TABLE shop_product_categories (product_id TEXT, category_id TEXT)');
+$list = fn(array $params=[]) => cubisRenderListing($db, [], false, $params);
+$home = fn() => cubisRenderListing($db, [], true, []);
+verify(str_contains($list(), '/magazin/produs/nou/') && str_contains($home(), 'Stoc epuizat')
+    && !str_contains($home(), '/magazin/produs/camera/'), 'Only published products, even when sold out');
+$db->exec("INSERT INTO shop_products (id,slug,name,price,stock_quantity,is_active,category_id) VALUES ('p-4','nou-4','Cameră nouă',65,1,1,'d')");
+$db->exec("INSERT INTO shop_product_categories VALUES ('p-4','a'), ('p-4','d')");
+$categoryMap = cubisCategorySitemap($db);
+verify(count(simplexml_load_string($categoryMap)->url) === 5 && str_contains($categoryMap, '?category=x5')
+    && !str_contains($categoryMap, '?category=hidden'), 'Category sitemap includes active ancestors and secondary assignments');
+verify(str_contains($home(), 'href="/magazin?category=acc"') && str_contains($home(), '/magazin/produs/nou-4/')
+    && str_contains($list(['category'=>'acc']), 'href="/magazin?category=actiune"')
+    && str_contains($list(['category'=>'foto']), '1 bucată disponibilă')
+    && substr_count($list(['category'=>'d']), 'cs-native-card') === 1, 'New product in primary, parent and secondary categories without rebuild');
+$db->exec("UPDATE shop_products SET price=77.91,stock_quantity=0 WHERE id='p-4'");
+verify(str_contains($list(['category'=>'x5']), '77,91 RON') && str_contains($list(['category'=>'acc']), 'Stoc epuizat')
+    && str_contains($home(), '77,91 RON'), 'Price and stock edits take effect on next request');
+$db->exec("UPDATE shop_products SET is_active=0 WHERE id='p-4'");
+verify(!str_contains(cubisCategorySitemap($db), '?category=x5'), 'Drop last archived product category from the sitemap');
+verify(!str_contains($home(), '/magazin/produs/nou-4/') && !str_contains($list(), '77,91 RON')
+    && str_contains($list(['category'=>'acc']), 'noindex, follow'), 'Archive removes item and empty category is not indexed');
+for ($i=1; $i<=26; $i++) {
+    $db->exec("INSERT INTO shop_products (id,slug,name,price,stock_quantity,is_active,category_id) VALUES ('p-i$i','item-$i','Produs $i',53,1,1,'d')");
+}
+$page2 = $list(['category'=>'x5','page'=>2]);
+verify(str_contains($list(['category'=>'x5']), 'href="/magazin?category=x5&amp;page=2"')
+    && str_contains($page2, 'rel="canonical" href="https://cubisshop.ro/magazin?category=x5&amp;page=2"')
+    && substr_count($page2, 'cs-native-card') === 1 && str_contains($page2, 'Pagina anterioară'), 'Crawlable paginated categories');
+foreach ([['category'=>'absent'],['category'=>'hidden'],['page'=>3]] as $invalid) {
+    try { $list($invalid); throw new Exception('Expected 404'); }
+    catch (InvalidArgumentException $expected) { verify(true, 'Unknown or inactive category or missing page => 404'); }
+}

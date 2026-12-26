@@ -215,11 +215,13 @@ const renderScope = vm.runInNewContext(
   script.slice(script.indexOf('function identity('), script.indexOf('initialize();'))
     + '\nrenderFilterGroups',
   { ...rules, state: scoped, escapeHtml: String, categoryIcon: row => `<i data-category-icon="${row.id}"></i>`, manufacturerLogo: id => `<i data-manufacturer-logo="${id}"></i>`, normalize: String,
+    ...require('../cubis-product-breadcrumbs.mjs'), previewUrl: url => url,
     icon: String, document: { getElementById: node, querySelector: node, querySelectorAll: () => [],
       createElement: () => ({dataset:{}, classList:{contains:()=>false}, remove(){dynamicGroups.delete(this);}}) } },
 );
 renderScope();
 assert.equal(node('catalog-page-title').textContent, 'parent');
+assert.match(node('.cs-catalog-main .cs-breadcrumb').innerHTML, /category=parent/);
 assert.match(node('[data-filter-categories]').innerHTML, /child/);
 assert.doesNotMatch(node('[data-filter-categories]').innerHTML, /root-0/);
 assert.match(node('[data-filter-brands]').innerHTML, /Model A/);
@@ -253,6 +255,7 @@ assert.doesNotMatch(node('[data-filter-manufacturers]').innerHTML, /Maker A/);
 scoped.categories.clear();
 renderScope();
 assert.equal(node('catalog-page-title').textContent, 'Magazin');
+assert.doesNotMatch(node('.cs-catalog-main .cs-breadcrumb').innerHTML, /category=parent/);
 assert.equal(node('[data-count-out-stock]').textContent, '1');
 
 const priceGroup = node('[name=price_min]');
