@@ -21,6 +21,26 @@ function discoveryImageUrl(string $path): string {
         CUBIS_SITE . '/imagini-produse/$1', $url);
 }
 
+// Keep the editor's description intact. Lead with the actual offer so even a short
+// excerpt can identify it. Exact counts belong on the live page, not in a cached snippet.
+function discoverySnippet(array $item): string {
+    $price = number_format((float)$item['price'], 2, ',', '.') . ' '
+        . ($item['currency'] === 'RON' ? 'lei' : $item['currency']);
+    $facts = [$price, $item['available'] ? 'În stoc' : 'Stoc epuizat'];
+    if ($item['sku'] !== '' && mb_stripos($item['description'], $item['sku']) === false) {
+        $facts[] = 'SKU ' . $item['sku'];
+    }
+    return implode(' · ', $facts) . '. ' . $item['description'];
+}
+
+function discoveryMeta(array $properties): string {
+    $result = '';
+    foreach ($properties as $property=>$value) {
+        if ($value !== '') $result .= '<meta property="' . $property . '" content="' . discoveryEscape($value) . '">' . "\n";
+    }
+    return $result;
+}
+
 function discoveryProduct(array $p): array {
     $tracked = ($p['stock_mode'] ?? 'tracked') !== 'unlimited';
     $quantity = max(0, (int)($p['stock_quantity'] ?? 0));
@@ -49,7 +69,7 @@ function discoveryProduct(array $p): array {
     $gtin = shopProductSeoValidGtin((string)($p['ean'] ?? ''));
     return [
         'id' => (string)$p['id'], 'url' => discoveryUrl($p), 'name' => shopProductSeoText($p['name']),
-        'sku' => (string)(($selection['sku'] ?? '') ?: ($p['sku'] ?? '')),
+        'sku' => trim((string)(($selection['sku'] ?? '') ?: ($p['sku'] ?? ''))),
         'description' => $description ?: shopProductSeoText($p['name']),
         'image' => discoveryImageUrl($image),
         'brand' => shopProductSeoText($p['manufacturer_name'] ?? ''), 'gtin' => $gtin,
@@ -68,25 +88,47 @@ function discoveryHtml(array $p, array $categories = []): string {
         'offers' => [
             '@type' => 'Offer', 'url' => $url, 'price' => $item['price'], 'priceCurrency' => $item['currency'],
             'availability' => 'https://schema.org/' . ($item['available'] ? 'InStock' : 'OutOfStock'),
-            'seller' => ['@type' => 'Organization', 'name' => 'Cubis Shop'],
+            'seller' => ['@type' => 'OnlineStore', '@id'=>CUBIS_SITE . '/#store', 'name' => 'Cubis Shop', 'url'=>CUBIS_SITE . '/'],
         ],
     ];
-    if ($item['image']) $schema['image'] = [$item['image']];
+    if ($item['image']) {
+        $images = array_map('discoveryImageUrl', array_column($p['images'] ?? [], 'url'));
+        $schema['image'] = array_values(array_unique(array_filter([$item['image'], ...$images])));
+    }
     if ($item['sku']) $schema['sku'] = $item['sku'];
+    if ($item['quantity'] !== null) {
+        $schema['offers']['inventoryLevel'] = ['@type'=>'QuantitativeValue', 'value'=>$item['quantity'], 'unitCode'=>'C62'];
+    }
     if ($item['brand']) $schema['brand'] = ['@type' => 'Brand', 'name' => $item['brand']];
     if ($item['gtin']) $schema['gtin' . strlen($item['gtin'])] = $item['gtin'];
     if ($item['category']) $schema['category'] = $item['category'];
+    if ($model = shopProductSeoText($p['product_model'] ?? '')) $schema['model'] = $model;
+    foreach (cubisCompatibleModels($p) as $compatible) {
+        $schema['additionalProperty'][] = ['@type'=>'PropertyValue', 'name'=>'Compatibilitate', 'value'=>$compatible];
+    }
     foreach (shopProductSeoCatalogSpecifications($p) as $spec) {
+        if (mb_strtolower($spec['name'], 'UTF-8') === 'compatibilitate') continue;
         $schema['additionalProperty'][] = ['@type'=>'PropertyValue'] + $spec;
     }
     $html = file_get_contents(__DIR__ . '/produs.html');
     $title = shopProductSeoText($p['meta_title'] ?? '') ?: $item['name'] . ' | Cubis Shop';
+    $snippet = discoverySnippet($item);
     $html = preg_replace_callback('~<title>.*?</title>~s', static fn() => '<title>' . discoveryEscape($title) . '</title>', $html, 1);
     $html = preg_replace_callback('~<meta name="description"[^>]*>~', static fn() =>
-        '<meta name="description" content="' . discoveryEscape($item['description']) . '">', $html, 1);
+        '<meta name="description" content="' . discoveryEscape($snippet) . '">', $html, 1);
     $html = preg_replace_callback('~<link rel="canonical"[^>]*>~', static fn() =>
         '<link rel="canonical" href="' . discoveryEscape($url) . '">', $html, 1);
-    $markup = '<script id="cubis-product-schema" type="application/ld+json">'
+    $preview = [
+        'og:type'=>'product', 'og:site_name'=>'Cubis Shop', 'og:locale'=>'ro_RO', 'og:url'=>$url,
+        'og:title'=>$title, 'og:description'=>$snippet, 'og:image'=>$item['image'],
+        'og:image:alt'=>$item['image'] !== '' ? $item['name'] : '',
+        'product:retailer_item_id'=>$item['sku'], 'product:price:amount'=>$item['price'],
+        'product:price:currency'=>$item['currency'], 'product:availability'=>$item['available'] ? 'in stock' : 'out of stock',
+    ];
+    $markup = discoveryMeta($preview);
+    $markup .= '<link rel="alternate" type="text/plain" title="Fișa produsului în format text" href="'
+        . discoveryEscape($url) . 'fisa.txt">' . "\n";
+    $markup .= '<script id="cubis-product-schema" type="application/ld+json">'
         . json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR)
         . '</script>';
     $html = str_replace('</head>', $markup . "\n</head>", $html);
@@ -242,32 +284,82 @@ function discoveryXml(PDO $db, array $config, bool $feed, int $page): string {
     return $xml . '</urlset>';
 }
 
+// The same public URL inventory is also available to readers without XML support.
+// Only parse the local sitemap or the XML built above, never a request-supplied URL.
+function discoveryTextSitemap(string $xml): string {
+    $map = simplexml_load_string($xml, SimpleXMLElement::class, LIBXML_NONET);
+    if ($map === false || !in_array($map->getName(), ['sitemapindex', 'urlset'], true)) {
+        throw new RuntimeException('Invalid sitemap');
+    }
+    $index = $map->getName() === 'sitemapindex';
+    $text = '';
+    foreach (($index ? $map->sitemap : $map->url) as $entry) {
+        $url = trim((string)$entry->loc);
+        if (!str_starts_with($url, CUBIS_SITE . '/') || preg_match('/[\x00-\x20]/', $url)) {
+            throw new RuntimeException('Invalid public location');
+        }
+        $text .= ($index ? preg_replace('~\.xml$~D', '.txt', $url) : $url) . "\n";
+    }
+    return $text;
+}
+
+function discoverySitemapResponse(string $xml, string $path): string {
+    if (str_ends_with($path, '.txt')) {
+        header('Content-Type: text/plain; charset=utf-8');
+        return discoveryTextSitemap($xml);
+    }
+    header('Content-Type: text/xml; charset=utf-8');
+    return $xml;
+}
+
 if (defined('CUBIS_DISCOVERY_LIBRARY_ONLY')) return;
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
-define('CUBIS_SHOP_LIBRARY_ONLY', true);
-require_once (is_file(__DIR__ . '/shop-api/api.php') ? __DIR__ : dirname(__DIR__)) . '/shop-api/api.php';
 try {
+    if ($path === '/sitemap.txt') {
+        header('Cache-Control: no-cache, must-revalidate');
+        echo discoverySitemapResponse(file_get_contents(__DIR__ . '/sitemap.xml'), $path);
+        return;
+    }
+    define('CUBIS_SHOP_LIBRARY_ONLY', true);
+    require_once (is_file(__DIR__ . '/shop-api/api.php') ? __DIR__ : dirname(__DIR__)) . '/shop-api/api.php';
     $config = shopConfig();
     $db = shopDb($config);
     if (in_array($path, ['/', '/index.html', '/magazin', '/magazin/', '/magazin.html', '/magazin/index.html'], true)) {
         $result = cubisRenderListing($db, $config, $path === '/' || $path === '/index.html', $_GET);
         header('Content-Type: text/html; charset=utf-8');
-    } elseif (preg_match('~^/magazin/produs/([^/]+)/?$~D', $path, $match)) {
+        if ($path === '/magazin' && !$_GET) {
+            header('Link: </catalog-produse.txt>; rel="alternate"; type="text/plain", </ai-catalog.json>; rel="alternate"; type="application/json"');
+        }
+    } elseif (preg_match('~^/magazin/produs/([^/]+)(?:/fisa\.txt|/?)$~D', $path, $match)) {
         $slug = shopProductSeoSafeSlug(rawurldecode($match[1]));
         $product = findProduct($db, $slug, $config, true, false);
         if ($product['slug'] !== $slug) throw new InvalidArgumentException();
-        $result = discoveryHtml(applyCatalogPromotionPrices($db, [$product], null)[0], shopProductSeoCategories($db));
-        header('Content-Type: text/html; charset=utf-8');
+        $product = applyCatalogPromotionPrices($db, [$product], null)[0];
+        $categories = shopProductSeoCategories($db);
+        $url = discoveryUrl($product);
+        if (str_ends_with($path, '/fisa.txt')) {
+            $result = cubisProductText($product, $categories);
+            header('Content-Type: text/plain; charset=utf-8');
+            header('Link: <' . $url . '>; rel="canonical"');
+        } else {
+            $result = discoveryHtml($product, $categories);
+            header('Content-Type: text/html; charset=utf-8');
+            header('Link: <' . $url . 'fisa.txt>; rel="alternate"; type="text/plain"');
+        }
+    } elseif (preg_match('~^/catalog-produse(?:-([1-9]\d*))?\.txt$~D', $path, $match)) {
+        $result = cubisCatalogText($db, $config, (int)($match[1] ?? 1));
+        header('Content-Type: text/plain; charset=utf-8');
     } elseif (in_array($path, ['/ai-catalog.json', '/openai-products.jsonl', '/openai-products.jsonl.gz', '/openai-products-status.json'], true)) {
         $result = cubisCatalogExport($db, $config, $path);
         $type = str_ends_with($path, '.gz') ? 'application/gzip'
             : (str_ends_with($path, '.jsonl') ? 'application/x-ndjson; charset=utf-8' : 'application/json; charset=utf-8');
         header('Content-Type: ' . $type);
-    } elseif ($path === '/sitemap-categorii.xml') {
-        $result = cubisCategorySitemap($db);
-        header('Content-Type: application/xml; charset=utf-8');
-    } elseif (preg_match('~^/sitemap-produse(?:-([1-9]\d*))?\.xml$~D', $path, $match) || $path === '/google-products.xml') {
-        $result = discoveryXml($db, $config, $path === '/google-products.xml', (int)($match[1] ?? 0));
+    } elseif (in_array($path, ['/sitemap-categorii.xml', '/sitemap-categorii.txt'], true)) {
+        $result = discoverySitemapResponse(cubisCategorySitemap($db), $path);
+    } elseif (preg_match('~^/sitemap-produse(?:-([1-9]\d*))?\.(?:xml|txt)$~D', $path, $match)) {
+        $result = discoverySitemapResponse(discoveryXml($db, $config, false, (int)($match[1] ?? 0)), $path);
+    } elseif ($path === '/google-products.xml') {
+        $result = discoveryXml($db, $config, true, 0);
         header('Content-Type: application/xml; charset=utf-8');
     } else {
         throw new InvalidArgumentException();

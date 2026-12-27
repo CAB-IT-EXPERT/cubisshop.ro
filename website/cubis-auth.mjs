@@ -288,7 +288,25 @@ async function initializeGoogle() {
     official.className = "cs-google-official";
     official.setAttribute("aria-label", page === "register" ? "Creează cont cu Google" : "Continuă cu Google");
     googleHost.append(official);
-    window.google.accounts.id.renderButton(official, { type: "standard", theme: "outline", size: "large", text: page === "register" ? "signup_with" : "continue_with", shape: "rectangular", width: Math.max(250, Math.floor(googleHost.getBoundingClientRect().width)) });
+    let renderedWidth = 0;
+    const fitButton = () => {
+      const width = Math.min(400, Math.max(250, Math.floor(googleHost.getBoundingClientRect().width)));
+      if (renderedWidth === width) return;
+      official.replaceChildren();
+      window.google.accounts.id.renderButton(official, {
+        type: "standard", theme: "outline", size: "large", shape: "rectangular",
+        text: page === "register" ? "signup_with" : "continue_with", width,
+      });
+      renderedWidth = width;
+    };
+    fitButton();
+    if (typeof ResizeObserver !== "undefined") {
+      let renderTimer;
+      new ResizeObserver(() => {
+        clearTimeout(renderTimer);
+        renderTimer = setTimeout(fitButton, 140);
+      }).observe(googleHost);
+    }
     googleHost.setAttribute("aria-busy", "false");
     googleHost.querySelector(".cs-google-button")?.classList.remove("is-loading");
   } catch (error) {

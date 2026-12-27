@@ -1,21 +1,31 @@
-# Cubis Shop — informații pentru agenți
+# Cubis Shop
 
-## Stare curentă
+Magazin online din România. Prețurile sunt exprimate în lei (RON).
 
-Cubis Shop este în etapa de izolare tehnică. Identitatea juridică, datele de contact, produsele, categoriile, stocurile și conținutul diagnostic vor fi publicate numai după configurarea bazei `cabitro_cubisshop.ro`.
+## Harta site-ului în format text
 
-Nu folosiți informații despre produse, prețuri, stocuri, companie sau service provenite din G-Trots. În această copie nu există încă un catalog Cubis Shop publicat.
+Fiecare listă conține o adresă publică pe rând și corespunde sitemapului XML cu același nume.
 
-## Surse Cubis Shop
+- [Paginile magazinului](https://cubisshop.ro/sitemap.txt)
+- [Produse](https://cubisshop.ro/sitemap-produse.txt)
+- [Categorii și subcategorii](https://cubisshop.ro/sitemap-categorii.txt)
 
-- Website: https://cubisshop.ro/
-- Magazin: https://cubisshop.ro/magazin
-- API public planificat: https://cubisshop.ro/shop-api/
-- Sitemap curent: https://cubisshop.ro/sitemap.xml
-- Reguli pentru roboți: https://cubisshop.ro/robots.txt
+## Produse și disponibilitate
 
-Paginile de produs, sitemapul de produse, catalogul JSON și feedurile se vor genera exclusiv din viitoarea bază Cubis Shop. Absența lor în această etapă este intenționată.
+- [Catalogul în format text](https://cubisshop.ro/catalog-produse.txt) grupează prețul, stocul, codul SKU, modelele compatibile și specificațiile publicate pentru fiecare produs.
+- [Magazinul](https://cubisshop.ro/magazin) conține linkurile către fișele produselor.
+- [Catalogul JSON](https://cubisshop.ro/ai-catalog.json) conține denumirea, codul SKU, prețul, disponibilitatea, imaginile, descrierile și specificațiile publicate.
+- [Sitemapul produselor](https://cubisshop.ro/sitemap-produse.xml) și [sitemapul categoriilor](https://cubisshop.ro/sitemap-categorii.xml) se actualizează din catalog.
 
-## Integrări
+Fiecare înregistrare din catalogul JSON are o adresă de produs în `url` și o fișă publică în `text_url`. Fișa se poate citi și adăugând `fisa.txt` după bara finală a adresei produsului. Include și întrebările cu răspuns publicate în magazin.
 
-Google Analytics, Google Customer Reviews, Search Console și Google Identity sunt dezactivate până la configurarea identificatorilor Cubis Shop. Google Merchant Center, Shopify Catalog și integrările Meta de tracking/catalog au fost eliminate. Stripe este permis numai în modul TEST.
+Prețul și stocul sunt cele din momentul consultării. Cantitatea exactă apare doar când este publicată. Compatibilitățile se referă la modelele indicate în fișă. Câmpul `manufacturer` identifică producătorul accesoriului, iar `compatibility` conține modelele pentru care acesta este potrivit.
+
+## Informații publice
+
+- [Livrare și plată](https://cubisshop.ro/livrare-si-plata)
+- [Politica de retur](https://cubisshop.ro/politica-de-retur)
+- [Contact](https://cubisshop.ro/contact)
+- [Paginile magazinului](https://cubisshop.ro/sitemap.xml)
+- [Resurse pentru asistenți](https://cubisshop.ro/llms.txt)
+- [Reguli pentru roboți](https://cubisshop.ro/robots.txt)

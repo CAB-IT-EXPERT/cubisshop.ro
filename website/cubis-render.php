@@ -18,7 +18,7 @@ function cubisStock(array $item): string {
     if (!$item['available']) return '<strong>Stoc epuizat</strong>';
     $count = $item['quantity'];
     $label = $count === null ? '' : '<small>' . $count . ($count === 1 ? ' bucată disponibilă' : ' bucăți disponibile') . '</small>';
-    return '<strong>În stoc</strong>' . $label;
+    return '<strong>În stoc</strong> ' . $label;
 }
 
 function cubisTrailHtml(array $trail): string {
@@ -69,15 +69,19 @@ function cubisProductDetails(array $product): string {
     return $content !== '' ? '<div class="cs-native-info" data-server-details>' . $content . '</div>' : '';
 }
 
-function cubisRenderProduct(string $html, array $p, array $item, array $categories): string {
-    $trail = shopProductSeoTrail($p, $categories);
+function cubisBreadcrumbData(array $trail): string {
     $list = [];
     foreach ($trail as $entry) {
         $list[] = ['@type'=>'ListItem', 'position'=>count($list)+1, 'name'=>$entry['name'], 'item'=>CUBIS_SITE . $entry['href']];
     }
-    $crumbs = '<script type="application/ld+json" data-gt-breadcrumb-schema>'
+    return '<script type="application/ld+json" data-gt-breadcrumb-schema>'
         . json_encode(['@context'=>'https://schema.org','@type'=>'BreadcrumbList','itemListElement'=>$list],
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR) . '</script>';
+}
+
+function cubisRenderProduct(string $html, array $p, array $item, array $categories): string {
+    $trail = shopProductSeoTrail($p, $categories);
+    $crumbs = cubisBreadcrumbData($trail);
     $name = discoveryEscape($item['name']);
     $subtitle = shopProductSeoText($p['short_description'] ?? '') ?: $item['category'];
     $brands = array_filter(array_map('shopProductSeoText', array_column($p['brands'] ?? [], 'name')));
@@ -110,8 +114,7 @@ function cubisCatalogUrl(?array $category, int $page = 1): string {
     return '/magazin' . ($query ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
 }
 
-function cubisNativeCard(array $product): string {
-    $item = discoveryProduct($product);
+function cubisNativeCard(array $product, array $item): string {
     $name = discoveryEscape($item['name']);
     $url = discoveryEscape($item['url']);
     $photo = $item['image'] !== '' ? '<img class="cs-product-card__image" loading="lazy" decoding="async" width="360" height="300" src="'
@@ -124,6 +127,43 @@ function cubisNativeCard(array $product): string {
         . ($summary ? '<p class="cs-product-card__description">' . discoveryEscape($summary) . '</p>' : '')
         . '<div class="cs-product-card__price"><strong>' . cubisPrice($item) . '</strong></div>'
         . '<div class="cs-native-stock' . ($item['available'] ? '' : ' is-out') . '">' . cubisStock($item) . '</div></div></article>';
+}
+
+// Name the store once and reuse the seller ID on product offers. Resolve the
+// public artwork from the admin's current manifest, without an extra HTTP request.
+function cubisHomeEntities(): array {
+    $root = is_file(__DIR__ . '/shop-api/branding.php') ? __DIR__ : dirname(__DIR__);
+    if (is_file($root . '/shop-api/branding.php')) require_once $root . '/shop-api/branding.php';
+    $logo = class_exists('CubisBranding') ? CubisBranding::logoUrl() : CUBIS_SITE . '/assets/cubis-shop-logo.png';
+    return [
+        ['@type'=>'OnlineStore', '@id'=>CUBIS_SITE . '/#store', 'name'=>'Cubis Shop',
+         'url'=>CUBIS_SITE . '/', 'logo'=>$logo, 'areaServed'=>'RO',
+         'contactPoint'=>['@type'=>'ContactPoint','contactType'=>'customer support',
+                          'url'=>CUBIS_SITE . '/contact','availableLanguage'=>'ro']],
+        ['@type'=>'WebSite', '@id'=>CUBIS_SITE . '/#website', 'name'=>'Cubis Shop',
+         'url'=>CUBIS_SITE . '/', 'inLanguage'=>'ro-RO', 'publisher'=>['@id'=>CUBIS_SITE . '/#store']],
+    ];
+}
+
+function cubisListingHead(string $html, string $url, string $title, string $description, array $entities,
+                         string $image, string $extra = '', bool $index = true): string {
+    $markup = $index ? '<meta name="robots" content="index, follow, max-image-preview:large">'
+        : '<meta name="robots" content="noindex, follow">';
+    $markup .= "\n" . discoveryMeta(['og:type'=>'website','og:locale'=>'ro_RO','og:site_name'=>'Cubis Shop',
+        'og:url'=>$url,'og:title'=>$title,'og:description'=>$description,'og:image'=>$image]);
+    if ($entities) {
+        $markup .= '<script type="application/ld+json" data-cubis-entities>'
+            . json_encode(['@context'=>'https://schema.org','@graph'=>$entities],
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR) . '</script>';
+    }
+    // Both listing templates provide one canonical URL, one title and one description.
+    return preg_replace_callback('~<title>.*?</title>|<meta name="description"[^>]*>|<link rel="canonical"[^>]*>|</head>~s',
+        static fn($match) => match (true) {
+            str_starts_with($match[0], '<title>') => '<title>' . discoveryEscape($title) . '</title>',
+            str_starts_with($match[0], '<meta ') => '<meta name="description" content="' . discoveryEscape($description) . '">',
+            str_starts_with($match[0], '<link ') => '<link rel="canonical" href="' . discoveryEscape($url) . '">',
+            default => $markup . $extra . "\n</head>",
+        }, $html);
 }
 
 function cubisCardList(array $ids, array $cards): string {
@@ -205,12 +245,19 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
     $page = $home ? 1 : max(1, (int)filter_var($params['page'] ?? 1, FILTER_VALIDATE_INT));
     if ($page > $pages) throw new InvalidArgumentException('Unknown catalog page');
     $current = $home ? array_unique(array_merge(...array_values($rails))) : array_slice($ids, ($page - 1) * 25, 25);
-    $cards = [];
-    foreach (discoveryCatalogProducts($db, $config, $current) as $p) $cards[$p['id']] = cubisNativeCard($p);
+    $cards = $items = [];
+    foreach (discoveryCatalogProducts($db, $config, $current) as $p) {
+        $items[$p['id']] = discoveryProduct($p);
+        $cards[$p['id']] = cubisNativeCard($p, $items[$p['id']]);
+    }
     uasort($used, static fn($a, $b) => strnatcasecmp($a['name'], $b['name']));
     $links = cubisCategoryLinks($used, $selected, $home);
     if ($home) {
         $html = cubisServerShell(file_get_contents(__DIR__ . '/index.html'));
+        $entities = cubisHomeEntities();
+        $html = cubisListingHead($html, CUBIS_SITE . '/', 'Cubis Shop | Piese pentru trotinete și accesorii foto-video',
+            'Piese pentru trotinete electrice și accesorii pentru camere foto și video, ceasuri, console și laptopuri. Verifică modelul compatibil, prețul și stocul.',
+            $entities, $entities[0]['logo']);
         $html = strtr($html, [
             'aria-labelledby="departments-title" hidden>' => 'aria-labelledby="departments-title"' . ($links ? '' : ' hidden') . '>',
             'data-home-categories></div>' => 'data-home-categories>' . $links . '</div>',
@@ -230,14 +277,34 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
     $titlePage = ($selected ? $title : 'Toate produsele') . ($page > 1 ? ' · Pagina ' . $page : '');
     $range = count($ids) ? (($page - 1) * 25 + 1) . '–' . min($page * 25, count($ids)) . ' din ' . count($ids) : '0';
     $trail = '<a href="/">Acasă</a><span>›</span><span aria-current="page">Magazin</span>';
-    $breadcrumbs = $selected ? cubisTrailHtml(shopProductSeoTrail(['category_id'=>$selected['id']], $categories)) : $trail;
-    $robots = !$ids || isset($params['q']) || isset($params['manufacturer']) || isset($params['brand']) ?
-        '<meta name="robots" content="noindex, follow">' : '';
+    $path = shopProductSeoTrail(['category_id'=>$selected['id'] ?? ''], $categories);
+    $breadcrumbs = $selected ? cubisTrailHtml($path) : $trail;
+    $index = $ids && !isset($params['q']) && !isset($params['manufacturer']) && !isset($params['brand']);
+    $label = $selected ? end($path)['name'] : 'Piese și accesorii';
+    $description = $label . ' la Cubis Shop. ' . (count($ids) === 1 ? 'Un produs' : count($ids) . ' produse')
+        . ' în catalog.' . ($pages > 1 ? " Pagina $page din $pages." : '')
+        . ' Verifică prețul, stocul și compatibilitatea cu modelul tău.';
+    $entries = [];
+    $image = '';
+    foreach ($current as $id) {
+        if (!isset($items[$id])) continue;
+        $item = $items[$id];
+        if ($image === '') $image = $item['image'];
+        $entries[] = ['@type'=>'ListItem', 'position'=>count($entries)+1, 'url'=>$item['url'], 'name'=>$item['name']];
+    }
+    $entities = $index ? [[
+        '@type'=>'CollectionPage', '@id'=>$canonical . '#catalog', 'url'=>$canonical,
+        'name'=>$titlePage, 'inLanguage'=>'ro-RO', 'isPartOf'=>['@id'=>CUBIS_SITE . '/#website'],
+        'mainEntity'=>['@type'=>'ItemList', 'numberOfItems'=>count($entries), 'itemListElement'=>$entries],
+    ]] : [];
+    $extra = cubisBreadcrumbData($path);
+    if (!$selected && $page === 1 && $index) {
+        $extra .= '<link rel="alternate" type="text/plain" href="/catalog-produse.txt">'
+            . '<link rel="alternate" type="application/json" href="/ai-catalog.json">';
+    }
+    $html = cubisListingHead($html, $canonical, $titlePage . ' | Cubis Shop', $description, $entities, $image, $extra, $index);
     return strtr($html, [
-        '</head>' => $robots . '</head>',
         $trail => $breadcrumbs,
-        '<title>Toate produsele | Cubis Shop</title>' => '<title>' . discoveryEscape($titlePage) . ' | Cubis Shop</title>',
-        '<link rel="canonical" href="https://cubisshop.ro/magazin">' => '<link rel="canonical" href="' . discoveryEscape($canonical) . '">',
         'id="catalog-page-title">Magazin</h1>' => 'id="catalog-page-title">' . discoveryEscape($title) . '</h1>',
         '<div class="cs-catalog-layout"' => $links . '<div class="cs-catalog-layout"',
         'data-results-range>0 produse' => 'data-results-range>' . $range . ' produse',

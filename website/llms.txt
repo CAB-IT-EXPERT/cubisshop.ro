@@ -4,10 +4,16 @@
 
 ## Catalog
 
+- [Produse, modele compatibile, specificații, prețuri și stocuri](https://cubisshop.ro/catalog-produse.txt)
+- [Paginile magazinului în format text](https://cubisshop.ro/sitemap.txt)
+- [Toate produsele în format text](https://cubisshop.ro/sitemap-produse.txt)
+- [Categoriile în format text](https://cubisshop.ro/sitemap-categorii.txt)
 - [Magazin](https://cubisshop.ro/magazin)
 - [Catalog public JSON cu produse, specificații, imagini și disponibilitate](https://cubisshop.ro/ai-catalog.json)
 - [Paginile produselor](https://cubisshop.ro/sitemap-produse.xml)
 - [Categorii și subcategorii](https://cubisshop.ro/sitemap-categorii.xml)
+
+Fiecare produs are și o fișă text cu prețul, codul SKU, stocul disponibil, compatibilitățile și răspunsurile publicate. Adresa apare în câmpul `text_url` din catalogul JSON și în linkul alternativ `text/plain` de pe pagina produsului. Fișa indică ora verificării și adresa paginii de cumpărare.
 
 ## Informații pentru clienți
 

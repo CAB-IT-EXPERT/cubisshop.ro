@@ -3,7 +3,12 @@ DirectoryIndex index.html
 ErrorDocument 404 /404.html
 <IfModule mod_mime.c>
   AddType application/javascript .mjs
+  AddType text/markdown .md
+  AddCharset UTF-8 .md
 </IfModule>
+<Files "sitemap.xml">
+  ForceType text/xml
+</Files>
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
@@ -24,10 +29,11 @@ ErrorDocument 404 /404.html
 
   # Include new public products on the very next crawl, even without a static directory.
   RewriteRule ^(?:index\.html|magazin(?:/index\.html|/|\.html)?)?$ /cubis-discovery.php [END]
-  RewriteRule ^(sitemap-produse(-[1-9][0-9]*)?|sitemap-categorii|google-products)\.xml$ /cubis-discovery.php [END]
+  RewriteRule ^(sitemap\.txt|sitemap-(produse(-[1-9][0-9]*)?|categorii)\.(xml|txt)|google-products\.xml)$ /cubis-discovery.php [END]
   # Live public exports take priority over old, generated snapshots.
-  RewriteRule ^(?:ai-catalog\.json|openai-products(?:-status\.json|\.jsonl(?:\.gz)?))$ /cubis-discovery.php [END]
+  RewriteRule ^(?:catalog-produse(?:-[1-9][0-9]*)?\.txt|ai-catalog\.json|openai-products(?:-status\.json|\.jsonl(?:\.gz)?))$ /cubis-discovery.php [END]
   RewriteRule ^magazin/produs/[^/]+/?$ /cubis-discovery.php [END]
+  RewriteRule ^magazin/produs/[^/]+/fisa\.txt$ /cubis-discovery.php [END]
   RewriteRule ^magazin/produs/ /404.html [R=404,L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{DOCUMENT_ROOT}/$1.html -f

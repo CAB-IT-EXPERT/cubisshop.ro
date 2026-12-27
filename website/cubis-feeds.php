@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 // Public exports are read-only and use the exact same visibility rules as the sitemap.
 // Never output a complete API row. In particular, compatibility is not a product brand.
-function cubisExportProducts(PDO $db, array $config): Generator {
-    foreach (array_chunk(array_keys(catalogRepresentativeProductIds($db)), 100) as $ids) {
+function cubisExportProducts(PDO $db, array $config, ?array $visibleIds = null): Generator {
+    foreach (array_chunk($visibleIds ?? array_keys(catalogRepresentativeProductIds($db)), 100) as $ids) {
         $statement = $db->prepare(productSelectSql() . ' WHERE p.is_active = 1 AND p.id IN ('
             . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY p.slug');
         $statement->execute($ids);
@@ -15,24 +15,107 @@ function cubisExportProducts(PDO $db, array $config): Generator {
     }
 }
 
+function cubisCompatibleModels(array $p): array {
+    $models = array_map('shopProductSeoText', array_column($p['brands'] ?? [], 'name'));
+    foreach (shopProductSeoCatalogSpecifications($p) as $spec) {
+        if (mb_strtolower($spec['name'], 'UTF-8') === 'compatibilitate') $models[] = $spec['value'];
+    }
+    $unique = [];
+    foreach ($models as $model) {
+        if ($model !== '') $unique[mb_strtolower($model, 'UTF-8')] = $model;
+    }
+    return array_values($unique);
+}
+
+function cubisPublicDescription(array $p, string $fallback): string {
+    // Keep model numbers, table cells and adjacent list items separate after stripping HTML.
+    $html = preg_replace('~<(script|style|iframe|template)\b[^>]*>.*?</\1\s*>~is', ' ', (string)($p['description_html'] ?? ''));
+    $html = preg_replace('~<br\b[^>]*>|</(?:p|li|td|th|tr|div|h[1-6])\s*>~i', ' ', $html);
+    return shopProductSeoExcerpt($html, 5000) ?: $fallback;
+}
+
 function cubisCatalogRecord(array $p): array {
     $item = discoveryProduct($p);
-    $compatibility = array_filter(array_map('shopProductSeoText', array_column($p['brands'] ?? [], 'name')));
     $short = shopProductSeoExcerpt($p['short_description'] ?? '', 320);
-    $description = shopProductSeoExcerpt($p['description_html'] ?? '', 5000) ?: $item['description'];
+    $description = cubisPublicDescription($p, $item['description']);
     return [
         'id'=>$item['id'], 'name'=>$item['name'], 'url'=>$item['url'], 'sku'=>$item['sku'],
+        'text_url'=>$item['url'] . 'fisa.txt',
         'meta_title'=>shopProductSeoText($p['meta_title'] ?? '') ?: $item['name'] . ' | Cubis Shop',
         'meta_description'=>shopProductSeoText($p['meta_description'] ?? ''), 'short_description'=>$short,
         'description_excerpt'=>shopProductSeoExcerpt($description, 650), 'description'=>$description,
         'gtin'=>$item['gtin'] ?? '', 'manufacturer'=>$item['brand'], 'category'=>$item['category'],
-        'compatibility'=>array_values(array_unique($compatibility)), 'specifications'=>shopProductSeoCatalogSpecifications($p),
+        'compatibility'=>cubisCompatibleModels($p), 'specifications'=>shopProductSeoCatalogSpecifications($p),
         'price'=>(float)$item['price'], 'currency'=>$item['currency'], 'image'=>$item['image'],
         'availability'=>'https://schema.org/' . ($item['available'] ? 'InStock' : 'OutOfStock'),
         'stock_quantity'=>$item['available'] ? $item['quantity'] : 0,
         'warranty'=>['legal_months'=>(int)($p['legal_warranty_months'] ?? 0),
                      'commercial_months'=>(int)($p['commercial_warranty_months'] ?? 0)],
     ];
+}
+
+// Plain text companion to the public HTML catalog. A missing manufacturer never hides a product here.
+function cubisCatalogSummary(array $row): array {
+    $stock = $row['availability'] === 'https://schema.org/InStock' ? 'În stoc' : 'Stoc epuizat';
+    if ($row['stock_quantity'] > 0) $stock .= ' (' . $row['stock_quantity'] . ' buc.)';
+    $summary = [number_format($row['price'], 2, ',', '') . ' ' . $row['currency'], $stock];
+    if ($row['sku'] !== '') $summary[] = 'SKU ' . shopProductSeoText($row['sku']);
+    if ($row['manufacturer'] !== '') $summary[] = 'Producător ' . $row['manufacturer'];
+    $lines = [$row['name'], implode(' · ', $summary)];
+    if ($row['compatibility']) $lines[] = 'Compatibil cu ' . implode(', ', $row['compatibility']);
+    $specs = [];
+    foreach ($row['specifications'] as $spec) {
+        if (mb_strtolower($spec['name'], 'UTF-8') !== 'compatibilitate') $specs[] = $spec['name'] . ' ' . $spec['value'];
+    }
+    if ($specs) $lines[] = implode(' · ', $specs);
+    $details = $row['short_description'] ?: shopProductSeoExcerpt($row['description'], 280);
+    if ($details && $details !== $row['name']) $lines[] = $details;
+    return $lines;
+}
+
+function cubisCatalogTextEntry(array $p): string {
+    $row = cubisCatalogRecord($p);
+    return implode("\n", cubisCatalogSummary($row)) . "\n" . $row['url'] . "\n";
+}
+
+// Use the very same public product lookup as the HTML view. No API credentials,
+// private product fields or customer-specific discounts in this representation.
+function cubisProductText(array $p, array $categories): string {
+    $row = cubisCatalogRecord($p);
+    $lines = cubisCatalogSummary($row);
+    $lines[] = 'Cubis Shop · ' . $row['url'];
+    $lines[] = 'Ofertă verificată la ' . gmdate('Y-m-d H:i:s') . ' UTC';
+    $trail = shopProductSeoTrail($p, $categories);
+    $lines[] = implode(' › ', array_column($trail, 'name'));
+    if ($row['gtin'] !== '') $lines[] = 'GTIN ' . $row['gtin'];
+    if ($row['image'] !== '') $lines[] = 'Imagine ' . $row['image'];
+    if ($row['description'] !== '' && !in_array($row['description'], $lines, true)) {
+        $lines[] = "\nDescriere";
+        $lines[] = $row['description'];
+    }
+    foreach ($p['questions'] ?? [] as $question) {
+        $q = shopProductSeoText($question['question'] ?? '');
+        $a = shopProductSeoText($question['answer'] ?? '');
+        if ($q !== '' && $a !== '') $lines[] = "\n" . $q . "\n" . $a;
+    }
+    $lines[] = "\nLivrare și plată " . CUBIS_SITE . '/livrare-si-plata';
+    $lines[] = 'Retur ' . CUBIS_SITE . '/politica-de-retur';
+    $lines[] = 'Contact ' . CUBIS_SITE . '/contact';
+    return implode("\n", $lines) . "\n";
+}
+
+function cubisCatalogText(PDO $db, array $config, int $page): string {
+    $ids = array_keys(catalogRepresentativeProductIds($db));
+    $pages = max(1, (int)ceil(count($ids) / 50));
+    if ($page < 1 || $page > $pages) throw new InvalidArgumentException();
+    $text = "Cubis Shop · România · Catalog de produse · Pagina $page din $pages\n";
+    $text .= "Prețul și disponibilitatea curentă se verifică în pagina fiecărui produs.\n";
+    $text .= "Pentru fișa în format text, adaugă fisa.txt după ultima bară oblică din adresa produsului.\n";
+    foreach (cubisExportProducts($db, $config, array_slice($ids, ($page - 1) * 50, 50)) as $p) {
+        $text .= "\n" . cubisCatalogTextEntry($p);
+    }
+    if ($page < $pages) $text .= "\nPagina următoare · " . CUBIS_SITE . '/catalog-produse-' . ($page + 1) . ".txt\n";
+    return $text;
 }
 
 function cubisOfferRecord(array $p, ?array $variant): ?array {
@@ -43,7 +126,7 @@ function cubisOfferRecord(array $p, ?array $variant): ?array {
     $url = $item['url'] . '?utm_source=chatgpt.com&utm_medium=feed&utm_campaign=product_discovery';
     $row = [
         'item_id'=>$item['id'], 'title'=>shopProductSeoExcerpt($item['name'], 150),
-        'description'=>shopProductSeoExcerpt($p['description_html'] ?? '', 5000) ?: $item['description'],
+        'description'=>cubisPublicDescription($p, $item['description']),
         'url'=>$url, 'brand'=>$item['brand'], 'seller_name'=>'Cubis Shop', 'seller_url'=>CUBIS_SITE . '/magazin',
         'image_url'=>$item['image'], 'availability'=>$item['available'] ? 'in_stock' : 'out_of_stock',
         'price'=>number_format($regular, 2, '.', '') . ' ' . $item['currency'],

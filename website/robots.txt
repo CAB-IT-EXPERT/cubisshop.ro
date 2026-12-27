@@ -7,22 +7,62 @@ User-agent: Googlebot-Image
 User-agent: Storebot-Google
 User-agent: Google-InspectionTool
 User-agent: *
-Allow: /
 Allow: /magazin
 Allow: /magazin/produs/
 Allow: /assets/
 Allow: /imagini-produse/
+# Public storefront artwork. Keep settings, drafts and private uploads out.
 Allow: /shop-api/uploads/products/
-Allow: /shop-api/api-v2.php?action=public
-Allow: /shop-api/branding-api.php
-Allow: /shop-api/about-api.php
+Allow: /shop-api/uploads/branding/*.png
+Allow: /shop-api/uploads/hero/*.jpg
+Allow: /shop-api/uploads/about/*.jpg
+Allow: /shop-api/uploads/about/*.webp
+Allow: /shop-api/uploads/about/*.png
+Allow: /shop-api/uploads/delivery/*.webp
+Allow: /shop-api/uploads/delivery/*.png
+Allow: /shop-api/uploads/categories/*.jpg
+Allow: /shop-api/uploads/categories/*.webp
+Allow: /shop-api/uploads/categories/*.png
+Allow: /shop-api/uploads/manufacturers/*.jpg
+Allow: /shop-api/uploads/manufacturers/*.webp
+Allow: /shop-api/uploads/manufacturers/*.png
+Allow: /shop-api/uploads/descriptions/*.jpg
+Allow: /shop-api/uploads/descriptions/*.webp
+Allow: /shop-api/uploads/descriptions/*.png
+# Public GET resources used to render the storefront.
+Allow: /shop-api/branding-api.php$
+Allow: /shop-api/branding-api.php?favicon=1$
+Allow: /shop-api/about-api.php$
+Allow: /shop-api/catalog-filters-api.php$
+Allow: /shop-api/catalog-filters-api.php?icon=
+Allow: /shop-api/hero-api.php$
+Allow: /shop-api/phone-api.php$
+Allow: /shop-api/social-api.php$
+Allow: /shop-api/compliance-api.php$
+Allow: /shop-api/compliance-api.php?product=
+Allow: /shop-api/delivery-api.php$
+Allow: /shop-api/api-v2.php?action=publicCatalogFilters$
+Allow: /shop-api/api-v2.php?action=publicShopConfig$
+Allow: /shop-api/api-v2.php?action=publicFreeShippingBanners$
+Allow: /shop-api/api-v2.php?action=publicActivePromotions$
+Allow: /shop-api/api-v2.php?action=publicProductsPage
+Allow: /shop-api/api-v2.php?action=publicProduct&
+Allow: /shop-api/api-v2.php?action=publicProductReviews&
 Disallow: /shop-api/
 Disallow: /admin/
 Disallow: /config/
+Disallow: /download-app-admin-only/
 Disallow: /*?*token=
 Disallow: /*?*session=
 Disallow: /*?*session_id=
+Allow: /
 
 Sitemap: https://cubisshop.ro/sitemap.xml
 Sitemap: https://cubisshop.ro/sitemap-produse.xml
 Sitemap: https://cubisshop.ro/sitemap-categorii.xml
+
+# The same URLs in plain text, one per line.
+Sitemap: https://cubisshop.ro/sitemap.txt
+Sitemap: https://cubisshop.ro/sitemap-produse.txt
+Sitemap: https://cubisshop.ro/sitemap-categorii.txt
+# Product details and compatibility: https://cubisshop.ro/catalog-produse.txt

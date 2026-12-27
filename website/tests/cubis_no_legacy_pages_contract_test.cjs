@@ -104,7 +104,16 @@ for (const htmlFile of htmlFiles) {
 
 const htaccess = fs.readFileSync(path.join(websiteRoot, ".htaccess"), "utf8");
 assert.match(htaccess, /RewriteRule \^magazin\/produs\/\[\^\/\]\+\/\?\$ \/cubis-discovery\.php \[END\]/);
-assert.match(htaccess, /sitemap-produse.*google-products.*cubis-discovery\.php/);
+const discoveryRoutes = [...htaccess.matchAll(/RewriteRule (\S+) \/cubis-discovery\.php \[END\]/g)]
+  .map(([, pattern]) => new RegExp(pattern));
+for (const route of [
+  'sitemap-produse.xml', 'sitemap-produse-2.xml', 'sitemap-categorii.xml', 'google-products.xml',
+  'sitemap.txt', 'sitemap-produse.txt', 'sitemap-produse-2.txt', 'sitemap-categorii.txt',
+  'catalog-produse.txt', 'catalog-produse-2.txt', 'magazin/produs/camera-x5/fisa.txt',
+]) assert.ok(discoveryRoutes.some(pattern => pattern.test(route)), route);
+for (const route of ['sitemap-produse-0.txt', 'magazin/produs/camera-x5/extra/fisa.txt', 'google-products.txt']) {
+  assert.ok(!discoveryRoutes.some(pattern => pattern.test(route)), route);
+}
 assert.doesNotMatch(htaccess, /REQUEST_FILENAME}\/index\.html|legal-footer|GT_PRIVATE_PAGE/);
 
 console.log(`Cubis legacy-removal contract OK (${htmlFiles.length} pagini HTML, ${assetFiles.length} asset-uri).`);

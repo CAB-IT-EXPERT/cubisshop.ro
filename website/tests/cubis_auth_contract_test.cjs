@@ -48,7 +48,8 @@ assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.cs-auth-story \{ display:
 assert.match(css, /@media \(max-width: 620px\)/, "auth must have a phone breakpoint");
 const actionHeight = Number(css.match(/\.cs-auth-submit \{[^}]*min-height: (\d+)px/)?.[1]);
 assert.ok(actionHeight >= 44 && actionHeight <= 50, "primary auth actions must stay compact and touch friendly");
-assert.match(css, /\.cs-auth-main > \.cs-container \{ max-width: 1160px;/, "compact forms must retain the original desktop width");
+assert.match(css, /\.cs-auth-main > \.cs-container \{ max-width: 1160px;/, "registration retains the original desktop width");
+assert.match(css, /\[data-auth-page="login"\] \.cs-auth-panel__inner \{ max-width: 440px; justify-self: center;/, "center the narrower login form without expanding it on mobile");
 assert.match(css, /@media \(max-width: 620px\)[\s\S]*\.cs-auth-form__grid input \{ font-size: 16px;/, "phone inputs must stay readable without focus zoom");
 
 console.log("cubis-auth: OK · login, registration, recovery, safe Google bootstrap and responsive Cubis layout");

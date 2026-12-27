@@ -10,6 +10,7 @@
 }
 .cs-auth-main { padding-bottom: clamp(24px, 3vw, 44px); }
 .cs-auth-main > .cs-container { max-width: 1160px; }
+[data-auth-page="login"] .cs-auth-main > .cs-container { max-width: 1040px; }
 .cs-auth-breadcrumb { min-height: 40px; padding: 7px 4px; color: var(--auth-muted); font-size: 13px; font-weight: 550; }
 .cs-auth-breadcrumb a { color: var(--auth-blue); }
 .cs-auth-shell {
@@ -60,6 +61,7 @@
 
 .cs-auth-panel { min-width: 0; display: grid; align-items: center; padding: 20px clamp(36px, 4vw, 58px) 9px; }
 .cs-auth-panel__inner { width: 100%; min-width: 0; }
+[data-auth-page="login"] .cs-auth-panel__inner { max-width: 440px; justify-self: center; }
 .cs-auth-heading h1, .cs-auth-heading h2 {
   margin: 0;
   font-size: 29px;
@@ -99,7 +101,8 @@
   animation: cs-auth-shimmer 1.2s ease-in-out infinite;
 }
 .cs-google-official { position: absolute; inset: 0; display: grid; align-items: center; justify-items: center; overflow: hidden; border-radius: var(--auth-radius); }
-.cs-google-official iframe { max-width: 100%; }
+/* The SDK adds negative margins and a transparent gutter around the visible button. */
+.cs-google-official iframe { max-width: none; }
 .cs-google-auth:has(.cs-google-official :is([role="button"], iframe)) .cs-google-button { visibility: hidden; }
 .cs-google-note { margin: 7px 0 0; color: var(--auth-muted); font-size: 13px; }
 .cs-auth-divider { display: flex; align-items: center; gap: 12px; margin: 8px 0; color: var(--auth-muted); font-size: 13px; }
@@ -373,6 +376,7 @@
 
 @media (max-width: 900px) {
   .cs-auth-main > .cs-container { max-width: 590px; }
+  [data-auth-page="login"] .cs-auth-main > .cs-container { max-width: 494px; }
   .cs-auth-shell { grid-template-columns: minmax(0, 1fr); }
   .cs-auth-story { display: none; }
   [data-auth-page] .cs-auth-shell {

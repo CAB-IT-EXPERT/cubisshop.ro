@@ -302,7 +302,7 @@ function renderSummary(product, config, selectionOnly = false) {
   const stock = document.querySelector("[data-product-stock]");
   stock.classList.toggle("is-out", !product.inStock);
   stock.innerHTML = product.inStock
-    ? `${icon("check")}<strong>În stoc</strong>${product.stockMode === "tracked" ? `<small>${product.stockQuantity} ${product.stockQuantity === 1 ? "bucată disponibilă" : "bucăți disponibile"}</small>` : ""}`
+    ? `${icon("check")}<strong>În stoc</strong>${product.stockMode === "tracked" ? ` <small>${product.stockQuantity} ${product.stockQuantity === 1 ? "bucată disponibilă" : "bucăți disponibile"}</small>` : ""}`
     : "<strong>Stoc epuizat</strong>";
   bindPurchase(product, price);
   const garan = document.querySelector("[data-product-garan]");
@@ -696,13 +696,14 @@ function renderProductBreadcrumbs(product, categories) {
 }
 
 function updateMetadata(product) {
+  // Keep the server-rendered canonical URL and offer summary after hydration.
+  if (document.getElementById("cubis-product-schema")) return;
   const title = product.meta_title || `${product.name} | Cubis Shop`;
   const description = product.meta_description || product.short_description || `Detalii pentru ${product.name}.`;
   document.title = title;
   document.querySelector('meta[name="description"]').content = description;
   const canonical = `https://cubisshop.ro${productRoute(product)}`;
   document.querySelector('link[rel="canonical"]').href = canonical;
-  if (document.getElementById("cubis-product-schema")) return;
   const script = document.createElement("script");
   script.type = "application/ld+json";
   script.textContent = JSON.stringify({
