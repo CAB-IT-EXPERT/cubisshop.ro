@@ -33,7 +33,7 @@
           <h1 id="account-welcome">Bun venit, <em data-account-first-name>client!</em></h1>
           <p data-account-email>Se încarcă datele contului…</p>
         </div>
-        <button class="cs-account-logout" type="button" data-account-logout>
+        <button class="cs-account-logout" type="button" data-account-logout aria-label="Ieși din cont">
           <i data-account-icon="logout" aria-hidden="true"></i><span>Ieși din cont</span>
         </button>
       </section>
@@ -43,6 +43,7 @@
           <button class="is-active" type="button" data-account-tab="overview" data-short-label="Acasă" aria-selected="true"><i data-account-icon="grid"></i><span>Prezentare</span></button>
           <button type="button" data-account-tab="profile" data-short-label="Date" aria-selected="false"><i data-account-icon="user"></i><span>Date personale</span></button>
           <button type="button" data-account-tab="orders" data-short-label="Comenzi" aria-selected="false"><i data-account-icon="document"></i><span>Comenzile mele</span><b data-account-count="orders" hidden>0</b></button>
+          <a href="/favorite" data-short-label="Favorite" aria-label="Produse favorite"><i data-account-icon="heart"></i><span>Produse favorite</span><b data-favorite-count hidden>0</b></a>
           <button type="button" data-account-tab="addresses" data-short-label="Adrese" aria-selected="false"><i data-account-icon="home"></i><span>Adrese salvate</span><b data-account-count="addresses" hidden>0</b></button>
           <button type="button" data-account-tab="coupons" data-short-label="Promoții" aria-selected="false"><i data-account-icon="tag"></i><span>Promoții</span><b data-account-count="coupons" hidden>0</b></button>
         </nav>
@@ -58,7 +59,6 @@
               <button type="button" data-account-jump="orders"><i data-account-icon="package"></i><span><small>Active</small><strong data-stat-active>0</strong><em>în desfășurare</em></span></button>
               <div><i data-account-icon="card"></i><span><small>Valoare</small><strong data-stat-value>0,00 RON</strong><em>toate comenzile</em></span></div>
             </div>
-            <a class="cs-account-privacy" href="/politica-de-confidentialitate#solicitare-gdpr">Confidențialitate și GDPR <span>Trimite o solicitare →</span></a>
             <div class="cs-account-overview-grid">
               <section class="cs-account-latest" data-account-latest></section>
               <aside class="cs-account-help">

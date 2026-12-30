@@ -21,7 +21,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import ShopProductCompliance, { useLegalNotice } from '@/components/ShopProductCompliance';
 import ShopCatalogListControls from './ShopCatalogListControls';
-import { productFilterGroups, productSorts, type ProductFilters, type ProductSort } from '@/shared/catalog';
+import { isManufacturerAttribute, productAttributeNames, syncManufacturerAttribute, productFilterGroups, productSorts, type ProductFilters, type ProductSort } from '@/shared/catalog';
 import { runWhenIdle } from '@/utils/runWhenIdle';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -395,13 +395,14 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const [error, setError] = useState('');
   const [editorVisible, setEditorVisible] = useState(false);
   const [editorStep, setEditorStep] = useState(0);
-  const [attributeNames, setAttributeNames] = useState<string[]>([]);
+  const [attributeNames, setAttributeNames] = useState(() => productAttributeNames());
+  const specificationInputs = useRef(new Map<string, React.ComponentRef<typeof TextInput>>());
   const nextSpec = useRef(0);
   useEffect(() => {
     if (!editorVisible || editorStep !== 3 || !token) return;
     let active = true;
     requestFilters({base:SHOP_API_BASE,token},{source:'cubis-filters',type:'names'}).then(reply => {
-      if (active) setAttributeNames(Array.isArray(reply?.names) ? reply.names : []);
+      if (active) setAttributeNames(productAttributeNames(reply?.names));
     });
     return () => { active = false; };
   }, [editorVisible, editorStep, token]);
@@ -621,10 +622,24 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
   const patchForm = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
+  const manufacturerName = (id: string | null) => manufacturers.find(row => row.id === id)?.name || '';
+  const selectManufacturer = (id: string | null) => {
+    setForm(current => ({
+      ...current, manufacturer_id: id,
+      specifications: syncManufacturerAttribute(current.specifications, manufacturerName(current.manufacturer_id), manufacturerName(id)),
+    }));
+  };
   const addSpecification = (label: string) => {
+    const isMaker = isManufacturerAttribute(label);
+    const existing = isMaker && form.specifications.find(row => isManufacturerAttribute(row.label));
+    if (existing) {
+      specificationInputs.current.get(existing.key)?.focus();
+      return;
+    }
     if (form.specifications.length >= 60) return Alert.alert('Specificații', 'Ai atins limita de 60 de specificații.');
-    const newItem = { key: 'new-spec-' + (++nextSpec.current), group: 'Caracteristici generale', label, value: '' };
+    const newItem = { key: 'new-spec-' + (++nextSpec.current), group: 'Caracteristici generale', label, value: isMaker ? manufacturerName(form.manufacturer_id) : '' };
     patchForm('specifications', [newItem, ...form.specifications]);
+    if (isMaker) requestAnimationFrame(() => specificationInputs.current.get(newItem.key)?.focus());
   };
 
   const resetEditor = () => {
@@ -1377,7 +1392,10 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
                 </TouchableOpacity>)}
               </ScrollView>}
               <TouchableOpacity style={styles.inlineAdd} onPress={() => addSpecification('')}><Plus size={16} color={Colors.orange} /><Text style={styles.inlineAddText}>Adaugă specificație</Text></TouchableOpacity>
-              {form.specifications.map((specification, index) => <View key={specification.key} style={styles.subEditorCard}><View style={styles.subEditorHead}><Text style={styles.subEditorTitle}>Specificație {index + 1}</Text><TouchableOpacity accessibilityLabel="Șterge specificația" style={styles.removeRow} onPress={() => patchForm('specifications', form.specifications.filter((item) => item.key !== specification.key))}><Trash2 size={16} color={Colors.error} /></TouchableOpacity></View><Field icon={Layers} label="Grupă" value={specification.group} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, group: value } : item))} placeholder="Caracteristici generale" /><Field icon={Type} label="Denumire" value={specification.label} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, label: value } : item))} placeholder="Ex. Greutate" /><Field icon={Ruler} label="Valoare" value={specification.value} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, value } : item))} placeholder="Ex. 1,2 kg" multiline /></View>)}
+              {form.specifications.map((specification, index) => <View key={specification.key} style={styles.subEditorCard}><View style={styles.subEditorHead}><Text style={styles.subEditorTitle}>Specificație {index + 1}</Text><TouchableOpacity accessibilityLabel="Șterge specificația" style={styles.removeRow} onPress={() => patchForm('specifications', form.specifications.filter((item) => item.key !== specification.key))}><Trash2 size={16} color={Colors.error} /></TouchableOpacity></View><Field icon={Layers} label="Grupă" value={specification.group} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, group: value } : item))} placeholder="Caracteristici generale" /><Field icon={Type} label="Denumire" value={specification.label} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, label: value } : item))} placeholder="Ex. Greutate" /><Field icon={Ruler} label="Valoare" ref={input => {
+                if (input) specificationInputs.current.set(specification.key, input);
+                else specificationInputs.current.delete(specification.key);
+              }} value={specification.value} onChangeText={(value) => patchForm('specifications', form.specifications.map((item) => item.key === specification.key ? { ...item, value } : item))} placeholder="Ex. 1,2 kg" multiline /></View>)}
               <EditorHeading icon={MessageCircle} title="Întrebări și răspunsuri" />
               <TouchableOpacity style={styles.inlineAdd} onPress={() => patchForm('questions', [...form.questions, { key: `question-${Date.now()}`, question: '', answer: '' }])}><Plus size={16} color={Colors.orange} /><Text style={styles.inlineAddText}>Adaugă întrebare</Text></TouchableOpacity>
               {form.questions.map((question, index) => <View key={question.key} style={styles.subEditorCard}><View style={styles.subEditorHead}><Text style={styles.subEditorTitle}>Întrebare {index + 1}</Text><TouchableOpacity accessibilityLabel="Șterge întrebarea" style={styles.removeRow} onPress={() => patchForm('questions', form.questions.filter((item) => item.key !== question.key))}><Trash2 size={16} color={Colors.error} /></TouchableOpacity></View><Field icon={MessageCircle} label="Întrebare" value={question.question} onChangeText={(value) => patchForm('questions', form.questions.map((item) => item.key === question.key ? { ...item, question: value } : item))} placeholder="Întrebarea clientului" multiline /><Field icon={MessageSquare} label="Răspuns" value={question.answer} onChangeText={(value) => patchForm('questions', form.questions.map((item) => item.key === question.key ? { ...item, answer: value } : item))} placeholder="Răspunsul magazinului" multiline /></View>)}
@@ -1387,7 +1405,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
               <View style={styles.label}><ProductLabel icon={Layers}>Categorie</ProductLabel></View>
               <CategoryTreeDropdown items={categories} selectedIds={form.category_ids} onChange={(ids) => setForm((current) => ({ ...current, category_ids: ids, category_id: preferredCategoryId(categories, ids) }))} />
               <View style={styles.label}><ProductLabel icon={Factory}>Producător</ProductLabel></View>
-              <SearchableSingleDropdown items={manufacturers} selectedId={form.manufacturer_id} onChange={(id) => patchForm('manufacturer_id', id)} placeholder="Alege producătorul" />
+              <SearchableSingleDropdown items={manufacturers} selectedId={form.manufacturer_id} onChange={selectManufacturer} placeholder="Alege producătorul" />
               <View style={styles.label}><ProductLabel icon={Link2}>Compatibilități</ProductLabel></View>
               <MultiSelectDropdown items={brands} selectedIds={form.brand_ids} onChange={(ids) => patchForm('brand_ids', ids)} />
               <View style={styles.toggleCard}><Eye size={19} color="#4376ab"/><View style={styles.toggleCopy}><Text style={styles.toggleTitle}>Produs activ</Text><Text style={styles.toggleText}>Este vizibil și poate fi comandat.</Text></View><Switch accessibilityLabel="Produs activ" value={form.is_active} onValueChange={(value) => patchForm('is_active', value)} trackColor={{ false: '#DEE8F0', true: Colors.orangeMid }} thumbColor={form.is_active ? Colors.orange : '#8A8A8A'} /></View>

@@ -1,6 +1,7 @@
 import { renderCategoryCard, data, commerce, safeUrl, previewUrl, escapeHtml, icon, initShell, productCard, PREVIEW_DEMO } from "./cubis-storefront.mjs?v=20261225-8";
 import { startHero } from "./cubis-hero.mjs?v=20261223-2";
-import { bindNewsletter } from "./cubis-newsletter.mjs";
+import { bindNewsletter, showNewsletter } from "./cubis-newsletter.mjs";
+import { compatibleBrands } from "./cubis-compatible-brands.mjs";
 
 const mode = new URLSearchParams(location.search).get('cubisPreview');
 const preview = (mode === 'hero' || mode === 'page') && (parent !== window || !!window.ReactNativeWebView);
@@ -107,6 +108,17 @@ function renderIcons() {
   document.querySelectorAll("[data-guide-icon]").forEach(node => { node.innerHTML = icon(node.dataset.guideIcon); });
 }
 
+function bindGuideContact(company) {
+  const label = document.querySelector("[data-guide-contact]");
+  const link = label?.closest("a");
+  if (!link || !/^[1-9]\d{7,14}$/.test(company?.whatsapp_number || "")) return;
+  link.href = "https://wa.me/" + company.whatsapp_number;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  label.textContent = "Scrie-ne pe WhatsApp";
+  link.querySelector("p").textContent = "Trimite-ne o poză cu modelul dispozitivului tău pe WhatsApp și te ajutăm imediat.";
+}
+
 function renderHero() {
   const host = document.querySelector("[data-hero-products]");
   if (!host) return;
@@ -114,13 +126,12 @@ function renderHero() {
 
   const benefitHost = document.querySelector("[data-home-benefits]");
   const benefits = [
-    ["truck", "Livrare rapidă", "în toată România"],
-    ["rotate", "Retur 14 zile", "fără bătăi de cap"],
-    ["lock", "Plată securizată", "100% sigur"],
-    ["headset", "Suport clienți", "Luni–Vineri · 09:00–18:00"],
+    ["truck", "Livrare în 24–48h", "Oriunde în România"],
+    ["rotate", "Retur în 14 zile", "Banii înapoi garantat"],
+    ["lock", "Plată 100% sigură", "Card online sau ramburs"],
+    ["headset", "Suport Clienți", "Telefon / WhatsApp"],
   ];
   benefitHost.innerHTML = benefits.map(([name, title, detail]) => `<span>${icon(name)}<b>${title}</b><small>${detail}</small></span>`).join("");
-  benefitHost.lastElementChild.querySelector("small").setAttribute("data-phone-hours", "");
 }
 
 function renderDepartments(categories, products) {
@@ -342,35 +353,64 @@ function bindProductCarousel(section, carouselIndex = 0) {
   scheduleAuto(1000 + carouselIndex * CAROUSEL_STAGGER);
 }
 
-function bindManufacturers() {
+function bindCompatibleBrands(filters, products) {
   const host = document.querySelector("[data-home-brands]");
   const section = host.closest("section");
-  const manual = matchMedia("(pointer: coarse), (prefers-reduced-motion: reduce)");
-  let makers = [];
-  let last = "";
-  const render = () => {
-    const slot = parseFloat(getComputedStyle(host).getPropertyValue("--brand-slot")) || 180;
-    const width = slot * makers.length;
-    const moving = !manual.matches && width > host.clientWidth;
-    const signature = JSON.stringify([moving, slot, makers.map(row => [row.id, row.name, row.logo_url])]);
-    if (last === signature) return;
-    last = signature;
-    const group = copy => makers.map(row => {
-      const url = previewUrl(`/magazin?manufacturer=${encodeURIComponent(row.id)}#catalog`);
-      return `<a class="cs-brand-strip__logo" href="${escapeHtml(url)}" ${copy ? 'tabindex="-1"' : ""}><img src="${escapeHtml(safeUrl(row.logo_url))}" alt="${escapeHtml(row.name)}" width="130" height="52" decoding="async"></a>`;
-    }).join("");
-    host.innerHTML = makers.length ? `<div class="cs-brand-strip__track${moving ? " is-moving" : ""}" style="--brand-duration:${Math.round(width / 40)}s">
-      <div class="cs-brand-strip__group">${group(false)}</div>
-      ${moving ? `<div class="cs-brand-strip__group" aria-hidden="true">${group(true)}</div>` : ""}
-    </div>` : "";
+  const prev = section.querySelector("[data-brand-prev]");
+  const next = section.querySelector("[data-brand-next]");
+  const groups = compatibleBrands(filters, products);
+  if (!groups.length) return;
+  const total = section.querySelector("[data-brand-count]");
+  total.textContent = String(groups.length);
+  total.nextElementSibling.textContent = groups.length === 1 ? "brand în catalog" : "branduri în catalog";
+  host.innerHTML = groups.map((row, i) => {
+    const url = previewUrl("/magazin?compatibility=" + encodeURIComponent(row.slug));
+    const count = row.products.length;
+    return `<a class="cs-brand-tile" href="${escapeHtml(url)}" aria-label="${escapeHtml(row.name)} · ${count} ${count === 1 ? "produs compatibil" : "produse compatibile"}">
+      <span class="cs-brand-tile__number" aria-hidden="true">${String(i+1).padStart(2, "0")}</span>
+      <span class="cs-brand-tile__image" aria-hidden="true"><b>${escapeHtml(row.name.slice(0, 2).toUpperCase())}</b></span>
+      <span class="cs-brand-tile__copy"><strong>${escapeHtml(row.name)}</strong><small>Vezi produsele</small></span>
+      <span class="cs-brand-tile__arrow">${icon("chevron")}</span>
+    </a>`;
+  }).join("");
+  const slots = [...host.querySelectorAll(".cs-brand-tile__image")];
+  function updateLogos(makers) {
+    const urls = new Map(makers.map(row => [row.name, row.logo_url]));
+    slots.forEach((slot, index) => {
+      const row = groups[index];
+      const src = urls.get(row.name) || row.logo_url;
+      const url = src && safeUrl(src);
+      const old = slot.querySelector("img");
+      if (!url) return old?.remove();
+      if (old?.src === url) return;
+      const image = new Image(94, 58);
+      image.alt = "";
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.onerror = () => image.remove();
+      image.src = url;
+      old?.remove();
+      slot.append(image);
+    });
+  }
+  updateLogos([]);
+  document.addEventListener("cubis:manufacturers", ({detail}) => updateLogos(detail));
+  section.hidden = false;
+  const update = () => {
+    const max = host.scrollWidth - host.clientWidth;
+    prev.hidden = next.hidden = max < 2;
+    prev.disabled = host.scrollLeft <= 1;
+    next.disabled = host.scrollLeft >= max - 1;
   };
-  document.addEventListener("cubis:manufacturers", ({detail}) => {
-    makers = detail;
-    section.hidden = !makers.length;
-    render();
-  });
-  manual.addEventListener("change", render);
-  new ResizeObserver(render).observe(host);
+  const slide = direction => {
+    const width = host.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(host).columnGap);
+    host.scrollBy({ left: direction * width, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  };
+  prev.onclick = () => slide(-1);
+  next.onclick = () => slide(1);
+  host.addEventListener("scroll", update, {passive: true});
+  new ResizeObserver(update).observe(host);
+  update();
 }
 
 async function initialize() {
@@ -381,11 +421,12 @@ async function initialize() {
     data.filters().then(filters=>renderDepartments(filters.categories || [],[])).catch(()=>{});
     return;
   }
-  bindManufacturers();
+  void shellPromise.then(({ config }) => bindGuideContact(config?.company)).catch(() => {});
   if (!preview) bindNewsletter({ previewDemo: PREVIEW_DEMO });
   try {
     const [{ filters }, products] = await Promise.all([shellPromise, data.catalog()]);
     renderDepartments(filters.categories || [], products);
+    bindCompatibleBrands(filters, products);
     renderProducts(products);
     document.body.removeAttribute("data-server-rendered");
     if (location.hash === "#brands-title") {
@@ -397,6 +438,12 @@ async function initialize() {
       node.className = "cs-empty-state";
       node.innerHTML = `${icon("info")}<strong>Catalogul nu a putut fi încărcat</strong><p>${escapeHtml(error.message)}</p><button type="button" onclick="location.reload()">Încearcă din nou</button>`;
     });
+  } finally {
+    // Product rails and banners above the form can move the native hash target.
+    if (!preview && location.hash === "#newsletter-title") {
+      await document.fonts.ready;
+      requestAnimationFrame(showNewsletter);
+    }
   }
 }
 

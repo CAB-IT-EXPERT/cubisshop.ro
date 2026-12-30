@@ -28,7 +28,7 @@
           <span class="cs-order-symbol" data-cart-hero-icon aria-hidden="true"></span>
           <div>
             <div class="cs-order-title"><h1 id="cart-page-title">Coș de <em>cumpărături</em></h1><span class="cs-cart-hero__visual" data-cart-hero-count>0 produse</span></div>
-            <a href="/magazin#catalog"><span aria-hidden="true">←</span> Continuă cumpărăturile</a>
+            <a href="/magazin"><span aria-hidden="true">←</span> Continuă cumpărăturile</a>
           </div>
         </div>
         <ol class="cs-order-steps" aria-label="Pașii comenzii">
@@ -44,7 +44,7 @@
         <span data-cart-empty-icon aria-hidden="true"></span>
         <h2 id="cart-empty-title">Coșul tău așteaptă primul produs</h2>
         <p>Descoperă catalogul Cubis Shop și adaugă produsele care ți se potrivesc.</p>
-        <a href="/magazin#catalog">Descoperă produsele <span aria-hidden="true">→</span></a>
+        <a href="/magazin">Descoperă produsele <span aria-hidden="true">→</span></a>
       </section>
 
       <section class="cs-cart-layout" data-cart-content hidden aria-label="Produsele și rezumatul coșului">
@@ -61,9 +61,15 @@
           <div class="cs-cart-summary__eyebrow">Rezumat comandă</div>
           <h2 id="cart-summary-title">Totalul tău</h2>
 
+          <div class="cs-checkout-coupon">
+            <label for="cart-coupon">Ai un cod de reducere?</label>
+            <div><input id="cart-coupon" name="coupon_code" autocomplete="off" placeholder="Introdu codul" maxlength="80" aria-describedby="coupon-status"><button type="button" data-coupon-apply>Aplică</button></div>
+            <p id="coupon-status" data-coupon-status hidden aria-live="polite"></p>
+          </div>
           <dl class="cs-cart-totals">
             <div><dt>Subtotal</dt><dd data-cart-subtotal>0,00 RON</dd></div>
             <div data-cart-savings-row hidden><dt>Economisești</dt><dd data-cart-savings>0,00 RON</dd></div>
+            <div data-cart-discount-row hidden><dt>Reducere <small data-cart-promotion></small></dt><dd data-cart-discount></dd></div>
           </dl>
 
           <div class="cs-shipping-progress" data-cart-progress role="status" hidden></div>

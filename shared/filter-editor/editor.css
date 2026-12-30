@@ -93,6 +93,13 @@ button[aria-checked=true] span::after { transform:translateX(16px) }
 #products { color:#2f5f93; font-size:12px; font-weight:600; padding:4px 8px; border-radius:8px; background:#edf5ff }
 .preview>p { margin-top:14px }
 #sample details { border:1px solid var(--line); border-radius:12px; margin-bottom:8px; overflow:hidden }
+#sample input[type=search] { margin:0 10px 6px; width:calc(100% - 20px); min-width:0; font-size:13px }
+#sample p { margin:6px 12px 12px; font-size:12px }
+.sample-options { max-height:175px; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin }
+.sample-options [hidden] { display:none }
+.sample-stock { display:flex; align-items:center; gap:9px; padding:10px; font-size:13px; font-weight:600 }
+.sample-stock > span:last-child { display:block; margin-left:auto; background:#bdcfe2; padding:3px; border-radius:20px; width:37px }
+.sample-stock > span:last-child::before { display:block; background:white; width:16px; height:16px; border-radius:50%; content:"" }
 summary { padding:10px; font-weight:600; font-size:13px; overflow-wrap:anywhere; list-style:none }
 summary::-webkit-details-marker { display:none }
 summary .tile { width:29px; height:29px; border-radius:8px }

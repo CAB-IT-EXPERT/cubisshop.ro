@@ -172,13 +172,26 @@ test('Adding in a separate inherited list leaves global filters unchanged', () =
   assert.equal(ui.read().categories.root[4].valueScope,'category');
 });
 
+test('Preview opens two available groups in shop order plus price, skipping stock and empty attributes', () => {
+  const [category,brand,manufacturer,price,availability] = editor().read().global;
+  const material = {id:'custom-material',label:'Material',attribute:'Material',enabled:true};
+  const empty = {...material,id:'custom-absent',attribute:'Absent'};
+  const ui = editor({global:[availability,empty,material,category,brand,manufacturer,price],categories:{}},
+    [{category_id:'child',specifications:[{label:'Material',value:'Cupru'}],manufacturer_id:'m',manufacturer_name:'Marcă',inStock:true}]);
+  const sample = ui.visit('');
+  assert.deepEqual([...sample.matchAll(/<details data-id="([^"]+)" open>/g)].map(m=>m[1]),['custom-material','category','price']);
+  assert.match(sample,/Caută în Material/);
+  assert.match(sample,/Doar în stoc/);
+});
+
 test('Price and stock previews match the active branch and hide empty groups in both previews', () => {
   const ui = editor(undefined, [{category_id:'child',price:27,inStock:true},{category_id:'root',price:42,inStock:true}]);
   chooseSimple(ui,'Preț (RON)');
   chooseSimple(ui,'Disponibilitate');
   const child = ui.visit('child');
   assert.match(child,/0 – 30 lei/);
-  assert.equal((child.match(/În stoc|Stoc epuizat/g)||[]).length,1);
+  assert.match(child,/class="sample-stock"[^>]*>.*Doar în stoc/);
+  assert.doesNotMatch(child,/Stoc epuizat/);
   assert.match(ui.visit('root'),/0 – 50 lei/);
   assert.doesNotMatch(ui.visit('other'),/data-id="(availability|price)"/);
   assert.ok(ui.run('config.global.slice(3).every(row=>!hasFilterOptions(row,"other",pageData("other")))'));

@@ -33,6 +33,25 @@ for (const preferred of ['icon','thumbnail']) {
   assert.equal(homeImageChoice(preferred,false,false),null);
 }
 const current = { icon_key: 'lucide:watch', icon_url: 'https://example.test/watch.svg', icon_motion:'swing' };
+const {iconMotionTriggers,iconMotionTargets,iconMotionHelp,iconMotionPlacement} = require('../../shared/catalog');
+assert.equal(draft(current).trigger,'both');
+assert.equal(draft(current).target,'both');
+assert.equal(draft({icon_motion_trigger:'invalid'}).trigger,'both');
+assert.equal(draft({icon_motion_target:'invalid'}).target,'both');
+assert.deepEqual(iconMotionTriggers.map(([k])=>k), ['auto','hover','both']);
+assert.deepEqual(iconMotionTargets.map(([k])=>k), ['navbar','mega','both']);
+for (const [trigger] of iconMotionTriggers) for (const [target] of iconMotionTargets) {
+  const updated = {...draft(current),trigger,target};
+  const saved = {...current,...changes(current,updated)};
+  assert.deepEqual(draft(saved), updated);
+  assert.deepEqual(changes(saved,updated), {});
+  assert.deepEqual(changes(saved,{...updated,key:'lucide:star'}), {icon_key:'lucide:star'});
+  assert.deepEqual(changes(saved,{...updated,motion:'none'}), {icon_motion:'none'});
+  assert.deepEqual(draft({...saved,...changes(saved,draft(current))}), draft(current));
+  assert.ok(iconMotionHelp(trigger) && iconMotionPlacement(target,false,'icon'));
+}
+assert.match(iconMotionPlacement('navbar',true,'icon'),/principale/);
+assert.match(iconMotionPlacement('both',false,'thumbnail'),/alege „Iconiță”/);
 assert.deepEqual(changes(undefined,draft()),{});
 assert.deepEqual(changes(current,draft(current)),{});
 assert.deepEqual(changes(current,draft()),{icon_remove:true});

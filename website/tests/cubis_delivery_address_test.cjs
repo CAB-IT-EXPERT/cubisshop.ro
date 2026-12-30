@@ -5,7 +5,7 @@ const { join } = require("node:path");
 const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "../cubis-checkout.mjs"), "utf8");
-const handlers = source.slice(source.indexOf("function setFormValue"), source.indexOf("async function refreshQuote"));
+const handlers = source.slice(source.indexOf("function setFormValue"), source.indexOf("const refreshCoupon = bindCoupon"));
 const profile = { full_name: "Client", address: "Acasă", postal_code: "010101", email: "client@example.test" };
 const office = { recipient_name: "Colega", address: "Birou", postal_code: "020202", is_default: true };
 

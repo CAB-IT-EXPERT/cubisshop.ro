@@ -3,6 +3,8 @@ const { ipcRenderer } = require('electron');
 const shared = require('fs').existsSync(__dirname + '/shared/hero.js') ? './shared/' : '../shared/';
 window.searchProducts = require(shared === './shared/' ? './shared/cubis-product-search.mjs' : '../website/cubis-product-search.mjs').searchProducts;
 window.cubisCatalog = require(shared + 'catalog');
+window.cubisDescription = require(shared === './shared/' ? './shared/cubis-description.mjs' : '../website/cubis-description.mjs');
+window.cubisMegaMenu = require(shared + 'mega-menu');
 const filters = require(shared + 'catalog-filters');
 window.cubisFilters = {
   html: filters.editorHtml,

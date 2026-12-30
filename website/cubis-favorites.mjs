@@ -1,4 +1,4 @@
-import { commerce, data, escapeHtml, icon, initShell, money, productRoute } from "./cubis-storefront.mjs?v=20261225-8";
+import { commerce, data, escapeHtml, icon, initShell, money, productCard, productRoute } from "./cubis-storefront.mjs?v=20261225-8";
 
 const state = {
   products: [],
@@ -9,9 +9,9 @@ const state = {
 
 const shellPromise = initShell({ active: "favorites" });
 
-function ratingMarkup(product, compact = false) {
+function ratingMarkup(product) {
   if (product.rating === null || !Number.isFinite(product.rating)) return "";
-  return `<span class="${compact ? "cs-favorite-recommendation__rating" : "cs-favorite-card__rating"}" aria-label="Rating ${product.rating.toFixed(1)} din 5">${icon("star")}<strong>${product.rating.toFixed(1)}</strong><span>(${product.reviewCount})</span></span>`;
+  return `<span class="cs-favorite-card__rating" aria-label="Rating ${product.rating.toFixed(1)} din 5">${icon("star")}<strong>${product.rating.toFixed(1)}</strong><span>(${product.reviewCount})</span></span>`;
 }
 
 function productImage(product) {
@@ -23,6 +23,7 @@ function productImage(product) {
 function favoriteCard(product) {
   const selected = state.selected.has(product.id);
   const route = productRoute(product);
+  const category = product.categoryName?.trim();
   return `<article class="cs-favorite-card${selected ? " is-selected" : ""}" data-favorite-card="${escapeHtml(product.id)}" data-product-card="${escapeHtml(product.id)}">
     <div class="cs-favorite-card__media">
       <span class="cs-favorite-card__stock${product.inStock ? "" : " is-unavailable"}">${product.inStock ? "În stoc" : "Indisponibil"}</span>
@@ -30,19 +31,17 @@ function favoriteCard(product) {
       <a href="${route}" aria-label="Vezi ${escapeHtml(product.name)}">${productImage(product)}</a>
     </div>
     <div class="cs-favorite-card__body">
-      <div class="cs-favorite-card__title-row"><label class="cs-favorite-card__select"><input type="checkbox" data-favorite-select="${escapeHtml(product.id)}" ${selected ? "checked" : ""} aria-label="Selectează ${escapeHtml(product.name)}"><span aria-hidden="true"></span></label><a class="cs-favorite-card__title" href="${route}">${escapeHtml(product.name)}</a></div>
+      <div class="cs-favorite-card__title-row">
+        <label class="cs-favorite-card__select"><input type="checkbox" data-favorite-select="${escapeHtml(product.id)}" ${selected ? "checked" : ""} aria-label="Selectează ${escapeHtml(product.name)}"><span aria-hidden="true"></span></label>
+        <div class="cs-favorite-card__heading">
+          ${category ? `<p class="cs-product-card__category" title="${escapeHtml(category)}">${escapeHtml(category)}</p>` : ""}
+          <a class="cs-favorite-card__title" href="${route}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a>
+        </div>
+      </div>
       ${ratingMarkup(product)}
       <div class="cs-favorite-card__price"><strong>${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}</div>
       <div class="cs-favorite-card__actions"><a class="cs-favorite-card__details" href="${route}"><span>Vezi detalii</span>${icon("arrow")}</a>${product.variants?.length ? `<a class="cs-add-button" href="${route}">Alege opțiunea ${icon("arrow")}</a>` : `<button class="cs-add-button" type="button" data-product-add="${escapeHtml(product.id)}" ${product.inStock ? "" : "disabled"}><span data-add-icon="cart">${icon("cart")}</span><span data-add-label>${product.inStock ? "Adaugă în coș" : "Indisponibil"}</span></button>`}</div>
     </div>
-  </article>`;
-}
-
-function recommendationCard(product) {
-  return `<article class="cs-favorite-recommendation">
-    <a class="cs-favorite-recommendation__image" href="${productRoute(product)}">${productImage(product)}</a>
-    <div class="cs-favorite-recommendation__body"><a href="${productRoute(product)}">${escapeHtml(product.name)}</a><strong>${escapeHtml(money(product.price, product.currency))}</strong>${ratingMarkup(product, true)}</div>
-    <button class="cs-favorite-recommendation__favorite" type="button" data-product-favorite="${escapeHtml(product.id)}" aria-label="Adaugă în favorite" aria-pressed="false">${icon("heart")}</button>
   </article>`;
 }
 
@@ -74,16 +73,40 @@ function syncSelection(products = favoriteProducts()) {
   document.querySelectorAll("[data-favorite-card]").forEach(card => card.classList.toggle("is-selected", state.selected.has(card.dataset.favoriteCard)));
 }
 
+const rail = document.querySelector("[data-recommendations-rail]");
+const controls = document.querySelector("[data-recommendations-controls]");
+const previous = controls.querySelector("[data-recommendations-prev]");
+const next = controls.querySelector("[data-recommendations-next]");
+
+function recommendationPosition() {
+  const [first, second] = rail.children;
+  if (!second || !rail.clientWidth) return null;
+  const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
+  const visible = Math.round(rail.clientWidth / step);
+  const start = Math.round(rail.scrollLeft / step);
+  return { step, visible, start, count: rail.childElementCount };
+}
+
 function updateRecommendationControls() {
-  const rail = document.querySelector("[data-recommendations-rail]");
-  const previous = document.querySelector("[data-recommendations-prev]");
-  const next = document.querySelector("[data-recommendations-next]");
-  if (!rail || !previous || !next) return;
-  const overflow = rail.scrollWidth > rail.clientWidth + 2;
-  previous.hidden = !overflow;
-  next.hidden = !overflow;
-  previous.disabled = rail.scrollLeft <= 2;
-  next.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+  const position = recommendationPosition();
+  controls.hidden = !position || position.count <= position.visible;
+  if (controls.hidden) return;
+  const { visible, start, count } = position;
+  const end = Math.min(start + visible, count);
+  previous.disabled = start === 0;
+  next.disabled = end === count;
+  controls.querySelector("[data-recommendations-count]").textContent = `${start + 1}–${end} din ${count}`;
+  controls.querySelector("[data-recommendations-progress]").style.transform = `scaleX(${end / count})`;
+}
+
+function moveRecommendations(direction) {
+  const position = recommendationPosition();
+  if (!position) return;
+  const { start, step, visible } = position;
+  rail.scrollTo({
+    left: (start + direction * visible) * step,
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  });
 }
 
 function renderRecommendations(favorites) {
@@ -94,7 +117,7 @@ function renderRecommendations(favorites) {
     .slice(0, 12);
   const section = document.querySelector("[data-recommendations-section]");
   section.hidden = rows.length === 0;
-  document.querySelector("[data-recommendations-rail]").innerHTML = rows.map(recommendationCard).join("");
+  rail.innerHTML = rows.map(product => productCard(product)).join("");
   requestAnimationFrame(updateRecommendationControls);
 }
 
@@ -180,9 +203,8 @@ function bindActions() {
     }
   });
 
-  const rail = document.querySelector("[data-recommendations-rail]");
-  document.querySelector("[data-recommendations-prev]").addEventListener("click", () => rail.scrollBy({ left: -Math.max(280, rail.clientWidth * .72), behavior: "smooth" }));
-  document.querySelector("[data-recommendations-next]").addEventListener("click", () => rail.scrollBy({ left: Math.max(280, rail.clientWidth * .72), behavior: "smooth" }));
+  previous.addEventListener("click", () => moveRecommendations(-1));
+  next.addEventListener("click", () => moveRecommendations(1));
   rail.addEventListener("scroll", updateRecommendationControls, { passive: true });
   addEventListener("resize", updateRecommendationControls, { passive: true });
   commerce.addEventListener("change", event => {
@@ -197,9 +219,7 @@ function renderStaticIcons() {
   document.querySelector("[data-delete-selected-icon]").innerHTML = icon("trash");
   document.querySelector("[data-add-selected-icon]").innerHTML = icon("cart");
   document.querySelector("[data-empty-heart]").innerHTML = icon("heart");
-  document.querySelector("[data-sparkle-icon]").innerHTML = icon("star");
-  document.querySelector("[data-recommendations-prev-icon]").innerHTML = icon("chevron");
-  document.querySelector("[data-recommendations-next-icon]").innerHTML = icon("chevron");
+  previous.innerHTML = next.innerHTML = icon("chevron");
   document.querySelectorAll("[data-benefit-icon]").forEach(node => { node.innerHTML = icon(node.dataset.benefitIcon); });
 }
 

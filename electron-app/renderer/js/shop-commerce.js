@@ -407,6 +407,14 @@
           <label class="shop-rich-width">Lățime <input type="number" id="shop-rich-width" min="24" max="100" step="1" title="Lățimea imaginii în descriere, între 24 și 100%">%</label>
         </div>
       </div>
+      <div class="pe-paste-style">
+        <label for="shop-rich-paste">La lipire</label>
+        <select id="shop-rich-paste" aria-label="Stil la lipire">
+          <option value="cubis">Stil Cubis</option><option value="source">Păstrează formatarea</option>
+        </select>
+        <button type="button" id="shop-rich-uniform" title="Aplică fontul și spațierea magazinului întregii descrieri. Păstrează listele, evidențierile și imaginile.">${editorIcon('text')} Aplică stilul Cubis</button>
+        <button type="button" id="shop-rich-undo" title="Anulează ultima modificare (Ctrl+Z)">Anulează</button>
+      </div>
       <div class="pe-tip">${editorIcon('info')}<span class="shop-rich-hint" id="shop-rich-hint" role="status"></span></div>
     </div>`;
   }
@@ -1206,7 +1214,25 @@
     editor.addEventListener('input', () => { normalizeRichImages(); saveRichSelection(); });
     editor.addEventListener('keyup', saveRichSelection);
     editor.addEventListener('mouseup', saveRichSelection);
+    editor.addEventListener('input', () => editor.querySelectorAll('br[data-rich-editor-ui="start"]').forEach(node => node.remove()));
     editor.addEventListener('paste', handleRichPaste);
+    $('shop-rich-uniform').addEventListener('click', () => {
+      selectRichImage(null);
+      window.cubisDescription.uniformDescription(editor, richDescriptionHtml());
+      saveRichSelection();
+      markRichDescriptionChanged();
+    });
+    $('shop-rich-undo').addEventListener('click', () => {
+      editor.focus();
+      document.execCommand('undo');
+      saveRichSelection();
+      markRichDescriptionChanged();
+    });
+    $('shop-rich-paste').addEventListener('change', event => {
+      $('shop-rich-hint').textContent = event.target.value === 'source'
+        ? 'Păstrezi culorile, mărimea și alinierea textului copiat. Fontul rămâne cel al magazinului.'
+        : 'Textul preia stilul magazinului. Se păstrează listele, linkurile, imaginile și evidențierile.';
+    });
     document.querySelectorAll('[data-rich-command], [data-rich-image-action]').forEach(button => button.addEventListener('mousedown', event => event.preventDefault()));
     document.querySelectorAll('[data-rich-command]').forEach(button => button.addEventListener('click', () => {
       restoreRichSelection(); editor.focus(); document.execCommand(button.dataset.richCommand, false, null); saveRichSelection();
@@ -1409,6 +1435,11 @@
   }
 
   function handleRichPaste(event) {
+    if (window.cubisDescription.pasteDescription(event, $('shop-rich-paste').value)) {
+      saveRichSelection();
+      markRichDescriptionChanged();
+      return;
+    }
     const files = Array.from(event.clipboardData?.items || []).filter(item => item.type.startsWith('image/')).map(item => item.getAsFile()).filter(Boolean);
     if (!files.length) { setTimeout(normalizeRichImages, 0); return; }
     event.preventDefault();
@@ -2591,6 +2622,7 @@
       state.richRange = null;
       syncRichFormatting();
       selectRichImage(null);
+      $('shop-rich-paste').value = 'cubis';
       $('shop-product-description').innerHTML = product?.description_html || '';
       normalizeRichImages();
       $('shop-product-stock-mode').value = product?.stock_mode || 'tracked';
@@ -2667,7 +2699,29 @@
   }
   function selectedCategoryIds() { return Array.from($('shop-product-categories').querySelectorAll('input[type="checkbox"]:checked')).map(input => input.value); }
   function updateCategorySummary() { const names=Array.from($('shop-product-categories').querySelectorAll('input[type="checkbox"]:checked')).map(input=>input.dataset.categoryName); $('shop-product-categories-summary').textContent=names.length?`${names.length} selectate · ${names.join(', ')}`:'Alege categoriile'; }
-  function renderManufacturerDropdown(selectedId='') { const options=$('shop-product-manufacturers'); options.hidden=true; $('shop-product-manufacturer-toggle').setAttribute('aria-expanded','false'); options.innerHTML=`<div class="shop-dropdown-search">${editorIcon('search')}<input type="search" placeholder="Caută producătorul" /></div><label><input type="radio" name="shop-manufacturer" value="" ${!selectedId?'checked':''}/><span><i>✓</i>Fără producător</span></label>`+state.manufacturers.map(item=>`<label><input type="radio" name="shop-manufacturer" value="${item.id}" data-manufacturer-name="${esc(item.name)}" ${item.id===selectedId?'checked':''}/><span><i>✓</i>${esc(item.name)}</span></label>`).join(''); options.querySelector('input[type="search"]').addEventListener('input',event=>{const term=event.target.value.trim().toLocaleLowerCase('ro-RO');options.querySelectorAll('label').forEach(label=>label.hidden=Boolean(term)&&!label.textContent.toLocaleLowerCase('ro-RO').includes(term));}); options.querySelectorAll('input[type="radio"]').forEach(input=>input.addEventListener('change',()=>{ $('shop-product-manufacturer-summary').textContent=input.dataset.manufacturerName||'Fără producător'; options.hidden=true; $('shop-product-manufacturer-toggle').setAttribute('aria-expanded', 'false'); })); $('shop-product-manufacturer-summary').textContent=state.manufacturers.find(item=>item.id===selectedId)?.name||'Fără producător'; }
+  function renderManufacturerDropdown(selectedId = '') {
+    const options = $('shop-product-manufacturers');
+    options.hidden = true;
+    $('shop-product-manufacturer-toggle').setAttribute('aria-expanded', 'false');
+    options.innerHTML = `<div class="shop-dropdown-search">${editorIcon('search')}<input type="search" placeholder="Caută producătorul" /></div>
+      <label><input type="radio" name="shop-manufacturer" value="" ${!selectedId ? 'checked' : ''}/><span><i>✓</i>Fără producător</span></label>`
+      + state.manufacturers.map(item => `<label><input type="radio" name="shop-manufacturer" value="${esc(item.id)}" data-manufacturer-name="${esc(item.name)}" ${item.id === selectedId ? 'checked' : ''}/><span><i>✓</i>${esc(item.name)}</span></label>`).join('');
+    options.querySelector('input[type="search"]').addEventListener('input', event => {
+      const term = event.target.value.trim().toLocaleLowerCase('ro-RO');
+      options.querySelectorAll('label').forEach(label => label.hidden = Boolean(term) && !label.textContent.toLocaleLowerCase('ro-RO').includes(term));
+    });
+    let previous = state.manufacturers.find(item => item.id === selectedId)?.name || '';
+    $('shop-product-manufacturer-summary').textContent = previous || 'Fără producător';
+    options.querySelectorAll('input[type="radio"]').forEach(input => input.addEventListener('change', () => {
+      const name = input.dataset.manufacturerName || '';
+      state.productSpecifications = window.cubisCatalog.syncManufacturerAttribute(state.productSpecifications, previous, name);
+      renderProductSpecifications();
+      previous = name;
+      $('shop-product-manufacturer-summary').textContent = name || 'Fără producător';
+      options.hidden = true;
+      $('shop-product-manufacturer-toggle').setAttribute('aria-expanded', 'false');
+    }));
+  }
   function renderBrandDropdown(selectedIds = []) {
     const options = $('shop-product-brands');
     options.hidden = true;
@@ -2724,19 +2778,29 @@
   async function loadAttributeNames() {
     const select = $('shop-attribute-names');
     const token = window.AUTH?.getToken();
-    if (!select || !token || !window.cubisFilters) return;
+    if (!select) return;
+    const show = names => {
+      const options = window.cubisCatalog.productAttributeNames(names);
+      select.replaceChildren(new Option('Adaugă un atribut existent…',''), ...options.map(name => new Option(name,name)));
+      select.hidden = false;
+    };
+    if (!select.options.length) show();
+    if (!token || !window.cubisFilters) return;
     const answer = await window.cubisFilters.request(token, {source:'cubis-filters',type:'names'}).catch(() => null);
     if (token !== window.AUTH?.getToken() || !select.isConnected) return;
-    const names = answer?.names || [];
-    select.replaceChildren(new Option('Adaugă un atribut existent…',''),...names.map(name=>new Option(name,name)));
-    select.hidden = names.length === 0;
+    show(answer?.names);
   }
   function addProductSpecification(label) {
-    if (state.productSpecifications.length >= 60) return toast('Ai atins limita de 60 de specificații.', 'error');
-    state.productSpecifications.push({ group:'Caracteristici generale', label, value:'' });
-    renderProductSpecifications();
+    const isMaker = window.cubisCatalog.isManufacturerAttribute(label);
+    let index = isMaker ? state.productSpecifications.findIndex(row => window.cubisCatalog.isManufacturerAttribute(row.label)) : -1;
+    if (index === -1) {
+      if (state.productSpecifications.length >= 60) return toast('Ai atins limita de 60 de specificații.', 'error');
+      const value = isMaker ? $('shop-product-manufacturers').querySelector('input:checked')?.dataset.manufacturerName || '' : '';
+      index = state.productSpecifications.push({ group:'Caracteristici generale', label, value }) - 1;
+      renderProductSpecifications();
+    }
     const field = label ? 'value' : 'label';
-    const input = $('shop-product-specifications').querySelector(`article:last-child [data-specification-field="${field}"]`);
+    const input = $('shop-product-specifications').querySelector(`[data-specification-index="${index}"][data-specification-field="${field}"]`);
     input?.scrollIntoView({block:'nearest'});
     input?.focus();
   }

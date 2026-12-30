@@ -88,8 +88,8 @@ function renderCompanyProfile(company) {
   document.querySelectorAll("[data-company-profile]").forEach(host => {
     const rows = profileRows(company);
     host.innerHTML = rows
-      ? `<div class="cs-legal-profile__heading"><span>DATE OFICIALE</span><h2>Comerciantul din spatele Cubis Shop</h2><p>Aceste informații sunt citite din „Datele firmei” și se actualizează automat după salvarea lor în aplicațiile Cubis Shop.</p></div><dl class="cs-legal-profile__grid">${rows}</dl>`
-      : `<div class="cs-legal-live-empty"><strong>Datele firmei nu sunt încă publicate.</strong><p>Completează firma implicită în aplicația de administrare pentru ca informațiile să apară simultan aici și în footer.</p></div>`;
+      ? `<div class="cs-legal-profile__heading"><h2>Datele comerciantului</h2></div><dl class="cs-legal-profile__grid">${rows}</dl>`
+      : `<div class="cs-legal-live-empty"><strong>Datele firmei nu sunt încă publicate.</strong></div>`;
   });
 }
 

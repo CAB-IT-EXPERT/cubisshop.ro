@@ -1,81 +1,33 @@
 .cs-contact-main {
-  min-height: 640px;
-  padding-bottom: clamp(64px, 7vw, 104px);
+  --form-gap: clamp(9px, 5svh - 28px, 17px);
+  --card-padding: clamp(16px, 7svh - 34px, 32px);
+  padding-bottom: clamp(32px, 5vw, 72px);
 }
-.cs-contact-breadcrumb { padding-block: 12px 10px; }
-
+.cs-contact-main > .cs-container { max-width: 1180px; }
+.cs-contact-breadcrumb { min-height: 0; padding-block: 10px 12px; }
 .cs-contact-layout {
   display: grid;
-  grid-template-columns: minmax(250px, .82fr) minmax(480px, 1.42fr) minmax(300px, .96fr);
-  align-items: stretch;
-  gap: clamp(18px, 2vw, 30px);
-  padding-top: 16px;
+  grid-template-columns: minmax(340px, .75fr) minmax(0, 1.25fr);
+  gap: clamp(16px, 1.6vw, 24px);
 }
-
-.cs-contact-intro { padding: clamp(22px, 2.7vw, 42px) clamp(4px, 1vw, 16px) 24px 0; }
-.cs-contact-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-  color: #0879e6;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
-.cs-contact-eyebrow i { width: 28px; height: 2px; border-radius: 99px; background: linear-gradient(90deg, #0879e6, #14c8e8); }
-.cs-contact-intro h1 { margin: 0; color: #06255a; font-size: clamp(42px, 4vw, 64px); font-weight: 800; letter-spacing: -.055em; line-height: 1.02; }
-.cs-contact-intro h1 em { color: #087cf0; font-style: normal; }
-.cs-contact-intro > p { max-width: 480px; margin: 22px 0 0; color: #526c8f; font-size: 16px; line-height: 1.72; }
-
-.cs-contact-benefits { display: grid; gap: 10px; margin-top: 32px; }
-.cs-contact-benefits article {
-  display: flex;
-  min-height: 69px;
-  align-items: center;
-  gap: 13px;
-  padding: 11px 13px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  transition: border-color .22s ease, background .22s ease, transform .22s ease;
-}
-.cs-contact-benefits article:hover { border-color: #d8eafa; background: rgba(255,255,255,.78); transform: translateX(4px); }
-.cs-contact-benefits article > span {
-  display: grid;
-  width: 46px;
-  height: 46px;
-  flex: 0 0 46px;
-  place-items: center;
-  border: 1px solid #cfe8fd;
-  border-radius: 14px;
-  color: #087cf0;
-  background: linear-gradient(145deg, #fff, #e8f6ff);
-  box-shadow: 0 8px 20px rgba(13, 122, 223, .1);
-}
-.cs-contact-benefits .cs-icon { width: 23px; height: 23px; }
-.cs-contact-benefits strong,
-.cs-contact-benefits small { display: block; }
-.cs-contact-benefits strong { color: #08295e; font-size: 15px; }
-.cs-contact-benefits small { margin-top: 3px; color: #526c8f; font-size: 13px; }
-
 .cs-contact-form-card {
   position: relative;
-  padding: clamp(24px, 2.4vw, 38px);
+  padding: var(--card-padding);
   overflow: hidden;
   border: 1px solid #dce9f5;
   border-radius: 24px;
   background: rgba(255,255,255,.94);
-  box-shadow: 0 24px 70px rgba(13, 61, 108, .12);
+  box-shadow: 0 12px 40px rgba(13, 61, 108, .09);
   animation: cs-contact-rise .58s cubic-bezier(.2,.8,.2,1) both;
 }
 .cs-contact-form-card::before { position: absolute; top: 0; right: 38px; left: 38px; height: 3px; border-radius: 0 0 99px 99px; background: linear-gradient(90deg, #087cf0, #15c9e7); content: ""; }
-.cs-contact-form-card > header { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
-.cs-contact-form-card > header > span { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 15px; color: #fff; background: linear-gradient(135deg, #087cf0, #08b9db); box-shadow: 0 11px 25px rgba(4, 126, 235, .22); }
-.cs-contact-form-card > header .cs-icon { width: 24px; height: 24px; }
-.cs-contact-form-card header p { margin: 0 0 2px; color: #0867c6; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.cs-contact-form-card h2 { margin: 0; color: #061f53; font-size: clamp(22px, 2vw, 29px); letter-spacing: -.035em; line-height: 1.15; }
-.cs-contact-form-card form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.cs-contact-form-card header { display: flex; align-items: center; gap: 10px; }
+.cs-contact-form-card header > span { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border-radius: 12px; color: #fff; }
+.cs-contact-form-card header .cs-icon { width: 20px; height: 20px; }
+.cs-contact-form-card h2 { margin: 0; color: #061f53; font-size: clamp(18px, 1.55vw, 23px); letter-spacing: -.035em; line-height: 1.2; }
+.cs-contact-form-card form { display: grid; grid-template-columns: minmax(0,1fr) max(46%, 239px); gap: var(--form-gap) 12px; }
+.cs-contact-form-card form > :not(header, .cs-contact-channels),
+.cs-contact-form-card form:has(.cs-contact-channels[hidden]) header { grid-column: 1 / -1; }
 .cs-contact-channels {
   position: relative;
   isolation: isolate;
@@ -110,7 +62,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 46px;
+  min-height: 36px;
   border: 1px solid transparent;
   border-radius: 11px;
   color: #486483;
@@ -125,8 +77,8 @@
 .cs-contact-channels input:focus-visible + span { outline: 3px solid #1887ec; outline-offset: 1px; }
 .cs-contact-field em { color: #607995; font-style: normal; font-weight: 500; }
 .cs-contact-field > small:empty { display: none; }
-.cs-contact-fields-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.cs-contact-field { display: grid; gap: 7px; min-width: 0; color: #143561; font-size: 14px; font-weight: 600; }
+.cs-contact-fields-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: start; gap: 14px; }
+.cs-contact-field { display: grid; gap: 4px; min-width: 0; color: #143561; font-size: 14px; font-weight: 600; }
 .cs-contact-field > span:first-child b { color: #ee3b62; }
 .cs-contact-field input,
 .cs-contact-field select,
@@ -144,8 +96,8 @@
   transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
 }
 .cs-contact-field input,
-.cs-contact-field select { height: 54px; padding: 0 15px; }
-.cs-contact-field textarea { min-height: 145px; padding: 14px 15px; line-height: 1.55; resize: vertical; }
+.cs-contact-field select { height: clamp(42px, 5.6svh, 50px); padding: 0 12px; }
+.cs-contact-field textarea { min-height: clamp(68px, 25svh - 112px, 142px); padding: 9px 12px; line-height: 1.55; resize: vertical; }
 .cs-contact-field input::placeholder,
 .cs-contact-field textarea::placeholder { color: #8c9db3; opacity: 1; }
 .cs-contact-field input:hover,
@@ -163,6 +115,9 @@
 .cs-contact-select > i { position: absolute; top: 50%; right: 15px; display: grid; width: 20px; height: 20px; place-items: center; color: #53708f; transform: translateY(-50%) rotate(90deg); pointer-events: none; }
 .cs-contact-select .cs-icon { width: 17px; height: 17px; }
 .cs-contact-field > .cs-contact-message-meta { display: flex; justify-content: space-between; gap: 10px; color: #526d89; }
+.cs-contact-field:has(textarea):not(.is-invalid) { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+.cs-contact-field:not(.is-invalid) .cs-contact-message-meta { grid-row: 1; grid-column: 2; }
+.cs-contact-field textarea { grid-column: 1 / -1; }
 .cs-contact-message-meta > span:first-child { color: #c4213f; }
 .cs-contact-message-meta b { font-weight: 800; }
 
@@ -170,17 +125,16 @@
   position: relative;
   display: grid;
   width: 100%;
-  min-height: 58px;
+  min-height: 46px;
   grid-template-columns: 40px 1fr 24px;
   align-items: center;
   gap: 10px;
-  padding: 7px 18px 7px 9px;
+  padding: 5px 16px 5px 8px;
   overflow: hidden;
   border: 0;
   border-radius: 14px;
   color: #fff;
-  background: linear-gradient(115deg, #087af0 0%, #0b9ce9 55%, #08b888 130%);
-  box-shadow: 0 14px 30px rgba(3, 118, 225, .23);
+  box-shadow: 0 6px 16px rgba(3, 118, 225, .18);
   font-size: 14px;
   font-weight: 800;
   transition: transform .2s ease, box-shadow .2s ease;
@@ -188,12 +142,11 @@
 .cs-contact-submit::after { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 20%, rgba(255,255,255,.22) 45%, transparent 70%); content: ""; transform: translateX(-120%); transition: transform .6s ease; }
 .cs-contact-submit:hover { transform: translateY(-2px); box-shadow: 0 18px 34px rgba(3, 118, 225, .28); }
 .cs-contact-submit:hover::after { transform: translateX(120%); }
-.cs-contact-submit__icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 11px; background: #ffffff24; }
-.cs-contact-form-card:has([data-channel="whatsapp"]) > header > span,
+.cs-contact-submit__icon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 10px; background: #ffffff24; }
+[data-channel="whatsapp"] header > span,
 [data-channel="whatsapp"] .cs-contact-submit { background-color: #087954; box-shadow: 0 10px 22px #0879542b; }
-.cs-contact-form-card > header > span,
+.cs-contact-form-card header > span,
 .cs-contact-submit { background: linear-gradient(115deg, transparent, #ffffff12) #065dbb; }
-.cs-contact-form-card:has([data-channel="whatsapp"]) header p { color: #087954; }
 .cs-contact-form-card:has([data-channel="whatsapp"])::before { background: linear-gradient(90deg, #087954, #14c7a6); }
 [data-channel="whatsapp"] .cs-contact-field :is(input, select, textarea):focus[aria-invalid="false"] {
   border-color: #0e996c;
@@ -203,8 +156,8 @@
   .cs-contact-channels::before {
     transition: transform .42s cubic-bezier(.22, 1, .32, 1), border-color .32s, box-shadow .32s;
   }
-  .cs-contact-channels span, .cs-contact-form-card header p { transition: color .28s, background-color .25s; }
-  .cs-contact-form-card > header > span, .cs-contact-submit {
+  .cs-contact-channels span { transition: color .28s, background-color .25s; }
+  .cs-contact-form-card header > span, .cs-contact-submit {
     transition: background-color .38s, box-shadow .38s, transform .2s;
   }
 }
@@ -224,7 +177,8 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  padding: clamp(22px, 2vw, 32px);
+  justify-content: center;
+  padding: var(--card-padding);
   overflow: hidden;
   border: 1px solid rgba(255,255,255,.12);
   border-radius: 24px;
@@ -240,19 +194,19 @@
 .cs-contact-direct::before { top: -110px; right: -100px; width: 260px; height: 260px; }
 .cs-contact-direct::after { top: -55px; right: -45px; width: 150px; height: 150px; }
 .cs-contact-direct__heading { position: relative; z-index: 1; }
-.cs-contact-direct__heading > span { display: inline-flex; padding: 6px 11px; border: 1px solid rgba(255,255,255,.18); border-radius: 99px; color: #baf2ff; background: rgba(255,255,255,.08); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.cs-contact-direct h2 { margin: 15px 0 8px; font-size: clamp(23px, 2vw, 29px); letter-spacing: -.04em; line-height: 1.2; text-wrap: balance; }
-.cs-contact-direct__heading p { margin: 0; color: #dcecff; font-size: 15px; line-height: 1.5; text-wrap: pretty; }
-.cs-contact-methods { position: relative; z-index: 1; display: grid; gap: 12px; margin-block: 24px; }
+.cs-contact-direct h1 { margin: 0; font-size: var(--cs-page-title-size); color: #fff; letter-spacing: -.042em; line-height: 1.2; }
+.cs-contact-direct h1 em { font-style: normal; color: #78ebff; }
+.cs-contact-direct__heading p { margin: 8px 0 0; color: #e2efff; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.cs-contact-methods { position: relative; z-index: 1; display: grid; gap: var(--form-gap); margin-top: calc(var(--form-gap) + 6px); }
 .cs-contact-methods > a[hidden], .cs-contact-channels[hidden] { display: none; }
 .cs-contact-methods > a {
   container-type: inline-size;
   display: flex;
   min-width: 0;
-  min-height: 96px;
+  min-height: clamp(80px, 17svh - 42px, 112px);
   align-items: center;
   gap: 12px;
-  padding: 14px 12px;
+  padding: 9px 12px;
   border: 1px solid rgba(255,255,255,.13);
   border-radius: 15px;
   background: rgba(255,255,255,.08);
@@ -273,8 +227,8 @@
 .cs-contact-methods strong,
 .cs-contact-methods em { display: block; min-width: 0; overflow-wrap: anywhere; }
 .cs-contact-methods small { color: #bde6ff; font-size: 12px; font-weight: 700; line-height: 1.35; letter-spacing: .07em; text-transform: uppercase; }
-.cs-contact-methods strong { margin-top: 4px; color: #fff; font-size: 17px; font-weight: 700; line-height: 1.35; }
-.cs-contact-methods em { margin-top: 3px; color: #e0efff; font-size: 14px; font-style: normal; line-height: 1.45; }
+.cs-contact-methods strong { margin-top: 2px; color: #fff; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.cs-contact-methods em { margin-top: 1px; color: #e0efff; font-size: 14px; font-style: normal; line-height: 1.45; }
 .cs-contact-methods em:empty { display: none; }
 .cs-contact-methods > a:has(.cs-contact-special) {
   display: grid;
@@ -288,92 +242,135 @@
 @container (max-width: 265px) {
   .cs-contact-methods > a > i { display: none; }
 }
-.cs-contact-direct__note { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 20px; border-top: 1px solid rgba(255,255,255,.2); }
-.cs-contact-direct__note > span { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border-radius: 50%; color: #8fe7ff; background: rgba(255,255,255,.09); }
-.cs-contact-direct__note .cs-icon { width: 21px; height: 21px; }
-.cs-contact-direct__note p { margin: 0; color: #e0efff; font-size: 14px; line-height: 1.5; text-wrap: balance; }
-.cs-contact-direct__note strong { display: block; margin-bottom: 4px; color: #fff; font-size: 15px; }
-
 @keyframes cs-contact-rise {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
 }
 
 @media (max-width: 1180px) {
-  .cs-contact-layout { grid-template-columns: minmax(240px, .75fr) minmax(450px, 1.25fr); }
-  .cs-contact-direct { grid-column: 1 / -1; }
-  .cs-contact-direct__heading { max-width: 620px; }
-  .cs-contact-methods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cs-contact-main { --card-padding: 17px; }
+  .cs-contact-layout { grid-template-columns: minmax(318px, .8fr) minmax(0, 1.2fr); gap: 14px; }
+  .cs-contact-form-card header > span { display: none; }
+  .cs-contact-methods > a { gap: 9px; padding-inline: 10px; }
 }
-
-@media (min-width: 761px) and (max-width: 990px) {
-  .cs-contact-methods > a:has(.cs-contact-special) { display: flex; }
-  .cs-contact-methods > a { flex-direction: column; padding: 16px 10px; text-align: center; }
-  .cs-contact-methods > a > i { display: none; }
+@media (max-width: 1350px) {
+  .cs-contact-page.has-contact-form-in-view :is(.cs-call-float, .cs-whatsapp-float) { display: none; }
 }
-
-@media (max-width: 760px) {
-  .cs-contact-methods { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-block: 20px; }
+@media (max-height: 760px) and (min-width: 901px) {
+  .cs-contact-main { --form-gap: 8px; --card-padding: 14px; }
+  .cs-contact-breadcrumb { padding-block: 6px 10px; }
+  .cs-contact-field textarea { min-height: 62px; }
 }
-
 @media (max-width: 900px) {
-  .cs-contact-main { padding-bottom: 68px; }
-  .cs-contact-breadcrumb { padding-block: 10px 4px; }
-  .cs-contact-layout { grid-template-columns: 1fr; gap: 18px; padding-top: 9px; }
-  .cs-contact-intro { padding: 22px 2px 8px; }
-  .cs-contact-intro h1 { font-size: clamp(42px, 8vw, 62px); }
-  .cs-contact-intro > p { max-width: 660px; }
-  .cs-contact-benefits { grid-template-columns: repeat(3, 1fr); }
-  .cs-contact-benefits article { flex-direction: column; align-items: flex-start; }
-  .cs-contact-benefits article:hover { transform: translateY(-2px); }
-  .cs-contact-direct { grid-column: auto; }
+  .cs-contact-main { --card-padding: 16px; --form-gap: 11px; }
+  .cs-contact-main > .cs-container { width: min(calc(100% - 24px), 720px); }
+  .cs-contact-breadcrumb { display: none; }
+  .cs-contact-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 12px; }
+  .cs-contact-direct, .cs-contact-form-card { border-radius: 18px; }
+  .cs-contact-direct__heading p, .cs-contact-methods > a > i { display: none; }
+  .cs-contact-direct h1 { font-size: 22px; }
+  .cs-contact-methods { margin-top: 11px; gap: 7px; }
+  .cs-contact-methods > a { min-height: 0; padding: 7px 10px; }
+  .cs-contact-methods > a > span { width: 36px; height: 36px; border-radius: 10px; }
+  .cs-contact-methods .cs-icon { width: 19px; height: 19px; }
+  .cs-contact-methods > a > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: baseline; }
+  .cs-contact-methods small { grid-row: 1 / 3; text-transform: none; font-size: 14px; letter-spacing: 0; align-self: center; }
+  .cs-contact-methods strong, .cs-contact-methods em { margin: 0; }
+  .cs-contact-methods strong { font-size: 15px; }
+  .cs-contact-methods em { font-size: 13px; }
+  .cs-contact-methods > a:has(.cs-contact-special) { grid-template-columns: auto minmax(0, 1fr); }
+  .cs-contact-field input, .cs-contact-field select, .cs-contact-field textarea { font-size: 16px; }
+  .cs-contact-field input, .cs-contact-field select { height: 44px; }
+  .cs-contact-field textarea { min-height: 74px; }
 }
-
 @media (max-width: 680px) {
-  .cs-contact-main { padding-bottom: 46px; }
-  .cs-contact-page .cs-container { width: min(calc(100% - 24px), var(--cs-container)); }
-  .cs-contact-breadcrumb { min-height: 38px; font-size: 11px; }
-  .cs-contact-layout { gap: 14px; padding-top: 2px; }
-  .cs-contact-intro { padding-top: 16px; text-align: center; }
-  .cs-contact-eyebrow { margin-bottom: 11px; font-size: 10px; }
-  .cs-contact-intro h1 { font-size: clamp(38px, 11.2vw, 50px); line-height: .98; }
-  .cs-contact-intro > p { margin-top: 15px; font-size: 14px; line-height: 1.62; }
-  .cs-contact-benefits { gap: 7px; margin-top: 23px; }
-  .cs-contact-benefits article { min-height: 114px; align-items: center; padding: 10px 6px; border-color: #deebf7; background: rgba(255,255,255,.82); text-align: center; }
-  .cs-contact-benefits article > span { width: 42px; height: 42px; flex-basis: 42px; border-radius: 13px; }
-  .cs-contact-benefits article div { min-width: 0; }
-  .cs-contact-benefits strong { font-size: 13px; line-height: 1.3; text-wrap: balance; }
-  .cs-contact-benefits small { font-size: 12px; line-height: 1.4; text-wrap: balance; }
-  .cs-contact-form-card,
-  .cs-contact-direct { border-radius: 20px; }
-  .cs-contact-form-card { padding: 23px 16px 20px; }
+  .cs-contact-main { --card-padding: 13px; --form-gap: 9px; padding-bottom: 30px; }
+  .cs-contact-layout { padding-top: 9px; gap: 10px; }
+  .cs-contact-direct h1 { font-size: 21px; }
+  .cs-contact-methods { margin-top: 9px; gap: 5px; }
+  .cs-contact-methods > a { gap: 9px; border-radius: 11px; padding: 6px 8px; }
+  .cs-contact-methods > a > div { grid-template-columns: 81px minmax(0, 1fr); }
+  .cs-contact-methods small { font-size: 13px; }
+  .cs-contact-methods > a > span { width: 32px; height: 32px; }
   .cs-contact-form-card::before { right: 18px; left: 18px; }
-  .cs-contact-form-card > header { margin-bottom: 22px; }
-  .cs-contact-form-card > header > span { width: 44px; height: 44px; flex: 0 0 44px; }
-  .cs-contact-form-card h2 { font-size: 22px; }
-  .cs-contact-fields-row { grid-template-columns: 1fr; gap: 16px; }
-  .cs-contact-field input,
-  .cs-contact-field select { height: 56px; font-size: 16px; }
-  .cs-contact-field textarea { min-height: 152px; font-size: 16px; }
-  .cs-contact-submit { min-height: 60px; font-size: 14px; }
-  .cs-contact-privacy { padding-inline: 6px; line-height: 1.45; }
-  .cs-contact-direct { padding: 25px 16px 20px; }
-  .cs-contact-direct h2 { font-size: 25px; }
+  .cs-contact-form-card form { grid-template-columns: minmax(0, 1fr); }
+  .cs-contact-form-card header { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cs-contact-fields-row { gap: 9px; }
+  .cs-contact-field { font-size: 13px; }
+  .cs-contact-field input { padding-inline: 9px; }
+  .cs-contact-field textarea { min-height: 72px; line-height: 1.45; }
+  .cs-contact-message-meta { font-size: 12px; }
+  .cs-contact-privacy { font-size: 12px; margin: 0; line-height: 1.35; }
 }
-
 @media (max-width: 390px) {
-  .cs-contact-page .cs-container { width: min(calc(100% - 18px), var(--cs-container)); }
-  .cs-contact-benefits article { min-height: 108px; }
-  .cs-contact-benefits article > span { width: 39px; height: 39px; flex-basis: 39px; }
-  .cs-contact-benefits .cs-icon { width: 20px; height: 20px; }
-  .cs-contact-form-card { padding-inline: 13px; }
-  .cs-contact-submit { grid-template-columns: 38px 1fr 20px; padding-right: 13px; padding-left: 8px; }
+  .cs-contact-main > .cs-container { width: calc(100% - 18px); }
+  .cs-contact-main { --card-padding: 11px; }
+  .cs-contact-methods > a > div { grid-template-columns: 77px minmax(0, 1fr); }
+  .cs-contact-methods strong { font-size: 14px; }
+  .cs-contact-submit { grid-template-columns: 36px 1fr 20px; padding-inline: 6px; }
 }
-
+@media (max-width: 359px) {
+  .cs-contact-methods > a > div { grid-template-columns: minmax(0, 1fr); }
+  .cs-contact-methods small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 900px) and (max-height: 830px) {
+  .cs-contact-main { --form-gap: 7px; }
+  .cs-contact-layout { padding-top: 7px; gap: 7px; }
+  .cs-contact-field textarea { min-height: 66px; padding-block: 7px; }
+  .cs-contact-methods > a { min-height: 44px; padding-block: 4px; }
+}
+@media (max-width: 900px) and (max-height: 780px) {
+  .cs-contact-main { --card-padding: 9px; --form-gap: 6px; }
+  .cs-contact-methods { margin-top: 6px; gap: 3px; }
+  .cs-contact-direct h1 { font-size: 19px; }
+  .cs-contact-field textarea { min-height: 56px; padding-block: 4px; }
+  .cs-contact-methods > a:not([data-direct-phone]) em { display: none; }
+  .cs-contact-privacy { font-size: 12px; }
+}
+@media (max-width: 900px) and (max-height: 756px) {
+  .cs-contact-field:not(:has(textarea)) > span:first-child {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .cs-contact-field input::placeholder, .cs-contact-field textarea::placeholder { color: #516989; }
+  .cs-contact-channels { padding: 3px; }
+  .cs-contact-channels::before { inset: 3px auto 3px 3px; width: calc(50% - 5px); }
+}
+@media (max-width: 900px) and (max-height: 690px) {
+  .cs-contact-layout { padding-top: 5px; gap: 5px; }
+  .cs-contact-methods { gap: 0; margin-top: 3px; }
+  .cs-contact-methods > a { border-width: 1px 0 0; border-radius: 0; background: transparent; padding-inline: 0; }
+  .cs-contact-privacy { margin-top: -1px; }
+  .cs-contact-field:has(textarea:placeholder-shown):not(.is-invalid) > span:first-child,
+  .cs-contact-field:has(textarea:placeholder-shown):not(.is-invalid) > .cs-contact-message-meta {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
+@media (max-width: 680px) and (max-height: 655px) {
+  .cs-contact-main { --card-padding: 7px; --form-gap: 5px; }
+  .cs-contact-methods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
+  .cs-contact-methods > a { justify-content: center; gap: 4px; padding-block: 0; }
+  .cs-contact-methods > a > span { width: 23px; height: 23px; border-radius: 7px; }
+  .cs-contact-methods .cs-icon { width: 16px; height: 16px; }
+  .cs-contact-methods > a > div { display: block; flex: 0 1 auto; }
+  .cs-contact-methods small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cs-contact-methods strong { font-size: 13px; }
+  .cs-contact-methods em { font-size: 12px; }
+  .cs-contact-methods > a[data-direct-phone]:not([hidden], :has(.cs-contact-special)) { display: grid; grid-template-columns: 23px auto; align-content: center; row-gap: 0; }
+  .cs-contact-methods > a[data-direct-phone]:not([hidden], :has(.cs-contact-special)) > div { display: contents; }
+  .cs-contact-methods [data-phone-hours] { grid-column: 1 / -1; text-align: center; }
+  .cs-contact-methods > a:has(.cs-contact-special), .cs-contact-methods > a[href^="mailto:"],
+  .cs-contact-methods:has(a[hidden], .cs-contact-special) > a { grid-column: 1 / -1; }
+  .cs-contact-privacy { gap: 4px; }
+}
+@media (max-width: 680px) and (max-height: 600px) {
+  .cs-contact-main { --card-padding: 5px; --form-gap: 4px; }
+  .cs-contact-direct__heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cs-contact-methods { margin: 0; }
+  .cs-contact-methods > a:not([href^="mailto:"]) { border-top: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .cs-contact-form-card,
   .cs-contact-direct { animation: none; }
-  .cs-contact-benefits article,
   .cs-contact-methods > a,
   .cs-contact-submit,
   .cs-contact-submit::after { transition: none; }

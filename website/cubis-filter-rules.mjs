@@ -4,6 +4,11 @@ export const standardFilters = {
   price: "Preț (RON)", availability: "Disponibilitate",
 };
 
+// Zero-based position among visible accordions. The stock switch has no panel.
+export function filterStartsOpen(position, isPrice) {
+  return isPrice || position < 2;
+}
+
 // The three navigation filters default to local values in older configurations.
 export function catalogOptions(filters, id, categoryId) {
   return Boolean(categoryId) && filters.find(row => row.id === id)?.valueScope === "catalog";

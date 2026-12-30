@@ -216,6 +216,23 @@ const iconGroups = [
   ['general', 'Generale'],
 ];
 const iconMotions = [['none','Statică'], ['float','Plutire'], ['pulse','Puls'], ['swing','Balans']];
+const iconMotionTriggers = [['auto','Nativ'], ['hover','Hover'], ['both','Ambele']];
+const iconMotionTargets = [['navbar','Navbar'], ['mega','Mega Menu'], ['both','Ambele']];
+function iconMotionHelp(trigger) {
+  if (trigger === 'auto') return 'Pornește automat, o dată la afișarea iconiței.';
+  if (trigger === 'hover') return 'Pornește la trecerea cu mouse-ul, la focus sau la atingere.';
+  return 'Pornește la afișare și se repetă la interacțiune.';
+}
+function iconMotionPlacement(target, child, menuSource) {
+  const navbar = target !== 'mega' && !child;
+  const mega = target !== 'navbar' && menuSource === 'icon';
+  if (child && target === 'navbar') return 'În Navbar apar doar categoriile principale. Alege Mega Menu pentru această subcategorie.';
+  if (target !== 'navbar' && !mega) return (navbar ? 'Se animă doar în Navbar. ' : '') + 'Pentru Mega Menu, alege „Iconiță” mai jos.';
+  if (child) return 'Subcategoria apare doar în Mega Menu, inclusiv în meniul mobil.';
+  if (target === 'navbar') return 'Doar în bara de categorii de pe calculator.';
+  if (target === 'mega') return 'În meniul extins și în meniul de pe telefon.';
+  return 'În bara de categorii, în meniul extins și pe telefon.';
+}
 // Matches --cs-blue-700 in the storefront.
 const iconColors = [
   {id:'black', name:'Negru', hex:'#000000'},
@@ -310,7 +327,14 @@ function iconLabel(entry) {
 }
 function categoryIconDraft(category) {
   return {key:category?.icon_key || '', uri:category?.icon_url || '', motion:category?.icon_motion || 'none',
+    trigger:iconMotionTriggers.find(([key]) => key === category?.icon_motion_trigger)?.[0] || 'both',
+    target:iconMotionTargets.find(([key]) => key === category?.icon_motion_target)?.[0] || 'both',
     color:category?.icon_color === 'blue' ? 'blue' : 'black'};
+}
+function iconMotionSaveError(existing, changes) {
+  if (!existing) return '';
+  const unsupported = ['icon_motion_trigger','icon_motion_target'].some(field => changes[field] && !(field in existing));
+  return unsupported ? 'Pentru a salva când și unde pornește animația, actualizează API-ul magazinului.' : '';
 }
 function categoryIconChanges(category, draft) {
   const prev = categoryIconDraft(category);
@@ -319,6 +343,8 @@ function categoryIconChanges(category, draft) {
   if (draft.key && draft.key !== prev.key) data.icon_key = draft.key;
   if (!draft.key && draft.uri.startsWith('data:')) data.icon_base64 = draft.uri;
   if (prev.motion !== draft.motion) data.icon_motion = draft.motion;
+  if (draft.trigger && draft.trigger !== prev.trigger) data.icon_motion_trigger = draft.trigger;
+  if (draft.target && draft.target !== prev.target) data.icon_motion_target = draft.target;
   if (draft.key && draft.color && prev.color !== draft.color) data.icon_color = draft.color;
   return data;
 }
@@ -358,6 +384,24 @@ function productFilterLabel(group, filters, compact = false) {
   const name = group.options.find(item => item[0] === id)?.[1] || 'Indisponibil';
   return compact && group.tree ? group.tree.find(node => node.id === id)?.name || name : name;
 }
+const manufacturerAttribute = 'Producător';
+function isManufacturerAttribute(label) {
+  return normalize(label) === 'producator';
+}
+function productAttributeNames(names) {
+  const others = Array.isArray(names) ? names.filter(name => typeof name === 'string' && name.trim() && !isManufacturerAttribute(name)) : [];
+  return [manufacturerAttribute, ...new Set(others)];
+}
+// The product form can ask for specifications before the manufacturer is selected.
+// Follow a changed selection only if the existing value wasn't customized.
+function syncManufacturerAttribute(rows, previous, next) {
+  return rows.map(row => {
+    if (!isManufacturerAttribute(row.label)) return row;
+    const value = (row.value || '').trim();
+    if (value && value !== previous) return row;
+    return { ...row, value: next || '' };
+  });
+}
 function productChoices(options, query) {
   const words = normalize(withoutProtocol(query)).split(' ').filter(Boolean);
   if (!words.length) return options;
@@ -369,5 +413,7 @@ function productChoices(options, query) {
   });
 }
 module.exports = { definitions, sorting, statuses, catalogSorts, catalogFilterGroups, indexCatalog, filterCatalog, deletionNote,
-  productSorts, productFilterGroups, productFilterLabel, productChoices, initialBranches, visibleBranches, branchSelection, partialBranches, branchGuides,
-  iconGroups, iconMotions, iconColors, iconSearchQuery, iconName, iconLabel, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp };
+  productSorts, productFilterGroups, productFilterLabel, productChoices, productAttributeNames, isManufacturerAttribute, syncManufacturerAttribute,
+  initialBranches, visibleBranches, branchSelection, partialBranches, branchGuides,
+  iconGroups, iconMotions, iconMotionTriggers, iconMotionTargets, iconMotionHelp, iconMotionPlacement, iconMotionSaveError,
+  iconColors, iconSearchQuery, iconName, iconLabel, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp };

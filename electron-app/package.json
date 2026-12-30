@@ -59,6 +59,7 @@
           "hero.js",
           "hero-icons.json",
           "catalog.js",
+          "mega-menu.js",
           "catalog-filters.js",
           "catalog-filters-frame.json",
           "whatsapp.js",
@@ -75,18 +76,18 @@
           "users.js"
         ]
       },
-      { "from": "../website", "to": "shared", "filter": ["cubis-product-search.mjs", "cubis-search-normalize.mjs", "cubis-social.mjs", "cubis-compliance.mjs"] },
+      { "from": "../website", "to": "shared", "filter": ["cubis-product-search.mjs", "cubis-description.mjs", "cubis-search-normalize.mjs", "cubis-social.mjs", "cubis-compliance.mjs"] },
       {
         "from": "../website", "to": "website",
         "filter": [
           "index.html", "cubis-storefront.css", "cubis-hero.css",
-          "cubis-home.mjs", "cubis-storefront.mjs", "cubis-hero.mjs", "cubis-branding.mjs",
+          "cubis-home.mjs", "cubis-compatible-brands.mjs", "cubis-storefront.mjs", "cubis-hero.mjs", "cubis-branding.mjs",
           "cubis-schedule.mjs", "cubis-phone.mjs", "cubis-social.mjs", "cubis-newsletter.mjs",
           "cubis-commerce-api.mjs", "cubis-mini-cart.mjs", "cubis-shipping.mjs",
           "cubis-product-search.mjs", "cubis-search-normalize.mjs", "cubis-cookie-consent.mjs", "cubis-analytics.mjs",
           "assets/cubis-home-hero-*.png", "assets/cubis-hero-icons.svg", "assets/fonts/*",
           "assets/cubis-shop-*.png", "assets/cubis-newsletter-mail.svg", "assets/payments/*",
-          "assets/anpc-sal.png", "assets/cab-it-original.png", "assets/mufe-si-porturi-de-incarcare.jpg"
+          "assets/anpc-logo.png", "assets/anpc-sal.png", "assets/cab-it-original.png", "assets/mufe-si-porturi-de-incarcare.jpg"
         ]
       },
       "preload.js",

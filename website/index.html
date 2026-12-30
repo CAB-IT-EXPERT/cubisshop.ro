@@ -53,10 +53,9 @@
           <p class="cs-trust-section__intro">Mai multă claritate.<br><strong>Mai puține griji.</strong></p>
         </div>
         <div class="cs-trust-grid">
-          <article class="cs-trust-card is-verified"><span class="cs-trust-card__motif" data-icon="shield" aria-hidden="true"></span><span class="cs-trust-card__icon" data-icon="shield" aria-hidden="true"></span><div><h3>Date comerciale verificate</h3><p>Prețul și disponibilitatea sunt citite din catalogul magazinului.</p></div></article>
-          <article class="cs-trust-card is-compatible"><span class="cs-trust-card__motif" data-icon="package" aria-hidden="true"></span><span class="cs-trust-card__icon" data-icon="package" aria-hidden="true"></span><div><h3>Compatibilitate clară</h3><p>Afișăm numai informațiile de compatibilitate existente pentru produs.</p></div></article>
-          <article class="cs-trust-card is-delivery"><span class="cs-trust-card__motif" data-icon="truck" aria-hidden="true"></span><span class="cs-trust-card__icon" data-icon="truck" aria-hidden="true"></span><div><h3>Livrare rapidă</h3><p>Metodele și costurile active sunt confirmate la checkout.</p></div></article>
-          <article class="cs-trust-card is-support"><span class="cs-trust-card__motif" data-icon="headset" aria-hidden="true"></span><span class="cs-trust-card__icon" data-icon="headset" aria-hidden="true"></span><div><h3>Suport dedicat</h3><p>Poți cere ajutor înainte de a alege produsul.</p></div></article>
+          <article class="cs-trust-card is-compatible"><span class="cs-trust-card__motif" data-icon="shield" aria-hidden="true"></span><span class="cs-trust-card__icon" data-icon="shield" aria-hidden="true"></span><div><h3>Compatibilitate garantată</h3><p>Specificăm exact modelele potrivite, ca să comanzi din prima piesa sau accesoriul corect.</p></div></article>
+          <article class="cs-trust-card is-delivery"><span class="cs-trust-card__motif" data-icon="truck" aria-hidden="true"></span><span class="cs-trust-card__icon" data-icon="truck" aria-hidden="true"></span><div><h3>Stoc real și livrare în 24–48h</h3><p>Produsele din stoc pleacă imediat din depozit prin curier rapid, cu plată card sau ramburs.</p></div></article>
+          <article class="cs-trust-card is-support"><span class="cs-trust-card__motif" data-icon="headset" aria-hidden="true"></span><span class="cs-trust-card__icon" data-icon="headset" aria-hidden="true"></span><div><h3>Consultanță înainte de comandă</h3><p>Nu ești sigur ce se potrivește? Îți răspundem rapid pe WhatsApp sau telefonic.</p></div></article>
         </div>
       </div>
     </section>
@@ -73,8 +72,19 @@
 
     <section class="cs-section cs-brands-section" aria-labelledby="brands-title" hidden>
       <div class="cs-container">
-        <div class="cs-section-heading is-compact"><h2 id="brands-title">Branduri populare</h2></div>
-        <div class="cs-brand-strip" data-home-brands role="group" aria-labelledby="brands-title"></div>
+        <div class="cs-brand-heading">
+          <div>
+            <p class="cs-brand-kicker">Piese și accesorii pentru</p>
+            <h2 id="brands-title">Branduri <span>de top</span></h2>
+            <p class="cs-brand-intro">Alege marca dispozitivului tău și vezi produsele compatibile.</p>
+          </div>
+          <div class="cs-brand-tools">
+            <span class="cs-brand-total"><svg class="cs-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19v-5m7 5V5m7 14V9"/></svg><strong data-brand-count></strong><small>în catalog</small></span>
+            <button type="button" aria-label="Brandurile anterioare" aria-controls="cs-brands" data-brand-prev disabled><span data-icon="chevron" aria-hidden="true"></span></button>
+            <button type="button" aria-label="Brandurile următoare" aria-controls="cs-brands" data-brand-next><span data-icon="chevron" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <div class="cs-brand-strip" data-home-brands id="cs-brands" role="group" aria-labelledby="brands-title"></div>
       </div>
     </section>
 
@@ -86,16 +96,25 @@
         </div>
         <div class="cs-guide-grid">
           <a class="cs-guide-card is-discover" href="/magazin">
-            <span class="cs-guide-card__scene" aria-hidden="true"><svg viewBox="0 0 180 130" fill="none" focusable="false"><rect x="30" y="24" width="98" height="78" rx="14" fill="currentColor" fill-opacity=".08" stroke="currentColor" stroke-opacity=".4"/><rect x="42" y="36" width="27" height="22" rx="5" fill="currentColor" fill-opacity=".2"/><rect x="77" y="36" width="36" height="5" rx="2.5" fill="currentColor" fill-opacity=".6"/><rect x="77" y="48" width="24" height="4" rx="2" fill="currentColor" fill-opacity=".3"/><path d="M43 74h46m-46 12h32" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-opacity=".3"/><circle cx="119" cy="79" r="25" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="3"/><path d="m137 98 17 17" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><path d="M151 22v12m-6-6h12M18 64v8m-4-4h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="157" cy="67" r="3" fill="currentColor"/></svg></span>
-            <span class="cs-guide-grid__art is-blue" data-guide-icon="search" aria-hidden="true"></span><span class="cs-guide-card__arrow" aria-hidden="true">↗</span><div><h3>Cum găsești produsul potrivit?</h3><p>Folosește filtrele construite din datele catalogului.</p><b>Deschide catalogul <span aria-hidden="true">→</span></b></div>
+            <span class="cs-guide-grid__art" data-guide-icon="search" aria-hidden="true"></span>
+            <span class="cs-guide-card__arrow" aria-hidden="true">↗</span>
+            <h3>Cauți după modelul tău?</h3>
+            <p>Filtrează produsele compatibile cu trotineta, camera sau ceasul tău.</p>
+            <b>Explorează catalogul <span aria-hidden="true">→</span></b>
           </a>
           <a class="cs-guide-card is-track" href="/urmarire-comanda">
-            <span class="cs-guide-card__scene" aria-hidden="true"><svg viewBox="0 0 180 130" fill="none" focusable="false"><path d="M20 99h45c24 0 8-36 32-36h59" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 7" stroke-opacity=".5"/><circle cx="22" cy="99" r="6" fill="currentColor"/><circle cx="156" cy="63" r="13" fill="currentColor" fill-opacity=".12"/><path d="m150 63 4 4 8-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="m56 39 31-16 31 16v36L87 92 56 75V39Z" fill="currentColor" fill-opacity=".08" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="m57 39 30 16 30-16M87 55v36M71 31l31 16v14" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M137 20v12m-6-6h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="38" cy="37" r="3" fill="currentColor" fill-opacity=".6"/></svg></span>
-            <span class="cs-guide-grid__art is-navy" data-guide-icon="truck" aria-hidden="true"></span><span class="cs-guide-card__arrow" aria-hidden="true">↗</span><div><h3>Unde este comanda mea?</h3><p>Verifică statusul cu datele primite după comandă.</p><b>Urmărește comanda <span aria-hidden="true">→</span></b></div>
+            <span class="cs-guide-grid__art" data-guide-icon="package" aria-hidden="true"></span>
+            <span class="cs-guide-card__arrow" aria-hidden="true">↗</span>
+            <h3>Unde este coletul meu?</h3>
+            <p>Introdu numărul comenzii și adresa de e-mail ca să vezi statusul livrării.</p>
+            <b>Verifică statusul <span aria-hidden="true">→</span></b>
           </a>
           <a class="cs-guide-card is-help" href="/contact">
-            <span class="cs-guide-card__scene" aria-hidden="true"><svg viewBox="0 0 180 130" fill="none" focusable="false"><path d="M49 23h78a13 13 0 0 1 13 13v39a13 13 0 0 1-13 13h-29l-21 16V88H49a13 13 0 0 1-13-13V36a13 13 0 0 1 13-13Z" fill="currentColor" fill-opacity=".09" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M66 59v-5a22 22 0 0 1 44 0v5m-43-3h-3a5 5 0 0 0-5 5v10a5 5 0 0 0 5 5h6V56h-3Zm43 0h3a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5h-6V56h3Zm0 21c0 9-8 10-18 10" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M153 97v12m-6-6h12M22 44v8m-4-4h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="155" cy="35" r="3" fill="currentColor"/></svg></span>
-            <span class="cs-guide-grid__art is-cyan" data-guide-icon="headset" aria-hidden="true"></span><span class="cs-guide-card__arrow" aria-hidden="true">↗</span><div><h3>Ai nevoie de ajutor?</h3><p>Trimite-ne detaliile produsului și ale dispozitivului tău.</p><b>Contactează-ne <span aria-hidden="true">→</span></b></div>
+            <span class="cs-guide-grid__art" data-guide-icon="whatsapp" aria-hidden="true"></span>
+            <span class="cs-guide-card__arrow" aria-hidden="true">↗</span>
+            <h3>Nu ești sigur ce se potrivește?</h3>
+            <p>Spune-ne ce model ai și te ajutăm să alegi piesa potrivită.</p>
+            <b><span data-guide-contact>Contactează-ne</span> <span aria-hidden="true">→</span></b>
           </a>
         </div>
       </div>

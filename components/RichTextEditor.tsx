@@ -5,6 +5,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { ArrowDown, ArrowUp, Bold, ImagePlus, Info, Italic, List, ListOrdered, Maximize2, Trash2, Underline } from 'lucide-react-native';
 import { useFormattingGroup, type FormattingTouches } from './useFormattingGroup';
 import { Colors, Theme } from '@/constants/colors';
+import { pasteDescription, uniformDescription } from '@/website/cubis-description.mjs';
+import descriptionEditor from '@/shared/description-editor.json';
 
 type Props = {
   touches: FormattingTouches;
@@ -49,6 +51,8 @@ export default function RichTextEditor({ touches, value, onChange, onUploadImage
   const lastAppliedExternalHtmlRef = useRef(value || '');
   const pendingExternalHtmlRef = useRef(value || '');
   const [uploading, setUploading] = useState(false);
+  const [pasteMode, setPasteMode] = useState<'cubis'|'source'>('cubis');
+  const pasteModeRef = useRef<'cubis'|'source'>('cubis');
   const [imageSelected, setImageSelected] = useState(false);
   const [activeTools, setActiveTools] = useState('');
   const [message, setMessage] = useState('Poți lipi text și imagini direct în editor.');
@@ -248,6 +252,8 @@ export default function RichTextEditor({ touches, value, onChange, onUploadImage
   const documentHtml = useMemo(() => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><style>
     *{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:white;color:#172B40;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.55}#editor{min-height:${minHeight - 22}px;padding:16px;outline:none;caret-color:#087FF5;cursor:text;user-select:text;-webkit-user-select:text}#editor:focus{box-shadow:inset 0 0 0 1px rgba(8,127,245,.45)}p{margin:.35em 0 .8em}a{color:#087FF5}ul,ol{padding-left:1.4em}figure[data-rich-image]{position:relative;width:100%;max-width:100%;margin:18px auto;border:2px solid transparent;border-radius:16px;padding:4px;background:#F7FAFD;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:border-color .15s ease,box-shadow .15s ease,opacity .15s ease}figure[data-rich-image].rich-image-selected{border-color:#087FF5;box-shadow:0 0 0 3px rgba(8,127,245,.14);touch-action:pan-y}figure[data-rich-image].rich-image-selected::before{content:attr(data-rich-width);position:absolute;z-index:3;top:10px;left:10px;padding:6px 9px;border:1px solid rgba(8,127,245,.35);border-radius:999px;background:rgba(255,255,255,.94);color:#172B40;font-size:10px;font-weight:900}figure[data-rich-image].rich-image-dragging{opacity:.48;touch-action:none}figure[data-rich-image] img{width:100%;max-width:100%;height:auto;display:block;object-fit:contain;border-radius:12px;pointer-events:none}figure[data-rich-image]::after{content:'Ține și trage pentru mutare';position:absolute;right:50px;bottom:10px;max-width:calc(100% - 70px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 8px;border-radius:999px;background:rgba(255,255,255,.92);color:#087FF5;font-size:9px;font-weight:800}.rich-resize-handle{position:absolute;z-index:4;right:9px;bottom:9px;width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(9,201,229,.55);border-radius:11px;background:linear-gradient(145deg,#09C9E5,#087FF5);color:#fff;font-size:19px;font-weight:900;box-shadow:0 6px 18px rgba(8,127,245,.25);opacity:0;pointer-events:none;touch-action:none;transform:scale(.82);transition:opacity .15s ease,transform .15s ease}.rich-image-selected>.rich-resize-handle{opacity:1;pointer-events:auto;transform:scale(1)}#editor>.rich-drop-before{box-shadow:0 -4px 0 #087FF5,0 -8px 18px rgba(8,127,245,.2)}#editor>.rich-drop-after{box-shadow:0 4px 0 #087FF5,0 8px 18px rgba(8,127,245,.2)}
   </style></head><body><div id="editor" contenteditable="true">${initialNativeValue || ''}</div><script>
+    ${descriptionEditor.source}
+    let pasteMode='cubis';
     const editor=document.getElementById('editor');let savedRange=null;let selectedFigure=null;
     const cleanHtml=()=>{const clone=editor.cloneNode(true);clone.querySelectorAll('[data-rich-editor-ui]').forEach(node=>node.remove());clone.querySelectorAll('.rich-image-selected,.rich-image-dragging,.rich-drop-before,.rich-drop-after').forEach(node=>node.classList.remove('rich-image-selected','rich-image-dragging','rich-drop-before','rich-drop-after'));clone.querySelectorAll('figure[data-rich-image]').forEach(node=>node.removeAttribute('data-rich-width'));clone.querySelectorAll('[contenteditable]').forEach(node=>node.removeAttribute('contenteditable'));return clone.innerHTML};
     const post=data=>window.ReactNativeWebView.postMessage(JSON.stringify(data));const minimumEditorHeight=${minHeight};let heightFrame=0,lastHeight=0;
@@ -255,7 +261,7 @@ export default function RichTextEditor({ touches, value, onChange, onUploadImage
     const send=()=>{post({type:'change',html:cleanHtml()});reportHeight()};
     const updateWidth=figure=>figure.setAttribute('data-rich-width',(Math.round(parseFloat(figure.style.width||'100'))||100)+'%');
     const ensureImageUi=figure=>{figure.contentEditable='false';let handle=figure.querySelector(':scope>[data-rich-editor-ui="resize"]');if(!handle){handle=document.createElement('span');handle.className='rich-resize-handle';handle.setAttribute('data-rich-editor-ui','resize');handle.setAttribute('aria-label','Redimensionează imaginea');handle.textContent='↘';figure.appendChild(handle)}updateWidth(figure)};
-    const normalizeImages=()=>{editor.querySelectorAll('img').forEach(image=>{let figure=image.closest('figure[data-rich-image]');if(!figure){figure=document.createElement('figure');figure.setAttribute('data-rich-image','');figure.style.cssText='width:100%;max-width:100%;margin:18px auto;';image.parentNode.insertBefore(figure,image);figure.appendChild(image)}ensureImageUi(figure);image.draggable=false;image.loading='lazy';image.style.cssText+=';width:100%;max-width:100%;height:auto;display:block;object-fit:contain;border-radius:12px';if(!image.__richHeightWired){image.__richHeightWired=true;image.addEventListener('load',reportHeight);image.addEventListener('error',reportHeight)}});reportHeight()};
+    const normalizeImages=()=>{editor.querySelectorAll('br[data-rich-editor-ui="start"]').forEach(node=>node.remove());editor.querySelectorAll('img').forEach(image=>{let figure=image.closest('figure[data-rich-image]');if(!figure){figure=document.createElement('figure');figure.setAttribute('data-rich-image','');figure.style.cssText='width:100%;max-width:100%;margin:18px auto;';image.parentNode.insertBefore(figure,image);figure.appendChild(image)}ensureImageUi(figure);image.draggable=false;image.loading='lazy';image.style.cssText+=';width:100%;max-width:100%;height:auto;display:block;object-fit:contain;border-radius:12px';if(!image.__richHeightWired){image.__richHeightWired=true;image.addEventListener('load',reportHeight);image.addEventListener('error',reportHeight)}});reportHeight()};
     const tools=${JSON.stringify(commands.map(item => item.command))};
     let activeTools='';
     const saveSelection=()=>{
@@ -280,10 +286,12 @@ export default function RichTextEditor({ touches, value, onChange, onUploadImage
     const onImagePointerEnd=event=>{const current=imagePointer;if(!current||current.pointerId!==event.pointerId)return;clearTimeout(current.timer);current.figure.releasePointerCapture?.(event.pointerId);const cancelled=event.type==='pointercancel';if(current.mode==='drag'){const oldParent=current.figure.parentElement;if(!cancelled&&current.target&&current.target!==current.figure)editor.insertBefore(current.figure,current.after?current.target.nextSibling:current.target);if(!cancelled&&oldParent&&oldParent!==editor&&!oldParent.textContent.trim()&&!oldParent.querySelector('img'))oldParent.remove();current.figure.classList.remove('rich-image-dragging');if(!cancelled){send();post({type:'editorMessage',message:'Imagine mutată. O poți ține apăsată pentru a o muta din nou.'})}}else if(current.mode==='resize'&&!cancelled){send();post({type:'editorMessage',message:'Dimensiunea imaginii a fost actualizată.'})}clearDrop();imagePointer=null};
     editor.addEventListener('pointerdown',onImagePointerDown);editor.addEventListener('pointermove',onImagePointerMove,{passive:false});editor.addEventListener('pointerup',onImagePointerEnd);editor.addEventListener('pointercancel',onImagePointerEnd);
     editor.addEventListener('input',()=>{normalizeImages();send()});editor.addEventListener('blur',()=>{saveSelection();send()});editor.addEventListener('keyup',saveSelection);editor.addEventListener('mouseup',saveSelection);editor.addEventListener('dblclick',event=>{event.preventDefault();event.stopPropagation()});editor.addEventListener('contextmenu',event=>{if(event.target.closest?.('figure[data-rich-image]'))event.preventDefault()});editor.addEventListener('click',event=>{const figure=event.target.closest?.('figure[data-rich-image]');selectImage(figure||null);if(!figure)saveSelection()});
-    editor.addEventListener('paste',event=>{const files=[...(event.clipboardData?.items||[])].filter(item=>item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);if(!files.length){setTimeout(()=>{normalizeImages();send()},0);return}event.preventDefault();files.forEach(file=>{const reader=new FileReader();reader.onload=()=>post({type:'pasteImage',base64:String(reader.result||'')});reader.readAsDataURL(file)})});
+    editor.addEventListener('paste',event=>{if(pasteDescription(event,pasteMode)){normalizeImages();saveSelection();send();return}const files=[...(event.clipboardData?.items||[])].filter(item=>item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);if(!files.length){setTimeout(()=>{normalizeImages();send()},0);return}event.preventDefault();files.forEach(file=>{const reader=new FileReader();reader.onload=()=>post({type:'pasteImage',base64:String(reader.result||'')});reader.readAsDataURL(file)})});
     document.addEventListener('selectionchange',saveSelection);document.addEventListener('message',handleMessage);window.addEventListener('message',handleMessage);function handleMessage(event){try{const data=JSON.parse(event.data);if(data.type==='deselect'){
       getSelection()?.removeAllRanges();savedRange=null;activeTools='';post({type:'format',names:''});selectImage(null);
-    }else if(data.type==='command'){restoreSelection();editor.focus();document.execCommand(data.command,false,null);saveSelection();send()}else if(data.type==='value'&&cleanHtml()!==data.value){savedRange=null;activeTools='';post({type:'format',names:''});selectImage(null);editor.innerHTML=data.value||'';normalizeImages()}else if(data.type==='insertImage')insertImage(data.url);else if(data.type==='imageAction')imageAction(data.action)}catch(error){}}normalizeImages();
+    }else if(data.type==='pasteMode'){pasteMode=data.mode==='source'?'source':'cubis'}
+    else if(data.type==='uniform'){selectImage(null);uniformDescription(editor,cleanHtml());normalizeImages();saveSelection();send()}
+    else if(data.type==='command'){restoreSelection();editor.focus();document.execCommand(data.command,false,null);saveSelection();send()}else if(data.type==='value'&&cleanHtml()!==data.value){savedRange=null;activeTools='';post({type:'format',names:''});selectImage(null);editor.innerHTML=data.value||'';normalizeImages()}else if(data.type==='insertImage')insertImage(data.url);else if(data.type==='imageAction')imageAction(data.action)}catch(error){}}normalizeImages();
     if(typeof ResizeObserver!=='undefined')new ResizeObserver(reportHeight).observe(editor);new MutationObserver(reportHeight).observe(editor,{childList:true,subtree:true,characterData:true});window.addEventListener('resize',reportHeight);document.fonts?.ready?.then(reportHeight);setTimeout(reportHeight,40);setTimeout(reportHeight,240);
   </script></body></html>`, [initialNativeValue, minHeight]);
 
@@ -335,7 +343,35 @@ export default function RichTextEditor({ touches, value, onChange, onUploadImage
     nativeRef.current?.postMessage(JSON.stringify({ type: 'imageAction', action: command }));
   };
 
+  const setPasteStyle = (mode: 'cubis'|'source') => {
+    setPasteMode(mode);
+    pasteModeRef.current = mode;
+    nativeRef.current?.postMessage(JSON.stringify({ type: 'pasteMode', mode }));
+    setMessage(mode === 'source' ? 'Păstrezi culorile, mărimea și alinierea. Fontul rămâne cel al magazinului.'
+      : 'Se păstrează listele, imaginile, linkurile și evidențierile.');
+  };
+
+  const applyCubis = () => {
+    if (Platform.OS !== 'web') {
+      nativeRef.current?.postMessage(JSON.stringify({ type: 'uniform' }));
+      return;
+    }
+    const editor = webRef.current;
+    if (!editor) return;
+    selectWebImage(null);
+    uniformDescription(editor, cleanWebHtml());
+    normalizeWebImages();
+    saveWebSelection();
+    emitWebChange();
+  };
+
   const onWebPaste = (event: any) => {
+    if (pasteDescription(event, pasteMode)) {
+      normalizeWebImages();
+      saveWebSelection();
+      emitWebChange();
+      return;
+    }
     const files = [...(event.clipboardData?.items || [])]
       .filter((item: any) => String(item.type || '').startsWith('image/'))
       .map((item: any) => item.getAsFile())
@@ -375,6 +411,23 @@ export default function RichTextEditor({ touches, value, onChange, onUploadImage
           ))}
         </View>}
       </View>
+      <View style={styles.pasteRow}>
+        <Text style={styles.pasteLabel}>La lipire</Text>
+        {(['cubis','source'] as const).map(mode => <TouchableOpacity key={mode} accessibilityRole="button"
+          accessibilityState={{ selected: pasteMode === mode }} onPress={() => setPasteStyle(mode)}
+          style={[styles.pasteButton, pasteMode === mode && styles.active]}>
+          <Text style={[styles.pasteAction, pasteMode === mode && styles.activeText]}>{mode === 'cubis' ? 'Stil Cubis' : 'Stil sursă'}</Text>
+        </TouchableOpacity>)}
+      </View>
+      <View style={styles.pasteRow}>
+        <TouchableOpacity style={styles.pasteButton} onPress={applyCubis} accessibilityRole="button"
+          accessibilityHint="Uniformizează toată descrierea și păstrează listele și imaginile">
+          <Text style={styles.pasteAction}>Aplică stilul Cubis</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.pasteButton} onPress={() => runCommand('undo')} accessibilityRole="button" accessibilityLabel="Anulează ultima modificare">
+          <Text style={styles.pasteAction}>Anulează</Text>
+        </TouchableOpacity>
+      </View>
       <View style={styles.tip}>
         <Info size={15} color="#4a729c" />
         <Text style={[styles.pasteHint, uploading && styles.uploading]}>{message}</Text>
@@ -384,7 +437,11 @@ export default function RichTextEditor({ touches, value, onChange, onUploadImage
           ref: webRef,
           contentEditable: true,
           suppressContentEditableWarning: true,
-          onInput: () => { normalizeWebImages(); emitWebChange(); },
+          onInput: () => {
+            webRef.current?.querySelectorAll('br[data-rich-editor-ui="start"]').forEach((node: HTMLElement) => node.remove());
+            normalizeWebImages();
+            emitWebChange();
+          },
           onBlur: emitWebChange,
           onFocus: saveWebSelection,
           onMouseUp: saveWebSelection,
@@ -457,6 +514,7 @@ export default function RichTextEditor({ touches, value, onChange, onUploadImage
           onLoadStart={() => { nativeLoadedRef.current = false; }}
           onLoadEnd={() => {
             nativeLoadedRef.current = true;
+            nativeRef.current?.postMessage(JSON.stringify({ type: 'pasteMode', mode: pasteModeRef.current }));
             const html = pendingExternalHtmlRef.current;
             lastAppliedExternalHtmlRef.current = html;
             nativeCurrentHtmlRef.current = html;
@@ -471,6 +529,11 @@ export default function RichTextEditor({ touches, value, onChange, onUploadImage
 const styles = StyleSheet.create({
   shell: { overflow: 'hidden', borderWidth: 1, borderColor: Theme.colors.border.default, borderRadius: 13, backgroundColor: '#fff' },
   toolbar: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7, padding: 8, backgroundColor: '#fff' },
+  pasteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6, paddingHorizontal: 6, paddingBottom: 8 },
+  pasteLabel: { fontFamily: 'Inter-Regular', fontSize: 12, color: '#49637e' },
+  pasteButton: { backgroundColor: '#edf5ff', borderRadius: 9, paddingHorizontal: 11, minHeight: 36, justifyContent: 'center' },
+  pasteAction: { color: '#085ebe', fontFamily: 'Inter-SemiBold', fontSize: 12 },
+  activeText: { color: '#fff' },
   toolSet: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, padding: 3, borderRadius: 10, backgroundColor: '#f0f5fa' },
   tool: { flex: 1, minWidth: 32, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   active: { backgroundColor: '#0965cf' },

@@ -1,5 +1,6 @@
 (function () {
   const { definitions, catalogSorts, catalogFilterGroups, indexCatalog, filterCatalog, deletionNote } = window.cubisCatalog;
+  const { iconMotionTriggers, iconMotionTargets, iconMotionHelp, iconMotionPlacement } = window.cubisCatalog;
   const opposite = { asc: 'desc', detail_asc: 'detail_desc', active: 'inactive' };
   const { iconGroups, iconMotions, iconColors, iconLabel, iconSearchQuery, iconName, categoryIconDraft, categoryIconChanges, homeImageOptions, homeImageChoice, menuImageOptions, menuImageChoice, menuImagePreference, menuImageHelp } = window.cubisCatalog;
   const byId = id => document.getElementById(id);
@@ -26,6 +27,9 @@
     upload:'M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 16V3m-5 5 5-5 5 5',
     swap:'M3 8h17l-4-4M21 16H4l4 4', none:'M4 4h16v16H4z',
     float:'M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4',
+    auto:'M6 4v16l13-8z', hover:'M3 3l18 7-8 3-3 8z',
+    both:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+    navbar:'M3 4h18v16H3zM3 10h18M6 7h3m3 0h2m3 0h1', mega:'M3 4h18v16H3zM3 9h18M9 9v11M12 13h6m-6 3h4',
     pulse:'M2 12h5l3-8 4 16 3-8h5', swing:'M5 10a7 7 0 1 1 14 0M3 7l2 3 3-2M12 4l4 12m-4 2a3.5 3.5 0 1 0 7 0 3.5 3.5 0 0 0-7 0',
   };
   const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
@@ -395,6 +399,8 @@
     function paint() {
       const thumb = !!draft.thumbnail, symbol = !!draft.symbol.uri;
       const selected = menuImageChoice(menuImagePreference(draft.menuSource, draft.symbol), thumb, symbol);
+      editor.querySelector('[data-motion-help="target"]').textContent =
+        iconMotionPlacement(draft.symbol.target, !!parent.value, selected);
       paintRow(menu, selected, menuImageHelp(selected));
       paintRow(card, homeImageChoice(draft.homeSource, thumb, symbol),
         parent.value ? 'Dacă devine categorie principală.' : 'Pe cardul din secțiunea „Categorii”.');
@@ -429,12 +435,38 @@
     return {key:'',uri};
   }
 
+  function motionOptions(field, label, choices) {
+    return `<div class="rg-motion-row" role="group" aria-label="${label}">
+      <strong>${label}</strong>
+      <div>${choices.map(([value, name]) =>
+        `<button type="button" data-motion-field="${field}" data-choice="${value}">${icon(value)}${name}</button>`
+      ).join('')}</div>
+      <small data-motion-help="${field}" aria-live="polite"></small>
+    </div>`;
+  }
+
   function bindCategoryIcon(draft) {
     draft.symbol = categoryIconDraft(draft.item);
     const row = editor.querySelector('.rg-icon-field');
     const pick = row.querySelector('.rg-icon-pick'), remove = row.querySelector('.rg-delete');
     const change = row.querySelector('.rg-icon-change'), colors = row.querySelector('.rg-colors');
     const file = row.querySelector('input'), motion = row.querySelector('.rg-effects');
+    const options = row.querySelector('.rg-motion-options');
+    const choices = options.querySelectorAll('button');
+    function paintMotion() {
+      options.hidden = !draft.symbol.uri || draft.symbol.motion === 'none';
+      for (const option of choices) {
+        option.setAttribute('aria-pressed',String(option.dataset.choice === draft.symbol[option.dataset.motionField]));
+      }
+      options.querySelector('[data-motion-help="trigger"]').textContent = iconMotionHelp(draft.symbol.trigger);
+    }
+    for (const option of choices) {
+      option.onclick = () => {
+        draft.symbol[option.dataset.motionField] = option.dataset.choice;
+        paintMotion();
+        draft.paintImageChoices();
+      };
+    }
     const paintColor = () => {
       pick.querySelector('i').dataset.iconColor = iconTone(draft.symbol.key, draft.symbol.color);
       for (const option of colors.querySelectorAll('button'))
@@ -459,10 +491,12 @@
       change.innerHTML = icon(uri?'swap':'library')+(uri?'Schimbă':'Alege');
       colors.hidden = !draft.symbol.key;
       motion.hidden = remove.hidden = !uri;
+      paintMotion();
       paintColor();
     };
     const choose = next => {
-      draft.symbol = next.uri ? {...next,motion:draft.symbol.motion,color:draft.symbol.color} : {...categoryIconDraft(),cleared:true};
+      const {motion,trigger,target,color} = draft.symbol;
+      draft.symbol = next.uri ? {...next,motion,trigger,target,color} : {...categoryIconDraft(),cleared:true};
       paint(); showError(editor,'');
     };
     change.onclick = pick.onclick = () => browseIcons(draft.symbol,choose,file);
@@ -516,6 +550,10 @@
           <div class="rg-effects" role="group" aria-label="Animație iconiță"><span>Animație</span>
             ${iconMotions.map(([effect,name])=>`<button type="button" data-effect="${effect}">${icon(effect)}${name}</button>`).join('')}
           </div>
+          <div class="rg-motion-options" hidden>
+            ${motionOptions('trigger','Când pornește?',iconMotionTriggers)}
+            ${motionOptions('target','Unde se animă?',iconMotionTargets)}
+          </div>
           ${imageChoiceRow(true)}
           ${imageChoiceRow(false)}
         </div>` : key === 'manufacturers' ? `<div class="rg-photos">
@@ -565,6 +603,8 @@
         if (menuSource !== (item?.menu_icon_source ?? null)) payload.menu_icon_source = menuSource;
         if (edit.homeSource !== (item?.home_image_source || 'icon')) payload.home_image_source = edit.homeSource;
         Object.assign(payload,categoryIconChanges(item,edit.symbol));
+        const motionError = window.cubisCatalog.iconMotionSaveError(item || categories[0], payload);
+        if (motionError) return showError(editor, motionError);
       } else payload.website_url = byId(id+'-website').value.trim();
       Object.assign(payload,edit.photos);
       await commit(editor,key,item,payload);

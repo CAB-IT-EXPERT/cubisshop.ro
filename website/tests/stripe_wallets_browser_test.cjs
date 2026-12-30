@@ -291,8 +291,13 @@ async function run(apple) {
         const picker = area.locator(".cs-wallet__picker");
         await picker.waitFor();
         await page.fill("input[name=city]", "Brașov");
-        await page.fill("#checkout-coupon", "TEST");
-        await page.click("[data-coupon-apply]");
+        if (width === 1400) {
+          await page.fill("#checkout-coupon", "TEST");
+          await page.click("[data-coupon-apply]");
+        } else {
+          assert.equal(await page.inputValue("#checkout-coupon"), "TEST");
+          assert.equal(await page.locator("[data-coupon-apply]").innerText(), "Elimină");
+        }
         await page.locator("[data-checkout-discount-row]").waitFor();
         const total = await page.locator("[data-checkout-total]").textContent();
         assert.equal(await chosen(), "apple_pay");

@@ -36,10 +36,11 @@
 }
 .cs-cart-item:hover { border-color: #bddbf4; box-shadow: 0 12px 28px rgba(10, 75, 130, .08); }
 .cs-cart-item.is-removing { opacity: 0; transform: translateX(-18px) scale(.985); }
-.cs-cart-item__media { position: relative; display: grid; width: 100%; aspect-ratio: 1.1 / 1; place-items: center; overflow: hidden; border: 1px solid #e2edf7; border-radius: 15px; background: radial-gradient(circle at 50% 20%, #fff, #edf7ff); }
+.cs-cart-item__media { position: relative; display: grid; width: 100%; aspect-ratio: 1.1 / 1; place-items: center; overflow: hidden; border: 1px solid #e2edf7; border-radius: 15px; background: #fff; }
 .cs-cart-item__media img { width: 100%; height: 100%; object-fit: contain; }
-.cs-cart-item__stock { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid #bcebd9; border-radius: 99px; color: #00714d; background: rgba(239,255,248,.96); font-size: 13px; font-weight: 800; }
-.cs-cart-item__stock.is-out { right: 2px; padding-inline: 5px; border-color: #ffd2d9; color: #cf3650; background: #fff5f7; }
+.cs-cart-item__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.cs-cart-item__stock { display: inline-flex; white-space: nowrap; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid #bcebd9; border-radius: 99px; color: #00714d; background: rgba(239,255,248,.96); font-size: 13px; font-weight: 800; }
+.cs-cart-item__stock.is-out { padding-inline: 5px; border-color: #ffd2d9; color: #cf3650; background: #fff5f7; }
 .cs-cart-item__stock .cs-icon { width: 12px; height: 12px; }
 .cs-cart-item__placeholder { display: grid; width: 100%; min-height: 120px; place-items: center; border-radius: 14px; color: #87a3c0; background: #eef5fb; }
 .cs-cart-item__placeholder .cs-icon { width: 42px; height: 42px; }
@@ -48,7 +49,7 @@
 .cs-cart-item__body h3 { margin: 7px 0 7px; color: #08285b; font-size: 17px; letter-spacing: -.025em; line-height: 1.35; }
 .cs-cart-item__body h3 a:hover { color: #087cf0; }
 .cs-cart-item__body p { margin: 0; color: #4b6585; font-size: 14px; line-height: 1.5; }
-.cs-cart-item__sku { display: block; margin-top: 8px; color: #4b6585; font-size: 14px; font-weight: 550; }
+.cs-cart-item__sku { min-width: 0; overflow-wrap: anywhere; color: #4b6585; font-size: 14px; font-weight: 550; }
 .cs-cart-item__price,
 .cs-cart-item__total { display: grid; align-content: center; gap: 3px; }
 .cs-cart-item__price small,
@@ -78,7 +79,10 @@
 .cs-cart-totals > div + div { border-top: 1px solid #edf2f7; }
 .cs-cart-totals dt { color: #48617e; font-size: 15px; }
 .cs-cart-totals dd { margin: 0; color: #15345d; font-size: 15px; font-weight: 800; text-align: right; }
-.cs-cart-totals [data-cart-savings-row] dd { color: #00714d; }
+.cs-cart-summary .cs-checkout-coupon { margin-top: 18px; }
+.cs-checkout-coupon + .cs-cart-totals { margin-top: 0; border-top: 0; }
+.cs-cart-totals [data-cart-savings-row] dd, .cs-cart-totals [data-cart-discount] { color: #00714d; white-space: nowrap; }
+.cs-cart-totals [data-cart-promotion] { display: block; color: #00714d; overflow-wrap: anywhere; }
 .cs-cart-grand-total { display: flex; min-height: 88px; align-items: center; justify-content: space-between; gap: 16px; }
 .cs-cart-grand-total > span { color: #48617e; font-size: 16px; }
 .cs-cart-grand-total small { display: block; margin-top: 2px; color: #48617e; font-size: 13px; }
@@ -148,8 +152,8 @@
   .cs-cart-item__media { grid-column: 1; grid-row: 1; align-self: stretch; aspect-ratio: 1 / 1.05; }
   .cs-cart-item__body { grid-column: 2 / 4; grid-row: 1; align-self: start; padding-top: 2px; }
   .cs-cart-item__body h3 { margin-block: 5px; font-size: 16px; line-height: 1.4; }
-  .cs-cart-item__sku { margin-top: 5px; }
-  .cs-cart-item__stock { right: 5px; bottom: 5px; padding: 4px 6px; }
+  .cs-cart-item__meta { margin-top: 5px; }
+  .cs-cart-item__stock { padding: 4px 6px; }
   .cs-cart-item__controls { grid-column: 1; grid-row: 2; width: 112px; height: 46px; grid-template-columns: 34px 1fr 34px; }
   .cs-cart-item__total { grid-column: 2; grid-row: 2; align-self: center; text-align: left; }
   .cs-cart-item__total strong { font-size: 17px; }

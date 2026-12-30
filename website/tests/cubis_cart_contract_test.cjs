@@ -23,6 +23,10 @@ assert.match(core, /normalizedProduct\.apiId/, "saved carts using historical API
 assert.match(core, /oldSubtotal - subtotal/, "cart must calculate promotional savings");
 assert.doesNotMatch(script, /product\.(short_description|categoryName)/, "cart titles should not repeat descriptions or categories");
 assert.match(script, /SKU: \$\{escapeHtml\(product\.sku\)\}/);
+assert.match(script, /cs-cart-item__meta[\s\S]*?cs-cart-item__sku[\s\S]*?cs-cart-item__stock/);
+assert.doesNotMatch(css, /\.cs-cart-item__stock \{[^}]*position: absolute/);
+assert.match(html, /id="cart-coupon"[\s\S]*?data-coupon-apply[\s\S]*?data-cart-discount-row/);
+assert.match(script, /quote: checkoutApi\.promotionQuote/);
 assert.doesNotMatch(html, /Se calculează la checkout/);
 assert.match(html, /data-cart-delivery/);
 assert.match(core, /shippingAmount\(methods\[0\], subtotal\)/);

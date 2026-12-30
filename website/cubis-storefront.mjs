@@ -2,7 +2,7 @@ import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 import { normalize } from "./cubis-search-normalize.mjs";
 import { floatingVisibility, mountPhone, phonePreferences } from "./cubis-phone.mjs?v=20261226-2";
 import { commerceApiRequest, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs";
-import { bindNewsletter } from "./cubis-newsletter.mjs";
+import { bindNewsletter, showNewsletter } from "./cubis-newsletter.mjs";
 import { getCookieConsent, initCookieConsent } from "./cubis-cookie-consent.mjs?v=20261226-wallets";
 import { initMeasurement, itemAction } from "./cubis-analytics.mjs";
 import { applyBranding } from "./cubis-branding.mjs?v=20261223-3";
@@ -43,6 +43,53 @@ async function removeLegacyWebRuntime() {
 }
 
 const manufacturerImages = new Map();
+
+// Measure the mark, excluding the white or transparent margins in supplier files.
+// Only presentation changes. The original CRM image and its URL stay untouched.
+function fitManufacturerLogo(image) {
+  const url = new URL(image.src);
+  if (url.origin !== location.origin) {
+    if (!["localhost", "127.0.0.1"].includes(location.hostname) || url.origin !== "https://cubisshop.ro"
+      || !/^\/shop-api\/uploads\/(manufacturers|categories)\/[a-f0-9]{32}\.(jpg|webp|png)$/.test(url.pathname)) return;
+    const preview = new Image();
+    preview.onload = () => { if (image.isConnected) measureLogo(preview, image); };
+    preview.src = "/.cache" + url.pathname;
+    return;
+  }
+  measureLogo(image, image);
+}
+
+function measureLogo(source, image) {
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 200 / Math.max(source.naturalWidth, source.naturalHeight));
+  const w = canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+  const h = canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  let pixels;
+  try {
+    ctx.drawImage(source, 0, 0, w, h);
+    pixels = ctx.getImageData(0, 0, w, h).data;
+  } catch { return; }
+  let left = w, top = h, right = 0, bottom = 0;
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i += 4) {
+      if (pixels[i + 3] < 18 || Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) >= 240) continue;
+      left = Math.min(left, x); top = Math.min(top, y);
+      right = Math.max(right, x + 1); bottom = Math.max(bottom, y + 1);
+    }
+  }
+  if (right <= left || bottom <= top) return;
+  const margins = [top / h, 1 - right / w, 1 - bottom / h, left / w].map(value => Math.max(0, value - .02));
+  if (Math.max(...margins) < .05) return;
+  if (CSS.supports("object-view-box", "inset(5%)")) {
+    image.style.setProperty("object-view-box", "inset(" + margins.map(value => value * 100 + "%").join(" ") + ")");
+  } else {
+    // Older engines can still enlarge centered marks without cutting off an edge.
+    const inset = Math.min(...margins);
+    image.style.transform = "scale(" + Math.min(3, 1 / (1 - 2 * inset)) + ")";
+  }
+}
 
 function updateManufacturerLogos(rows) {
   if (!Array.isArray(rows)) return;
@@ -560,6 +607,9 @@ class CommerceStore extends EventTarget {
   }
 
   #changed(type, detail, action) {
+    if (type === "cart" && !detail.length && STORAGE.coupon) {
+      try { sessionStorage.removeItem(STORAGE.coupon); } catch { /* Stocarea poate fi dezactivată. */ }
+    }
     this.dispatchEvent(new CustomEvent("change", { detail: { type, value: detail, ...action } }));
     document.dispatchEvent(new CustomEvent(`cubis:${type}-changed`, { detail }));
     this.sync({ animate: type === "cart" });
@@ -668,7 +718,7 @@ export function productBadge(product) {
   return "";
 }
 
-export function productCard(product, { compact = false, showDescription = false } = {}) {
+export function productCard(product, { compact = false, catalogCard = false } = {}) {
   const route = productRoute(product);
   if (product.variants?.length) {
     const choices = product.variants.map(option => selectVariant(product, option));
@@ -678,17 +728,7 @@ export function productCard(product, { compact = false, showDescription = false 
   }
   const badge = productBadge(product);
   const badgeClass = badge === "Popular" ? " is-popular" : badge.startsWith("-") ? " is-discount" : "";
-  const categoryLabel = product.categoryName || product.brandNames.join(", ") || product.manufacturerName || "Catalog Cubis Shop";
-  const maker = !product.categoryName && !product.brandNames.length && product.manufacturerName
-    ? manufacturerLogo(product.manufacturer_id) : "";
-  const shortDescription = String(product.short_description || "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/\s+/g, " ")
-    .trim();
+  const categoryLabel = product.categoryName?.trim();
   const rating = product.rating !== null && Number.isFinite(product.rating)
     ? `<div class="cs-product-card__rating" aria-label="Rating ${product.rating.toFixed(1)} din 5">${icon("star")}<strong>${product.rating.toFixed(1)}</strong><span>(${product.reviewCount})</span></div>`
     : "";
@@ -703,16 +743,15 @@ export function productCard(product, { compact = false, showDescription = false 
       <a href="${route}" aria-label="Vezi ${escapeHtml(product.name)}">
         ${product.imageUrl ? `<img class="cs-product-card__image-backdrop" src="${escapeHtml(product.imageUrl)}" alt="" aria-hidden="true" loading="${PREVIEW_DEMO ? "eager" : "lazy"}" decoding="async" width="360" height="300"><img class="cs-product-card__image" src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.name)}" loading="${PREVIEW_DEMO ? "eager" : "lazy"}" decoding="async" width="360" height="300">` : `<span class="cs-product-placeholder">${icon("package")}</span>`}
       </a>
-      ${showDescription ? addButton("media") : ""}
+      ${catalogCard ? addButton("media") : ""}
     </div>
     <div class="cs-product-card__body">
-      ${showDescription ? `<p class="cs-product-card__compatibility">${maker}${escapeHtml(categoryLabel)}</p>` : ""}
-      <a class="cs-product-card__title" href="${route}">${escapeHtml(product.name)}</a>
-      ${showDescription && shortDescription ? `<p class="cs-product-card__description">${escapeHtml(shortDescription)}</p>` : ""}
-      ${showDescription ? "" : `<p class="cs-product-card__compatibility">${maker}${escapeHtml(categoryLabel)}</p>`}
+      ${categoryLabel ? `<p class="cs-product-card__category" title="${escapeHtml(categoryLabel)}">${escapeHtml(categoryLabel)}</p>` : ""}
+      <a class="cs-product-card__title" href="${route}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a>
       ${rating}
+      ${catalogCard ? `<span class="cs-product-card__stock${product.inStock ? "" : " is-out"}">${product.inStock ? "În stoc" : "Stoc epuizat"}</span>` : ""}
       <div class="cs-product-card__price"><strong>${product.fromPrice ? "De la " : ""}${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}</div>
-      ${addButton(showDescription ? "body" : "")}
+      ${addButton(catalogCard ? "body" : "")}
     </div>
   </article>`;
 }
@@ -741,14 +780,18 @@ function categoryIdentity(category) {
 function categoryIcon(category, menuMode = "") {
   if (!category) return "";
   const symbol = category.icon_url && safeUrl(category.icon_url);
-  const choice = menuMode ? category.menu_icon_source : "icon";
+  const area = menuMode === "navbar" ? "navbar" : menuMode ? "mega" : "";
+  const choice = area === "mega" ? category.menu_icon_source : "icon";
   const source = choice ?? (symbol || menuMode === "heading" ? "icon" : "thumbnail");
   const url = source === "icon" ? symbol : source === "thumbnail" && category.thumbnail_url && safeUrl(category.thumbnail_url);
-  const motion = source === "icon" && url && ["float", "pulse", "swing"].includes(category.icon_motion) ? category.icon_motion : "none";
+  const target = category.icon_motion_target;
+  const enabled = area ? !["navbar", "mega"].includes(target) || target === area : !target;
+  const motion = enabled && source === "icon" && url && ["float", "pulse", "swing"].includes(category.icon_motion) ? category.icon_motion : "none";
+  const trigger = ["auto", "hover"].includes(category.icon_motion_trigger) ? category.icon_motion_trigger : "both";
   const color = source === "icon" && category.icon_key ? (category.icon_color === "blue" ? "blue" : "black") : "original";
   const picture = url ? `<img alt="" width="24" height="24" decoding="async" loading="lazy" src="${escapeHtml(url)}">` : "";
   const menu = menuMode ? ` data-menu-mark="${escapeHtml(menuMode)}" data-menu-source="${url ? source : "none"}"` : "";
-  return `<i data-category-icon="${escapeHtml(categoryIdentity(category))}" data-motion="${motion}" data-icon-color="${color}"${menu} aria-hidden="true">${picture}</i>`;
+  return `<i data-category-icon="${escapeHtml(categoryIdentity(category))}" data-motion="${motion}" data-icon-color="${color}" data-motion-trigger="${trigger}"${menu} aria-hidden="true">${picture}</i>`;
 }
 
 // Load only the preferred image. A missing or unreadable file falls back to the
@@ -776,7 +819,7 @@ function renderCategoryCard(card, category) {
 }
 
 function categoryRoute(category) {
-  return previewUrl(`/magazin?category=${encodeURIComponent(categoryIdentity(category))}#catalog`);
+  return previewUrl(`/magazin?category=${encodeURIComponent(categoryIdentity(category))}`);
 }
 
 function categoryTree(rows) {
@@ -826,7 +869,7 @@ function desktopMegaMenu(roots) {
           <span>${escapeHtml(menuName(category))}</span>${icon("chevron")}
         </a>`;
       }).join("")}
-      <a class="cs-mega-all" href="${previewUrl('/magazin#catalog')}">${icon("grid")}Toate produsele</a>
+      <a class="cs-mega-all" href="${previewUrl('/magazin')}">${icon("grid")}Toate produsele</a>
     </div>
     <div class="cs-mega-body">
       ${roots.map(({category,children}, index) => `<div data-mega-group="${index}" hidden>
@@ -854,7 +897,7 @@ function mobileCategoryBranch(nodes, depth = 0, ancestry = new Set(), branchId =
     const submenuId = `cs-mobile-category-${depth}-${encodeURIComponent(id)}`;
     return `<li><div class="cs-mobile-category-row" data-mobile-item="${escapeHtml(id)}">
       <a href="${categoryRoute(node.category)}">${categoryIcon(node.category, depth < 2 ? "group" : "link")}<span>${escapeHtml(menuName(node.category))}</span>${children.length ? "" : icon("chevron", "cs-mobile-category-leaf-chevron")}</a>
-      ${children.length ? `<button type="button" data-mobile-category-toggle aria-expanded="false" aria-controls="${escapeHtml(submenuId)}" aria-label="Arată subcategoriile pentru ${escapeHtml(node.category.name)}">${icon("chevron")}</button>` : ""}
+      ${children.length ? `<button type="button" data-mobile-category-toggle aria-expanded="false" aria-controls="${escapeHtml(submenuId)}" aria-label="Subcategorii pentru ${escapeHtml(node.category.name)}">${icon("chevron")}</button>` : ""}
     </div>${mobileCategoryBranch(children, depth + 1, nextAncestry, submenuId)}</li>`;
   }).join("")}</ul>`;
 }
@@ -885,7 +928,7 @@ function freeShippingBanner(rows) {
   </section>`;
 }
 
-function shellHeader(active, filters, config, freeShippingMethods = []) {
+function shellHeader(active, filters, config, freeShippingMethods = [], checkout = false) {
   const categoryRoots = categoryTree(filters?.categories);
   const customer = readJson(STORAGE.customerProfile, null);
   const accountHref = customer ? "/cont" : "/login";
@@ -912,7 +955,7 @@ function shellHeader(active, filters, config, freeShippingMethods = []) {
       </filter></defs>
     </svg>
     ${PREVIEW_DEMO ? `<div class="cs-demo-banner" role="status"><strong>PREVIEW DEMO</strong><span>Date locale izolate · ${PREVIEW_STATE === "full" ? "catalog complet" : PREVIEW_STATE === "one" ? "un produs" : PREVIEW_STATE === "empty" ? "catalog gol" : "eroare simulată"}</span><a href="${previewUrl("/?previewState=full")}">Homepage</a><a href="${previewUrl("/magazin?previewState=full")}">Magazin</a></div>` : ""}
-    ${freeShippingBanner(freeShippingMethods)}
+    ${checkout ? "" : freeShippingBanner(freeShippingMethods)}
     <header class="cs-header">
       <div class="cs-container cs-header__main">
         <button class="cs-mobile-menu cs-nav-action" type="button" data-mobile-menu-open aria-label="Deschide meniul" aria-expanded="false" aria-haspopup="dialog" aria-controls="cs-mobile-menu-panel">
@@ -930,13 +973,13 @@ function shellHeader(active, filters, config, freeShippingMethods = []) {
           ${shortcuts(accountLabel)}
         </nav>
       </div>
-      <div class="cs-category-bar"><nav class="cs-container" aria-label="Categorii principale">
+      ${checkout ? "" : `<div class="cs-category-bar"><nav class="cs-container" aria-label="Categorii principale">
         <div class="cs-category-menu">
-          <a class="cs-all-categories" href="${previewUrl("/magazin#catalog")}" ${categoryRoots.length ? 'aria-controls="cs-mega-menu" aria-expanded="false"' : ""}>${icon("menu")}<span>Toate categoriile</span>${icon("chevron", "cs-category-bar__chevron")}</a>
+          <a class="cs-all-categories" href="${previewUrl("/magazin")}" ${categoryRoots.length ? 'aria-controls="cs-mega-menu" aria-expanded="false"' : ""}>${icon("menu")}<span>Toate categoriile</span>${icon("chevron", "cs-category-bar__chevron")}</a>
         </div>
-        <div class="cs-primary-categories">${categoryRoots.map(({ category }, index) => `<a href="${categoryRoute(category)}" data-mega-root="${index}" aria-controls="cs-mega-menu" aria-expanded="false">${categoryIcon(category)}<span>${escapeHtml(category.name)}</span></a>`).join("")}</div>
+        <div class="cs-primary-categories">${categoryRoots.map(({ category }, index) => `<a href="${categoryRoute(category)}" data-mega-root="${index}" aria-controls="cs-mega-menu" aria-expanded="false">${categoryIcon(category, "navbar")}<span>${escapeHtml(category.name)}</span></a>`).join("")}</div>
         ${desktopMegaMenu(categoryRoots)}
-      </nav></div>
+      </nav></div>`}
     </header>
     <div class="cs-mobile-drawer" data-mobile-drawer hidden>
       <button class="cs-mobile-drawer__scrim" type="button" data-mobile-menu-close aria-label="Închide meniul" tabindex="-1"></button>
@@ -944,21 +987,23 @@ function shellHeader(active, filters, config, freeShippingMethods = []) {
         <div class="cs-mobile-drawer__head"><a class="cs-mobile-drawer__brand" href="/" aria-label="Cubis Shop — Acasă"><img src="/assets/cubis-shop-icon.png" alt="" width="42" height="42"><span><b>Cubis</b> Shop</span><small>TOT CE AI NEVOIE, ZI DE ZI</small></a><button type="button" data-mobile-menu-close aria-label="Închide meniul">${icon("close")}</button></div>
         <div class="cs-mobile-drawer__scroll" data-mobile-menu-scroll>
           <h2 id="cs-mobile-menu-title">Toate categoriile</h2>
-          <nav class="cs-mobile-categories" aria-label="Categorii produse"><a class="cs-mobile-categories__all" href="${previewUrl("/magazin#catalog")}">${icon("grid")}<span>Toate produsele</span>${icon("chevron")}</a>${mobileCategoryBranch(categoryRoots)}</nav>
+          <nav class="cs-mobile-categories" aria-label="Categorii produse"><a class="cs-mobile-categories__all" href="${previewUrl("/magazin")}">${icon("grid")}<span>Toate produsele</span>${icon("chevron")}</a>${mobileCategoryBranch(categoryRoots)}</nav>
+          <a class="cs-mobile-drawer__newsletter" href="${previewUrl("/#newsletter-title")}" aria-label="Oferte și noutăți — Abonează-te la newsletter">
+            <img src="/assets/cubis-newsletter-mail.svg" width="72" height="42" alt="" loading="lazy">
+            <span>Oferte și noutăți</span>${icon("chevron")}
+          </a>
           <nav class="cs-mobile-drawer__quick" aria-label="Cont și cumpărături">${shortcuts("Contul meu")}</nav>
           <nav class="cs-mobile-drawer__support" aria-label="Linkuri utile">
             <a href="/despre-noi">${icon("info")}<span>Despre noi</span>${icon("chevron")}</a>
             <a href="/urmarire-comanda">${icon("package")}<span>Urmărire comandă</span>${icon("chevron")}</a>
             <a href="/contact">${icon("headset")}<span>Contact</span>${icon("chevron")}</a>
-            <a href="${previewUrl("/#newsletter-title")}">${icon("mail")}<span>Newsletter</span>${icon("chevron")}</a>
           </nav>
-          <a class="cs-mobile-drawer__newsletter" href="${previewUrl("/#newsletter-title")}">${icon("tag")}<span>Oferte și noutăți direct în inbox<small>Abonează-te la newsletter</small></span>${icon("chevron")}</a>
         </div>
       </aside>
     </div>`;
 }
 
-function shellFooter(filters, config) {
+function shellFooter(filters, config, checkout = false) {
   const company = cleanCompany(config?.company);
   const registry = [company.cui && "CUI: " + company.cui, company.registration && "Reg. Com.: " + company.registration]
     .filter(Boolean).map(value => `<span>${escapeHtml(value)}</span>`).join("");
@@ -976,10 +1021,42 @@ function shellFooter(filters, config) {
       <img src="/assets/payments/apple-pay.svg" alt="Apple Pay">
       <img src="/assets/payments/stripe.svg" alt="Stripe">
     </span>` : "";
+  const brandLink = `<a class="cs-brand is-footer" href="/" aria-label="${escapeHtml(company.tradeName)} — Acasă"><img src="/assets/cubis-shop-icon.png" alt="" width="60" height="60" loading="lazy"><span>${brand}</span></a>`;
+  const authorities = `<div class="cs-footer__authorities">
+    <a class="cs-footer__sal" href="https://reclamatiisal.anpc.ro/" target="_blank" rel="noopener noreferrer">
+      <img src="/assets/anpc-sal.png" alt="ANPC — Soluționarea alternativă a litigiilor — SAL" width="201" height="50" loading="lazy">
+    </a>
+    <a class="cs-footer__authority-link" href="https://www.anpc.ro/" target="_blank" rel="noopener noreferrer">anpc.ro</a>
+  </div>`;
+  const copyright = `<span>© ${new Date().getFullYear()} ${escapeHtml(company.tradeName)}. Toate drepturile rezervate.</span>`;
+  const designer = `<a class="cs-footer__designer" href="https://cab-it.ro/" target="_blank" rel="noopener noreferrer">
+    <span>Designed by <b>cab-it.ro</b></span><img src="/assets/cab-it-original.png" alt="" width="50" height="47" loading="lazy">
+  </a>`;
+  if (checkout) return `<footer class="cs-footer cs-checkout-footer">
+    <div class="cs-container">
+      <div class="cs-checkout-footer__top">
+        <div class="cs-footer__brand">
+          ${brandLink}<span>Piese și accesorii pentru tehnologia ta.</span>
+          ${identity ? `<div class="cs-checkout-footer__company">${identity}</div>` : ""}
+        </div>
+        <div class="cs-checkout-footer__marks">${paymentMarks}${authorities}</div>
+      </div>
+      <div class="cs-checkout-footer__bottom">
+        ${copyright}
+        <nav aria-label="Politicile magazinului">
+          <a href="/termeni-si-conditii">Termeni și condiții</a>
+          <a href="/politica-de-retur">Politica de retur</a>
+          <a href="/politica-de-confidentialitate">Confidențialitate</a>
+          <a href="/politica-cookies#preferinte" data-cookie-settings>Preferințe cookie</a>
+        </nav>
+        ${designer}
+      </div>
+    </div>
+  </footer>`;
   return `<footer class="cs-footer">
     <div class="cs-container cs-footer__grid">
       <div class="cs-footer__brand">
-        <a class="cs-brand is-footer" href="/" aria-label="${escapeHtml(company.tradeName)} — Acasă"><img src="/assets/cubis-shop-icon.png" alt="" width="60" height="60" loading="lazy"><span>${brand}</span></a>
+        ${brandLink}
         <p class="cs-footer__tagline">Piese și accesorii <span>pentru tehnologia ta.</span></p>
         <p class="cs-footer__description">Tot ce ai nevoie pentru dispozitivele tale, <br>într-un singur loc.</p>
         ${identity ? `<a class="cs-footer__legal" href="/conditii-b2b" title="Condiții B2B">${icon("footerPin")}<span class="sr-only">Condiții B2B · </span><span>${identity}</span></a>` : ""}
@@ -1020,14 +1097,12 @@ function shellFooter(filters, config) {
         <div class="cs-footer__assurance">${icon("footerStore")}<div><h3>Magazin online sigur</h3><p>Cumpărături protejate și verificate.</p></div></div>
         <a class="cs-footer__assurance" href="/plata-si-facturare">${icon("footerShield")}<div><h3>Plăți procesate securizat</h3><p>Tranzacții sigure, parteneri de încredere.</p></div>${paymentMarks}</a>
         <a class="cs-footer__assurance" href="/politica-de-confidentialitate">${icon("footerLock")}<div><h3>Date protejate</h3><p>Confidențialitatea ta este prioritatea noastră.</p></div></a>
-        <a class="cs-footer__anpc" href="https://anpc.ro/sal/" target="_blank" rel="noopener noreferrer"><img src="/assets/anpc-sal.png" alt="ANPC — Soluționarea alternativă a litigiilor — SAL" width="135" height="34" loading="lazy"><span>anpc.ro ↗</span></a>
+        ${authorities}
       </div>
     </div>
     <div class="cs-container cs-footer__bottom">
-      <span>© ${new Date().getFullYear()} ${escapeHtml(company.tradeName)}. Toate drepturile rezervate.</span>
-      <a class="cs-footer__designer" href="https://cab-it.ro/" target="_blank" rel="noopener noreferrer">
-        <span>Designed by <b>cab-it.ro</b></span><img src="/assets/cab-it-original.png" alt="" width="50" height="47" loading="lazy">
-      </a>
+      ${copyright}
+      ${designer}
     </div>
   </footer>`;
 }
@@ -1178,18 +1253,26 @@ function bindGlobalSearch() {
   form.addEventListener("submit", event => {
     event.preventDefault();
     const query = input.value.trim();
-    if (query) location.href = previewUrl(`/magazin?q=${encodeURIComponent(query)}#catalog`);
+    if (query) location.href = previewUrl(`/magazin?q=${encodeURIComponent(query)}`);
   });
   document.addEventListener("pointerdown", event => { if (!form.contains(event.target)) hide(); });
 }
 
-function bindMegaMenu(header, categories) {
+function bindMegaMenu(header, categories, settings) {
   const panel = header?.querySelector("#cs-mega-menu");
   if (!panel) return;
   const bar = panel.closest(".cs-category-bar");
   const all = bar.querySelector(".cs-all-categories");
   const triggers = [...bar.querySelectorAll(".cs-primary-categories a")];
   const rail = [...panel.querySelectorAll("[data-mega-root]")];
+  const railBox = panel.querySelector(".cs-mega-rail");
+  function applySizes(sizes) {
+    for (const key of ["desktop", "compact"]) {
+      const px = sizes?.[key + "_px"];
+      if (Number.isInteger(px) && px >= 10 && px <= 22) railBox.style.setProperty("--cs-rail-" + key, px + "px");
+    }
+  }
+  applySizes(settings);
   const groups = [...panel.querySelectorAll("[data-mega-group]")];
   const body = panel.querySelector(".cs-mega-body");
   const preview = panel.querySelector(".cs-mega-preview");
@@ -1249,6 +1332,7 @@ function bindMegaMenu(header, categories) {
     if (Date.now() - lastSync < 30000) return;
     lastSync = Date.now();
     const fresh = await api("publicCatalogFilters", {auth:false, cache:"no-store"}).catch(() => null);
+    applySizes(fresh?.mega_menu);
     updateManufacturerLogos(fresh?.manufacturers);
     if (!Array.isArray(fresh?.categories)) return;
     const changed = new Set();
@@ -1258,12 +1342,15 @@ function bindMegaMenu(header, categories) {
       if (!item || (item.menu_image_url === row.menu_image_url && item.thumbnail_url === row.thumbnail_url &&
           item.icon_key === row.icon_key && item.icon_url === row.icon_url &&
           item.icon_motion === row.icon_motion && item.icon_color === row.icon_color &&
+          item.icon_motion_trigger === row.icon_motion_trigger && item.icon_motion_target === row.icon_motion_target &&
           item.home_image_source === row.home_image_source && item.menu_icon_source === row.menu_icon_source)) continue;
       item.menu_icon_source = row.menu_icon_source;
       item.home_image_source = row.home_image_source;
       item.icon_url = row.icon_url;
       item.icon_key = row.icon_key;
       item.icon_motion = row.icon_motion;
+      item.icon_motion_trigger = row.icon_motion_trigger;
+      item.icon_motion_target = row.icon_motion_target;
       item.icon_color = row.icon_color;
       item.menu_image_url = row.menu_image_url;
       item.thumbnail_url = row.thumbnail_url;
@@ -1320,7 +1407,13 @@ function bindMegaMenu(header, categories) {
       rail.forEach((link,i) => link.classList.toggle("is-selected", i === index));
       groups.forEach((section,i) => section.hidden = i !== index);
       body.scrollTop = 0;
-      if (trigger === all) rail[index].scrollIntoView({block:"nearest",inline:"nearest"});
+      // Keep navigation in the menu without moving the page behind it.
+      if (trigger === all) {
+        const box = railBox.getBoundingClientRect();
+        const item = rail[index].getBoundingClientRect();
+        if (item.top < box.top) railBox.scrollTop += item.top - box.top;
+        else if (item.bottom > box.bottom) railBox.scrollTop += item.bottom - box.bottom;
+      }
     }
     all.setAttribute("aria-expanded",String(opener === all));
     showImage(roots[index].category);
@@ -1450,14 +1543,25 @@ function bindMobileDrawer() {
     });
   });
   drawer.querySelectorAll("[data-mobile-menu-close]").forEach(button => button.addEventListener("click", () => closeDrawer()));
-  drawer.querySelectorAll("[data-mobile-category-toggle]").forEach(button => button.addEventListener("click", () => {
+  function setExpanded(button, expanded) {
     const submenu = button.closest("li")?.querySelector(":scope > .cs-mobile-category-list");
     if (!submenu) return;
-    const expanded = button.getAttribute("aria-expanded") === "true";
-    button.setAttribute("aria-expanded", String(!expanded));
-    button.closest(".cs-mobile-category-row")?.classList.toggle("is-expanded", !expanded);
-    submenu.hidden = expanded;
+    button.setAttribute("aria-expanded", String(expanded));
+    button.closest(".cs-mobile-category-row")?.classList.toggle("is-expanded", expanded);
+    submenu.hidden = !expanded;
+  }
+  drawer.querySelectorAll("[data-mobile-category-toggle]").forEach(button => button.addEventListener("click", () => {
+    const opening = button.getAttribute("aria-expanded") !== "true";
+    const list = button.closest("li")?.parentElement;
+    if (opening && list?.matches(".cs-mobile-categories > .cs-mobile-category-list")) {
+      list.querySelectorAll('[data-mobile-category-toggle][aria-expanded="true"]').forEach(open => setExpanded(open, false));
+    }
+    setExpanded(button, opening);
+    if (opening) button.closest(".cs-mobile-category-row")?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
   }));
+  const newsletter = drawer.querySelector(".cs-mobile-drawer__newsletter");
+  const heading = document.querySelector(".cs-newsletter h2[id]");
+  if (heading?.id && newsletter) newsletter.setAttribute("href", "#" + heading.id);
   panel.addEventListener("click", event => {
     const link = event.target.closest("a[href]");
     if (!link || event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -1467,7 +1571,10 @@ function bindMobileDrawer() {
       return;
     }
     event.preventDefault();
-    closeDrawer({ restoreFocus: false, afterClose: () => { location.href = href; } });
+    closeDrawer({ restoreFocus: false, afterClose: () => {
+      location.href = href;
+      if (link === newsletter && heading) requestAnimationFrame(showNewsletter);
+    } });
   });
   document.addEventListener("keydown", event => {
     if (!drawer.classList.contains("is-open")) return;
@@ -1585,7 +1692,7 @@ export function renderWhatsApp(company, showFloating, device = "both") {
 
 // Shipping, branding and the responsive navigation can all resize the sticky header.
 function bindHeaderHeight(header) {
-  const main = document.querySelector(".cs-catalog-main, .cs-cart-main, .cs-checkout-main");
+  const main = document.querySelector(".cs-catalog-main, .cs-cart-main, .cs-checkout-main, .cs-account-main");
   if (!header || !main) return;
   const measureHeader = () => {
     main.style.setProperty("--cs-header-height", Math.ceil(header.getBoundingClientRect().height) + "px");
@@ -1606,6 +1713,7 @@ export async function initShell({ active = "", preview = false } = {}) {
   document.body.classList.toggle("cs-demo-mode", PREVIEW_DEMO);
   const header = document.querySelector("[data-site-header]");
   const footer = document.querySelector("[data-site-footer]");
+  const checkout = document.body.dataset.floatingPage === "checkout";
   let filters = { categories: [], brands: [], manufacturers: [] };
   let config = { company: {}, payments: {}, shipping_methods: [] };
   let freeShippingMethods = [];
@@ -1613,7 +1721,7 @@ export async function initShell({ active = "", preview = false } = {}) {
     [filters, config, freeShippingMethods] = await Promise.all([
       data.filters().catch(() => filters),
       data.config(),
-      api("publicFreeShippingBanners", { auth: false, cache: "no-store" }).catch(() => []),
+      checkout ? [] : api("publicFreeShippingBanners", { auth: false, cache: "no-store" }).catch(() => []),
     ]);
   } catch {
     // Shell-ul rămâne navigabil și fără configurarea API.
@@ -1622,10 +1730,15 @@ export async function initShell({ active = "", preview = false } = {}) {
     if (event.target.matches?.("[data-manufacturer-logo] > img,[data-category-icon] > img") &&
         !event.target.closest("[data-category-card]")) event.target.remove();
   }, true);
+  document.addEventListener("load", event => {
+    if (event.target.matches?.("[data-product-brand] [data-manufacturer-logo] > img, .cs-brand-tile__image > img")) {
+      fitManufacturerLogo(event.target);
+    }
+  }, true);
   updateManufacturerLogos(filters.manufacturers);
-  if (header) header.innerHTML = shellHeader(active, filters, config, freeShippingMethods);
+  if (header) header.innerHTML = shellHeader(active, filters, config, freeShippingMethods, checkout);
   if (footer) {
-    footer.innerHTML = shellFooter(filters, config);
+    footer.innerHTML = shellFooter(filters, config, checkout);
     void mountFooterSocial(footer).catch(() => {}); // The footer also works offline.
   }
   applyBranding();
@@ -1638,12 +1751,12 @@ export async function initShell({ active = "", preview = false } = {}) {
   bindHeaderHeight(header);
   bindFooterSections();
   bindShellInteractions();
-  bindMegaMenu(header, filters.categories);
+  bindMegaMenu(header, filters.categories, filters.mega_menu);
   bindGlobalSearch();
   const cartLink = header?.querySelector(".cs-account-nav .cs-nav-action--cart");
   if (cartLink) bindMiniCart(cartLink, {
     commerce, config, data, cartKey: STORAGE.cart, escapeHtml, icon, money, productCountLabel, productRoute,
-    renderShippingProgress, checkout: document.body.dataset.floatingPage === "checkout",
+    renderShippingProgress, checkout,
   });
   bindNewsletter({ previewDemo: PREVIEW_DEMO });
   commerce.sync();

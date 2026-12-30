@@ -1,13 +1,15 @@
 import { measure } from "./cubis-analytics.mjs";
+import { compatibleBrands } from "./cubis-compatible-brands.mjs";
 import { breadcrumbMarkup, productTrail } from "./cubis-product-breadcrumbs.mjs";
 import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-8";
 import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 import { normalize } from "./cubis-search-normalize.mjs";
-import { catalogOptions, categoryOptions, customOptions, defaultFilters, filterPriceCeiling, filterScope, filtersForPage, limitedOptions, productFacts, standardFilters } from "./cubis-filter-rules.mjs?v=20261229-1";
+import { catalogOptions, categoryOptions, customOptions, defaultFilters, filterPriceCeiling, filterScope, filtersForPage, filterStartsOpen, limitedOptions, productFacts, standardFilters } from "./cubis-filter-rules.mjs?v=20261229-1";
 import { bindGuarantees } from "./cubis-guarantees.mjs?v=20261225-8";
 
 const state = {
   products: [],
+  compatible: null,
   filters: { categories: [], brands: [], manufacturers: [] },
   query: "",
   categories: new Set(),
@@ -113,15 +115,19 @@ function matchesCategory(product, values) {
     Boolean(product.category_ids?.some(id => values.has(String(id))));
 }
 
+function scopedProducts() {
+  return state.compatible?.products || state.products;
+}
+
 function productsForCategories(selection) {
   const values = expandedCategorySelection(selection);
-  return state.products.filter(product => matchesCategory(product, values));
+  return scopedProducts().filter(product => matchesCategory(product, values));
 }
 
 function paintFilterIcon(fieldset, key) {
   if ((fieldset.dataset?.symbol || "") === (key || "")) return;
   fieldset.dataset.symbol = key || "";
-  const control = fieldset.querySelector("legend button");
+  const control = fieldset.querySelector("legend button, .cs-stock-toggle");
   const slot = control.firstElementChild;
   const hide = key === "none";
   control.classList.toggle("no-symbol", hide);
@@ -160,10 +166,6 @@ function adaptRangeAndStock(groups, filters, categoryId, products) {
       groups.price.querySelectorAll("input[type=range]").forEach(input => { input.max = String(ceiling); });
       resetPrice();
     }
-    groups.price.querySelectorAll("[data-price-preset]").forEach(button => {
-      const [min, max] = button.dataset.pricePreset.split(":");
-      button.hidden = localPrice && !products.some(p => p.price >= Number(min) && (!max || p.price <= Number(max)));
-    });
     groups.price.hidden = localPrice && !products.length;
   }
   state.localPrice = localPrice;
@@ -176,12 +178,12 @@ function adaptRangeAndStock(groups, filters, categoryId, products) {
       state.availability.delete(input.value);
     }
   });
-  groups.availability.hidden = localStock && !products.length;
+  groups.availability.hidden = Boolean(localStock && !products.some(item => item.inStock));
 }
 
 function arrangeFilters(selected, products, preserve = false) {
   const panel = document.querySelector("[data-filter-panel]");
-  const help = panel.querySelector(".cs-filter-help");
+  const apply = panel.querySelector(".cs-filter-apply");
   // Generated IDs and option values are positional and can shift after an edit.
   const previous = new Map();
   panel.querySelectorAll("[data-custom-filter]").forEach(node => {
@@ -189,7 +191,9 @@ function arrangeFilters(selected, products, preserve = false) {
       const id = node.dataset.customFilter;
       const selectedOptions = state.custom.get(id).filter(option => state.selections.get(id).has(option.value));
       previous.set(node.dataset.source, {
-        expanded: !node.classList.contains("is-collapsed"),
+        query: node.querySelector("input[type=search]").value,
+        manual: node.dataset.manual,
+        position: node.dataset.position,
         labels: new Set(selectedOptions.map(option => option.label)),
       });
     }
@@ -210,15 +214,15 @@ function arrangeFilters(selected, products, preserve = false) {
   const filters = filtersForPage(list.filters, selected?.id, state.filters.categories, products, facts);
   adaptRangeAndStock(groups, filters, selected?.id, products);
   state.custom = customOptions(filters, products, state.filters.categories, facts,
-    selected && (() => ({products:state.products, facts:state.products.map(readFacts)})));
+    selected && (() => ({products:scopedProducts(), facts:scopedProducts().map(readFacts)})));
   state.selections.clear();
   for (const { id, label, enabled, icon: symbol, origin, attribute } of filters) {
     if (Object.hasOwn(standardFilters, id)) {
       const fieldset = groups[id];
       fieldset.hidden ||= !enabled;
-      fieldset.querySelector("legend button > span:nth-child(2)").textContent = label;
+      if (id !== "availability") fieldset.querySelector("legend button > span:nth-child(2)").textContent = label;
       if (!fieldset.hidden) paintFilterIcon(fieldset, symbol);
-      panel.insertBefore(fieldset, help);
+      panel.insertBefore(fieldset, apply);
       // Keep direct category and manufacturer links working, even when their controls are hidden.
       if (!enabled && lastCategory !== undefined && id !== "category") {
         if (id === "price") resetPrice();
@@ -234,17 +238,39 @@ function arrangeFilters(selected, products, preserve = false) {
     const checked = new Set(options.filter(option => option.matches.size && prior?.labels.has(option.label)).map(option => option.value));
     state.selections.set(id, checked);
     const fieldset = document.createElement("fieldset");
-    fieldset.className = prior?.expanded ? "cs-filter-group" : "cs-filter-group is-collapsed";
+    fieldset.className = "cs-filter-group";
+    if (prior?.manual) {
+      fieldset.dataset.manual = prior.manual;
+      fieldset.dataset.position = prior.position;
+    }
     fieldset.dataset.source = source;
     fieldset.dataset.customFilter = id;
-    fieldset.innerHTML = `<legend><button type="button" data-filter-group-toggle aria-expanded="${!!prior?.expanded}">
+    fieldset.innerHTML = `<legend><button type="button" data-filter-group-toggle aria-expanded="true">
       <span>${icon("filter")}</span><span>${escapeHtml(label)}</span><span class="cs-filter-group__chevron" aria-hidden="true">${icon("chevron")}</span>
-      </button></legend><div class="cs-filter-group__body"><div class="cs-filter-options">
+      </button></legend><div class="cs-filter-group__body">
+      <label class="cs-filter-search"><span>${icon("search")}</span><input type="search" placeholder="Caută în listă…" autocomplete="off" aria-label="Caută în ${escapeHtml(label)}" value="${escapeHtml(prior?.query || "")}"></label>
+      <div class="cs-filter-options">
       ${options.map(option => filterOption(id, option.value, option.label, option.matches.size, checked.has(option.value), 0, null, !option.matches.size)).join("")}
-      </div></div>`;
+      </div><p class="cs-filter-search-empty" hidden>Nicio opțiune găsită.</p></div>`;
     paintFilterIcon(fieldset, symbol);
-    panel.insertBefore(fieldset, help);
+    panel.insertBefore(fieldset, apply);
   }
+  // Count only visible accordions, in the final shop/category order, after expanding attributes.
+  const visible = panel.querySelectorAll("fieldset:not([hidden]):not(.cs-stock-filter)");
+  visible.forEach((group, index) => {
+    const position = String(index);
+    if (!preserve || group.dataset.position !== position) delete group.dataset.manual;
+    group.dataset.position = position;
+    const expanded = group.dataset.manual ? group.dataset.manual === "true" : filterStartsOpen(index, group === groups.price);
+    group.classList.toggle("is-collapsed", !expanded);
+    group.querySelector("[data-filter-group-toggle]").setAttribute("aria-expanded", String(expanded));
+    const search = group.querySelector("input[type=search]");
+    if (search) {
+      if (!preserve) search.value = "";
+      if (search.value) searchFilterOptions(search);
+      else group.querySelector(".cs-filter-search-empty").hidden = true;
+    }
+  });
   const empty = !panel.querySelector("fieldset:not([hidden])");
   if (empty && document.body.classList.contains("cs-filter-open")) panel.querySelector("[data-filter-close]").click();
   panel.hidden = empty;
@@ -254,7 +280,9 @@ function arrangeFilters(selected, products, preserve = false) {
 
 function renderFilterGroups(preserve = false) {
   const selected = state.filters.categories.find(row => state.categories.has(identity(row)));
-  document.getElementById("catalog-page-title").textContent = selected?.name || "Magazin";
+  const heading = document.getElementById("catalog-page-title");
+  heading.textContent = selected?.name || (state.compatible ? "Piese și accesorii pentru " + state.compatible.name : "Magazin");
+  heading.classList.toggle("is-category", Boolean(selected || state.compatible));
   const nav = document.querySelector(".cs-catalog-main .cs-breadcrumb");
   if (nav) {
     nav.innerHTML = breadcrumbMarkup(productTrail({ category_id: selected?.id }, state.filters.categories), escapeHtml, previewUrl);
@@ -276,8 +304,8 @@ function renderFilterGroups(preserve = false) {
 
   function renderOptions(host, name, rows, counts, getValues) {
     const checked = filterSet(name);
-    const available = entireCatalog(name) ? countBy(state.products,getValues) : counts;
-    // A homepage logo can lead to a manufacturer with no products yet.
+    const available = entireCatalog(name) ? countBy(scopedProducts(),getValues) : counts;
+    // Keep direct links to manufacturers removable even when there are no results.
     const options = rows.filter(row => available.has(identity(row)) ||
       (name === "manufacturer" && !state.categories.size && checked.has(identity(row))));
     for (const value of checked) {
@@ -289,11 +317,6 @@ function renderFilterGroups(preserve = false) {
   }
   renderOptions(brandHost, "brand", state.filters.brands, brandCounts, product => (product.brands || []).map(identity));
   renderOptions(manufacturerHost, "manufacturer", state.filters.manufacturers, manufacturerCounts, product => [product.manufacturer_id, product.manufacturer_slug]);
-  document.querySelector("[data-brand-filter-search]").value = "";
-  filterBrandOptions("");
-  const inStock = products.filter(product => product.inStock).length;
-  document.querySelector("[data-count-in-stock]").textContent = String(inStock);
-  document.querySelector("[data-count-out-stock]").textContent = String(products.length - inStock);
   arrangeFilters(selected, products, preserve);
 }
 
@@ -330,7 +353,8 @@ function expandedCategorySelection(selection = state.categories) {
 
 function filteredRows() {
   const categorySelection = expandedCategorySelection();
-  const candidates = state.query ? searchProducts(state.products, state.query) : state.products;
+  const products = scopedProducts();
+  const candidates = state.query ? searchProducts(products, state.query) : products;
   const rows = candidates.map(product => ({ product })).filter(({ product }) => {
     if (!matchesCategory(product, categorySelection)) return false;
     if (!matchesSet(state.brands, (product.brands || []).flatMap(brand => [brand.id, brand.slug, brand.name]))) return false;
@@ -357,7 +381,7 @@ function filteredRows() {
 
 function activeFilterCount() {
   const custom = [...state.selections.values()].reduce((count, values) => count + values.size, 0);
-  return custom + state.categories.size + state.brands.size + state.manufacturers.size + state.availability.size + Number(Boolean(state.query)) + Number(state.min > 0) + Number(state.max < state.priceCeiling);
+  return custom + state.categories.size + state.brands.size + state.manufacturers.size + state.availability.size + Number(Boolean(state.compatible)) + Number(Boolean(state.query)) + Number(state.min > 0) + Number(state.max < state.priceCeiling);
 }
 
 function renderChips() {
@@ -368,6 +392,10 @@ function renderChips() {
     ["manufacturer", state.manufacturers, state.filters.manufacturers],
   ];
   const chips = [];
+  if (state.compatible) {
+    const name = escapeHtml(state.compatible.name);
+    chips.push(`<button type="button" data-remove-filter="compatibility" aria-label="Elimină compatibilitatea cu ${name}"><span>Compatibilitate: ${name}</span>${icon("close")}</button>`);
+  }
   for (const [id, values] of state.selections) {
     const group = state.custom.get(id);
     definitions.push([id, values, group.map(row => ({ id: row.value, name: row.label }))]);
@@ -431,13 +459,13 @@ function renderCatalog({ scroll = false } = {}) {
   const start = (state.page - 1) * state.pageSize;
   const visible = rows.slice(start, start + state.pageSize);
   const grid = document.querySelector("[data-catalog-grid]");
-  grid.dataset.visibleCount = String(Math.min(visible.length, 5));
-  const lastRowCount = visible.length ? visible.length % 5 || Math.min(visible.length, 5) : 0;
+  grid.dataset.visibleCount = String(Math.min(visible.length, 4));
+  const lastRowCount = visible.length ? visible.length % 4 || 4 : 0;
   grid.dataset.lastRowCount = String(lastRowCount);
   grid.innerHTML = visible.length
-    ? visible.map(product => productCard(product, { showDescription: true })).join("")
+    ? visible.map(product => productCard(product, { catalogCard: true })).join("")
     : emptyCatalog();
-  if (visible.length > 5 && lastRowCount <= 2) {
+  if (visible.length > 4 && lastRowCount <= 2) {
     [...grid.querySelectorAll(".cs-product-card")].slice(-lastRowCount).forEach(card => card.classList.add("is-wide-card"));
   }
   const range = document.querySelector("[data-results-range]");
@@ -482,37 +510,39 @@ function resetPrice() {
   document.querySelector('[name="price_max"]').value = String(state.priceCeiling);
   document.querySelector('[name="price_range_min"]').value = "0";
   document.querySelector('[name="price_range"]').value = String(state.priceCeiling);
-  document.querySelectorAll("[data-price-preset]").forEach(button => button.classList.remove("is-active"));
   syncPriceTrack();
 }
 
 function resetFilters() {
   state.query = "";
+  state.compatible = null;
+  lastCategory = undefined;
   state.categories.clear(); state.brands.clear(); state.manufacturers.clear(); state.availability.clear();
   state.selections.forEach(values => values.clear());
   state.page = 1;
   document.querySelectorAll("[data-filter-panel] input[type='checkbox']").forEach(input => { input.checked = false; });
   resetPrice();
-  const brandSearch = document.querySelector("[data-brand-filter-search]");
-  if (brandSearch) {
-    brandSearch.value = "";
-    filterBrandOptions("");
-  }
-  history.replaceState(null, "", previewUrl("/magazin#catalog"));
+  history.replaceState(null, "", previewUrl("/magazin"));
   renderCatalog();
 }
 
-function filterBrandOptions(query) {
-  const needle = normalize(query);
-  const labels = [...document.querySelectorAll("[data-filter-brands] label")];
+function searchFilterOptions(input) {
+  const needle = normalize(input.value).replaceAll(" ", "");
+  const group = input.closest("fieldset");
+  const host = group.querySelector(".cs-filter-options");
+  if (host.hasAttribute("data-filter-categories") && !state.categories.size) {
+    // At the root, typing also finds subcategories without listing the entire tree at rest.
+    const options = needle ? state.filters.categories.filter(row => normalize(row.name).replaceAll(" ", "").includes(needle)) : quickCategoryRows();
+    host.innerHTML = options.map(row => filterOption("category", identity(row), row.name, categoryProductCount(row), false, 0, row)).join("");
+  }
   let visible = 0;
-  labels.forEach(label => {
-    const matches = !needle || normalize(label.textContent).includes(needle);
-    label.classList.toggle("is-search-hidden", !matches);
-    if (matches) visible += 1;
-  });
-  const empty = document.querySelector("[data-brand-search-empty]");
-  if (empty) empty.hidden = visible > 0 || labels.length === 0;
+  for (const option of host.querySelectorAll("label")) {
+    const matches = !needle || normalize(option.querySelector("span").textContent).replaceAll(" ", "").includes(needle);
+    option.classList.toggle("is-search-hidden", !matches);
+    if (matches) visible++;
+  }
+  group.querySelector(".cs-filter-search-empty").hidden = !needle || visible > 0;
+  host.scrollTop = 0;
 }
 
 function bindFilters() {
@@ -524,6 +554,7 @@ function bindFilters() {
     if (event.target.matches('input[type="checkbox"]')) syncFromControls();
   });
   panel.addEventListener("input", event => {
+    if (event.target.type === "search") return searchFilterOptions(event.target);
     if (!["price_min", "price_max", "price_range_min", "price_range"].includes(event.target.name)) return;
     const minInput = panel.querySelector('[name="price_min"]');
     const maxInput = panel.querySelector('[name="price_max"]');
@@ -533,19 +564,18 @@ function bindFilters() {
     if (event.target.name === "price_range") maxInput.value = String(Math.max(Number(event.target.value), Number(minRange.value)));
     if (event.target.name === "price_min") minRange.value = String(Math.min(Number(event.target.value || 0), Number(maxInput.value || state.priceCeiling)));
     if (event.target.name === "price_max") maxRange.value = String(Math.max(Number(event.target.value || state.priceCeiling), Number(minInput.value || 0)));
-    panel.querySelectorAll("[data-price-preset]").forEach(button => button.classList.remove("is-active"));
     syncFromControls();
     syncPriceTrack();
   });
-  document.querySelector("[data-brand-filter-search]")?.addEventListener("input", event => filterBrandOptions(event.target.value));
   panel.addEventListener("click", event => {
     const button = event.target.closest("[data-filter-group-toggle]");
     if (!button) return;
     const group = button.closest(".cs-filter-group");
     const expanded = button.getAttribute("aria-expanded") !== "false";
     button.setAttribute("aria-expanded", String(!expanded));
-    group?.classList.toggle("is-collapsed", expanded);
-    if (!expanded && group) {
+    group.dataset.manual = String(!expanded);
+    group.classList.toggle("is-collapsed", expanded);
+    if (!expanded) {
       group.classList.remove("is-opening");
       void group.offsetWidth;
       group.classList.add("is-opening");
@@ -553,26 +583,19 @@ function bindFilters() {
     }
   });
   document.addEventListener("click", event => {
-    const pricePreset = event.target.closest("[data-price-preset]");
-    if (pricePreset) {
-      const [rawMin, rawMax] = String(pricePreset.dataset.pricePreset || "0:").split(":");
-      const minimum = Math.min(state.priceCeiling, Math.max(0, Number(rawMin || 0)));
-      const maximum = rawMax === "" ? state.priceCeiling : Math.min(state.priceCeiling, Math.max(minimum, Number(rawMax || state.priceCeiling)));
-      panel.querySelector('[name="price_min"]').value = String(minimum);
-      panel.querySelector('[name="price_max"]').value = String(maximum);
-      panel.querySelector('[name="price_range_min"]').value = String(minimum);
-      panel.querySelector('[name="price_range"]').value = String(maximum);
-      panel.querySelectorAll("[data-price-preset]").forEach(button => button.classList.toggle("is-active", button === pricePreset));
-      syncFromControls();
-      syncPriceTrack();
-      return;
-    }
     const reset = event.target.closest("[data-reset-filters]");
     if (reset) { event.preventDefault(); resetFilters(); return; }
     const remove = event.target.closest("[data-remove-filter]");
     if (remove) {
       const type = remove.dataset.removeFilter;
       if (type === "query") state.query = "";
+      else if (type === "compatibility") {
+        state.compatible = null;
+        lastCategory = undefined;
+        const url = new URL(location.href);
+        url.searchParams.delete("compatibility");
+        history.replaceState(null, "", url);
+      }
       else if (type === "price") resetPrice();
       else {
         filterSet(type)?.delete(remove.dataset.value);
@@ -662,6 +685,11 @@ function bindFilterDrawer() {
 
 function applyUrlState() {
   const params = new URLSearchParams(location.search);
+  const slug = params.get("compatibility");
+  if (slug) {
+    state.compatible = compatibleBrands(state.filters, state.products).find(row => row.slug === slug)
+      || { name: slug.replaceAll("-", " ").slice(0, 100), products: [] };
+  }
   const page = Number(params.get("page"));
   if (Number.isSafeInteger(page) && page > 0) state.page = page;
   state.query = params.get("q") || "";
@@ -682,20 +710,36 @@ function applyUrlState() {
   if (label) label.textContent = document.querySelector("[data-catalog-sort] option:checked")?.textContent || "Recomandate";
 }
 
+function renderShopContacts(company) {
+  const host = document.querySelector("[data-shop-contacts]");
+  const number = String(company?.phone || "").trim();
+  const phone = number.replace(/[^+\d]/g, "");
+  const whatsapp = String(company?.whatsapp_number || "");
+  const links = [];
+  if (/^[1-9]\d{7,14}$/.test(whatsapp)) links.push('<a href="https://wa.me/' + whatsapp + '" target="_blank" rel="noopener noreferrer">Scrie-ne pe WhatsApp</a>');
+  if (/^\+?\d{7,15}$/.test(phone)) {
+    const call = links.length ? "sună la " : "Sună la ";
+    links.push('<a href="tel:' + phone + '">' + call + escapeHtml(number) + '</a>');
+  }
+  if (links.length) host.innerHTML = links.join(" sau ");
+}
+
 async function initialize() {
   bindGuarantees();
   document.querySelector("[data-assistance-icon]").innerHTML = icon("user");
   document.querySelector("[data-filter-icon]").innerHTML = icon("filter");
   document.querySelector("[data-brand-search-icon]").innerHTML = icon("search");
+  document.querySelector("[data-manufacturer-search-icon]").innerHTML = icon("search");
   document.querySelectorAll("[data-reset-filter-icon]").forEach(node => { node.innerHTML = icon("rotate"); });
-  document.querySelector("[data-filter-help-icon]").innerHTML = icon("headset");
+  document.querySelector("[data-category-search-icon]").innerHTML = icon("search");
   document.querySelectorAll("[data-filter-close-icon]").forEach(node => { node.innerHTML = icon("close"); });
   document.querySelectorAll("[data-filter-chevron]").forEach(node => { node.innerHTML = icon("chevron"); });
   document.querySelector("[data-mobile-load-more-icon]").innerHTML = icon("chevron");
   document.querySelectorAll("[data-filter-group-icon]").forEach(node => { node.innerHTML = icon(node.dataset.filterGroupIcon); });
   document.querySelectorAll("[data-catalog-trust]").forEach(node => { node.innerHTML = icon(node.dataset.catalogTrust); });
   try {
-    const [{ filters }, products, filterConfig] = await Promise.all([shellPromise, data.catalog(), loadFilterConfig()]);
+    const [{ filters, config }, products, filterConfig] = await Promise.all([shellPromise, data.catalog(), loadFilterConfig()]);
+    renderShopContacts(config?.company);
     if (filterConfig) state.filterConfig = filterConfig;
     state.filters = filters;
     state.categoryNames = new Map(filters.categories.map(c => [String(c.id), c.name]));

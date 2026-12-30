@@ -1,3 +1,20 @@
+.cs-checkout-coupon { padding: 17px 0; border-top: 1px solid #dceaf7; border-bottom: 1px solid #dceaf7; }
+.cs-checkout-coupon > label { display: block; margin-bottom: 9px; color: #315a84; font-size: 14px; font-weight: 800; }
+.cs-checkout-coupon > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.cs-checkout-coupon input { min-width: 0; height: 48px; padding: 0 14px; color: #062b5b; border: 1.5px solid #cfdfed; border-radius: 13px; outline: 0; background: #f7fbff; font: 700 15px "Manrope",sans-serif; text-transform: uppercase; }
+.cs-checkout-coupon input:focus { border-color: #075fca; box-shadow: 0 0 0 4px rgba(8,124,240,.1); }
+.cs-checkout-coupon button { min-width: 86px; height: 48px; color: #075fca; border: 1px solid #aad4f8; border-radius: 13px; background: #ebf7ff; font: 800 14px "Manrope",sans-serif; cursor: pointer; }
+.cs-checkout-coupon button:enabled:hover { color: #fff; border-color: #075fca; background: #075fca; }.cs-checkout-coupon button:disabled { opacity: .55; cursor: wait; }
+.cs-checkout-coupon > p { margin: 8px 0 0; overflow-wrap: anywhere; color: #00714d; font-size: 14px; font-weight: 700; }.cs-checkout-coupon > p.is-error { color: #bd2847; }
+.cs-checkout-coupon input:read-only { color: #075fca; background: #f0f7ff; }
+.cs-checkout-coupon button:focus-visible { outline: 3px solid #087cf0; outline-offset: 2px; }
+@media (max-width: 900px) {
+  .cs-checkout-coupon input { padding-inline: 9px; font-size: 16px; }
+}
+@media (max-width: 359px) {
+  .cs-checkout-coupon > div { grid-template-columns: 1fr; }
+}
+
 @font-face { font-family: Manrope; font-weight: 400 800; font-display: swap; src: url('/assets/fonts/manrope-latin.woff2') format('woff2'); }
 @font-face { font-family: Manrope; font-weight: 400 800; font-display: swap; src: url('/assets/fonts/manrope-latin-ext.woff2') format('woff2'); unicode-range: U+0100-024F; }
 
@@ -78,7 +95,7 @@
   background: linear-gradient(140deg, #e6f3ff, #d2e7ff);
 }
 .cs-order-symbol .cs-icon { width: 32px; height: 32px; stroke-width: 1.75; }
-.cs-order-title h1 { margin: 0; font-size: clamp(24px, 2.45vw, 31px); font-weight: 760; line-height: 1.2; letter-spacing: -.042em; }
+.cs-order-title h1 { margin: 0; font-size: var(--cs-page-title-size); font-weight: 760; line-height: 1.2; letter-spacing: -.042em; }
 .cs-order-title em { color: var(--order-blue); font-style: normal; }
 .cs-cart-hero__visual { padding-left: 16px; border-left: 1px solid #abc4e3; color: #445e80; font-size: 15px; font-weight: 580; }
 .cs-order-heading a { display: inline-flex; align-items: center; min-height: 36px; margin: 0 0 -7px; gap: 7px; color: #065bdc; font-size: 14px; font-weight: 600; }
@@ -142,7 +159,7 @@
   .cs-order-steps li:not(:last-child)::after { width: auto; flex: 1; margin-right: 7px; }
   .cs-order-steps span { width: 26px; }
   .cs-order-steps .cs-icon { width: 14px; height: 14px; }
-  .cs-order-title h1 { font-size: clamp(19px, 5.55vw, 24px); }
+
   .cs-order-heading a { font-size: 13px; min-height: 38px; margin-block: -4px -9px; }
 }
 @media (max-width: 440px) {

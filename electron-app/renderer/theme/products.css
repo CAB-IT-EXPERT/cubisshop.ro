@@ -2692,6 +2692,19 @@
   #pe-image-tools[hidden] { display: none; }
   .shop-rich-toolbar .shop-rich-width { font-size: 13px; color: #425f7b; gap: 7px; font-weight: 500; }
   .shop-rich-toolbar #shop-rich-width { width: 74px; padding: 0 8px; text-align: center; }
+  .shop-rich-toolbar .pe-paste-style {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 12px 10px; width: 100%;
+    font-size: 13px; color: #355372;
+  }
+  .pe-paste-style label { margin: 0; color: inherit; font: inherit; }
+  .shop-rich-toolbar .pe-paste-style :is(select,button) {
+    display: inline-flex; gap: 6px; align-items: center; padding: 5px 10px; width: auto; min-height: 34px;
+    background: #f8fbff; color: #214766; font: inherit; border: 1px solid #d5e5f7; border-radius: 9px;
+  }
+  .shop-rich-toolbar .pe-paste-style .pe-icon { width: 16px; height: 16px; }
+  .pe-paste-style #shop-rich-uniform { background: #eaf4ff; color: #005fc5; font-weight: 600; }
+  .pe-paste-style #shop-rich-undo { border-color: transparent; background: transparent; }
+  .shop-rich-toolbar .pe-paste-style button:hover { color: #025dc4; background: #e0efff; }
   .pe-tip { background: #f5f9fe; padding: 8px 14px; gap: 7px; border-top: 1px solid #e8eef5; color: #4a729c; }
   .pe-tip .pe-icon { width: 15px; height: 15px; }
   .shop-rich-toolbar .pe-tip .shop-rich-hint {

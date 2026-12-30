@@ -34,7 +34,9 @@ assert.match(footer, /mailto:support@example.com/);
 assert.match(footer, /tel:\+40123456/);
 assert.match(footer, /Cubis &amp; Company/);
 assert.doesNotMatch(footer, /Subcategorie|Piese mici|Posibilități mari|facebook|instagram|tiktok/i);
-assert.match(footer, /https:\/\/anpc.ro\/sal\//);
+assert.match(footer, /class="cs-footer__sal" href="https:\/\/reclamatiisal\.anpc\.ro\/"[^>]*>\s*<img src="\/assets\/anpc-sal\.png"/);
+assert.doesNotMatch(footer, /anpc-logo\.png|Depune o reclamație/);
+assert.match(footer, /anpc-sal\.png[^>]*>\s*<\/a>\s*<a [^>]*href="https:\/\/www\.anpc\.ro\/"[^>]*>anpc\.ro<\/a>/);
 assert.match(footer, /Strada Test, Test</);
 assert.match(footer, /CUI: RO1234/);
 assert.match(footer, /Reg. Com.: J123/);
@@ -46,7 +48,16 @@ assert.doesNotMatch(footer, /assets\/payments/);
 assert.doesNotMatch(vm.runInContext('shellFooter({}, {})', context), /tel:|mailto:|undefined|cs-footer__help|cs-footer__legal/);
 context.config.payments = { card_enabled: true, stripe_configured: true };
 const enabled = vm.runInContext('shellFooter({}, config)', context);
+const compact = vm.runInContext('shellFooter({}, config, true)', context);
+assert.match(compact, /cs-checkout-footer/);
+assert.doesNotMatch(compact, /data-footer-section|cs-footer__help|cs-footer__social|cs-footer__assurance/);
+for (const part of ['class="cs-brand is-footer"', 'Cubis &amp; Company', 'RO1234', 'J123', '/termeni-si-conditii',
+  '/politica-de-retur', '/politica-de-confidentialitate', 'data-cookie-settings', 'https://reclamatiisal.anpc.ro/', 'https://www.anpc.ro/']) {
+  assert.ok(compact.includes(part), 'checkout preserves ' + part);
+}
+assert.doesNotMatch(vm.runInContext('shellFooter({}, {}, true)', context), /cs-footer__payments|undefined/);
 for (const name of ['visa', 'mastercard', 'google-pay', 'apple-pay', 'stripe']) {
+  assert.ok(compact.includes('/assets/payments/' + name + '.svg'));
   assert.ok(enabled.includes('/assets/payments/' + name + '.svg'));
   assert.ok(fs.existsSync(path.join(website, 'assets/payments', name + '.svg')));
 }

@@ -33,6 +33,8 @@ assert.match(html, /name="channel" value="email" checked[\s\S]*name="channel" va
 assert.match(css, /\[data-channel="whatsapp"\] \.cs-contact-channels::before\s*\{\s*transform: translateX/);
 assert.match(moduleSource, /commerceApiRequest\("sendContactMessage", \{ method: "POST", auth: false/);
 for (const breakpoint of ["1180px", "900px", "680px", "390px"]) assert.ok(css.includes(breakpoint));
-assert.match(css, /height: 56px/, "mobile form controls must be touch friendly");
+assert.match(css, /\.cs-contact-field input, \.cs-contact-field select \{ height: 44px;/, "mobile inputs keep 44px tap targets");
+assert.match(css, /\.cs-contact-submit \{[^}]*min-height: 46px;/);
+assert.match(html, /data-direct-phone[\s\S]*data-direct-whatsapp[\s\S]*data-contact-form/, "direct contact is available before the form on mobile");
 
 console.log("cubis-contact: OK · WhatsApp, e-mail, responsive layout");

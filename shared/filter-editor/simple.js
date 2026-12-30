@@ -45,8 +45,8 @@ function limitControl(row,actionName) {
 function limitText(row) {
   const expanded = row.valueScope === "catalog";
   if (Object.hasOwn(simplifiedFilters,row.id)) return simplifiedFilters[row.id][expanded ? "off" : "on"];
-  if (row.id === "price") return expanded ? "Aceeași scară de preț în tot magazinul." : "Limita de preț și intervalele rapide se adaptează la produsele din categorie.";
-  if (row.id === "availability") return expanded ? "Ambele stări de stoc, inclusiv cele fără produse." : "Doar stările de stoc care există în categorie.";
+  if (row.id === "price") return expanded ? "Aceeași scară de preț în tot magazinul." : "Limita de preț se adaptează la produsele din categorie.";
+  if (row.id === "availability") return expanded ? "Arată „Doar în stoc” și când toate produsele sunt epuizate." : "Arată „Doar în stoc” dacă există produse disponibile în categorie.";
   if (expanded) return "Toate valorile din magazin. Cele indisponibile aici apar gri.";
   if (row.allAttributes) return "Toate specificațiile și valorile din categorie, inclusiv cele adăugate pe viitor.";
   if (row.attribute) return "Valorile din „" + row.attribute + "” se actualizează automat în fiecare categorie.";

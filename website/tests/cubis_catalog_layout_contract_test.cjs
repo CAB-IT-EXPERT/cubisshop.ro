@@ -55,7 +55,7 @@ for (const marker of [
 for (const marker of [
   'quickCategoryRows',
   'categoryProductCount',
-  'filterBrandOptions',
+  'searchFilterOptions',
   'syncPriceTrack',
   'data-mobile-load-more',
   'data-filter-group-toggle',
@@ -65,13 +65,14 @@ for (const marker of [
 ]) assert.ok(script.includes(marker), `catalog behavior is missing ${marker}`);
 
 assert.match(css, /\.cs-catalog-page \.cs-product-grid--catalog \{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/, 'desktop catalog must use a wrapping rail that fills the final row');
-assert.match(css, /\.cs-product-grid--catalog \.cs-product-card \{[^}]*flex:\s*1 1 calc\(\(100% - 40px\) \/ 5\)/, 'desktop catalog must preserve five columns while allowing sparse final rows to expand');
+assert.match(css, /\.cs-product-grid--catalog \.cs-product-card \{[^}]*flex:\s*1 1 calc\(\(100% - 30px\) \/ 4\)/, 'desktop catalog uses four cards per row');
+assert.match(script, /visible\.length % 4/);
 assert.match(css, /\.cs-catalog-page \.cs-catalog-hero \{[^}]*linear-gradient\(135deg,\s*#fff,\s*#f1f8ff\)/, 'catalog hero must use the compact light panel');
 assert.match(css, /@media \(max-width: 768px\)[\s\S]*\.cs-catalog-page \.cs-catalog-hero__eyebrow,[\s\S]*\.cs-catalog-page \.cs-assistance-card \{ display:\s*none;/, 'mobile catalog header must show only the Magazin title');
 assert.match(css, /@media \(max-width: 768px\)[\s\S]*cs-product-grid--catalog \.cs-product-card \{[^}]*flex-basis:\s*calc\(\(100% - 9px\) \/ 2\)/, 'mobile catalog must keep two flexible product columns');
 assert.match(css, /cs-catalog-card-enter/, 'catalog cards must animate smoothly into the product grid');
 assert.match(css, /@media \(min-width: 769px\) and \(hover: hover\)[\s\S]*\.cs-add-button--media \{[^}]*opacity:\s*0[^}]*translateY\(14px\)[\s\S]*\.cs-product-card:hover \.cs-add-button--media/, 'desktop add-to-cart actions must reveal over the image on card hover');
-assert.match(storefront, /addButton\("media"\)[\s\S]*addButton\(showDescription \? "body" : ""\)/, 'catalog cards must use an overlay desktop action and a separate in-flow mobile action');
+assert.match(storefront, /addButton\("media"\)[\s\S]*addButton\(catalogCard \? "body" : ""\)/, 'catalog cards must use an overlay desktop action and a separate in-flow mobile action');
 assert.match(css, /\.cs-add-button--body \{ display:\s*none;/, 'the in-flow action must not reserve empty space on desktop');
 assert.match(css, /@media \(max-width: 768px\)[\s\S]*\.cs-add-button--media \{ display:\s*none; \}[\s\S]*\.cs-add-button--body \{ display:\s*flex; \}/, 'mobile cards must swap to the in-flow touch action');
 assert.match(css, /\.cs-product-grid--catalog \.cs-add-button\.is-added \{[^}]*background:\s*linear-gradient\(135deg,\s*#00ad75,\s*#008f60\)/, 'added catalog products must keep a persistent green action');
@@ -83,11 +84,15 @@ assert.match(css, /cs-product-card__media \{[^}]*height:\s*auto[^}]*aspect-ratio
 assert.match(css, /cs-product-card__image-backdrop \{ display:\s*none;/, 'catalog cards must not show a second cropped copy behind the original image');
 assert.match(css, /cs-product-card__image \{[^}]*width:\s*100%[^}]*height:\s*100%[^}]*padding:\s*0[^}]*object-fit:\s*contain[^}]*transform:\s*none/, 'the foreground product image must use the full frame without cropping or inset scaling');
 assert.match(css, /cs-product-card__title \{[^}]*font-size:\s*16px/, 'desktop product titles must remain comfortably readable');
-assert.match(css, /cs-product-card__compatibility \{[^}]*font-size:\s*12\.5px/, 'desktop product categories must remain comfortably readable');
-assert.match(script, /productCard\(product, \{ showDescription: true \}\)/, 'catalog cards must opt into their short product descriptions');
-assert.match(storefront, /class="cs-product-card__description"/, 'catalog-ready cards must expose a short description below the title');
-assert.match(css, /cs-product-card__description \{[^}]*font-size:\s*12\.5px[^}]*-webkit-line-clamp:\s*2/, 'desktop product descriptions must be readable and limited to two lines');
-assert.match(css, /@media \(max-width: 768px\)[\s\S]*cs-product-card__description \{ display:\s*none;/, 'short descriptions must stay hidden on compact mobile cards');
+assert.match(read('cubis-storefront.css'), /cs-product-card__category \{[^}]*font-size:\s*12\.5px/, 'desktop product categories must remain comfortably readable');
+const card = storefront.slice(storefront.indexOf('export function productCard('), storefront.indexOf('function categoryIcon('));
+assert.ok(card.indexOf('class="cs-product-card__category"') >= 0 && card.indexOf('class="cs-product-card__category"') < card.indexOf('class="cs-product-card__title"'));
+assert.doesNotMatch(card, /cs-product-card__compatibility|product\.brandNames|product\.manufacturerName/);
+assert.match(read('cubis-storefront.css'), /\.cs-product-card__title \{[^}]*-webkit-line-clamp:\s*3;[^}]*text-overflow: ellipsis/);
+assert.match(card, /class="cs-product-card__title"[^>]+title="\$\{escapeHtml\(product.name\)\}"/);
+assert.match(script, /productCard\(product, \{ catalogCard: true \}\)/);
+assert.doesNotMatch(card, /cs-product-card__description/);
+assert.match(card, /cs-product-card__stock/);
 assert.match(storefront, /const discountPercent = Math\.round/, 'sale cards must derive a discount badge when the API only supplies old and current prices');
 assert.match(storefront, /is-discounted/, 'sale cards must expose a dedicated visual state');
 assert.match(css, /is-discounted \.cs-product-card__price strong \{ color:\s*#ed2949/, 'sale prices must use the prominent red treatment');
@@ -115,8 +120,14 @@ assert.match(storefront, /setProperty\("--cs-header-height", Math\.ceil\(header\
 assert.match(css, /--cs-filter-top:\s*calc\(var\(--cs-header-height, \d+px\) \+ 14px\)/);
 assert.match(css, /@media \(min-width: 769px\)[\s\S]*\.cs-catalog-page \.cs-filter-panel \{[^}]*position:\s*sticky[^}]*top:\s*var\(--cs-filter-top\)[^}]*max-height:\s*calc\(100dvh - var\(--cs-filter-top\) - 14px\)/, 'filters must fit between the actual header and viewport bottom');
 assert.doesNotMatch(css, /\.cs-catalog-page \.cs-filter-panel \{[^}]*\btop:\s*[1-9]\d*px/, 'desktop rules must not restore a fixed offset');
-assert.equal((html.match(/class="cs-filter-group is-collapsed"/g) || []).length, 5, 'every filter group must start collapsed');
-assert.equal((html.match(/data-filter-group-toggle aria-expanded="false"/g) || []).length, 5, 'all collapsed filter groups must expose the correct accessibility state');
+assert.equal((html.match(/data-filter-group-toggle aria-expanded="true"/g) || []).length, 3);
+assert.equal((html.match(/data-filter-group-toggle aria-expanded="false"/g) || []).length, 1);
+assert.match(html, /data-category-filter-search/);
+assert.match(html, /data-brand-filter-search/);
+assert.match(css, /\.cs-filter-options \{[^}]*overflow-x: hidden;[^}]*overflow-y: auto;/);
+assert.doesNotMatch(css, /\.cs-filter-options label:hover \{[^}]*transform:/);
+assert.match(html, /role="switch" name="availability" value="in_stock"/);
+assert.doesNotMatch(html, /data-price-preset|cs-filter-help|value="out_of_stock"/);
 assert.doesNotMatch(html, /cs-filter-group__chevron">[⌃^]/, 'filter expand controls must use SVG icons instead of text glyphs');
 assert.match(css, /cs-price-range-wrap/, 'price filter must render the two-handle visual track');
 assert.match(css, /\.cs-active-filters button \{[^}]*min-height:\s*44px[^}]*font-size:\s*13px/, 'active filter chips must expose readable touch-friendly targets');
@@ -174,7 +185,7 @@ assert.equal(categoryBehavior.filteredRows()[0], categoryState.products[1], 'dif
 categoryState.selections.get('custom-type').delete('1');
 assert.equal(categoryBehavior.filteredRows().length, 0);
 assert.match(script, /filterOption\("category", identity\(row\), row\.name, categoryProductCount\(row\)/, 'sidebar counts must use hierarchical totals');
-assert.match(script, /grid\.dataset\.visibleCount = String\(Math\.min\(visible\.length, 5\)\)/, 'catalog must expose the visible product count for adaptive sparse-result layouts');
+assert.match(script, /grid\.dataset\.visibleCount = String\(Math\.min\(visible\.length, 4\)\)/, 'catalog must expose the visible product count for adaptive sparse-result layouts');
 assert.match(css, /data-visible-count="1"[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'a single desktop result must use the available catalog width');
 assert.match(css, /data-visible-count="1"[^\n]*\.cs-product-card,[\s\S]*data-visible-count="2"[^\n]*\.cs-product-card \{[^}]*display:\s*grid[^}]*minmax\(220px,\s*34%\)/, 'one or two desktop results must use balanced horizontal cards');
 assert.match(script, /class="is-nav is-prev"[\s\S]*icon\("chevron"\)[\s\S]*class="is-nav is-next"/, 'pagination must use shared SVG chevrons for previous and next navigation');
@@ -191,7 +202,11 @@ assert.match(script, /slice\(-lastRowCount\)[\s\S]*classList\.add\("is-wide-card
 
 const nodes = {};
 const node = key => nodes[key] ??= {
-  closest() { return this; }, querySelector: node, querySelectorAll: () => [],
+  dataset: {}, closest() { return this; }, querySelectorAll: () => [],
+  querySelector(selector) {
+    if (selector === '[data-filter-group-toggle]') return {setAttribute: (_,value) => this.expanded = value};
+    return node(selector);
+  },
   insertBefore() {}, classList: { toggle() {} },
 };
 const scoped = {
@@ -209,15 +224,21 @@ const scoped = {
 };
 const dynamicGroups = new Set();
 const panel = node('[data-filter-panel]');
-panel.querySelectorAll = () => [...dynamicGroups];
-panel.insertBefore = group => { if (group.dataset?.customFilter) dynamicGroups.add(group); };
+const ordered = new Set();
+panel.querySelectorAll = selector => selector === '[data-custom-filter]' ? [...dynamicGroups] :
+  [...ordered].filter(group => !group.hidden && group !== node('[name=availability]'));
+panel.insertBefore = group => {
+  ordered.delete(group);
+  ordered.add(group);
+  if (group.dataset?.customFilter) dynamicGroups.add(group);
+};
 const renderScope = vm.runInNewContext(
   script.slice(script.indexOf('function identity('), script.indexOf('initialize();'))
     + '\nrenderFilterGroups',
   { ...rules, state: scoped, escapeHtml: String, categoryIcon: row => `<i data-category-icon="${row.id}"></i>`, manufacturerLogo: id => `<i data-manufacturer-logo="${id}"></i>`, normalize: String,
     ...require('../cubis-product-breadcrumbs.mjs'), previewUrl: url => url,
     icon: String, document: { getElementById: node, querySelector: node, querySelectorAll: () => [],
-      createElement: () => ({dataset:{}, classList:{contains:()=>false}, remove(){dynamicGroups.delete(this);}}) } },
+      createElement: () => ({...node('mock-group'),dataset:{},remove(){dynamicGroups.delete(this);ordered.delete(this);}}) } },
 );
 renderScope();
 assert.equal(node('catalog-page-title').textContent, 'parent');
@@ -229,7 +250,6 @@ assert.doesNotMatch(node('[data-filter-brands]').innerHTML, /Model B/);
 assert.match(node('[data-filter-manufacturers]').innerHTML, /data-manufacturer-logo="m1"/);
 assert.doesNotMatch(node('[data-filter-brands]').innerHTML, /data-manufacturer-logo/);
 assert.equal(scoped.brands.size, 0);
-assert.equal(node('[data-count-out-stock]').textContent, '0');
 // Expanding a single option list must never change product membership or its sibling filters.
 for (const key of ['category', 'brand', 'manufacturer']) {
   const row = scoped.filterConfig.global.find(item => item.id === key);
@@ -244,7 +264,6 @@ for (const key of ['category', 'brand', 'manufacturer']) {
   assert.equal((categoriesHtml.match(/value="parent"/g) || []).length, 1);
   if (key === 'brand') assert.match(brandsHtml, /value="b2"[^>]* disabled/);
   if (key === 'manufacturer') assert.match(manufacturersHtml, /value="m2"[^>]* disabled/);
-  assert.equal(node('[data-count-out-stock]').textContent, '0');
   delete row.valueScope;
 }
 scoped.categories = new Set(['root-0']);
@@ -256,7 +275,6 @@ scoped.categories.clear();
 renderScope();
 assert.equal(node('catalog-page-title').textContent, 'Magazin');
 assert.doesNotMatch(node('.cs-catalog-main .cs-breadcrumb').innerHTML, /category=parent/);
-assert.equal(node('[data-count-out-stock]').textContent, '1');
 
 const priceGroup = node('[name=price_min]');
 const stockGroup = node('[name=availability]');
@@ -293,5 +311,25 @@ scoped.filterConfig.global.at(-1).enabled = false;
 renderScope(true);
 assert.equal(scoped.selections.size,0,'a hidden custom filter cannot keep filtering the grid');
 assert.equal(dynamicGroups.size,0);
+
+// CRM order is applied after excluding unavailable options and expanding specifications.
+const standard = rules.defaultFilters().global;
+const get = id => standard.find(row => row.id === id);
+const material = {id:'custom-material',label:'Material',enabled:true,attribute:'Material'};
+const empty = {...material,id:'custom-absent',attribute:'Absent'};
+scoped.filterConfig.global = [get('availability'), empty, material, get('manufacturer'), get('category'), get('brand'), get('price')];
+renderScope();
+assert.equal([...dynamicGroups][0].expanded,'true');
+assert.equal(node('[data-filter-manufacturers]').expanded,'true');
+assert.equal(node('[data-filter-categories]').expanded,'false');
+assert.equal(node('[data-filter-brands]').expanded,'false');
+assert.equal(priceGroup.expanded,'true');
+scoped.filterConfig.global = [get('category'),get('brand'),material,get('manufacturer'),get('price'),get('availability')];
+renderScope(true);
+assert.equal(node('[data-filter-categories]').expanded,'true');
+assert.equal(node('[data-filter-brands]').expanded,'true');
+assert.equal([...dynamicGroups][0].expanded,'false');
+assert.equal(node('[data-filter-manufacturers]').expanded,'false');
+assert.equal(priceGroup.expanded,'true');
 
 console.log('cubis-catalog: OK · responsive layout, compact results and hierarchical filters');

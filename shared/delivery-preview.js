@@ -58,13 +58,16 @@ main { position:relative; margin-inline:auto; transform-origin:top left }
 .phone .cs-product-tabs-more { color:#9eb4ca; border-left:1px solid #dce7f4 }
 .phone .cs-product-tabs-back .cs-icon, .phone .cs-product-tabs-more .cs-icon { width:18px; height:18px; stroke-width:2.2 }
 .phone .cs-product-tabs-back .cs-icon { transform:rotate(180deg) }
-.cs-delivery-details { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; padding:24px 0 10px }
-.phone .cs-delivery-details { grid-template-columns:1fr; padding:20px 16px }
-article { display:flex; gap:13px; padding:18px; border:1px solid #dce7f4; border-radius:8px; overflow-wrap:anywhere }
-article .cs-icon { width:34px; flex:0 0 34px; color:#006ae6; object-fit:contain }
+.cs-delivery-details { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:16px }
+.phone .cs-delivery-details { grid-template-columns:1fr; gap:7px; padding:10px }
+article { display:flex; gap:10px; padding:10px 14px; border:1px solid #dce7f4; border-radius:8px; overflow-wrap:anywhere }
+article .cs-icon { display:block; width:21px; height:21px; flex:0 0 21px; color:#006ae6; object-fit:contain }
 article img.blue { filter:url(#blue) }
-article h3 { margin:0 }
-article p { margin:4px 0 0; color:#657895; white-space:pre-line }
+article h3 { margin:0; font-size:15px; line-height:1.4 }
+article p { margin:2px 0 0; color:#516989; font-size:14px; line-height:1.4; white-space:pre-line }
+.phone article { padding:8px 11px }
+.phone article h3 { font-size:14px }
+.phone article p { font-size:13px }
 [hidden] { display:none!important }
 </style></head>
 <body><main>

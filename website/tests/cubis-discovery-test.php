@@ -95,7 +95,7 @@ verify(str_contains($html, '<link rel="canonical" href="https://cubisshop.ro/mag
     && str_contains($html, '2 bucăți disponibile') && str_contains($html, 'data-product-image src="https://')
     && str_contains($html, 'data-gt-breadcrumb-schema') && str_contains($html, 'href="/magazin?category=x5"'),
     'Single visible product, breadcrumbs, SKU, price, quantity and image before JS');
-verify(str_contains($html, 'data-product-brand>Compatibilitate: Camera X5')
+verify(str_contains($html, 'data-product-brand></span>') && !str_contains($html, 'data-product-facts')
     && str_contains($html, '<h2>Specificații și compatibilitate</h2>')
     && str_contains($html, '<dt>Compatibilitate</dt><dd>Camera X5, Camera X6</dd>')
     && !str_contains($html, 'Compatibilități'), 'Singular compatibility label before JS');
@@ -137,6 +137,9 @@ verify($schema['offers']['price']==='114.99' && $schema['image'][0] === 'https:/
 verify(cubisOfferRecord($row + ['brands'=>[['name'=>'Compatibilitate']]],null) === null
     && cubisCatalogRecord($row)['manufacturer'] === '', 'Missing manufacturers never replaced with compatibilities');
 $branded = $row + ['manufacturer_name'=>'Marca reală','sku'=>'CS-123','supplier_product_code'=>'PRIVATE'];
+$brandedHtml = discoveryHtml($branded + ['brands'=>[['name'=>'Model 1']]], shopProductSeoCategories($db));
+verify(str_contains($brandedHtml, 'data-product-sku>SKU: CS-123</span> <span data-product-brand>Producător: Marca reală</span>')
+    && !str_contains($brandedHtml, 'data-product-brand>Compatibilitate:'), 'Manufacturer follows SKU even with compatible models');
 $entry = cubisCatalogTextEntry($branded + [
     'brands'=>[['name'=>'Model 1'],['name'=>'Model 2']], 'specifications'=>[['label'=>'Culoare','value'=>'Albastru']],
     'description_html'=>'<ul><li>Seria A</li><li>Seria B</li></ul><script>secret()</script>',

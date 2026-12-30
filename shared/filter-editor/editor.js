@@ -41,7 +41,7 @@ const dirty = () => !!config && JSON.stringify(config) !== saved;
 const currentChoice = () => editing.choices[current];
 const standardHints = {
   category:"Categorii și subcategorii", brand:"Modele compatibile", manufacturer:"Producătorii din catalog",
-  price:"Interval de preț în lei", availability:"Produse în stoc sau epuizate",
+  price:"Interval de preț în lei", availability:"Comutatorul „Doar în stoc”",
 };
 let assets = new Map(), pickerTicket = 0, pickingIndex;
 const uploads = new Map();
@@ -326,26 +326,48 @@ function render() {
   renderPageRules(filters,pageList,visible);
   update();
 }
+let previewOrder;
 function preview(filters,options) {
   const visible = new Map();
   $("products").textContent = countLabel(subset.length);
   const custom = customOptions(filters, subset, categories, facts, scope && (() => pageData("")));
   for (const [id,values] of custom) options[id] = values.map(c => [c.label,c.matches.size]);
-  const open = new Set([...$("sample").querySelectorAll("details[open]")].map(el => el.dataset.id));
   const inStock = facts.filter(p => p.stock === "yes").length;
-  options.availability = [["În stoc", inStock],["Stoc epuizat", facts.length - inStock]];
-  if (limitedOptions(filters,"availability",scope)) options.availability = options.availability.filter(([,n]) => n);
+  options.availability = !inStock && limitedOptions(filters,"availability",scope) ? [] : [["Doar în stoc", inStock]];
   const localPrice = limitedOptions(filters,"price",scope);
   options.price = localPrice && !facts.length ? [] : [["0 – " + (localPrice ? filterPriceCeiling(facts,true) : priceCeiling) + " lei", ""]];
-  $("sample").innerHTML = filters.filter(row => row.enabled).map(row => {
+  const rows = filters.filter(row => row.enabled && options[row.id]?.length);
+  const order = JSON.stringify([scope, rows.map(row => [row.id, row.attribute])]);
+  const open = order === previewOrder ? new Set([...$("sample").querySelectorAll("details[open]")].map(el => el.dataset.id)) : null;
+  previewOrder = order;
+  let position = 0;
+  $("sample").innerHTML = rows.map(row => {
     const items = options[row.id];
-    if (!items?.length) return "";
     visible.set(row.origin ? "attr:" + folded(row.attribute) : row.id, items.length);
-    return `<details data-id="${esc(row.id)}" ${open.has(row.id) ? "open" : ""}><summary>${artwork(row)}${esc(row.label)}${icon("down")}</summary>${items.map(([name,n]) =>
-      `<div class="example"${n === 0 && scope && row.valueScope === "catalog" ? ' aria-disabled="true"' : ""}>${row.id === "price" ? "" : '<span class="box"></span>'}${esc(name)}<small>${n}</small></div>`).join("")}</details>`;
+    if (row.id === "availability") {
+      return `<div class="sample-stock" data-id="availability">${artwork(row)}Doar în stoc<span aria-hidden="true"></span></div>`;
+    }
+    const expanded = open ? open.has(row.id) : filterStartsOpen(position, row.id === "price");
+    position++;
+    const search = row.id === "price" ? "" : `<input type="search" placeholder="Caută în listă…" aria-label="Caută în ${esc(row.label)}">`;
+    return `<details data-id="${esc(row.id)}" ${expanded ? "open" : ""}><summary>${artwork(row)}${esc(row.label)}${icon("down")}</summary>${search}<div class="sample-options">${items.map(([name,n]) =>
+      `<div class="example"${n === 0 && scope && row.valueScope === "catalog" ? ' aria-disabled="true"' : ""}>${row.id === "price" ? "" : '<span class="box"></span>'}<span>${esc(name)}</span><small>${n}</small></div>`).join("")}</div><p hidden>Nicio opțiune găsită.</p></details>`;
   }).join("") || "<p>Niciun filtru vizibil aici.</p>";
   return visible;
 }
+
+$("sample").addEventListener("input", event => {
+  if (event.target.type !== "search") return;
+  const section = event.target.closest("details");
+  const query = folded(event.target.value).replaceAll(" ", "");
+  let matches = 0;
+  section.querySelectorAll(".example").forEach(option => {
+    const text = option.querySelector("span:last-of-type").textContent;
+    option.hidden = !folded(text).replaceAll(" ", "").includes(query);
+    if (!option.hidden) matches++;
+  });
+  section.querySelector("p").hidden = matches > 0;
+});
 
 const newCondition = () => ({ field:"name", op:"contains", value:"" });
 const newChoice = () => ({ label:"", mode:"all", conditions:[newCondition()] });

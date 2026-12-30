@@ -1,3 +1,5 @@
+import type { MegaMenuData, MegaMenuSettings } from '@/shared/mega-menu';
+
 export type CategoryIcon = {key:string;label:string;svg:string};
 export type CategoryIconPage = {items:CategoryIcon[];total:number;page:number;pages:number};
 export type ShopCategory = {
@@ -14,6 +16,8 @@ export type ShopCategory = {
   icon_key?: string | null;
   icon_url?: string | null;
   icon_motion?: 'none' | 'float' | 'pulse' | 'swing';
+  icon_motion_trigger?: 'auto' | 'hover' | 'both';
+  icon_motion_target?: 'navbar' | 'mega' | 'both';
   icon_color?: 'black' | 'blue';
   home_image_source?: 'icon' | 'thumbnail';
   menu_icon_source?: 'icon' | 'thumbnail' | 'none' | null;
@@ -60,6 +64,8 @@ export type ShopCategoryPayload = {
   icon_base64?: string;
   icon_remove?: boolean;
   icon_motion?: ShopCategory['icon_motion'];
+  icon_motion_trigger?: ShopCategory['icon_motion_trigger'];
+  icon_motion_target?: ShopCategory['icon_motion_target'];
   icon_color?: ShopCategory['icon_color'];
   home_image_source?: ShopCategory['home_image_source'];
   menu_icon_source?: ShopCategory['menu_icon_source'];
@@ -1735,6 +1741,9 @@ export const shopApi = {
   listCategoryIcons: (token:string,q:string,group:string,page:number) =>
     shopCall<CategoryIconPage>('listCategoryIcons',token,undefined,undefined,0,{q,group,page}),
   listCategories: async (token: string) => secondHandCategoryFirst(await shopCall<ShopCategory[]>('listCategories', token)),
+  getMegaMenu: (token: string) => shopCall<MegaMenuData>('publicCatalogFilters', token),
+  saveMegaMenuSettings: (token: string, settings: MegaMenuSettings) =>
+    shopCall<MegaMenuSettings>('saveMegaMenuSettings', token, { method: 'POST', body: JSON.stringify(settings) }),
   createCategory: (token: string, payload: ShopCategoryPayload) => shopCall<ShopCategory>('createCategory', token, { method: 'POST', body: JSON.stringify(payload) }),
   updateCategory: (token: string, id: string, payload: ShopCategoryPayload) => shopCall<ShopCategory>('updateCategory', token, { method: 'PUT', body: JSON.stringify(payload) }, id),
   deleteCategory: (token: string, id: string) => shopCall<{ success: true }>('deleteCategory', token, { method: 'DELETE' }, id),

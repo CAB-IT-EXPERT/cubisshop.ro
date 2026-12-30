@@ -54,7 +54,7 @@ if (is_file($nirBundlePath) && filesize($nirBundlePath) > 0) require_once $nirBu
 const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
 require_once __DIR__ . '/category-icons.php';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026122602;
+const CUBIS_SHOP_SCHEMA_VERSION = 2026123001;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 // Document revisions shown at checkout. The actual consent time is recorded separately.
 const CUBIS_TERMS_VERSION = '2026-12-25';
@@ -323,11 +323,43 @@ function ensureCategoryIconsSchema(PDO $db): void {
     $fields = $db->query('SHOW COLUMNS FROM shop_categories')->fetchAll(PDO::FETCH_COLUMN);
     $add = [];
     foreach (["icon_key VARCHAR(100) NULL", "icon_path VARCHAR(255) NULL", "icon_motion VARCHAR(12) NOT NULL DEFAULT 'none'",
+              "icon_motion_trigger VARCHAR(8) NOT NULL DEFAULT 'both'", "icon_motion_target VARCHAR(8) NOT NULL DEFAULT 'both'",
               "icon_color VARCHAR(5) NOT NULL DEFAULT 'black'", "home_image_source VARCHAR(9) NOT NULL DEFAULT 'icon'",
               "menu_icon_source VARCHAR(9) NULL"] as $column) {
         if (!in_array(explode(' ', $column)[0], $fields, true)) $add[] = 'ADD COLUMN ' . $column;
     }
     if ($add) $db->exec('ALTER TABLE shop_categories ' . implode(', ', $add));
+}
+
+function ensureMegaMenuSchema(PDO $db): void {
+    $db->exec("CREATE TABLE IF NOT EXISTS shop_mega_menu_settings (
+        id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+        desktop_px TINYINT UNSIGNED NOT NULL DEFAULT 14,
+        compact_px TINYINT UNSIGNED NOT NULL DEFAULT 12,
+        revision INT UNSIGNED NOT NULL DEFAULT 0
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $db->exec("INSERT IGNORE INTO shop_mega_menu_settings (id) VALUES (1)");
+}
+
+function megaMenuSettings(PDO $db): array {
+    $row = $db->query('SELECT desktop_px, compact_px, revision FROM shop_mega_menu_settings WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
+    if (!$row) throw new RuntimeException('Lipsesc setările Mega Menu.');
+    return array_map('intval', $row);
+}
+
+function saveMegaMenuSettings(PDO $db, array $body): ?array {
+    foreach (['desktop_px', 'compact_px'] as $field) {
+        if (!is_int($body[$field] ?? null) || $body[$field] < 10 || $body[$field] > 22) {
+            throw new InvalidArgumentException('Alege o dimensiune între 10 și 22 px.');
+        }
+    }
+    if (!is_int($body['revision'] ?? null) || $body['revision'] < 0) {
+        throw new InvalidArgumentException('Reîncarcă setările Mega Menu.');
+    }
+    $stmt = $db->prepare('UPDATE shop_mega_menu_settings SET desktop_px = ?, compact_px = ?, revision = revision + 1 WHERE id = 1 AND revision = ?');
+    $stmt->execute([$body['desktop_px'], $body['compact_px'], $body['revision']]);
+    if (!$stmt->rowCount()) return null;
+    return ['desktop_px'=>$body['desktop_px'], 'compact_px'=>$body['compact_px'], 'revision'=>$body['revision'] + 1];
 }
 
 function ensureShopOrderSequence(PDO $db): void {
@@ -361,6 +393,8 @@ function ensureShopSchema(PDO $db): void {
             icon_key VARCHAR(100) NULL,
             icon_path VARCHAR(255) NULL,
             icon_motion VARCHAR(12) NOT NULL DEFAULT 'none',
+            icon_motion_trigger VARCHAR(8) NOT NULL DEFAULT 'both',
+            icon_motion_target VARCHAR(8) NOT NULL DEFAULT 'both',
             icon_color VARCHAR(5) NOT NULL DEFAULT 'black',
             home_image_source VARCHAR(9) NOT NULL DEFAULT 'icon',
             menu_icon_source VARCHAR(9) NULL,
@@ -375,6 +409,7 @@ function ensureShopSchema(PDO $db): void {
 
     ensureCategoryMenuImageSchema($db);
     ensureCategoryIconsSchema($db);
+    ensureMegaMenuSchema($db);
     $parentColumn = $db->query("SHOW COLUMNS FROM shop_categories LIKE 'parent_id'")->fetch();
     if (!$parentColumn) {
         $db->exec('ALTER TABLE shop_categories ADD COLUMN parent_id CHAR(36) NULL AFTER id, ADD INDEX idx_shop_categories_parent (parent_id)');
@@ -2535,6 +2570,8 @@ function categoryRow(array $row, array $config): array {
     }
     $row['icon_key'] = $row['icon_key'] ?? null;
     $row['icon_motion'] = $row['icon_motion'] ?? 'none';
+    $row['icon_motion_trigger'] = in_array($row['icon_motion_trigger'] ?? null, ['auto', 'hover'], true) ? $row['icon_motion_trigger'] : 'both';
+    $row['icon_motion_target'] = in_array($row['icon_motion_target'] ?? null, ['navbar', 'mega'], true) ? $row['icon_motion_target'] : 'both';
     $row['icon_color'] = ($row['icon_color'] ?? '') === 'blue' ? 'blue' : 'black';
     $row['menu_icon_source'] = in_array($row['menu_icon_source'] ?? null, ['icon', 'thumbnail', 'none'], true) ? $row['menu_icon_source'] : null;
     $row['home_image_source'] = ($row['home_image_source'] ?? '') === 'thumbnail' ? 'thumbnail' : 'icon';
@@ -2661,6 +2698,14 @@ function writeCategoryImages(array $body, array $current, callable $write): void
     if (!in_array($color, ['black', 'blue'], true)) {
         throw new InvalidArgumentException('Pentru iconiță, alege Negru sau Albastru Cubis.');
     }
+    $trigger = $body['icon_motion_trigger'] ?? $current['icon_motion_trigger'] ?? 'both';
+    $target = $body['icon_motion_target'] ?? $current['icon_motion_target'] ?? 'both';
+    if (!in_array($trigger, ['auto', 'hover', 'both'], true)) {
+        throw new InvalidArgumentException('Pentru pornirea animației, alege Nativ, Hover sau Ambele.');
+    }
+    if (!in_array($target, ['navbar', 'mega', 'both'], true)) {
+        throw new InvalidArgumentException('Pentru locul animației, alege Navbar, Mega Menu sau Ambele.');
+    }
     $paths = [];
     $created = [];
     $previous = [];
@@ -2675,6 +2720,8 @@ function writeCategoryImages(array $body, array $current, callable $write): void
         }
         $icon = nextCategoryIcon($body, $current);
         $icon[] = $icon[1] ? $color : 'black';
+        $icon[] = $icon[1] ? $trigger : 'both';
+        $icon[] = $icon[1] ? $target : 'both';
         $write($paths['thumbnail'], $paths['menu_image'], $icon, $homeSource, $menuSource);
     } catch (Throwable $error) {
         if (isset($icon) && $icon[1] !== ($current['icon_path'] ?? null)) removeCategoryIcon($icon[1]);
@@ -2744,7 +2791,7 @@ function cleanRichHtml($html): string {
         }
         if ($element->hasAttribute('href')) {
             $href = trim($element->getAttribute('href'));
-            if (!preg_match('#^(https?://|mailto:|tel:|/|#)#i', $href)) $element->removeAttribute('href');
+            if (!preg_match('~^(https?://|mailto:|tel:|/(?!/)|#)~i', $href)) $element->removeAttribute('href');
             $element->setAttribute('rel', 'noopener noreferrer');
         }
         if ($element->hasAttribute('src')) {
@@ -6544,6 +6591,7 @@ try {
         $manufacturers = $db->query('SELECT * FROM shop_manufacturers WHERE is_active = 1 ORDER BY name ASC')->fetchAll();
 
         jsonResponse([
+            'mega_menu' => megaMenuSettings($db),
             'categories' => array_map(fn(array $row) => categoryRow($row, $config), $categories),
             'brands' => array_map('brandRow', $brands),
             'manufacturers' => array_map(fn(array $row) => manufacturerRow($row, $config), $manufacturers),
@@ -7182,6 +7230,13 @@ try {
     }
 
     $currentUser = validateAuthToken($db, $config, $body);
+
+    if ($action === 'saveMegaMenuSettings' && $method === 'POST') {
+        if (($currentUser['role'] ?? '') !== 'admin') jsonResponse(['error'=>'Acces administrator necesar.'], 403);
+        $settings = saveMegaMenuSettings($db, $body);
+        if (!$settings) jsonResponse(['error'=>'Setările au fost modificate între timp. Reîncarcă înainte de a salva.'], 409);
+        jsonResponse($settings);
+    }
 
     if (($action === 'listPrivacyRequests' && $method === 'GET') || ($action === 'updatePrivacyRequest' && $method === 'POST')) {
         if ($currentUser['role'] !== 'admin') jsonResponse(['error' => 'Acces administrator necesar.'], 403);
@@ -9952,7 +10007,7 @@ try {
         $id = uuidV4();
         $parentId = categoryParentId($db, $body['parent_id'] ?? null);
         writeCategoryImages($body, [], function ($thumbnail, $menuImage, $icon, $homeSource, $menuSource) use ($db, $id, $parentId, $name, $body) {
-            $stmt = $db->prepare('INSERT INTO shop_categories (id, parent_id, name, slug, description, thumbnail_path, menu_image_path, icon_key, icon_path, icon_motion, icon_color, home_image_source, menu_icon_source, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt = $db->prepare('INSERT INTO shop_categories (id, parent_id, name, slug, description, thumbnail_path, menu_image_path, icon_key, icon_path, icon_motion, icon_color, icon_motion_trigger, icon_motion_target, home_image_source, menu_icon_source, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
             $stmt->execute([$id, $parentId, $name, uniqueSlug($db, 'shop_categories', $name), trim((string)($body['description'] ?? '')), $thumbnail, $menuImage, ...$icon, $homeSource, $menuSource, !empty($body['is_active']) ? 1 : 0]);
         });
         $stmt = $db->prepare('SELECT c.*, p.name AS parent_name FROM shop_categories c LEFT JOIN shop_categories p ON p.id = c.parent_id WHERE c.id = ?');
@@ -9972,9 +10027,9 @@ try {
 
         writeCategoryImages($body, $current, function ($thumbnail, $menuImage, $icon, $homeSource, $menuSource) use ($db, $id, $parentId, $name, $body, $current) {
             // Do not restore an image replaced by another editor while the uploads were being processed.
-            $guard = 'id = ? AND thumbnail_path <=> ? AND menu_image_path <=> ? AND icon_key <=> ? AND icon_path <=> ? AND icon_motion = ? AND icon_color = ? AND home_image_source = ? AND menu_icon_source <=> ?';
-            $original = [$id, $current['thumbnail_path'], $current['menu_image_path'], $current['icon_key'], $current['icon_path'], $current['icon_motion'], $current['icon_color'], $current['home_image_source'], $current['menu_icon_source']];
-            $update = $db->prepare('UPDATE shop_categories SET parent_id = ?, name = ?, slug = ?, description = ?, thumbnail_path = ?, menu_image_path = ?, icon_key = ?, icon_path = ?, icon_motion = ?, icon_color = ?, home_image_source = ?, menu_icon_source = ?, is_active = ? WHERE ' . $guard);
+            $guard = 'id = ? AND thumbnail_path <=> ? AND menu_image_path <=> ? AND icon_key <=> ? AND icon_path <=> ? AND icon_motion = ? AND icon_color = ? AND icon_motion_trigger = ? AND icon_motion_target = ? AND home_image_source = ? AND menu_icon_source <=> ?';
+            $original = [$id, $current['thumbnail_path'], $current['menu_image_path'], $current['icon_key'], $current['icon_path'], $current['icon_motion'], $current['icon_color'], $current['icon_motion_trigger'], $current['icon_motion_target'], $current['home_image_source'], $current['menu_icon_source']];
+            $update = $db->prepare('UPDATE shop_categories SET parent_id = ?, name = ?, slug = ?, description = ?, thumbnail_path = ?, menu_image_path = ?, icon_key = ?, icon_path = ?, icon_motion = ?, icon_color = ?, icon_motion_trigger = ?, icon_motion_target = ?, home_image_source = ?, menu_icon_source = ?, is_active = ? WHERE ' . $guard);
             $update->execute([$parentId, $name, uniqueSlug($db, 'shop_categories', $name, $id), trim((string)($body['description'] ?? '')), $thumbnail, $menuImage, ...$icon, $homeSource, $menuSource, !empty($body['is_active']) ? 1 : 0, ...$original]);
             if (!$update->rowCount()) {
                 $check = $db->prepare('SELECT id FROM shop_categories WHERE ' . $guard);

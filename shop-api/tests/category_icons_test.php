@@ -29,6 +29,29 @@ checkIcon(nextCategoryIcon(['icon_remove'=>true], $sample) === [null,null,'none'
 checkIcon(nextCategoryIcon(['icon_motion'=>'float'], $sample) === ['lucide:camera',$sample['icon_path'],'float'], 'Schimbare animație');
 $public = categoryRow($sample, ['public_base_url'=>'https://example.test/shop-api/']);
 checkIcon($public['icon_color'] === 'black', 'Implicit negru');
+checkIcon($public['icon_motion_trigger'] === 'both' && $public['icon_motion_target'] === 'both', 'Opțiuni implicite pentru iconițele existente');
+foreach (['auto','hover','both'] as $trigger) {
+    foreach (['navbar','mega','both'] as $target) {
+        $options = ['icon_motion_trigger'=>$trigger, 'icon_motion_target'=>$target];
+        foreach ([[$options, $sample], [[], $sample + $options]] as [$body, $original]) {
+            writeCategoryImages($body, $original, static function ($thumbnail, $menu, $icon) use ($sample, $options) {
+                checkIcon(array_slice($icon,4) === array_values($options), 'Salvare și păstrare la editare din aplicații mai vechi');
+                $row = categoryRow($sample + $options, ['public_base_url'=>'https://example.test/']);
+                checkIcon(array_intersect_key($row, $options) === $options, 'Opțiuni publice pentru animație');
+            });
+        }
+    }
+}
+writeCategoryImages(['icon_remove'=>true], $sample + ['icon_motion_trigger'=>'auto','icon_motion_target'=>'navbar'],
+    static function ($thumbnail, $menu, $icon) {
+        checkIcon($icon === [null,null,'none','black','both','both'], 'Eliminarea iconiței resetează preferințele');
+    });
+foreach ([['icon_motion_trigger'=>'random'], ['icon_motion_target'=>'all'], ['icon_motion_target'=>['navbar']]] as $body) {
+    try {
+        writeCategoryImages($body, $sample, static function () {});
+        throw new RuntimeException('Nu trebuie permisă o setare de animație necunoscută');
+    } catch (InvalidArgumentException $expected) {}
+}
 checkIcon($public['home_image_source'] === 'icon', 'Implicit iconiță când există');
 checkIcon($public['menu_icon_source'] === null, 'Categoriile existente nu au o alegere explicită');
 $textOnly = $sample + ['menu_icon_source'=>'none'];
@@ -65,11 +88,11 @@ foreach (['black','blue'] as $color) {
     $saved = $sample + ['icon_color'=>$color];
     checkIcon(categoryRow($saved, ['public_base_url'=>'https://example.test/'])['icon_color'] === $color, 'Culoare publică');
     writeCategoryImages([], $saved, static function ($thumbnail,$menu,$icon) use ($color,$sample) {
-        checkIcon($icon === [$sample['icon_key'],$sample['icon_path'],'pulse',$color], 'Păstrăm culoarea pentru clienți vechi');
+        checkIcon($icon === [$sample['icon_key'],$sample['icon_path'],'pulse',$color,'both','both'], 'Păstrăm culoarea pentru clienți vechi');
     });
 }
 writeCategoryImages(['icon_color'=>'blue'], $sample, static function ($thumbnail,$menu,$icon) use ($sample) {
-    checkIcon($icon === [$sample['icon_key'],$sample['icon_path'],'pulse','blue'], 'Schimbarea culorii păstrează imaginea și animația');
+    checkIcon($icon === [$sample['icon_key'],$sample['icon_path'],'pulse','blue','both','both'], 'Schimbarea culorii păstrează imaginea și animația');
 });
 try {
     writeCategoryImages(['icon_color'=>'red'], $sample, static function () {});
@@ -85,4 +108,18 @@ foreach ([['icon_key'=>'../fake'],['icon_motion'=>'random'],['icon_base64'=>base
 }
 $png = file_get_contents(dirname(__DIR__,2).'/website/assets/cubis-favicon.png');
 checkIcon(categoryIconUpload(base64_encode($png)) === ['png',$png], 'Transparența PNG trebuie păstrată');
+$menuDb = new PDO('sqlite::memory:');
+$menuDb->exec('CREATE TABLE shop_mega_menu_settings (id INTEGER PRIMARY KEY, desktop_px INTEGER, compact_px INTEGER, revision INTEGER)');
+$menuDb->exec('INSERT INTO shop_mega_menu_settings VALUES (1, 14, 12, 0)');
+$menu = megaMenuSettings($menuDb);
+checkIcon($menu === ['desktop_px'=>14, 'compact_px'=>12, 'revision'=>0], 'Valori inițiale pentru meniu');
+foreach ([['desktop_px'=>9], ['compact_px'=>23], ['desktop_px'=>12.5], ['revision'=>-1], ['revision'=>'0']] as $invalid) {
+    try {
+        saveMegaMenuSettings($menuDb, $invalid + $menu);
+        throw new RuntimeException('Setări de meniu invalide acceptate');
+    } catch (InvalidArgumentException $expected) {}
+}
+$saved = saveMegaMenuSettings($menuDb, ['desktop_px'=>18, 'compact_px'=>15, 'revision'=>0]);
+checkIcon($saved === ['desktop_px'=>18, 'compact_px'=>15, 'revision'=>1], 'Salvare Mega Menu');
+checkIcon(saveMegaMenuSettings($menuDb, $menu) === null && megaMenuSettings($menuDb) === $saved, 'Editările simultane nu se suprascriu');
 echo "category-icons: OK\n";

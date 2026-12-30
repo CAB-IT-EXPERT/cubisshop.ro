@@ -51,7 +51,7 @@
         <span data-checkout-empty-icon aria-hidden="true"></span>
         <h2 id="checkout-empty-title">Nu există produse de comandat</h2>
         <p>Adaugă produsele dorite în coș, apoi revino pentru finalizarea comenzii.</p>
-        <a href="/magazin#catalog">Descoperă produsele <span aria-hidden="true">→</span></a>
+        <a href="/magazin">Descoperă produsele <span aria-hidden="true">→</span></a>
       </section>
 
       <form class="cs-checkout-layout" data-checkout-form hidden novalidate>
@@ -142,8 +142,8 @@
 
           <div class="cs-checkout-coupon">
             <label for="checkout-coupon">Ai un cod de reducere?</label>
-            <div><input id="checkout-coupon" name="coupon_code" autocomplete="off" placeholder="Introdu codul" maxlength="80"><button type="button" data-coupon-apply>Aplică</button></div>
-            <p data-coupon-status hidden aria-live="polite"></p>
+            <div><input id="checkout-coupon" name="coupon_code" autocomplete="off" placeholder="Introdu codul" maxlength="80" aria-describedby="coupon-status"><button type="button" data-coupon-apply>Aplică</button></div>
+            <p id="coupon-status" data-coupon-status hidden aria-live="polite"></p>
           </div>
 
           <div class="cs-checkout-prices">
@@ -171,9 +171,9 @@
           <div class="cs-wallet" data-wallet="google_pay" data-google-pay inert></div>
           <div class="cs-wallet" data-wallet="apple_pay" data-apple-pay inert></div>
           <div class="cs-checkout-assurances cs-order-assurances" aria-label="Avantajele comenzii Cubis Shop">
-            <article><span data-assurance-icon="shield"></span><p><strong>Comandă protejată</strong><small>Date transmise în siguranță</small></p></article>
-            <article><span data-assurance-icon="truck"></span><p><strong>Livrare rapidă</strong><small>Informații clare despre transport</small></p></article>
-            <article><span data-assurance-icon="headset"></span><p><strong>Suport dedicat</strong><small>Ajutor când ai nevoie</small></p></article>
+            <article><span data-assurance-icon="shield"></span><p><strong>Plată 100% securizată</strong><small>Tranzacții criptate SSL prin Stripe</small></p></article>
+            <article><span data-assurance-icon="truck"></span><p><strong>Livrare rapidă în 24–48h</strong><small>Prin curier rapid oriunde în țară</small></p></article>
+            <article><span data-assurance-icon="headset"></span><p><strong><a href="/garantii-si-reclamatii#durata">Garanție 24 luni inclusă</a></strong><small>Suport tehnic rapid înainte și după achiziție</small></p></article>
           </div>
         </aside>
 

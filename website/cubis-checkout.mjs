@@ -1,3 +1,4 @@
+import { bindCoupon, displayPromotionTitle, orderItems } from "./cubis-coupon.mjs";
 import { activeShippingMethods, shippingAmount } from "./cubis-shipping.mjs";
 import { catalogApi, checkoutApi, customerApi, migrateHistoricalStorage, STORAGE_KEYS } from "./cubis-commerce-api.mjs?v=20261226-wallets";
 import { mountStripeWallet, wallets } from "./cubis-wallets.mjs?v=20261226-wallets";
@@ -28,9 +29,7 @@ const elements = {
   promotion: document.querySelector("[data-checkout-promotion]"),
   shipping: document.querySelector("[data-checkout-shipping]"),
   total: document.querySelector("[data-checkout-total]"),
-  couponInput: document.querySelector("#checkout-coupon"),
   couponApply: document.querySelector("[data-coupon-apply]"),
-  couponStatus: document.querySelector("[data-coupon-status]"),
   error: document.querySelector("[data-checkout-error]"),
   submitButtons: form.querySelectorAll("[data-checkout-submit]"),
   bottomTotal: form.querySelector("[data-bottom-total]"),
@@ -74,14 +73,6 @@ function cartQuantity() {
   return state.rows.reduce((sum, row) => sum + row.quantity, 0);
 }
 
-function orderItems() {
-  return state.rows.filter(row => row.product?.apiId).map(row => ({
-    product_id: row.product.apiId,
-    variant_id: row.product.variantId || null,
-    quantity: row.quantity,
-  }));
-}
-
 function localSubtotal() {
   return state.rows.reduce((sum, row) => sum + Number(row.product?.price || 0) * row.quantity, 0);
 }
@@ -97,12 +88,6 @@ function displayShipping(method, index) {
     name: unsafeCopy ? (index === 0 ? "Livrare rapidă" : `Metodă de livrare ${index + 1}`) : String(method?.name || "Livrare prin curier"),
     description: unsafeCopy ? "Curier la adresa indicată" : String(method?.description || method?.eta_label || "Livrare la adresa indicată"),
   };
-}
-
-function displayPromotionTitle(value) {
-  const title = String(value || "").trim();
-  if (!title || /\b(?:test|fictiv|diagnostic|g[- ]?trots)\b/i.test(title)) return "Reducere aplicată";
-  return title;
 }
 
 function renderProducts() {
@@ -390,48 +375,16 @@ async function loadCustomer() {
   }
 }
 
-async function refreshQuote(couponCode = state.coupon) {
-  const quote = await checkoutApi.promotionQuote({ items: orderItems(), coupon_code: couponCode });
-  state.quote = quote;
-  state.coupon = String(quote?.promotion_code || couponCode || "").trim().toUpperCase();
-  renderTotals();
-  return quote;
-}
-
-async function handleCoupon() {
-  if (elements.couponApply.disabled || state.submitting) return;
-  const removing = Boolean(state.coupon);
-  const code = removing ? "" : String(elements.couponInput.value || "").trim().toUpperCase();
-  if (!removing && !code) {
-    elements.couponStatus.hidden = false;
-    elements.couponStatus.className = "is-error";
-    elements.couponStatus.textContent = "Introdu un cod înainte de aplicare.";
-    elements.couponInput.focus();
-    return;
-  }
-  elements.couponApply.disabled = true;
-  updateSubmitButton();
-  elements.couponApply.textContent = removing ? "Eliminăm…" : "Verificăm…";
-  elements.couponStatus.hidden = true;
-  try {
-    const quote = await refreshQuote(code);
-    elements.couponInput.value = state.coupon;
-    elements.couponApply.textContent = state.coupon ? "Elimină" : "Aplică";
-    elements.couponStatus.hidden = false;
-    elements.couponStatus.className = "";
-    elements.couponStatus.textContent = state.coupon
-      ? `${displayPromotionTitle(quote?.promotion_title)} a fost aplicată.`
-      : "Codul a fost eliminat.";
-  } catch (error) {
-    elements.couponStatus.hidden = false;
-    elements.couponStatus.className = "is-error";
-    elements.couponStatus.textContent = error?.message || "Codul nu a putut fi verificat.";
-    elements.couponApply.textContent = state.coupon ? "Elimină" : "Aplică";
-  } finally {
-    elements.couponApply.disabled = false;
-    updateSubmitButton();
-  }
-}
+const refreshCoupon = bindCoupon({
+  quote: checkoutApi.promotionQuote,
+  blocked: () => state.submitting,
+  onBusy: updateSubmitButton,
+  render(quote, code) {
+    state.quote = quote;
+    state.coupon = code;
+    renderTotals();
+  },
+});
 
 function showSubmitError(message) {
   elements.error.textContent = message;
@@ -463,7 +416,7 @@ function orderPayload() {
     // Stripe acceptă localhost numai în modul TEST; în producție API-ul
     // normalizează strict originea la https://cubisshop.ro.
     return_base_url: location.origin,
-    items: orderItems(),
+    items: orderItems(state.rows),
   };
 }
 
@@ -500,9 +453,6 @@ elements.savedAddresses.addEventListener("click", event => {
   applyDeliveryAddress(address, { force: true });
   showToast(`Am completat ${address.label || "adresa salvată"}.`);
 });
-
-elements.couponApply.addEventListener("click", handleCoupon);
-elements.couponInput.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); void handleCoupon(); } });
 
 function validateCheckout() {
   if (!currentShipping() || !selectedMethod() || elements.couponApply.disabled) return;
@@ -665,6 +615,7 @@ async function boot() {
   const shellPromise = initShell({ active: "cart" });
   if (!state.cart.length) {
     await shellPromise;
+    try { sessionStorage.removeItem(STORAGE_KEYS.coupon); } catch { /* Stocarea poate fi dezactivată. */ }
     elements.loading.hidden = true;
     elements.empty.hidden = false;
     return;
@@ -686,7 +637,12 @@ async function boot() {
     renderShippingMethods();
     renderPaymentMethods();
     toggleCompanyFields();
-    try { await refreshQuote(""); } catch { renderTotals(); }
+    await refreshCoupon(state.rows);
+    window.addEventListener("pageshow", event => {
+      if (!event.persisted || state.submitting) return;
+      if (JSON.stringify(commerce.cart()) !== JSON.stringify(state.cart)) location.reload();
+      else void refreshCoupon(state.rows);
+    });
     elements.loading.hidden = true;
     form.hidden = false;
     currentView("begin_checkout", state.rows);

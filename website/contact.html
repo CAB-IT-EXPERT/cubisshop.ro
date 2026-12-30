@@ -26,33 +26,33 @@
       </nav>
 
       <section class="cs-contact-layout" aria-labelledby="contact-title">
-        <div class="cs-contact-intro">
-          <span class="cs-contact-eyebrow"><i aria-hidden="true"></i> Hai să vorbim</span>
-          <h1 id="contact-title">Suntem aici<br><em>pentru tine!</em></h1>
-          <p>Ai întrebări despre produse, comenzi sau compatibilitate? Spune-ne cu ce te putem ajuta, iar echipa Cubis Shop îți răspunde cât mai rapid.</p>
-
-          <div class="cs-contact-benefits" aria-label="Beneficiile suportului Cubis Shop">
-            <article>
-              <span data-contact-icon="bolt" aria-hidden="true"></span>
-              <div><strong>Răspuns rapid</strong><small>De obicei în câteva ore</small></div>
-            </article>
-            <article>
-              <span data-contact-icon="shield" aria-hidden="true"></span>
-              <div><strong>Suport dedicat</strong><small>Te ajutăm pas cu pas</small></div>
-            </article>
-            <article>
-              <span data-contact-icon="heart" aria-hidden="true"></span>
-              <div><strong>Oameni, nu roboți</strong><small>Discuți direct cu echipa noastră</small></div>
-            </article>
+        <div class="cs-contact-direct">
+          <div class="cs-contact-direct__heading">
+            <h1 id="contact-title">Contact <em>Cubis Shop</em></h1>
+            <p>Ai o întrebare despre un produs sau o comandă? Sună-ne sau scrie-ne.</p>
+          </div>
+          <div class="cs-contact-methods">
+            <a data-direct-phone hidden>
+              <span class="is-phone" data-contact-icon="phone" aria-hidden="true"></span>
+              <div><small>Telefon</small><strong></strong><em data-phone-hours></em></div>
+              <i data-contact-icon="arrow" aria-hidden="true"></i>
+            </a>
+            <a data-direct-whatsapp hidden target="_blank" rel="noopener noreferrer">
+              <span class="is-whatsapp" data-contact-icon="whatsapp" aria-hidden="true"></span>
+              <div><small>WhatsApp</small><strong></strong><em>Răspundem cât mai rapid</em></div>
+              <i data-contact-icon="arrow" aria-hidden="true"></i>
+            </a>
+            <a href="mailto:contact@cubisshop.ro">
+              <span class="is-email" data-contact-icon="mail" aria-hidden="true"></span>
+              <div><small>E-mail</small><strong>contact@cubisshop.ro</strong><em>Răspuns în cel mult 24 h</em></div>
+              <i data-contact-icon="arrow" aria-hidden="true"></i>
+            </a>
           </div>
         </div>
 
         <article class="cs-contact-form-card">
-          <header>
-            <span data-contact-icon="message" aria-hidden="true"></span>
-            <div><p>Contact Cubis Shop</p><h2>Scrie-ne un mesaj</h2></div>
-          </header>
           <form data-contact-form data-channel="email" method="post" novalidate>
+            <header><span data-contact-icon="message" aria-hidden="true"></span><h2>Scrie-ne un mesaj</h2></header>
             <div class="cs-contact-channels" role="radiogroup" aria-label="Cum vrei să trimiți mesajul?">
               <label>
                 <input type="radio" name="channel" value="email" checked>
@@ -71,7 +71,7 @@
               </label>
               <label class="cs-contact-field">
                 <span>E-mail <b data-email-required aria-hidden="true">*</b><em data-email-optional hidden>(opțional)</em></span>
-                <input name="email" type="email" autocomplete="email" inputmode="email" placeholder="nume@exemplu.ro" maxlength="120" required>
+                <input name="email" type="email" autocomplete="email" inputmode="email" placeholder="ana@site.ro" maxlength="120" required>
                 <small data-field-error></small>
               </label>
             </div>
@@ -94,7 +94,7 @@
 
             <label class="cs-contact-field">
               <span>Mesajul tău <b aria-hidden="true">*</b></span>
-              <textarea name="message" rows="4" placeholder="Cum te putem ajuta?" minlength="10" maxlength="1500" required></textarea>
+              <textarea name="message" rows="2" placeholder="Cum te putem ajuta?" minlength="10" maxlength="1500" required></textarea>
               <small class="cs-contact-message-meta"><span data-field-error></span><span><b data-message-count>0</b>/1500</span></small>
             </label>
 
@@ -104,40 +104,9 @@
               <i data-contact-icon="arrow" aria-hidden="true"></i>
             </button>
             <p class="cs-contact-status" data-contact-status role="status" aria-live="polite"></p>
-            <p class="cs-contact-privacy"><span data-contact-icon="lock" aria-hidden="true"></span><span data-channel-hint>Mesajul ajunge direct la contact@cubisshop.ro.</span></p>
+            <p class="cs-contact-privacy"><span data-contact-icon="lock" aria-hidden="true"></span><span data-channel-hint>Destinatarul este contact@cubisshop.ro.</span></p>
           </form>
         </article>
-
-        <aside class="cs-contact-direct" aria-labelledby="direct-contact-title">
-          <div class="cs-contact-direct__heading">
-            <span>Contact direct</span>
-            <h2 id="direct-contact-title">Alege cum vrei să vorbim</h2>
-            <p>Ne poți suna sau ne poți scrie pe WhatsApp ori prin e-mail.</p>
-          </div>
-
-          <div class="cs-contact-methods">
-            <a data-direct-phone hidden>
-              <span class="is-phone" data-contact-icon="phone" aria-hidden="true"></span>
-              <div><small>Telefon</small><strong></strong><em data-phone-hours></em></div>
-              <i data-contact-icon="arrow" aria-hidden="true"></i>
-            </a>
-            <a data-direct-whatsapp hidden target="_blank" rel="noopener noreferrer">
-              <span class="is-whatsapp" data-contact-icon="whatsapp" aria-hidden="true"></span>
-              <div><small>WhatsApp</small><strong></strong><em>Răspundem cât mai rapid</em></div>
-              <i data-contact-icon="arrow" aria-hidden="true"></i>
-            </a>
-            <a href="mailto:contact@cubisshop.ro">
-              <span class="is-email" data-contact-icon="mail" aria-hidden="true"></span>
-              <div><small>E-mail</small><strong>contact@cubisshop.ro</strong><em>Răspuns în cel mult 24 h</em></div>
-              <i data-contact-icon="arrow" aria-hidden="true"></i>
-            </a>
-          </div>
-
-          <div class="cs-contact-direct__note">
-            <span data-contact-icon="headset" aria-hidden="true"></span>
-            <p><strong>Ai nevoie de o recomandare?</strong>Spune-ne ce cauți și te ajutăm să alegi.</p>
-          </div>
-        </aside>
       </section>
     </div>
   </main>

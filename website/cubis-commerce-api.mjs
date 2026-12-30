@@ -3,6 +3,7 @@ export const API_URL = "/shop-api/api-v2.php";
 export const STORAGE_KEYS = Object.freeze({
   favorites: "cubis-favorite-products-v1",
   cart: "cubis-cart-products-v1",
+  coupon: "cubis-cart-coupon-v1",
   customerToken: "cubis-customer-session-v1",
   customerProfile: "cubis-customer-profile-v1",
   device: "cubis-shop-device-v1",

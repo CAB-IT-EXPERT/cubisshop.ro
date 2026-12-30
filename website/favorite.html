@@ -25,7 +25,7 @@
       <nav class="cs-breadcrumb" aria-label="Breadcrumb"><a href="/">Acasă</a><span>›</span><a href="/cont">Contul meu</a><span>›</span><span aria-current="page">Produse favorite</span></nav>
 
       <section class="cs-favorites-hero" aria-labelledby="favorites-title">
-        <div class="cs-favorites-hero__title"><span data-favorites-heart aria-hidden="true"></span><div><h1 id="favorites-title">Produsele mele favorite</h1><p data-favorites-summary>Încărcăm lista ta de favorite…</p></div></div>
+        <div class="cs-favorites-hero__title"><span data-favorites-heart aria-hidden="true"></span><div><h1 id="favorites-title">Produsele mele <span>favorite</span></h1><p data-favorites-summary>Încărcăm lista ta de favorite…</p></div></div>
         <button class="cs-favorites-share" type="button" data-share-favorites><span data-share-icon></span><span>Distribuie lista</span></button>
       </section>
 
@@ -46,11 +46,18 @@
 
     <section class="cs-favorites-recommendations" data-recommendations-section hidden aria-labelledby="recommendations-title">
       <div class="cs-container">
-        <div class="cs-favorites-recommendations__head"><div><span data-sparkle-icon></span><h2 id="recommendations-title">S-ar putea să îți mai placă și</h2></div><a href="/magazin#catalog">Vezi toate recomandările <span aria-hidden="true">→</span></a></div>
-        <div class="cs-favorites-recommendations__viewport">
-          <button class="cs-favorites-carousel-control is-prev" type="button" data-recommendations-prev aria-label="Recomandările anterioare"><span data-recommendations-prev-icon></span></button>
-          <div class="cs-favorites-recommendations__rail" data-recommendations-rail></div>
-          <button class="cs-favorites-carousel-control is-next" type="button" data-recommendations-next aria-label="Următoarele recomandări"><span data-recommendations-next-icon></span></button>
+        <div class="cs-section-heading cs-collection-heading">
+          <div><p class="cs-collection-heading__eyebrow">RECOMANDĂRI</p><h2 id="recommendations-title">S-ar putea să-ți placă<span aria-hidden="true">.</span></h2></div>
+          <a href="/magazin">Vezi toate produsele <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="cs-product-carousel">
+          <div class="cs-product-grid cs-product-grid--carousel" data-recommendations-rail id="favorites-recommendations" tabindex="0" role="region" aria-labelledby="recommendations-title"></div>
+          <div class="cs-carousel-controls" data-recommendations-controls hidden>
+            <span data-recommendations-count></span>
+            <div class="cs-carousel-progress" aria-hidden="true"><span data-recommendations-progress></span></div>
+            <button type="button" data-recommendations-prev aria-controls="favorites-recommendations" aria-label="Recomandările anterioare"></button>
+            <button type="button" data-recommendations-next aria-controls="favorites-recommendations" aria-label="Următoarele recomandări"></button>
+          </div>
         </div>
       </div>
     </section>

@@ -16,22 +16,39 @@ const fields = [...form.querySelectorAll(".cs-contact-field :is(input, select, t
 const submit = form.querySelector("button[type=submit]");
 const hint = form.querySelector("[data-channel-hint]");
 const emailHint = hint.textContent;
+const emailExample = form.elements.email.placeholder;
 
 function syncChannel() {
   const email = form.elements.channel.value === "email";
   form.dataset.channel = email ? "email" : "whatsapp";
   form.elements.email.required = email;
+  form.elements.email.placeholder = email ? emailExample : "E-mail opțional";
   form.querySelector("[data-email-required]").hidden = !email;
   form.querySelector("[data-email-optional]").hidden = email;
   submit.disabled = !email && !directWhatsApp.href;
   submitLabel.textContent = email ? "Trimite prin e-mail" : submit.disabled ? "Se încarcă…" : "Trimite pe WhatsApp";
   submit.querySelector(".cs-contact-submit__icon").innerHTML = icon(email ? "mail" : "whatsapp");
-  hint.textContent = email ? emailHint : "Mesajul se deschide în WhatsApp, unde confirmi trimiterea.";
+  hint.textContent = email ? emailHint : "Confirmi trimiterea în WhatsApp.";
   status.textContent = "";
   syncFieldState(form.elements.email);
 }
 
 const shellPromise = initShell({ active: "contact" });
+
+// On narrow screens the floating actions would cover the submit button.
+if ("IntersectionObserver" in window) {
+  let visibility;
+  const observeActions = () => {
+    visibility?.disconnect();
+    const top = Math.max(0, window.innerHeight - 155);
+    visibility = new IntersectionObserver(([entry]) => {
+      document.body.classList.toggle("has-contact-form-in-view", entry.isIntersecting);
+    }, { rootMargin: `-${top}px 0px 0px 0px` });
+    visibility.observe(form);
+  };
+  observeActions();
+  window.addEventListener("resize", observeActions);
+}
 
 document.querySelectorAll("[data-contact-icon]").forEach(host => {
   host.innerHTML = icon(host.dataset.contactIcon);

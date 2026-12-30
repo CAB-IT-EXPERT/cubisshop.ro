@@ -28,6 +28,11 @@ for (const page of legalPages) {
 }
 
 const legalModule = fs.readFileSync(path.join(website, 'cubis-legal.mjs'), 'utf8');
+assert.doesNotMatch(legalModule, /Aceste informații sunt citite din|Completează firma implicită/);
+const legalStyles = fs.readFileSync(path.join(website, 'cubis-legal.css'), 'utf8');
+const cartStyles = fs.readFileSync(path.join(website, 'cubis-order-banner.css'), 'utf8');
+assert.match(cartStyles, /\.cs-order-title h1 \{[^}]*font-size: var\(--cs-page-title-size\)/);
+assert.match(legalStyles, /\.cs-legal-hero h1, \.cs-return-hero h1 \{[^}]*font-size: var\(--cs-page-title-size\)/);
 assert.match(legalModule, /initShell\(\)/);
 assert.match(legalModule, /config\?\.company/);
 assert.match(legalModule, /config\?\.shipping_methods/);

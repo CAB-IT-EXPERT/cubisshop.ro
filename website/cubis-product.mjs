@@ -1,3 +1,4 @@
+import { formatDescription } from "./cubis-description.mjs";
 import { currentView } from "./cubis-analytics.mjs";
 import {
   api,
@@ -17,7 +18,6 @@ import {
 } from "./cubis-storefront.mjs?v=20261225-8";
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-8";
-import { legalWarrantyMonths } from "./cubis-guarantee-data.mjs";
 import { request as readCompliance, withDefaults } from "./cubis-compliance.mjs";
 import { breadcrumbMarkup, breadcrumbSchema, productTrail } from "./cubis-product-breadcrumbs.mjs";
 
@@ -43,7 +43,7 @@ function productIdentifier() {
 
 function safeRichText(html) {
   const template = document.createElement("template");
-  template.innerHTML = String(html || "");
+  template.innerHTML = formatDescription(String(html || ""), "display");
   const allowed = new Set(["P", "BR", "DIV", "SPAN", "U", "S", "FIGURE", "FIGCAPTION", "IMG", "HR", "BLOCKQUOTE", "STRONG", "B", "EM", "I", "UL", "OL", "LI", "H2", "H3", "H4", "A", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"]);
   const nodes = [...template.content.querySelectorAll("*")];
   nodes.forEach(node => {
@@ -282,8 +282,8 @@ function renderSummary(product, config, selectionOnly = false) {
   document.querySelector("[data-product-subtitle]").textContent = product.short_description || product.categoryName || "Detalii din catalogul Cubis Shop";
   document.querySelector("[data-product-sku]").textContent = product.sku ? `SKU: ${product.sku}` : "";
   const brand = document.querySelector("[data-product-brand]");
-  brand.textContent = product.brandNames.length ? `Compatibilitate: ${product.brandNames.join(", ")}` : product.manufacturerName ? `Producător: ${product.manufacturerName}` : "";
-  if (!product.brandNames.length && product.manufacturerName) brand.insertAdjacentHTML("afterbegin", manufacturerLogo(product.manufacturer_id));
+  brand.textContent = product.manufacturerName ? `Producător: ${product.manufacturerName}` : "";
+  if (product.manufacturerName) brand.insertAdjacentHTML("afterbegin", manufacturerLogo(product.manufacturer_id));
   const badge = document.querySelector("[data-product-badge]");
   const badgeText = productBadge(product);
   badge.textContent = badgeText;
@@ -352,7 +352,19 @@ function bindPurchase(product, price) {
   const toolbar = document.querySelector(".cs-product-actions");
   const bar = purchaseBar();
   const stockLabel = product.inStock ? "În stoc" : "Stoc epuizat";
-  bar.innerHTML = `<div class="cs-sticky-summary"><b>${escapeHtml(product.variantLabel ? `${product.name} · ${product.variantLabel}` : product.name)}</b><strong>${price}</strong><span class="${product.inStock ? "" : "is-out"}">${stockLabel}</span></div>`;
+  const title = product.variantLabel ? `${product.name} · ${product.variantLabel}` : product.name;
+  bar.innerHTML = `<div class="cs-sticky-item">
+    <div class="cs-sticky-thumb" aria-hidden="true">${icon("package")}</div>
+    <div class="cs-sticky-summary"><b>${escapeHtml(title)}</b><strong>${price}</strong><span class="${product.inStock ? "" : "is-out"}">${stockLabel}</span></div>
+  </div>`;
+  const thumbnail = product.imageUrl || product.images?.[0]?.url;
+  if (thumbnail) {
+    const image = new Image(64, 64);
+    image.alt = "";
+    image.onerror = () => image.remove();
+    bar.querySelector(".cs-sticky-thumb").append(image);
+    image.src = thumbnail;
+  }
   bar.append(toolbar.querySelector(".cs-quantity").cloneNode(true), toolbar.querySelector("[data-main-add]").cloneNode(true));
   const controls = [toolbar, bar];
   const inputs = controls.map(host => host.querySelector("[data-quantity]"));
@@ -416,20 +428,6 @@ function bindPurchase(product, price) {
     window.removeEventListener("scroll", update);
     observer.disconnect();
   };
-}
-
-function renderFacts(product) {
-  const rows = [
-    product.categoryName && ["grid", "Categorie", product.categoryName],
-    product.brandNames.length && ["puzzle", "Compatibilitate", product.brandNames.join(", ")],
-    product.manufacturerName && ["factory", "Producător", product.manufacturerName],
-    product.product_model && ["check", "Model", product.product_model],
-    product.unit_of_measure && ["package", "Unitate", product.unit_of_measure],
-    legalWarrantyMonths(product) && ["shield", "Garanție legală", "2 ani"],
-  ].filter(Boolean).slice(0, 4);
-  const host = document.querySelector("[data-product-facts]");
-  host.hidden = rows.length === 0;
-  host.innerHTML = rows.map(([name, label, value]) => `<article>${name === "factory" ? manufacturerLogo(product.manufacturer_id) : ""}${icon(name)}<div><strong>${escapeHtml(label)}</strong><span>${escapeHtml(value)}</span></div></article>`).join("");
 }
 
 function specsMarkup(product) {
@@ -964,7 +962,6 @@ async function loadProduct() {
     currentProduct = renderVariantPicker(product, currentConfig);
     renderGallery(currentProduct);
     renderSummary(currentProduct, currentConfig);
-    renderFacts(product);
     await renderPanels(product, currentConfig);
     await renderRelated(product, catalog);
     updateMetadata(product);

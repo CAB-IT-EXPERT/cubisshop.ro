@@ -13,6 +13,8 @@ website/*
 !website/cubis-product-search.mjs
 !website/cubis-search-normalize.mjs
 !website/cubis-social.mjs
+!website/cubis-description.mjs
+!website/cubis-description.d.mts
 !website/cubis-schedule.mjs
 !website/cubis-social.d.mts
 !website/cubis-compliance.mjs

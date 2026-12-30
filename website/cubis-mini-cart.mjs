@@ -86,7 +86,7 @@ export function bindMiniCart(trigger, {
       const message = empty ? "Coșul tău este gol" : error ? "Nu am putut încărca produsele." : "Se încarcă produsele…";
       list.innerHTML = `<div class="cs-mini__empty">
         <span>${icon(empty ? "cart" : error ? "info" : "package")}</span><strong>${message}</strong>
-        ${empty ? `<a href="/magazin#catalog">Descoperă produsele ${icon("arrow")}</a>` : ""}</div>`;
+        ${empty ? `<a href="/magazin">Descoperă produsele ${icon("arrow")}</a>` : ""}</div>`;
       if (pending && catalogStatus === "idle") {
         catalogStatus = "loading";
         data.catalog().then(() => { catalogStatus = "ready"; }, () => { catalogStatus = "error"; })
@@ -229,7 +229,7 @@ export function bindMiniCart(trigger, {
       show(message);
     });
   });
-  if (checkout) document.addEventListener("cubis:checkout-totals", event => {
+  document.addEventListener("cubis:checkout-totals", event => {
     checkoutTotals = event.detail;
     if (panel.open) render();
   });

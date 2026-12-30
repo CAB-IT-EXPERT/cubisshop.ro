@@ -6,12 +6,14 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LayoutGrid, ArrowRightLeft, AlignLeft, Ban, Check, ChevronLeft, ChevronRight, Factory, FolderTree, Globe,
+  Play, MousePointer2, Layers, PanelTop, PanelsTopLeft,
   ImageIcon, LockKeyhole, Pencil, Plus, RefreshCw, Search, Tags, Trash2, Truck, X, type LucideIcon } from 'lucide-react-native';
 import { SvgUri, SvgXml } from 'react-native-svg';
 import { shopApi, type CategoryIcon, type CategoryIconPage, type ShopCategory } from '@/services/shopApi';
 import { definitions, catalogSorts, catalogFilterGroups, indexCatalog, filterCatalog, deletionNote,
   type CatalogView, type CatalogSort, type CatalogFilters, type Entry,
   categoryIconChanges, categoryIconDraft, iconColors, iconGroups, iconLabel, iconName, iconSearchQuery, iconMotions, homeImageChoice, homeImageOptions, menuImageChoice, menuImagePreference, menuImageOptions, menuImageHelp,
+  iconMotionTriggers, iconMotionTargets, iconMotionHelp, iconMotionPlacement, iconMotionSaveError,
   type CategoryIconDraft, type HomeImageSource, type MenuImageSource } from '../shared/catalog';
 import { ProductInput, ProductLabel } from './ShopProductControls';
 import ShopPagination from './ShopPagination';
@@ -127,6 +129,27 @@ function MotionPreview({value}:{value:CategoryIconDraft}) {
   ]}}><IconPicture value={value}/></Animated.View>;
 }
 
+const motionSymbols = {auto:Play, hover:MousePointer2, both:Layers, navbar:PanelTop, mega:PanelsTopLeft};
+function MotionSetting<T extends keyof typeof motionSymbols>({title, choices, selected, help, onSelect}:{
+  title:string; choices:[T,string][]; selected:T; help:string; onSelect:(value:T)=>void;
+}) {
+  return <View style={s.motionSetting}>
+    <Text style={s.motionTitle}>{title}</Text>
+    <View style={s.tones} accessibilityRole="radiogroup" accessibilityLabel={title}>
+      {choices.map(([id,name])=>{
+        const active=selected===id;
+        const Glyph:LucideIcon=motionSymbols[id];
+        return <TouchableOpacity key={id} accessibilityRole="radio" accessibilityLabel={name}
+          aria-checked={active} onPress={()=>onSelect(id)} style={[s.motionChoice,active&&s.selectedTab]}>
+          <Glyph size={16} color={active?blue:muted}/>
+          <Text style={[s.tabText,s.menuOptionText,active&&s.blue]}>{name}</Text>
+        </TouchableOpacity>;
+      })}
+    </View>
+    <Text style={s.motionHelp} accessibilityLiveRegion="polite">{help}</Text>
+  </View>;
+}
+
 export function IconLibrary({token,value,onChoose,onClose,guideTitle,hasDefaultIcon,shipping}:{
   token:string; value:CategoryIconDraft; onChoose:(next:CategoryIconDraft)=>void; onClose:()=>void; guideTitle?:string;
   hasDefaultIcon?:boolean; shipping?:boolean;
@@ -160,7 +183,7 @@ export function IconLibrary({token,value,onChoose,onClose,guideTitle,hasDefaultI
     setBusy(true);setError('');
     try {
       const file=await pickCatalogFile(true);
-      if(file) onChoose({key:'',uri:file.uri,motion:value.motion,color:value.color});
+      if(file) onChoose({key:'',uri:file.uri,motion:value.motion,trigger:value.trigger,target:value.target,color:value.color});
     } catch(e) {setError(e instanceof Error?e.message:'Nu am putut citi iconița.');}
     finally{setBusy(false);}
   };
@@ -177,7 +200,7 @@ export function IconLibrary({token,value,onChoose,onClose,guideTitle,hasDefaultI
       <View style={s.tile}><SvgXml xml={picked.svg} color={tint} width={30} height={30}/></View>
       <View style={s.flex}><Text style={s.name} numberOfLines={1}>{iconName(picked)}</Text>
         <Text style={s.meta} numberOfLines={1}>{carriers ? 'Livrare și curieri' : guideTitle ? 'Colecția ' + picked.key.split(':')[0] : picked.key.replace(':',' / ').replace(/-/g,' ')}</Text></View>
-      <TouchableOpacity accessibilityRole="button" disabled={busy} style={s.primary} onPress={()=>onChoose({key:picked.key,label:iconName(picked),uri:'',motion:value.motion,svg:picked.svg,color:value.color})}>
+      <TouchableOpacity accessibilityRole="button" disabled={busy} style={s.primary} onPress={()=>onChoose({key:picked.key,label:iconName(picked),uri:'',motion:value.motion,trigger:value.trigger,target:value.target,svg:picked.svg,color:value.color})}>
         <Check size={17} color="white"/><Text style={s.white}>Alege</Text>
       </TouchableOpacity>
     </View>}
@@ -425,6 +448,8 @@ function Editor({view,token,action,categories,onClose,onDone}:Omit<Props,'onView
             : !photos.thumbnail.uri && category?.thumbnail_url ? {thumbnail_remove:true} : {}),
           ...(photos.menu_image.upload ? {menu_image_base64:photos.menu_image.upload}
             : !photos.menu_image.uri && category?.menu_image_url ? {menu_image_remove:true} : {})};
+        const motionError = iconMotionSaveError(category ?? categories[0], data);
+        if (motionError) throw new Error(motionError);
         if(item) await shopApi.updateCategory(token,item.id,data);
         else await shopApi.createCategory(token,data);
       }else{
@@ -509,6 +534,7 @@ function Editor({view,token,action,categories,onClose,onDone}:Omit<Props,'onView
                 <Text style={[s.tabText,symbol.color===id&&s.selectedTone]}>{name}</Text>
               </TouchableOpacity>)}
           </View>}
+          <Text style={s.motionTitle}>Animație</Text>
           <View style={s.tabs} accessibilityRole="radiogroup" accessibilityLabel="Animație iconiță">
             {iconMotions.map(([effect,label])=>
               <TouchableOpacity key={effect} style={[s.tab,symbol.motion===effect&&s.selectedTab]} accessibilityRole="radio"
@@ -516,6 +542,12 @@ function Editor({view,token,action,categories,onClose,onDone}:Omit<Props,'onView
                 <Text style={[s.tabText,symbol.motion===effect&&s.blue]}>{label}</Text>
               </TouchableOpacity>)}
           </View>
+          {symbol.motion!=='none' && <View style={s.motionOptions}>
+            <MotionSetting title="Când pornește?" choices={iconMotionTriggers} selected={symbol.trigger}
+              onSelect={trigger=>setSymbol({...symbol,trigger})} help={iconMotionHelp(symbol.trigger)}/>
+            <MotionSetting title="Unde se animă?" choices={iconMotionTargets} selected={symbol.target}
+              onSelect={target=>setSymbol({...symbol,target})} help={iconMotionPlacement(symbol.target,!!parent,menuMark)}/>
+          </View>}
         </>}
         {(['menu','home'] as const).map(place=>{
           const menu=place==='menu';
@@ -625,6 +657,11 @@ const s=StyleSheet.create({
   uploadInfo:{fontFamily:'Inter-Regular',fontSize:11,lineHeight:16,color:muted},
   iconChange:{...box,...line,...center,paddingHorizontal:9,minHeight:35,gap:5,borderRadius:10},
   iconField:{gap:10,borderWidth:1,borderColor:edge},
+  motionOptions:{...box,backgroundColor:'white',gap:13,padding:10,borderRadius:14},
+  motionSetting:{gap:6},
+  motionTitle:{fontFamily:'Inter-SemiBold',fontSize:13,color:ink},
+  motionChoice:{...center,flex:1,minHeight:48,gap:3,paddingVertical:5,borderRadius:11},
+  motionHelp:{fontFamily:'Inter-Regular',fontSize:12,lineHeight:17,color:muted},
   tones:{...line,padding:3,borderRadius:14,backgroundColor:'#e6eff9',gap:2},
   tone:{...line,...center,flexGrow:1,flexShrink:1,minHeight:38,borderRadius:11,gap:6,paddingHorizontal:3},
   swatch:{...center,width:17,height:17,borderRadius:9},selectedTone:{color:ink},

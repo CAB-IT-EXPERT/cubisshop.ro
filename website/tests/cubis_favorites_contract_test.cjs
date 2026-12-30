@@ -21,6 +21,12 @@ for (const marker of [
 ]) assert.ok(html.includes(marker), `favorite page must include ${marker}`);
 
 assert.match(script, /commerce\.favorites\(\)/, 'favorite page must use the shared favorite store');
+assert.match(html, /Produsele mele <span>favorite<\/span>/);
+assert.match(css, /\.cs-favorite-card__media \{[^}]*background: #fff;/);
+assert.match(css, /\.cs-favorite-card__title \{[^}]*-webkit-line-clamp: 3;/);
+assert.match(script, /cs-product-card__category[\s\S]*?class="cs-favorite-card__title"[^>]*title=/);
+assert.match(script, /rows\.map\(product => productCard\(product\)\)/, 'recommendations use the storefront card');
+assert.match(html, /cs-product-grid--carousel[^>]*data-recommendations-rail/);
 assert.match(script, /commerce\.registerProducts\(products\)/, 'favorite page must register products with the shared cart store');
 assert.match(script, /data-product-add/, 'favorite cards must expose the shared add-to-cart interaction');
 assert.match(script, /state\.selected/, 'favorite page must keep an explicit bulk selection');

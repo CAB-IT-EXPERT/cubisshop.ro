@@ -1,7 +1,10 @@
 import { currentView } from "./cubis-analytics.mjs";
-import { commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute, renderShippingProgress } from "./cubis-storefront.mjs?v=20261225-8";
+import { checkoutApi } from "./cubis-commerce-api.mjs";
+import { bindCoupon, displayPromotionTitle } from "./cubis-coupon.mjs";
+import { shippingAmount } from "./cubis-shipping.mjs";
+import { PREVIEW_DEMO, commerce, data, escapeHtml, icon, initShell, money, productCountLabel, productRoute, renderShippingProgress } from "./cubis-storefront.mjs?v=20261225-8";
 
-const state = { config: null, toastTimer: 0 };
+const state = { config: null, summary: null, toastTimer: 0 };
 const elements = {
   loading: document.querySelector("[data-cart-loading]"),
   empty: document.querySelector("[data-cart-empty]"),
@@ -10,6 +13,9 @@ const elements = {
   heroCount: document.querySelector("[data-cart-hero-count]"),
   listCount: document.querySelector("[data-cart-list-count]"),
   subtotal: document.querySelector("[data-cart-subtotal]"),
+  discountRow: document.querySelector("[data-cart-discount-row]"),
+  discount: document.querySelector("[data-cart-discount]"),
+  promotion: document.querySelector("[data-cart-promotion]"),
   total: document.querySelector("[data-cart-total]"),
   deliveryRow: document.querySelector("[data-cart-delivery-row]"),
   delivery: document.querySelector("[data-cart-delivery]"),
@@ -53,11 +59,13 @@ function cartItem({ id, quantity, product, maxQuantity }) {
   return `<article class="cs-cart-item" data-cart-item="${escapeHtml(id)}">
     <a class="cs-cart-item__media" href="${productRoute(product)}" aria-label="Vezi ${escapeHtml(product.name)}">
       ${productImage(product)}
-      <span class="cs-cart-item__stock${product.inStock ? "" : " is-out"}">${icon(product.inStock ? "check" : "info")} ${product.inStock ? "În stoc" : "Indisponibil"}</span>
     </a>
     <div class="cs-cart-item__body">
       <h3><a href="${productRoute(product)}">${escapeHtml(product.name)}</a></h3>
-      ${product.sku ? `<span class="cs-cart-item__sku">SKU: ${escapeHtml(product.sku)}</span>` : ""}
+      <div class="cs-cart-item__meta">
+        ${product.sku ? `<span class="cs-cart-item__sku">SKU: ${escapeHtml(product.sku)}</span>` : ""}
+        <span class="cs-cart-item__stock${product.inStock ? "" : " is-out"}">${icon(product.inStock ? "check" : "info")} ${product.inStock ? "În stoc" : "Indisponibil"}</span>
+      </div>
     </div>
     <div class="cs-cart-item__price">
       <small>Preț unitar</small><strong>${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}
@@ -93,9 +101,32 @@ function renderSummary({ methods, delivery, total, currency }) {
   elements.paymentNote.textContent = card && cash ? "Online sau la primirea coletului." : card ? "Plătești online la finalizarea comenzii." : "Plătești la primirea coletului.";
 }
 
+function renderPrices(quote) {
+  const { methods, currency } = state.summary;
+  const subtotal = Number(quote?.subtotal ?? state.summary.subtotal);
+  const discount = Math.max(0, Number(quote?.discount_total || 0));
+  const delivery = shippingAmount(methods[0], subtotal);
+  const total = Math.max(0, subtotal - discount) + (delivery ?? 0);
+  const summary = { ...state.summary, subtotal, discount, delivery, total };
+  elements.subtotal.textContent = money(subtotal, currency);
+  elements.discountRow.hidden = discount <= 0;
+  elements.discount.textContent = `−${money(discount, currency)}`;
+  elements.promotion.textContent = quote?.promotion_title ? displayPromotionTitle(quote.promotion_title) : "";
+  renderSummary(summary);
+  renderShippingProgress(elements.progress, summary);
+  document.dispatchEvent(new CustomEvent("cubis:checkout-totals", { detail: { subtotal, discount, delivery, total } }));
+}
+
+const refreshCoupon = PREVIEW_DEMO ? null : bindCoupon({
+  quote: checkoutApi.promotionQuote,
+  render: renderPrices,
+  onBusy(busy) { elements.checkout.disabled = busy || !state.summary.canCheckout; },
+});
+
 function renderCart() {
   const summary = commerce.cartSummary(state.config);
-  const { rows, subtotal, savings, currency } = summary;
+  state.summary = summary;
+  const { rows, savings, currency } = summary;
   const countLabel = productCountLabel(rows);
 
   elements.loading.hidden = true;
@@ -104,12 +135,14 @@ function renderCart() {
   elements.heroCount.textContent = countLabel;
   elements.listCount.textContent = countLabel;
   elements.items.innerHTML = rows.map(cartItem).join("");
-  elements.subtotal.textContent = money(subtotal, currency);
-  renderSummary(summary);
-  renderShippingProgress(elements.progress, summary);
+  renderPrices(null);
   elements.savingsRow.hidden = savings <= 0;
   elements.savings.textContent = savings > 0 ? `−${money(savings, currency)}` : money(0, currency);
-  elements.checkout.disabled = !summary.canCheckout;
+  if (refreshCoupon) void refreshCoupon(rows, summary.canCheckout);
+  else {
+    document.querySelector(".cs-checkout-coupon").hidden = true;
+    elements.checkout.disabled = !summary.canCheckout;
+  }
   commerce.sync();
 }
 
@@ -150,6 +183,10 @@ commerce.addEventListener("change", event => {
 
 addEventListener("storage", event => {
   if (event.key?.includes("cart")) renderCart();
+});
+
+addEventListener("pageshow", event => {
+  if (event.persisted) renderCart();
 });
 
 try {

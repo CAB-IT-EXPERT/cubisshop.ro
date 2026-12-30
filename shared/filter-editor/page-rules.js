@@ -15,7 +15,7 @@ function sourceHint(row) {
     brand:"Modelele compatibile cu produsele de pe pagină",
     manufacturer:"Producătorii produselor de pe pagină",
     price:"Intervalul de preț din catalog",
-    availability:"Produsele în stoc sau epuizate",
+    availability:"Comutatorul „Doar în stoc”",
   }[row.id] || "Din catalog";
 }
 

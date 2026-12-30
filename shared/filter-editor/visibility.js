@@ -150,7 +150,8 @@ function testVisibility() {
 }
 
 function hasFilterOptions(row,id,page) {
-  if (["price","availability"].includes(row.id) && limitedOptions([row],row.id,id)) return page.products.length > 0;
+  if (row.id === "price" && limitedOptions([row],row.id,id)) return page.products.length > 0;
+  if (row.id === "availability" && limitedOptions([row],row.id,id)) return page.facts.some(p => p.stock === "yes");
   if (row.allAttributes) return dynamicRows(row,id,page).length > 0;
   if (row.choices || row.attribute != null) return !!customOptions([row],page.products,categories,page.facts).get(row.id)?.length;
   if (["category","manufacturer","brand"].includes(row.id)) return standardOptions([row],id,page.facts)[row.id].length > 0;

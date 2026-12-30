@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -14,6 +15,7 @@ from urllib.parse import parse_qs, unquote, urlsplit, urlunsplit
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WEBSITE_ROOT = PROJECT_ROOT / "website"
 FILTERS_PATH = "/shop-api/catalog-filters-api.php"
+PUBLIC_LOGO = re.compile(r"/shop-api/uploads/(?:manufacturers|categories)/[a-f0-9]{32}\.(?:jpg|webp|png)")
 DEMO_FIXTURE_PATH = PROJECT_ROOT / "scripts" / "fixtures" / "cubis-storefront-demo.json"
 DEMO_FIXTURES_ENABLED = False
 
@@ -151,6 +153,29 @@ class CleanUrlHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         request_path = urlsplit(self.path).path
+        logo_path = self.path.removeprefix("/.cache")
+        if self.path.startswith("/.cache/") and PUBLIC_LOGO.fullmatch(logo_path):
+            if (WEBSITE_ROOT / self.path.lstrip("/")).is_file():
+                return super().do_GET()
+            # Serve only public, immutable logo files from our own shop. This
+            # lets the local preview measure their padding just like production.
+            try:
+                with urllib.request.urlopen("https://cubisshop.ro" + logo_path, timeout=6) as response:
+                    mime = response.headers.get_content_type()
+                    if mime not in ("image/jpeg", "image/png", "image/webp"):
+                        return self.send_error(415)
+                    payload = response.read(4 * 1024 * 1024 + 1)
+                    if len(payload) > 4 * 1024 * 1024:
+                        return self.send_error(413)
+            except (OSError, urllib.error.URLError):
+                return self.send_error(502)
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if request_path == "/__preview__/cubis-demo.json":
             self._serve_demo_fixture()
             return

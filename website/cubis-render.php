@@ -84,9 +84,7 @@ function cubisRenderProduct(string $html, array $p, array $item, array $categori
     $crumbs = cubisBreadcrumbData($trail);
     $name = discoveryEscape($item['name']);
     $subtitle = shopProductSeoText($p['short_description'] ?? '') ?: $item['category'];
-    $brands = array_filter(array_map('shopProductSeoText', array_column($p['brands'] ?? [], 'name')));
-    $brand = $brands ? 'Compatibilitate: ' . discoveryEscape(implode(', ', $brands))
-        : ($item['brand'] ? 'Producător: ' . discoveryEscape($item['brand']) : '');
+    $brand = $item['brand'] !== '' ? 'Producător: ' . discoveryEscape($item['brand']) : '';
     $image = $item['image'] !== '' ? 'src="' . discoveryEscape($item['image']) . '" alt="' . $name . '" fetchpriority="high"' : 'alt="" hidden';
     return strtr(cubisServerShell($html), [
         '</head>' => $crumbs . '</head>',
@@ -103,7 +101,7 @@ function cubisRenderProduct(string $html, array $p, array $item, array $categori
         'data-product-price></div>' => 'data-product-price><strong>' . cubisPrice($item) . '</strong></div>',
         'class="cs-product-stock" data-product-stock></div>' => 'class="cs-product-stock' . ($item['available'] ? '' : ' is-out')
             . '" data-product-stock>' . cubisStock($item) . '</div>',
-        '<section class="cs-product-facts"' => cubisProductDetails($p) . '<section class="cs-product-facts"',
+        '<section class="cs-product-info"' => cubisProductDetails($p) . '<section class="cs-product-info"',
     ]);
 }
 
@@ -279,7 +277,7 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
     $trail = '<a href="/">Acasă</a><span>›</span><span aria-current="page">Magazin</span>';
     $path = shopProductSeoTrail(['category_id'=>$selected['id'] ?? ''], $categories);
     $breadcrumbs = $selected ? cubisTrailHtml($path) : $trail;
-    $index = $ids && !isset($params['q']) && !isset($params['manufacturer']) && !isset($params['brand']);
+    $index = $ids && !isset($params['q']) && !isset($params['manufacturer']) && !isset($params['brand']) && !isset($params['compatibility']);
     $label = $selected ? end($path)['name'] : 'Piese și accesorii';
     $description = $label . ' la Cubis Shop. ' . (count($ids) === 1 ? 'Un produs' : count($ids) . ' produse')
         . ' în catalog.' . ($pages > 1 ? " Pagina $page din $pages." : '')
@@ -305,7 +303,7 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
     $html = cubisListingHead($html, $canonical, $titlePage . ' | Cubis Shop', $description, $entities, $image, $extra, $index);
     return strtr($html, [
         $trail => $breadcrumbs,
-        'id="catalog-page-title">Magazin</h1>' => 'id="catalog-page-title">' . discoveryEscape($title) . '</h1>',
+        'id="catalog-page-title">Magazin</h1>' => 'id="catalog-page-title"' . ($selected ? ' class="is-category"' : '') . '>' . discoveryEscape($title) . '</h1>',
         '<div class="cs-catalog-layout"' => $links . '<div class="cs-catalog-layout"',
         'data-results-range>0 produse' => 'data-results-range>' . $range . ' produse',
         '<div class="cs-loading-card">Se încarcă produsele din API…</div>' => cubisCardList($current, $cards),

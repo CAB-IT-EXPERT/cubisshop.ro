@@ -3,6 +3,19 @@ import { measure } from "./cubis-analytics.mjs";
 
 export const NEWSLETTER_CONSENT_VERSION = "2026-10-12";
 
+// Account for the actual sticky header and show the form even on shorter phones.
+export function showNewsletter() {
+  const section = document.querySelector(".cs-newsletter");
+  const heading = section?.querySelector("h2[id]");
+  if (!heading || location.hash !== "#" + heading.id) return;
+  const header = document.querySelector("[data-site-header]")?.offsetHeight || 0;
+  const bounds = section.getBoundingClientRect();
+  const top = Math.min(heading.getBoundingClientRect().top - 12, Math.max(bounds.top, bounds.bottom - innerHeight + header));
+  window.scrollBy({ top: top - header, behavior: "instant" });
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
 function modalDocument(root) {
   if (root?.nodeType === 9) return root;
   return root?.ownerDocument || (typeof document !== "undefined" ? document : null);

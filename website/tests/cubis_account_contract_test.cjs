@@ -10,6 +10,10 @@ const css = read("cubis-account.css");
 
 assert.match(html, /data-site-header/, "account must use the common header");
 assert.match(html, /data-site-footer/, "account must use the common footer");
+assert.match(html, /<a href="\/favorite"[^>]+data-short-label="Favorite"[\s\S]*?data-favorite-count/);
+const overview = html.split('data-account-panel="overview"')[1].split('data-account-panel="profile"')[0];
+assert.doesNotMatch(overview, /cs-account-privacy/);
+assert.match(html, /data-account-panel="profile"[\s\S]*?class="cs-account-privacy"/);
 for (const marker of ["overview", "profile", "orders", "addresses", "coupons"]) {
   assert.ok(html.includes(`data-account-panel="${marker}"`), `account is missing the ${marker} panel`);
 }

@@ -52,9 +52,16 @@ context.filters = { categories: [
 ] };
 const header = vm.runInContext('shellHeader("", filters, {})', context);
 const mobileMarkup = header.slice(header.indexOf('<div class="cs-mobile-drawer"'));
+assert.equal(mobileMarkup.match(/href="\/#newsletter-title"/g)?.length, 1, 'a single offer link opens the newsletter');
+assert.match(mobileMarkup, /class="cs-mobile-drawer__newsletter"[\s\S]*?<span>Oferte și noutăți<\/span>/);
+const checkoutHeader = vm.runInContext('shellHeader("cart", filters, {}, [], true)', context);
+assert.doesNotMatch(checkoutHeader, /class="cs-category-bar"|id="cs-mega-menu"/);
+assert.match(checkoutHeader, /data-global-search/);
+assert.match(checkoutHeader, /data-mobile-menu-open/);
 assert.match(mobileMarkup, /data-menu-source="thumbnail"[^>]*><img [^>]+category\.png/, 'mobile uses the same thumbnail as the Mega Menu');
 assert.doesNotMatch(mobileMarkup, /cs-mobile-category-icon|data-icon="car"|data-icon="home"|data-icon="run"|javascript:/);
-assert.match(mobileMarkup, /category=accessories%20%26%20more#catalog/);
+assert.match(mobileMarkup, /category=accessories%20%26%20more/);
+assert.doesNotMatch(header, /#catalog/, 'navigation keeps the catalog banner visible on desktop and mobile');
 assert.match(mobileMarkup, /A treia &lt;categorie&gt;/);
 assert.match(mobileMarkup, /aria-controls="cs-mobile-category-1-accessories%20%26%20more"/);
 assert.match(mobileMarkup, /id="cs-mobile-category-1-accessories%20%26%20more" hidden/);
@@ -130,6 +137,21 @@ for (const area of explicitThumb.split('class="cs-mobile-drawer"')) {
   assert.doesNotMatch(area, /star\.svg|right\.png/);
 }
 assert.match(context.categoryIcon(category), /star\.svg/, 'the navbar uses only the configured icon');
+for (const icon_motion_trigger of ['auto','hover','both']) {
+  for (const icon_motion_target of ['navbar','mega','both']) {
+    const item = {...category,icon_motion_trigger,icon_motion_target,menu_icon_source:'icon',icon_motion:'swing'};
+    for (const mode of ['navbar','group','heading','link']) {
+      const active = icon_motion_target==='both' || (mode==='navbar' ? icon_motion_target==='navbar' : icon_motion_target==='mega');
+      const mark = context.categoryIcon(item,mode);
+      assert.ok(mark.includes('data-motion="'+(active?'swing':'none')+'"'),mode+' '+icon_motion_target);
+      assert.ok(mark.includes('data-motion-trigger="'+icon_motion_trigger+'"'));
+      assert.match(mark,/star\.svg/, 'disabling animation keeps the symbol');
+    }
+    assert.match(context.categoryIcon(item), /data-motion="none"/, 'filters and home cards are not menu targets');
+    assert.match(context.categoryIcon({...item,menu_icon_source:'thumbnail'},'group'),/data-motion="none".*thumbnail\.png/);
+    assert.match(context.categoryIcon({...item,icon_motion:'none'},'navbar'),/data-motion="none"/);
+  }
+}
 category.menu_icon_source = 'none';
 for (const mode of ['group', 'link', 'heading']) {
   assert.doesNotMatch(context.categoryIcon(category, mode), /<img|<svg/);
@@ -160,9 +182,15 @@ let closeFocused = false;
 const closeButton = { addEventListener(type, callback) { this.click = callback; }, focus() { closeFocused = true; }, closest: () => null, getClientRects: () => [{}] };
 const submenu = { hidden: true };
 const categoryAttributes = new Map([['aria-expanded', 'false']]);
+const otherSubmenu = { hidden: false };
+const otherToggle = {
+  setAttribute(name, value) { if (name === 'aria-expanded') this.expanded = value; },
+  closest: selector => selector === 'li' ? { querySelector: () => otherSubmenu } : { classList: { toggle() {} } },
+};
+const rootList = { matches: selector => selector.includes('.cs-mobile-categories'), querySelectorAll: () => [otherToggle] };
 const categoryToggle = {
   getAttribute: name => categoryAttributes.get(name), setAttribute: (name, value) => categoryAttributes.set(name, value),
-  closest: selector => selector === 'li' ? { querySelector: () => submenu } : { classList: { toggle() {} } },
+  closest: selector => selector === 'li' ? { parentElement: rootList, querySelector: () => submenu } : { classList: { toggle() {} } },
   addEventListener(type, callback) { this.click = callback; },
 };
 const panel = {
@@ -200,6 +228,8 @@ assert.equal(background.inert, true);
 assert.ok(closeFocused && classes.has('is-open'));
 categoryToggle.click();
 assert.equal(submenu.hidden, false);
+assert.equal(otherSubmenu.hidden, true, 'opening a main category closes the previous category');
+assert.equal(otherToggle.expanded, 'false');
 assert.equal(categoryAttributes.get('aria-expanded'), 'true');
 assert.ok(classes.has('is-open'), 'expanding subcategories must not close the drawer');
 let prevented = false;
