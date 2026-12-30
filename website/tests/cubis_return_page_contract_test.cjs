@@ -7,7 +7,12 @@ const html = fs.readFileSync(path.join(website, 'solicita-retur.html'), 'utf8');
 const script = fs.readFileSync(path.join(website, 'cubis-return.mjs'), 'utf8');
 const css = fs.readFileSync(path.join(website, 'cubis-return.css'), 'utf8');
 
-assert.match(html, /Retrageți-vă din/);
+assert.match(html, /<h1 id="return-title">Solicită un retur <em>simplu și rapid\.<\/em><\/h1>/);
+assert.match(html, /14 zile calendaristice de la primirea coletului/);
+assert.match(html, /data-return-verify aria-label="Retrageți-vă din contract aici"/);
+assert.match(html, /data-return-verify-submit>.*<span>Caută comanda<\/span>/);
+assert.match(html, /class="cs-return-assurance__help" href="\/contact"/);
+assert.match(html, /class="cs-return-policy-link" href="\/politica-de-retur"/);
 assert.match(html, /name="order_number"/);
 assert.match(html, /name="email"/);
 assert.match(html, /name="bank_account_holder"/);
@@ -24,6 +29,7 @@ assert.match(script, /withdrawal_statement/);
 assert.match(script, /localPreview[\s\S]*localhost[\s\S]*127\.0\.0\.1/);
 assert.match(script, /data-return-selected-count/);
 assert.match(script, /validIban/);
+assert.doesNotMatch(script, /Verifică eligibilitatea/);
 
 assert.match(css, /@media \(max-width: 720px\)/);
 assert.match(css, /\.cs-return-actions \{ position: sticky/);

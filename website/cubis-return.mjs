@@ -30,8 +30,10 @@ function showStep(step, shouldScroll = true) {
   success.hidden = step !== "success";
   setProgress(step);
   const target = step === "verify" ? verify : step === "configure" ? configure : success;
-  if (shouldScroll) target.scrollIntoView({ behavior: "smooth", block: "start" });
-  if (step === "success") target.focus({ preventScroll: true });
+  if (shouldScroll) {
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+  }
 }
 
 function setButtonState(button, label, busy = false) {
@@ -153,6 +155,7 @@ verify.addEventListener("submit", async event => {
   verify.elements.order_number.value = access.order_number;
   verify.elements.email.value = access.email;
   const button = document.querySelector("[data-return-verify-submit]");
+  const idleLabel = button.querySelector("span").textContent;
   setButtonState(button, "Verificăm comanda…", true);
   try {
     verified = localPreview ? previewValidation() : await orderApi.validateReturn(access);
@@ -163,7 +166,7 @@ verify.addEventListener("submit", async event => {
     verifyError.textContent = error instanceof Error ? error.message : "Comanda nu a putut fi verificată.";
     verifyError.focus();
   } finally {
-    setButtonState(button, "Verifică eligibilitatea");
+    setButtonState(button, idleLabel);
   }
 });
 
@@ -235,5 +238,12 @@ if (localPreview && ["configure", "success"].includes(params.get("step"))) {
   showStep(params.get("step"), false);
 }
 const shellReady = initShell();
+// The promo bar and navigation vary with the viewport and the store settings.
+const header = document.querySelector("[data-site-header]");
+if (header && "ResizeObserver" in window) {
+  new ResizeObserver(() => {
+    document.querySelector(".cs-return-main").style.setProperty("--return-header", Math.ceil(header.getBoundingClientRect().height) + "px");
+  }).observe(header);
+}
 if (localPreview) shellReady.then(() => document.querySelector('[data-cookie-choice="reject"]')?.click());
 await shellReady;
