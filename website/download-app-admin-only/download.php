@@ -22,8 +22,8 @@ try {
 
     $packages = [
         'desktop' => [
-            'path' => __DIR__ . '/files/CubisShopSetup-1.2.75.exe',
-            'name' => 'CubisShopSetup-1.2.75.exe',
+            'path' => __DIR__ . '/files/CubisShopSetup-1.2.76.exe',
+            'name' => 'CubisShopSetup-1.2.76.exe',
             'type' => 'application/vnd.microsoft.portable-executable',
         ],
         'mobile' => [
