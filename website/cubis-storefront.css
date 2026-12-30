@@ -1446,16 +1446,18 @@ body.cs-buy-visible { padding-bottom: calc(112px + env(safe-area-inset-bottom));
   color: #0c1930;
 }
 .cs-product-mini-benefits .cs-icon { flex: none; width: 36px; height: 36px; padding: 8px; border-radius: 8px; color: #1966c8; background: #e1f3ff; }
-.cs-product-mini-benefits b { font-size: 14px; font-size: clamp(14px, 2.7cqi, 16px); line-height: 1.3; font-weight: 750; text-wrap: balance; }
+.cs-product-mini-benefits b { font-size: 14px; line-height: 1.3; font-weight: 700; text-wrap: balance; }
+@media (max-width: 520px) {
+  .cs-product-mini-benefits b { font-size: 12px; }
+}
 @container product-benefits (max-width: 455px) {
   .cs-product-mini-benefits > span { gap: 7px; padding: 6px 8px; }
   .cs-product-mini-benefits .cs-icon { width: 32px; height: 32px; padding: 7px; }
-  .cs-product-mini-benefits b { font-size: 13px; }
 }
 @container product-benefits (max-width: 395px) {
   .cs-product-mini-benefits > span { gap: 6px; padding-inline: 6px; }
   .cs-product-mini-benefits .cs-icon { width: 28px; height: 28px; padding: 5px; }
-  .cs-product-mini-benefits b { font-size: clamp(12px, 4.5cqi - 3px, 13px); letter-spacing: -.03em; }
+  .cs-product-mini-benefits b { letter-spacing: -.03em; }
   /* Keep the slash with “card” when the payment label wraps. */
   .cs-product-mini-benefits > span:nth-child(2) b { text-wrap: wrap; }
 }

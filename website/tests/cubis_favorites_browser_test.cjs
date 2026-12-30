@@ -127,6 +127,11 @@ async function run(browser, width) {
     "Livrare în 24–48h", "Plată card / ramburs", "Retur în 14 zile", "Suport dedicat"
   ]);
   assert.equal(await benefits.locator("svg.cs-icon").count(), 4);
+  const typography = await benefits.locator("b").evaluateAll(labels => labels.map(label => {
+    const style = getComputedStyle(label);
+    return [style.fontSize, style.fontWeight];
+  }));
+  assert.deepEqual(typography, Array(4).fill([width <= 520 ? "12px" : "14px", "700"]));
   const boxes = await benefits.evaluateAll(items => items.map(el => ({
     x: el.offsetLeft, y: el.offsetTop, height: el.offsetHeight, overflow: el.scrollWidth > el.clientWidth
   })));
