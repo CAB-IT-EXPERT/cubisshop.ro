@@ -15,9 +15,18 @@ function cubisExportProducts(PDO $db, array $config, ?array $visibleIds = null):
     }
 }
 
+// Normalize legacy headings only for display. Keep the saved attributes and their values intact.
+function cubisPublicSpecifications(array $p): array {
+    $specs = shopProductSeoCatalogSpecifications($p);
+    foreach ($specs as $index => $spec) {
+        if (preg_match('/^compatibilit[ăa][țţt]i$/iu', $spec['name'])) $specs[$index]['name'] = 'Compatibilitate';
+    }
+    return $specs;
+}
+
 function cubisCompatibleModels(array $p): array {
     $models = array_map('shopProductSeoText', array_column($p['brands'] ?? [], 'name'));
-    foreach (shopProductSeoCatalogSpecifications($p) as $spec) {
+    foreach (cubisPublicSpecifications($p) as $spec) {
         if (mb_strtolower($spec['name'], 'UTF-8') === 'compatibilitate') $models[] = $spec['value'];
     }
     $unique = [];
@@ -45,7 +54,7 @@ function cubisCatalogRecord(array $p): array {
         'meta_description'=>shopProductSeoText($p['meta_description'] ?? ''), 'short_description'=>$short,
         'description_excerpt'=>shopProductSeoExcerpt($description, 650), 'description'=>$description,
         'gtin'=>$item['gtin'] ?? '', 'manufacturer'=>$item['brand'], 'category'=>$item['category'],
-        'compatibility'=>cubisCompatibleModels($p), 'specifications'=>shopProductSeoCatalogSpecifications($p),
+        'compatibility'=>cubisCompatibleModels($p), 'specifications'=>cubisPublicSpecifications($p),
         'price'=>(float)$item['price'], 'currency'=>$item['currency'], 'image'=>$item['image'],
         'availability'=>'https://schema.org/' . ($item['available'] ? 'InStock' : 'OutOfStock'),
         'stock_quantity'=>$item['available'] ? $item['quantity'] : 0,

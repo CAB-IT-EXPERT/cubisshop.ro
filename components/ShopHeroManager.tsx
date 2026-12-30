@@ -3,19 +3,19 @@ import { AccessibilityInfo, Easing, ActivityIndicator, Animated, BackHandler, Im
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Haptics from 'expo-haptics';
 import { File } from 'expo-file-system';
 import Svg, { Path, SvgXml } from 'react-native-svg';
 import { WebView } from 'react-native-webview';
-import { ChevronUp, Sunrise, MoveVertical, Eye, Search, ChevronDown, ArrowLeft, Check, ChevronLeft, ChevronRight, Link2, Monitor, Pencil, Plus, RotateCcw, Smartphone, Trash2, X } from 'lucide-react-native';
+import { ChevronUp, Sunrise, MoveVertical, Eye, Image as ImageIcon, Search, ChevronDown, ArrowLeft, Check, ChevronLeft, ChevronRight, Link2, Monitor, Pencil, Plus, RotateCcw, Smartphone, Trash2, X } from 'lucide-react-native';
 import { useFormattingGroup, useFormattingTouches, type FormattingTouches } from './useFormattingGroup';
 import { Theme } from '@/constants/colors';
 import * as model from '@/shared/hero';
 import type { Hero, HeroCopy } from '@/shared/hero';
 
 const { brand, border, surface, text, state: tone, background } = Theme.colors;
+const photo = model.photoGuide;
 
 async function request(token: string, data?: object) {
   const controller = new AbortController();
@@ -71,8 +71,11 @@ function Tool({ label, action, children, active, primary, disabled, small }: {
   </Pressable>;
 }
 
-const devHost = Constants.expoConfig?.hostUri?.split(':')[0] || '127.0.0.1';
-const shopOrigin = __DEV__ ? 'http://' + devHost + ':4173' : 'https://cubisshop.ro';
+// Expo Go and installed apps always open the shop directly. Only a browser
+// iframe needs a same-origin view because the public shop disallows framing.
+const shopOrigin = new URL(model.endpoint).origin;
+const webPreview = Platform.OS === 'web' && __DEV__;
+const frameOrigin = webPreview && typeof window !== 'undefined' ? window.location.origin : shopOrigin;
 
 type MotionAction = 'scroll' | 'replay' | 'next' | 'previous';
 function ShopViewport({state,index,width,height,scale,inline=false,editing=false,change,command,onReduced,testTransition=false}:{
@@ -81,10 +84,14 @@ function ShopViewport({state,index,width,height,scale,inline=false,editing=false
   command?: React.RefObject<((action:MotionAction)=>void) | null>; onReduced?:(reduced:boolean)=>void;
   state:Hero; index:number; width:number; height:number; scale:number; inline?:boolean; change:(n:number)=>void;
 }) {
-  const uri = shopOrigin + '/?cubisPreview=' + (inline?'hero':'page');
+  const uri = (webPreview ? '/_cubis-banner/' : shopOrigin + '/') + '?cubisPreview=' + (inline?'hero':'page');
   const source = React.useMemo(()=>({uri}),[uri]);
   const web = useRef<HTMLIFrameElement>(null);
   const native = useRef<WebView<unknown>>(null);
+  const post = useCallback((message: object) => {
+    if (Platform.OS === 'web') web.current?.contentWindow?.postMessage(message, frameOrigin);
+    else native.current?.postMessage(JSON.stringify(message));
+  }, []);
   const [ready,setReady] = useState(false);
   const [failed,fail] = useState(false);
   const [measured,measure] = useState(0);
@@ -101,7 +108,7 @@ function ShopViewport({state,index,width,height,scale,inline=false,editing=false
   },[change,inline,state,onReduced,editing]);
   useEffect(()=>{
     if(Platform.OS!=='web')return;
-    const listen=(e:MessageEvent)=>{if(e.origin===shopOrigin && e.source===web.current?.contentWindow)receive(e.data);};
+    const listen=(e:MessageEvent)=>{if(e.origin===frameOrigin && e.source===web.current?.contentWindow)receive(e.data);};
     window.addEventListener('message',listen);
     return ()=>window.removeEventListener('message',listen);
   },[receive]);
@@ -112,34 +119,29 @@ function ShopViewport({state,index,width,height,scale,inline=false,editing=false
   },[ready,failed]);
   useEffect(()=>{
     if (!ready || failed || !inline) return;
-    const message = {source:'cubis-editor',action:'editing',value:editing};
-    if (Platform.OS==='web') web.current?.contentWindow?.postMessage(message,shopOrigin);
-    else native.current?.postMessage(JSON.stringify(message));
-  },[ready,failed,inline,editing]);
+    post({source:'cubis-editor',action:'editing',value:editing});
+  },[ready,failed,inline,editing,post]);
   useEffect(()=>{
     if(!ready || failed) return;
     const timer=setTimeout(()=>{
       if(last.current.state===state && last.current.index===index) return;
       const message = last.current.state===state ? {source:'cubis-editor',index} : model.draftMessage(state,index,inline,testTransition);
       last.current={state,index};
-      if(Platform.OS==='web') web.current?.contentWindow?.postMessage(message,shopOrigin);
-      else native.current?.postMessage(JSON.stringify(message));
+      post(message);
     }, inline?120:0);
     return ()=>clearTimeout(timer);
-  },[ready,failed,state,index,inline,testTransition]);
+  },[ready,failed,state,index,inline,testTransition,post]);
   React.useImperativeHandle(command,()=> (action:MotionAction)=>{
     if (!ready || failed) return;
-    const message = {source:'cubis-editor',action};
-    if(Platform.OS==='web') web.current?.contentWindow?.postMessage(message,shopOrigin);
-    else native.current?.postMessage(JSON.stringify(message));
-  },[ready,failed]);
+    post({source:'cubis-editor',action});
+  },[ready,failed,post]);
   const viewportH = inline ? Math.max(height,measured) : height;
   const clipH = inline ? measured || 570 : height;
   if(failed) return <Tool label="Reîncearcă previzualizarea" action={()=>{setReady(false);fail(false);}}>
-    <RotateCcw color={brand.primaryText} size={16}/><Text style={s.action}>Site indisponibil · Reîncearcă</Text></Tool>;
+    <RotateCcw color={brand.primaryText} size={16}/><Text style={s.action}>Reîncearcă previzualizarea</Text></Tool>;
   return <View style={{width:width*scale,height:Math.ceil(clipH*scale),overflow:'hidden'}} pointerEvents={inline?'none':'auto'}>
     <View style={{width,height:viewportH,transformOrigin:'top left',transform:[{scale}]}}>
-      {Platform.OS==='web' ? <iframe ref={web} title="Cubis Shop" src={uri} sandbox="allow-scripts allow-same-origin"
+      {Platform.OS==='web' ? <iframe ref={web} title="Cubis Shop" src={uri} sandbox={webPreview ? undefined : 'allow-scripts allow-same-origin'}
         referrerPolicy="no-referrer" style={{width:'100%',height:'100%',border:0}}/> :
         <WebView<unknown> ref={native} source={source} originWhitelist={[shopOrigin]} allowFileAccess={false}
           automaticallyAdjustContentInsets={false} scrollEnabled={!inline} incognito setSupportMultipleWindows={false}
@@ -806,7 +808,14 @@ export default function ShopHeroManager({token,onBack}:{token:string;onBack:()=>
                 update({...state,slides:[...state.slides,{image:'original',copy:null}]});select(count);
               }}><Text style={s.action}>+ Original</Text></Tool>}
           </View>
-          <Text style={s.note}>{count>1?'Ține apăsat și trage pentru a schimba ordinea.':'Apasă + pentru a adăuga imagini și a alege tranziția. JPG, PNG sau WebP · maximum 4 MB · 1920 × 720 px recomandat'}</Text>
+          <Text style={s.note}>{count>1?'Ține apăsat și trage pentru a schimba ordinea.':'Apasă + pentru a adăuga imagini și a alege tranziția.'}</Text>
+          <View style={s.photoGuide}>
+            <View style={s.row}>
+              <ImageIcon size={17} color={brand.primaryText}/>
+              <Text style={[s.label,s.grow,{color:brand.primaryText}]}>Recomandat {photo.recommended}</Text>
+            </View>
+            <Text style={s.note}>Minim {photo.minimum} · max. {photo.resolution}{'\n'}{photo.formats} · max. {photo.size}</Text>
+          </View>
           <PhoneLayout slide={state.slides[current]} preview={()=>setSim(4)} edit={mobileLayout=>update(model.editSlide(state,current,{mobileLayout}))}/>
           {count > 1 && <>
           <View style={s.line}/>
@@ -894,6 +903,7 @@ const s=StyleSheet.create({
   content:{padding:10,paddingBottom:48,alignItems:'center'},
   card:{width:'100%',maxWidth:650,backgroundColor:surface.base,borderColor:border.default,borderWidth:1,borderRadius:18,padding:12,gap:11},
   poster:{borderRadius:13,minHeight:110,overflow:'hidden',backgroundColor:surface.brandSoft},
+  photoGuide:{padding:11,gap:5,borderRadius:11,backgroundColor:surface.brandSoft},
   iconSheet:{width:'100%',maxWidth:470,maxHeight:'78%',padding:14,borderRadius:20,backgroundColor:surface.base,gap:12},
   iconResults:{flexDirection:'row',flexWrap:'wrap',gap:4,paddingBottom:8},
   iconChoice:{width:'49%',minHeight:48,paddingHorizontal:7,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:7,borderWidth:1,borderRadius:11,borderColor:'transparent'},

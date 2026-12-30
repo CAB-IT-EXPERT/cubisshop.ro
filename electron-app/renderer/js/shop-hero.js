@@ -2,6 +2,7 @@
   const panel = document.getElementById('tab-shop-hero');
   const bridge = window.cubisHero;
   const model = bridge.model;
+  const photoGuide = model.photoGuide;
   const icons = {
     back: 'm15 6-6 6 6 6', next: 'm9 6 6 6-6 6', check: 'm4 12 5 5L20 6',
     add: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6 6 18',
@@ -43,16 +44,20 @@
         </div>
         <div class="he-preview">
           <div class="he-inline"></div>
-          <button class="he-replace">${swap}<span>Schimbă imaginea</span></button>
+          <button class="he-replace" aria-describedby="he-photo-guide">${swap}<span>Schimbă imaginea</span></button>
         </div>
         <div class="he-images"><strong>${symbol('image')} Imagini <b class="he-count"></b></strong>
           <small class="he-guide"></small></div>
         <div class="he-row">
           <div class="he-strip" aria-label="Ordinea bannerelor"></div>
-          <button class="he-new" title="Adaugă imagine" aria-label="Adaugă imagine">${icon('add')}</button>
+          <button class="he-new" title="Adaugă imagine" aria-label="Adaugă imagine" aria-describedby="he-photo-guide">${icon('add')}</button>
           <button class="he-restore" hidden>${icon("undo")} Adaugă originalul</button>
-          <span class="he-specs">JPG, PNG sau WebP · maximum 4 MB<br>Dimensiune recomandată 1920 × 720 px</span>
           <input type="file" accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+        <div class="he-specs" id="he-photo-guide">
+          <strong>${symbol('image')} Recomandat ${photoGuide.recommended}</strong>
+          <span>Minim ${photoGuide.minimum} · max. ${photoGuide.resolution}</span>
+          <span>${photoGuide.formats} · max. ${photoGuide.size}</span>
         </div>
         <div class="he-placement">
           <strong>${symbol('smartphone')} Poziție pe telefon</strong>
@@ -129,7 +134,7 @@
     dialog.onclose = () => { if (dialog.returnValue === 'ok') confirm(); };
     dialog.showModal();
   }
-  const origin = 'http://127.0.0.1:4173';
+  const origin = 'cubis-preview://shop';
   const compact = $('.he-inline');
   const inlineWidth = 1440;
   let measured = 585, sample = 0, debounce;
@@ -142,23 +147,29 @@
     frame.style.height = Math.max(900, measured) + 'px';
   }
   new ResizeObserver(() => requestAnimationFrame(sizeInline)).observe(compact);
-  function mount(host, mode) {
+  function mount(host, mode, testTransition = false) {
     const frame = document.createElement('iframe');
+    frame.dataset.transition = testTransition ? 'yes' : 'no';
     frame.title = mode === 'page' ? 'Pagina principală Cubis Shop' : 'Bannerul pe site';
     frame.setAttribute('sandbox','allow-scripts allow-same-origin');
     frame.referrerPolicy = 'no-referrer';
     frame.src = origin + '/?cubisPreview=' + mode;
-    host.replaceChildren(frame);
+    const loading = document.createElement('div');
+    loading.className = 'he-preview-status';
+    loading.setAttribute('role','status');
+    loading.textContent = 'Se încarcă previzualizarea…';
+    host.replaceChildren(frame, loading);
     const timeout = setTimeout(() => {
       if (frame.parentNode !== host || frame.dataset.ready) return;
       const retry = document.createElement('button');
-      retry.textContent = 'Site indisponibil · Reîncearcă';
-      retry.onclick = () => { mount(host,mode); if (host !== compact) fit(); };
-      host.replaceChildren(retry);
-    }, 14000);
-    frame.onload = () => { if (frame.dataset.ready) clearTimeout(timeout); };
+      retry.textContent = 'Reîncearcă';
+      retry.onclick = () => { mount(host,mode,testTransition); if (host !== compact) fit(); };
+      loading.textContent = 'Previzualizarea nu s-a încărcat.';
+      loading.append(retry);
+      host.replaceChildren(loading);
+    }, 6000);
+    frame.addEventListener('preview-ready', () => { clearTimeout(timeout); loading.remove(); }, { once:true });
     if (mode === 'hero') { frame.style.width = inlineWidth + 'px'; sizeInline(); }
-    return frame;
   }
   function send(host, message) {
     host.querySelector('iframe[data-ready]')?.contentWindow.postMessage(message, origin);
@@ -194,6 +205,7 @@
     const {ready, height, index:n} = event.data;
     if (ready) {
       frame.dataset.ready = 'true';
+      frame.dispatchEvent(new Event('preview-ready'));
       if (inline) { lastDraft = state; syncEditing(true); }
       send(frame.parentNode,model.draftMessage(state,inline ? index : sample,inline,frame.dataset.transition==='yes'));
     }
@@ -716,7 +728,7 @@
     $('.he-demo').hidden = $('.he-reduced').hidden = true;
     $('[data-demo="replay"]').hidden = state.effects.enter === 'none';
     $('[data-demo="scroll"]').hidden = state.effects.scroll === 'none';
-    mount(surface,'page').dataset.transition = testTransition ? 'yes' : 'no';
+    mount(surface,'page',testTransition);
     simulator.showModal();
     fit();
   }

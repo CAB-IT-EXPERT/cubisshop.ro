@@ -23,6 +23,7 @@ export interface HeroEffects { scroll: 'none' | 'parallax' | 'fixed'; intensity:
 export interface Hero { version: string; autoplay: boolean; interval: number; transition:Transition; effects: HeroEffects; common: HeroCopy; slides: HeroSlide[] }
 export const endpoint: string;
 export const defaults: string;
+export const photoGuide: Readonly<{ recommended: string; minimum: string; resolution: string; formats: string; size: string }>;
 export function url(image: string): string;
 export function validLink(link: string): boolean;
 export function photoError(width: number, height: number, size: number): string;

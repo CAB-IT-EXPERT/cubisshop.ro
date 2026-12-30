@@ -45,15 +45,15 @@ function cubisProductDetails(array $product): string {
         $title = shopProductSeoText($product['description_title'] ?? '') ?: 'Descriere';
         $content = '<section class="cs-rich-text"><h2>' . discoveryEscape($title) . '</h2>' . $paragraphs . '</section>';
     }
-    $specs = shopProductSeoCatalogSpecifications($product);
-    $brands = array_filter(array_map('shopProductSeoText', array_column($product['brands'] ?? [], 'name')));
-    foreach (['Compatibilități'=>implode(', ', $brands), 'Model'=>$product['product_model'] ?? '',
+    $specs = array_filter(cubisPublicSpecifications($product),
+        static fn($spec) => mb_strtolower($spec['name'], 'UTF-8') !== 'compatibilitate');
+    foreach (['Compatibilitate'=>implode(', ', cubisCompatibleModels($product)), 'Model'=>$product['product_model'] ?? '',
               'Identificator'=>$product['product_identifier'] ?? ''] as $name=>$value) {
         $value = shopProductSeoText($value);
         if ($value !== '') $specs[] = compact('name', 'value');
     }
     if ($specs) {
-        $content .= '<section class="cs-spec-group"><h2>Specificații și compatibilități</h2><dl>';
+        $content .= '<section class="cs-spec-group"><h2>Specificații și compatibilitate</h2><dl>';
         foreach ($specs as $spec) {
             $content .= '<div><dt>' . discoveryEscape($spec['name']) . '</dt><dd>' . discoveryEscape($spec['value']) . '</dd></div>';
         }
@@ -85,7 +85,7 @@ function cubisRenderProduct(string $html, array $p, array $item, array $categori
     $name = discoveryEscape($item['name']);
     $subtitle = shopProductSeoText($p['short_description'] ?? '') ?: $item['category'];
     $brands = array_filter(array_map('shopProductSeoText', array_column($p['brands'] ?? [], 'name')));
-    $brand = $brands ? 'Compatibilități: ' . discoveryEscape(implode(', ', $brands))
+    $brand = $brands ? 'Compatibilitate: ' . discoveryEscape(implode(', ', $brands))
         : ($item['brand'] ? 'Producător: ' . discoveryEscape($item['brand']) : '');
     $image = $item['image'] !== '' ? 'src="' . discoveryEscape($item['image']) . '" alt="' . $name . '" fetchpriority="high"' : 'alt="" hidden';
     return strtr(cubisServerShell($html), [

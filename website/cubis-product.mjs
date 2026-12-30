@@ -282,7 +282,7 @@ function renderSummary(product, config, selectionOnly = false) {
   document.querySelector("[data-product-subtitle]").textContent = product.short_description || product.categoryName || "Detalii din catalogul Cubis Shop";
   document.querySelector("[data-product-sku]").textContent = product.sku ? `SKU: ${product.sku}` : "";
   const brand = document.querySelector("[data-product-brand]");
-  brand.textContent = product.brandNames.length ? `Compatibilități: ${product.brandNames.join(", ")}` : product.manufacturerName ? `Producător: ${product.manufacturerName}` : "";
+  brand.textContent = product.brandNames.length ? `Compatibilitate: ${product.brandNames.join(", ")}` : product.manufacturerName ? `Producător: ${product.manufacturerName}` : "";
   if (!product.brandNames.length && product.manufacturerName) brand.insertAdjacentHTML("afterbegin", manufacturerLogo(product.manufacturer_id));
   const badge = document.querySelector("[data-product-badge]");
   const badgeText = productBadge(product);
@@ -421,7 +421,7 @@ function bindPurchase(product, price) {
 function renderFacts(product) {
   const rows = [
     product.categoryName && ["grid", "Categorie", product.categoryName],
-    product.brandNames.length && ["puzzle", "Compatibilități", product.brandNames.join(", ")],
+    product.brandNames.length && ["puzzle", "Compatibilitate", product.brandNames.join(", ")],
     product.manufacturerName && ["factory", "Producător", product.manufacturerName],
     product.product_model && ["check", "Model", product.product_model],
     product.unit_of_measure && ["package", "Unitate", product.unit_of_measure],
@@ -435,18 +435,19 @@ function renderFacts(product) {
 function specsMarkup(product) {
   const specs = Array.isArray(product.specifications) ? product.specifications : [];
   if (!specs.length) return `<div class="cs-empty-state is-small">${icon("info")}<strong>Nu există specificații publicate.</strong><p>Poți cere detalii folosind pagina de contact.</p></div>`;
+  const heading = label => /^\s*compatibilit[ăa][țţt]i\s*$/iu.test(label) ? "Compatibilitate" : label;
   const groups = new Map();
   specs.forEach(spec => {
-    const name = String(spec.group || "Specificații");
+    const name = heading(String(spec.group || "Specificații"));
     if (!groups.has(name)) groups.set(name, []);
-    groups.get(name).push(spec);
+    groups.get(name).push({ label: heading(spec.label), value: spec.value });
   });
   return [...groups.entries()].map(([group, rows]) => `<div class="cs-spec-group"><h3>${escapeHtml(group)}</h3><dl>${rows.map(row => `<div><dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd></div>`).join("")}</dl></div>`).join("");
 }
 
 function compatibilityMarkup(product) {
   const values = [
-    product.brandNames.length && ["Compatibilități", product.brandNames.join(", ")],
+    product.brandNames.length && ["Compatibilitate", product.brandNames.join(", ")],
     product.product_model && ["Model", product.product_model],
     product.product_identifier && ["Identificator", product.product_identifier],
     product.categoryName && ["Categorie", product.categoryName],

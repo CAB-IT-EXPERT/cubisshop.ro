@@ -76,5 +76,5 @@ assert.match(shop,/href="\/despre-noi">Despre noi/);
 assert.match(shop,/href="\/politica-de-confidentialitate#solicitare-gdpr"/);
 assert.match(read("../cont.html"),/solicitare-gdpr/);
 assert.doesNotMatch(read("../produs.html"),/data-delivery-card/);
-assert.match(read("../cubis-product.mjs"),/\["Compatibilități", product.brandNames/);
+assert.match(read("../cubis-product.mjs"),/\["Compatibilitate", product.brandNames/);
 console.log("Company and storefront controls OK");

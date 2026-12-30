@@ -25,7 +25,9 @@
 .he-message.error { color:#b8283b; }
 .he-reload { align-self:flex-start; margin:12px 20px; }
 .he-preview { position:relative; isolation:isolate; overflow:hidden; background:#edf6ff; border:1px solid var(--line); border-radius:14px; }
-.he-inline { height:290px; overflow:hidden; }
+.he-inline { position:relative; height:290px; overflow:hidden; }
+.he-preview-status { position:absolute; inset:0; display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; text-align:center; background:#f4f9ff; color:var(--muted); font-size:14px; }
+#tab-shop-hero .he-preview-status button { color:var(--blue); width:auto; padding:0 14px; }
 /* Keep the first outside click in the editor, even over the embedded storefront. */
 #tab-shop-hero:has(.he-picker:popover-open) .he-inline iframe { pointer-events:none; }
 .he-inline iframe,.he-device iframe { display:block; border:0; transform-origin:top left; background:#fff; }
@@ -34,8 +36,8 @@
 .he-inspect strong,.he-images strong,.he-fields label,.he-fields b,.he-wrap footer span { display:inline-flex; gap:8px; align-items:center; }
 #tab-shop-hero :is(.he-inspect strong,.he-images strong,.he-fields label,.he-fields b,.he-wrap footer) svg { color:var(--blue); flex:none; }
 .he-row { margin-bottom:13px; gap:9px; }
-.he-specs { font-size:12px; color:var(--muted); line-height:1.55; margin-left:auto; text-align:right; }
-.he-row:not(.single) .he-specs { display:none; }
+.he-specs { display:flex; flex-wrap:wrap; align-items:center; gap:5px 20px; margin-bottom:13px; padding:10px 13px; border-radius:11px; font-size:13px; line-height:1.45; color:#405f80; background:#f1f7ff; }
+.he-specs strong { display:inline-flex; align-items:center; gap:7px; color:#0956c1; font-weight:650; }
 #tab-shop-hero .he-row.single .he-new { width:auto; padding:0 16px; }
 #tab-shop-hero .he-restore { color:var(--blue); font-size:12px; }
 .he-count { font-size:11px; font-weight:700; color:#0563d8; background:#ecf5ff; padding:3px 8px; border-radius:16px; }
@@ -107,7 +109,6 @@
   .he-wrap footer { flex-wrap:wrap; }
   #tab-shop-hero .he-replace { top:9px; right:9px; }
   #tab-shop-hero .he-save { padding-inline:10px; }
-  .he-specs { text-align:left; margin-left:0; }
 }
 @media (prefers-reduced-motion: reduce) { #tab-shop-hero button { transition:none; } }
 

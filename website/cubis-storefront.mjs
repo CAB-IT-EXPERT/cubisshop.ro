@@ -1197,12 +1197,13 @@ function bindMegaMenu(header, categories) {
   const desktop = window.matchMedia("(min-width: 901px)");
   const roots = categoryTree(categories);
   const items = new Map(categories.map(item => [categoryIdentity(item), item]));
+  const hoverDelay = { open: 200, switch: 90, close: 180 };
   let current = -1;
   let highlighted;
   let opener;
   let imageRequest = 0;
   let closeTimer;
-  let switchTimer;
+  let hoverTimer;
   let touch = false;
   let lastSync = Date.now();
 
@@ -1286,10 +1287,23 @@ function bindMegaMenu(header, categories) {
   function fit() {
     if (!panel.hidden) panel.style.maxHeight = Math.max(100, window.innerHeight - bar.getBoundingClientRect().bottom - 26) + "px";
   }
+  function cancelClose() {
+    clearTimeout(closeTimer);
+    panel.classList.remove("is-closing");
+  }
+  function fadeOut() {
+    panel.classList.add("is-closing");
+    const fade = panel.getAnimations?.().find(animation => animation.transitionProperty === "opacity");
+    if (!fade) return close(); // Reduced motion or no transition.
+    const finish = () => {
+      if (panel.classList.contains("is-closing")) close();
+    };
+    fade.finished.then(finish, finish);
+  }
   function open(trigger) {
     if (!desktop.matches) return;
-    clearTimeout(closeTimer);
-    clearTimeout(switchTimer);
+    cancelClose();
+    clearTimeout(hoverTimer);
     const index = Number(trigger.dataset.megaRoot || 0);
     if (!panel.contains(trigger)) {
       opener = trigger;
@@ -1312,8 +1326,8 @@ function bindMegaMenu(header, categories) {
     showImage(roots[index].category);
   }
   function close() {
-    clearTimeout(closeTimer);
-    clearTimeout(switchTimer);
+    cancelClose();
+    clearTimeout(hoverTimer);
     if (panel.hidden) return;
     panel.hidden = true;
     current = -1;
@@ -1329,21 +1343,26 @@ function bindMegaMenu(header, categories) {
   }
   bar.addEventListener("pointerover", event => {
     if (event.pointerType === "touch") return;
-    clearTimeout(closeTimer);
-    clearTimeout(switchTimer);
+    cancelClose();
     const link = event.target.closest("a");
-    // Let the pointer cross a neighbouring heading on its way into the open panel.
-    if (!panel.hidden && link !== opener && (link === all || triggers.includes(link))) {
-      switchTimer = setTimeout(() => open(link), 90);
+    // Moving between the label and icon of one link shouldn't restart the delay.
+    if (link?.contains(event.relatedTarget)) return;
+    clearTimeout(hoverTimer);
+    if ((link === all || triggers.includes(link)) && (panel.hidden || link !== opener)) {
+      const delay = panel.hidden ? hoverDelay.open : hoverDelay.switch;
+      hoverTimer = setTimeout(() => open(link), delay);
     } else {
       activate(event.target);
     }
   });
   bar.addEventListener("pointerleave", event => {
-    clearTimeout(switchTimer);
-    if (event.pointerType !== "touch") closeTimer = setTimeout(close, 180);
+    clearTimeout(hoverTimer);
+    if (event.pointerType !== "touch" && !panel.hidden) closeTimer = setTimeout(fadeOut, hoverDelay.close);
   });
-  bar.addEventListener("pointerdown", event => { touch = event.pointerType === "touch"; });
+  bar.addEventListener("pointerdown", event => {
+    clearTimeout(hoverTimer);
+    touch = event.pointerType === "touch";
+  });
   bar.addEventListener("click", event => {
     const link = event.target.closest("a");
     const switchRoot = (link === all || triggers.includes(link)) && (panel.hidden || opener !== link);
@@ -1361,7 +1380,9 @@ function bindMegaMenu(header, categories) {
     if (!bar.contains(event.relatedTarget)) close();
   });
   document.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || panel.hidden) return;
+    if (event.key !== "Escape") return;
+    clearTimeout(hoverTimer);
+    if (panel.hidden) return;
     event.preventDefault();
     if (bar.contains(document.activeElement)) opener?.focus({preventScroll:true});
     close();
@@ -1387,6 +1408,7 @@ function bindMegaMenu(header, categories) {
     if (!document.hidden && Date.now() - lastSync > 1500) { lastSync = 0; syncImages(); }
   });
   desktop.addEventListener("change",close);
+  window.addEventListener("blur", () => clearTimeout(hoverTimer));
   window.addEventListener("resize",fit);
   window.addEventListener("pageshow",close);
 }

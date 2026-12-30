@@ -19,7 +19,7 @@ Fiecare listă conține o adresă publică pe rând și corespunde sitemapului X
 
 Fiecare înregistrare din catalogul JSON are o adresă de produs în `url` și o fișă publică în `text_url`. Fișa se poate citi și adăugând `fisa.txt` după bara finală a adresei produsului. Include și întrebările cu răspuns publicate în magazin.
 
-Prețul și stocul sunt cele din momentul consultării. Cantitatea exactă apare doar când este publicată. Compatibilitățile se referă la modelele indicate în fișă. Câmpul `manufacturer` identifică producătorul accesoriului, iar `compatibility` conține modelele pentru care acesta este potrivit.
+Prețul și stocul sunt cele din momentul consultării. Cantitatea exactă apare doar când este publicată. Compatibilitatea se referă la modelele indicate în fișă. Câmpul `manufacturer` identifică producătorul accesoriului, iar `compatibility` conține modelele pentru care acesta este potrivit.
 
 ## Informații publice
 

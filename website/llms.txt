@@ -13,7 +13,7 @@
 - [Paginile produselor](https://cubisshop.ro/sitemap-produse.xml)
 - [Categorii și subcategorii](https://cubisshop.ro/sitemap-categorii.xml)
 
-Fiecare produs are și o fișă text cu prețul, codul SKU, stocul disponibil, compatibilitățile și răspunsurile publicate. Adresa apare în câmpul `text_url` din catalogul JSON și în linkul alternativ `text/plain` de pe pagina produsului. Fișa indică ora verificării și adresa paginii de cumpărare.
+Fiecare produs are și o fișă text cu prețul, codul SKU, stocul disponibil, compatibilitatea cu diferite modele și răspunsurile publicate. Adresa apare în câmpul `text_url` din catalogul JSON și în linkul alternativ `text/plain` de pe pagina produsului. Fișa indică ora verificării și adresa paginii de cumpărare.
 
 ## Informații pentru clienți
 

@@ -85,7 +85,8 @@ $row = publicCatalogProductRow($db->query("SELECT * FROM shop_products WHERE id=
 $html = discoveryHtml($row + [
     'sku'=>'TEST-1', 'description_html'=>'<p>Text &amp; detalii</p><script>leak()</script><p onclick="leak()">Text 2</p>',
     'brands'=>[['name'=>'Camera X5'],['name'=>'Camera X5']], 'product_model'=>'M-20',
-    'specifications'=>[['label'=>'Culoare', 'value'=>'Albastru'],['label'=>'Compatibilitate', 'value'=>'Camera X5']],
+    'specifications'=>[['label'=>'Culoare', 'value'=>'Albastru'],['label'=>'Compatibilitate', 'value'=>'Camera X5'],
+        ['label'=>'Compatibilități', 'value'=>'Camera X6']],
     'questions'=>[['question'=>'Este compatibil?', 'answer'=>'Da.']],
 ], shopProductSeoCategories($db));
 verify(str_contains($html, '<link rel="canonical" href="https://cubisshop.ro/magazin/produs/camera/">')
@@ -94,6 +95,10 @@ verify(str_contains($html, '<link rel="canonical" href="https://cubisshop.ro/mag
     && str_contains($html, '2 bucăți disponibile') && str_contains($html, 'data-product-image src="https://')
     && str_contains($html, 'data-gt-breadcrumb-schema') && str_contains($html, 'href="/magazin?category=x5"'),
     'Single visible product, breadcrumbs, SKU, price, quantity and image before JS');
+verify(str_contains($html, 'data-product-brand>Compatibilitate: Camera X5')
+    && str_contains($html, '<h2>Specificații și compatibilitate</h2>')
+    && str_contains($html, '<dt>Compatibilitate</dt><dd>Camera X5, Camera X6</dd>')
+    && !str_contains($html, 'Compatibilități'), 'Singular compatibility label before JS');
 verify(str_contains($html, 'Text &amp; detalii') && str_contains($html, '<p>Text 2</p>') && !str_contains($html,'leak()')
     && str_contains($html, '<dd>Albastru</dd>') && str_contains($html, 'Este compatibil?'), 'Safe description, specs and questions');
 preg_match('~<script id="cubis-product-schema" type="application/ld\+json">(.*?)</script>~s', $html, $matches);
@@ -122,7 +127,8 @@ verify(str_contains(cubisProductText($noStock, []), '96,23 RON · Stoc epuizat �
     && str_contains(discoveryHtml($noStock), '96,23 lei · Stoc epuizat · SKU CS-123'), 'Offer changes propagate to snippets and text');
 $edge = array_replace($details, ['meta_description'=>'Aparate "Foto" & accesorii', 'sku'=>'AB"123', 'name'=>'Produs <b>X</b>']);
 verify(str_contains(discoveryHtml($edge), 'AB&quot;123. Aparate &quot;Foto&quot; &amp; accesorii'), 'Escape public offer text for HTML');
-verify(array_column($schema['additionalProperty'],'value') === ['Camera X5','Albastru'] && $schema['model']==='M-20'
+verify(array_column($schema['additionalProperty'],'value') === ['Camera X5','Camera X6','Albastru']
+    && array_column($schema['additionalProperty'],'name') === ['Compatibilitate','Compatibilitate','Culoare'] && $schema['model']==='M-20'
     && !isset($schema['brand']), 'Structured data distinguishes compatibility, model and manufacturer');
 verify(cubisCompatibleModels(['brands'=>[['name'=>'Kukirin G2']], 'specifications'=>[
     ['label'=>'Compatibilitate','value'=>'KuKirin G2'],['label'=>'Compatibilitate','value'=>'G2 2025']]])

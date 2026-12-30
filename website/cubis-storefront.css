@@ -574,10 +574,15 @@ body:has(.cs-category-flyout:not([hidden]))::before {
 .cs-mega-preview:is(:hover,:focus-visible) .cs-mega-caption .cs-icon { background:#0074ec; color:white; }
 .cs-category-flyout a:focus-visible { outline-offset:-2px; }
 @media (prefers-reduced-motion:no-preference) {
-  .cs-category-flyout, [data-mega-group] { animation:cs-menu-in .18s ease-out; }
+  .cs-category-flyout { animation:cs-menu-in .15s ease-out; transition:opacity .15s ease-out, transform .15s ease-out; }
+  .cs-category-flyout.is-closing { opacity:0; transform:translateY(-6px); }
+  body:has(.cs-category-flyout:not([hidden]))::before { transition:opacity .15s ease-out; }
+  body:has(.cs-category-flyout.is-closing)::before { opacity:0; }
+  body:has(.cs-category-flyout:not([hidden]))::before, [data-mega-group] { animation:cs-menu-fade .15s ease-out; }
   .cs-mega-photo img { animation:cs-menu-photo .26s ease-out; }
   .cs-mega-links a, .cs-mega-rail a { transition:color .12s,background-color .12s; }
-  @keyframes cs-menu-in { from { opacity:0;transform:translateY(-5px); } }
+  @keyframes cs-menu-in { from { opacity:0;transform:translateY(-6px); } }
+  @keyframes cs-menu-fade { from { opacity:0; } }
   @keyframes cs-menu-photo { from { opacity:.3;transform:scale(.965); } }
 }
 .cs-mobile-drawer { position: fixed; z-index: 1000; inset: 0; height: 100dvh; overflow: hidden; isolation: isolate; }

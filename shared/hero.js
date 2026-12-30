@@ -73,10 +73,19 @@ function transportCopy(copy) {
   })};
 }
 
+const minWidth = 800, minHeight = 360, maxMP = 16, maxMB = 4;
+const photoGuide = {
+  recommended: '1920 × 720 px',
+  minimum: minWidth + ' × ' + minHeight + ' px',
+  resolution: maxMP + ' MP',
+  formats: 'JPG, PNG sau WebP',
+  size: maxMB + ' MB',
+};
+
 function photoError(width, height, size) {
-  if (size > 4194304) return 'Imagine prea mare. Alege un fișier de maximum 4 MB.';
-  if (width < 800 || height < 360 || width <= height || width * height > 16000000)
-    return 'Alege o imagine orizontală de minimum 800 × 360 px și cel mult 16 MP.';
+  if (size > maxMB * 1024 * 1024) return 'Imagine prea mare. Alege un fișier de maximum ' + photoGuide.size + '.';
+  if (width < minWidth || height < minHeight || width <= height || width * height > maxMP * 1000000)
+    return 'Alege o imagine orizontală de minimum ' + photoGuide.minimum + ' și cel mult ' + photoGuide.resolution + '.';
   return '';
 }
 
@@ -186,7 +195,7 @@ async function save(state, request) {
   const interval = state.interval >= 1 && state.interval <= 3600 ? state.interval : 7;
   return check(await request({ version, common:transportCopy(common), slides, autoplay: state.autoplay, interval, effects:state.effects, transition:state.transition }));
 }
-module.exports = { destinations,shortcuts,describe,switchKind,normalizeDestination,endpoint, defaults, url, validLink, check, photoError, copyFor, editCopy, editSlide, personalize, move, problem, save };
+module.exports = { destinations,shortcuts,describe,switchKind,normalizeDestination,endpoint, defaults, url, validLink, check, photoGuide, photoError, copyFor, editCopy, editSlide, personalize, move, problem, save };
 
 // CSS viewport presets from Chromium DevTools' EmulatedDevices.ts. These aren't hardware pixels.
 const devices = [

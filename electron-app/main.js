@@ -1,10 +1,16 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, screen, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, screen, powerMonitor, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const log = require('electron-log');
 const { autoUpdater } = require('electron-updater');
 const { clampWindowBounds } = require('./window-bounds');
 const branding = require('./branding');
+const heroPreview = require('./hero-preview');
+
+protocol.registerSchemesAsPrivileged([{
+  scheme: heroPreview.scheme,
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+}]);
 
 let mainWindow = null;
 let updateCheckInFlight = false;
@@ -461,6 +467,8 @@ ipcMain.handle('app-update:install', () => {
 });
 
 app.whenReady().then(() => {
+  const storefront = path.join(__dirname, app.isPackaged ? 'website' : '../website');
+  protocol.handle(heroPreview.scheme, heroPreview.createPreviewHandler(storefront));
   app.setAppUserModelId('ro.cabit.cubisshop.desktop');
   if (app.isPackaged) app.setAsDefaultProtocolClient('cubisshop');
   setupAutoUpdater();

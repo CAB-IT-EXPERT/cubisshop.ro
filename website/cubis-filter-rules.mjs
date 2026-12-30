@@ -1,6 +1,6 @@
 // Same evaluator in the storefront and in both CRM previews. No executable expressions.
 export const standardFilters = {
-  category: "Categorie", brand: "Compatibilități", manufacturer: "Producător",
+  category: "Categorie", brand: "Compatibilitate", manufacturer: "Producător",
   price: "Preț (RON)", availability: "Disponibilitate",
 };
 
@@ -122,6 +122,10 @@ export function filtersForPage(filters, categoryId, categories, products, facts)
     return facts;
   };
   const rows = filters.map(row => {
+    // Older global and category presets persist the previous default label.
+    if (folded(row.label) === "compatibilitati") {
+      row = { ...row, label: standardFilters.brand };
+    }
     if (!row.enabled || !row.visibility) return row;
     let enabled = pageAllowsFilter(row.visibility, categoryId, parents);
     const criteria = row.visibility.criteria;
@@ -142,7 +146,8 @@ export function filtersForPage(filters, categoryId, categories, products, facts)
     for (const {key, label} of known) {
       if (excluded.has(key) || claimed.has(key)) continue;
       claimed.add(key);
-      generated.push({ id:"spec-" + i + "-" + generated.length, enabled:true, label,
+      generated.push({ id:"spec-" + i + "-" + generated.length, enabled:true,
+        label:key === "compatibilitati" ? standardFilters.brand : label,
         attribute:label, icon:row.icon, origin:row.id, ...(row.valueScope && {valueScope:row.valueScope}) });
     }
     return generated;

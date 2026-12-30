@@ -106,7 +106,7 @@ function discoveryHtml(array $p, array $categories = []): string {
     foreach (cubisCompatibleModels($p) as $compatible) {
         $schema['additionalProperty'][] = ['@type'=>'PropertyValue', 'name'=>'Compatibilitate', 'value'=>$compatible];
     }
-    foreach (shopProductSeoCatalogSpecifications($p) as $spec) {
+    foreach (cubisPublicSpecifications($p) as $spec) {
         if (mb_strtolower($spec['name'], 'UTF-8') === 'compatibilitate') continue;
         $schema['additionalProperty'][] = ['@type'=>'PropertyValue'] + $spec;
     }

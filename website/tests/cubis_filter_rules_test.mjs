@@ -8,6 +8,21 @@ const categories = [
   { id: "levers", name: "Manete", parent_id: "parts" },
   { id: "cameras", name: "Camere" },
 ];
+test("Compatibility uses the singular for new and existing presets, preserving custom names", () => {
+  const brand = defaultFilters().global.find(row => row.id === "brand");
+  assert.equal(brand.label, "Compatibilitate");
+  for (const label of ["Compatibilități", "COMPATIBILITATI", "Modele acceptate"]) {
+    const saved = { ...brand, label };
+    const [row] = filtersForPage([saved], "parts", categories, []);
+    assert.equal(row.label, label === "Modele acceptate" ? label : "Compatibilitate");
+    assert.equal(saved.label, label);
+  }
+  const [generated] = filtersForPage([{ id:"specs", allAttributes:true, enabled:true }], "", categories,
+    [{ specifications:[{ label:"Compatibilități", value:"Camera X6" }] }]);
+  assert.equal(generated.label, "Compatibilitate");
+  assert.equal(generated.attribute, "Compatibilități");
+});
+
 test("Only expanded custom sources need a second pass. Counts and matches always stay local", () => {
   const local = {name:"Lung", price:35, specifications:[{label:"Lungime",value:"2,0 m"}]};
   const other = {name:"Scurt", price:190, specifications:[{label:"Lungime",value:"1 m"}]};
