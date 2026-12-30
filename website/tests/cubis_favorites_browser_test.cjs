@@ -64,6 +64,24 @@ async function run(browser, width) {
   await check(2,"legacy database ID plus slug");
   await p.locator('[data-favorite-card="disc-de-frana"]').waitFor();
   await p.evaluate(()=>document.fonts.ready);
+  const benefitCards = p.locator(".cs-catalog-trust > [role=listitem]");
+  const benefitLayout = () => benefitCards.evaluateAll(cards => cards.map(card => {
+    const icon = card.querySelector("i");
+    const label = getComputedStyle(card.querySelector("b"));
+    const bounds = card.getBoundingClientRect();
+    const strip = card.parentElement.getBoundingClientRect();
+    return {
+      text: card.textContent,
+      icon: icon.innerHTML,
+      background: getComputedStyle(icon).backgroundImage,
+      font: [label.fontSize, label.fontWeight],
+      box: [bounds.x - strip.x, bounds.y - strip.y, bounds.width, bounds.height],
+    };
+  }));
+  const favoritesBenefits = await benefitLayout();
+  assert.equal(favoritesBenefits.length, 5);
+  assert.equal(await benefitCards.locator("svg.cs-icon").count(), 5);
+  assert.equal(await benefitCards.locator("small").count(), 0);
   if(process.env.CUBIS_TEST_SCREENSHOTS) await p.screenshot({path:path.join(process.env.CUBIS_TEST_SCREENSHOTS,"favorite-"+width+".png")});
   const first = p.locator('[data-favorite-card]').first();
   assert.equal(await first.locator('.cs-favorite-card__details').count(),0);
@@ -114,6 +132,7 @@ async function run(browser, width) {
   await check(2,"retry recovers the product");
   await p.evaluate(k=>{localStorage.removeItem(k);window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true}));},store);
   await check(0,"back from cache");
+  assert.deepEqual(await benefitLayout(), favoritesBenefits, "empty favorites keep the same benefits");
   await tab.close();
   await p.bringToFront();
   assert.equal(await p.locator("[data-add-all-favorites]").isVisible(),false);
@@ -160,11 +179,11 @@ async function run(browser, width) {
   assert.ok(await trail.isVisible(), `catalog navigation visible at ${width}px`);
   assert.deepEqual(await trailStyles(), productTrailStyles);
   assert.deepEqual((await titles.allTextContents()).map(s=>s.trim()).sort(),[products[0].name,products[2].name].sort());
-  const catalogBenefits = p.locator(".cs-catalog-trust > [role=listitem]");
-  assert.deepEqual(await catalogBenefits.locator("b").allTextContents(), ["Produse verificate", ...benefitLabels]);
-  assert.equal(await catalogBenefits.locator("svg.cs-icon").count(), 5);
+  assert.deepEqual(await benefitLayout(), favoritesBenefits, `favorites and catalog benefits at ${width}px`);
+  assert.deepEqual(await benefitCards.locator("b").allTextContents(), ["Produse verificate", ...benefitLabels]);
+  assert.equal(await benefitCards.locator("svg.cs-icon").count(), 5);
   assert.equal(await p.locator(".cs-catalog-trust small, main [data-legal-notice]").count(), 0);
-  assert.ok(await catalogBenefits.evaluateAll(items => items.every(item =>
+  assert.ok(await benefitCards.evaluateAll(items => items.every(item =>
     item.scrollWidth <= item.clientWidth && item.scrollHeight <= item.clientHeight
   )), `catalog benefits fit at ${width}px`);
   console.log("PASS",width,"white related photo and manufacturer across categories, excluding compatibility alone");

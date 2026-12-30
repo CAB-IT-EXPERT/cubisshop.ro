@@ -36,7 +36,10 @@ assert.match(script, /\.filter\(product => !favoriteIds\.has\(product\.id\)/, 'r
 assert.match(css, /\.cs-favorites-grid \{[^}]*repeat\(4,\s*minmax\(0,\s*1fr\)\)/, 'desktop favorites must use four balanced cards');
 assert.match(css, /@media \(max-width: 600px\)[\s\S]*\.cs-favorite-card \{[^}]*grid-template-columns:\s*112px\s+minmax\(0,1fr\)/, 'mobile favorites must become compact horizontal rows');
 assert.match(css, /@media \(max-width: 600px\)[\s\S]*\.cs-favorites-mobile-add-all \{[^}]*display:\s*flex/, 'mobile must expose the touch-friendly add-all button');
-assert.match(css, /\.cs-favorites-benefits \.cs-container \{[^}]*repeat\(4,\s*minmax\(0,1fr\)\)/, 'the page must include a balanced trust strip');
+const catalog = fs.readFileSync(path.join(website, 'magazin.html'), 'utf8');
+const benefits = page => Array.from(page.matchAll(/<i data-(?:catalog-trust|benefit-icon)="([^"]+)"><\/i><b>([^<]+)<\/b>/g), match => match.slice(1));
+assert.equal(benefits(html).length, 5);
+assert.deepEqual(benefits(html), benefits(catalog), 'favorites and catalog must use the same benefit icons, labels and order');
 assert.match(storefront, /trash:[\s\S]*share:/, 'the shared icon set must support favorite-page actions');
 assert.match(storefront, /const favoritesHref = "\/favorite";/, 'shared navigation must use the clean favorites route');
 

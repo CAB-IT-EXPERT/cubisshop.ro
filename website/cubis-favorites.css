@@ -1,5 +1,5 @@
 .cs-favorites-page { background: #fff; }
-.cs-favorites-main { min-height: 60vh; padding: 14px 0 0; }
+.cs-favorites-main { min-height: 60vh; padding: 14px 0 28px; }
 .cs-favorites-page .cs-breadcrumb { margin-bottom: 17px; }
 
 .cs-favorites-hero { display: flex; min-height: 76px; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 15px; }
@@ -93,7 +93,7 @@
 .cs-favorites-empty p { max-width: 470px; margin: 0 auto 22px; color: #5e7893; font-size: 13px; line-height: 1.65; }
 .cs-favorites-empty .cs-button { display: inline-flex; min-height: 48px; align-items: center; padding-inline: 21px; border-radius: 12px; }
 
-.cs-favorites-recommendations { padding-block: 22px 30px; }
+.cs-favorites-recommendations { padding-top: 22px; }
 .cs-favorites-recommendations .cs-product-grid--carousel { scroll-padding-inline: 4px; }
 .cs-favorites-recommendations .cs-carousel-controls { justify-content: center; min-height: 0; padding-top: 20px; font-size: 13px; font-weight: 650; }
 .cs-favorites-recommendations .cs-carousel-controls button { width: 42px; height: 42px; }
@@ -101,14 +101,6 @@
 .cs-favorites-recommendations [data-recommendations-prev] .cs-icon { transform: rotate(180deg); }
 .cs-favorites-recommendations .cs-product-card { animation: none; }
 
-.cs-favorites-benefits { padding: 17px 0; border-bottom: 1px solid #dceaf6; background: #fff; }
-.cs-favorites-benefits .cs-container { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
-.cs-favorites-benefits span { display: grid; min-height: 56px; grid-template-columns: 42px minmax(0,1fr); grid-template-rows: auto auto; align-content: center; gap: 1px 10px; padding: 0 24px; border-right: 1px solid #dce8f2; }
-.cs-favorites-benefits span:last-child { border-right: 0; }
-.cs-favorites-benefits i { display: grid; width: 42px; height: 42px; grid-row: 1 / 3; place-items: center; border-radius: 13px; color: #087cf4; background: #ecf7ff; }
-.cs-favorites-benefits i .cs-icon { width: 22px; height: 22px; }
-.cs-favorites-benefits b { color: #133d6c; font-size: 11.5px; }
-.cs-favorites-benefits small { color: #73899f; font-size: 9px; }
 .cs-favorites-toast { position: fixed; z-index: 100; right: 24px; bottom: 24px; max-width: min(360px, calc(100vw - 32px)); padding: 13px 17px; border: 1px solid #a5dbca; border-radius: 13px; color: #075c40; background: rgba(240,255,250,.96); box-shadow: 0 15px 35px rgba(7, 77, 55, .18); backdrop-filter: blur(10px); font-size: 12px; font-weight: 750; animation: cs-favorite-toast-in .3s ease both; }
 
 @keyframes cs-favorite-card-enter { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
@@ -128,8 +120,6 @@
 
 @media (max-width: 820px) {
   .cs-favorites-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .cs-favorites-benefits .cs-container { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px 0; }
-  .cs-favorites-benefits span:nth-child(2) { border-right: 0; }
 }
 
 @media (max-width: 600px) {
@@ -178,14 +168,8 @@
   .cs-favorite-card .cs-add-button .cs-icon { width: 14px; height: 14px; }
   .cs-favorites-empty { margin: 28px auto 45px; padding: 35px 20px; border-radius: 20px; }
   .cs-favorites-empty h2 { font-size: 20px; }
-  .cs-favorites-recommendations { padding-block: 14px 20px; }
+  .cs-favorites-recommendations { padding-top: 14px; }
   .cs-favorites-recommendations .cs-carousel-controls { padding-top: 16px; }
-  .cs-favorites-benefits .cs-container { gap: 8px; padding-inline: 12px; }
-  .cs-favorites-benefits span { min-height: 66px; grid-template-columns: 36px minmax(0,1fr); padding: 0 7px; border: 1px solid #e1edf7; border-radius: 12px; }
-  .cs-favorites-benefits span:nth-child(2) { border-right: 1px solid #e1edf7; }
-  .cs-favorites-benefits i { width: 36px; height: 36px; border-radius: 11px; }
-  .cs-favorites-benefits b { font-size: 9.5px; }
-  .cs-favorites-benefits small { font-size: 7.5px; }
   .cs-favorites-toast { right: 16px; bottom: 16px; }
 }
 
