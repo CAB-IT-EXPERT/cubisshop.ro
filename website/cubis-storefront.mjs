@@ -493,9 +493,20 @@ class CommerceStore extends EventTarget {
   products = Object.create(null);
   #productKeys = new Map();
 
+  // Cards use slugs. Older lists can also contain database IDs or SKUs.
+  #favoriteId(value) {
+    if (typeof value !== "string" && typeof value !== "number") return "";
+    const key = String(value).trim();
+    return this.products[key]?.id || this.#productKeys.get(key)?.id || key;
+  }
+
   favorites() {
     const rows = readJson(STORAGE.favorites, []);
-    return Array.isArray(rows) ? [...new Set(rows.map(String).filter(Boolean))] : [];
+    return Array.isArray(rows) ? [...new Set(rows.map(value => this.#favoriteId(value)).filter(Boolean))] : [];
+  }
+
+  refreshFavorites() {
+    this.#changed("favorites", this.favorites());
   }
 
   cart() {
@@ -541,10 +552,13 @@ class CommerceStore extends EventTarget {
   }
 
   toggleFavorite(id) {
-    const key = String(id || "");
+    const key = this.#favoriteId(id);
+    if (!key) return false;
     const current = this.favorites();
     const next = current.includes(key) ? current.filter(value => value !== key) : [...current, key];
-    if (!writeJson(STORAGE.favorites, next)) return current.includes(key);
+    // Keep an immutable reference when a product's public URL changes.
+    const saved = next.map(slug => this.products[slug]?.apiId || slug);
+    if (!writeJson(STORAGE.favorites, saved)) return current.includes(key);
     if (next.includes(key)) itemAction("add_to_wishlist", this.#cartItem(key).product);
     this.#changed("favorites", next);
     return next.includes(key);
@@ -1642,7 +1656,11 @@ function bindShellInteractions() {
     }
   });
   addEventListener("storage", event => {
-    if (!event.key || [STORAGE.favorites, STORAGE.cart, STORAGE.customerProfile, STORAGE.customerToken].includes(event.key)) commerce.sync();
+    if (!event.key || event.key === STORAGE.favorites) commerce.refreshFavorites();
+    else if ([STORAGE.cart, STORAGE.customerProfile, STORAGE.customerToken].includes(event.key)) commerce.sync();
+  });
+  addEventListener("pageshow", event => {
+    if (event.persisted) commerce.refreshFavorites();
   });
 }
 

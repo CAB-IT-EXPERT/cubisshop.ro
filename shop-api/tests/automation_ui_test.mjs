@@ -70,11 +70,12 @@ export async function check(base,hash){
  assert.equal(new URL(base).hostname,'127.0.0.1');
  await p.goto(base+'automation-openapi.php');
  await p.setContent('<!doctype html><html><style>body{margin:0}#tab-shop-api-keys{height:100vh}iframe{display:block;width:100%;height:100%;border:0}</style><body><div class="tab-panel active" id="tab-shop-api-keys"></div></body></html>');
+ let copied='';
  await p.exposeFunction('renderKeys',()=>keys.editorHtml());
  await p.exposeFunction('keyService',async (message)=>keys.reply(message,{automationKeys:async body=>{
    const r=await fetch(base+'api-v2.php?action=automationKeys',{method:'POST',headers:{'X-Auth-Token':hash(type==='mobil'?'mobileAdmin':'other'),'Content-Type':'application/json'},body:JSON.stringify(body)});
    const value=await r.json();if(!r.ok)throw Error(value.error);return value;
- },copy:async text=>{assert.ok(text.startsWith('cubis_'))}}));
+ },copy:async text=>{copied=text}}));
  await p.evaluate(async ()=>{
    window.AUTH={isAdmin:()=>true,getToken:()=>'dummy'};
    const html=await window.renderKeys();
@@ -88,6 +89,21 @@ export async function check(base,hash){
   if (process.env.CUBIS_TEST_SCREENSHOTS) await p.screenshot({path:path.join(process.env.CUBIS_TEST_SCREENSHOTS,n+'-'+type+'.png')});
  }
  await shot('initial');
+ await click('preset3');
+ const allRights=(await f.locator('.group .tag').allTextContents()).reduce((a,v)=>a+Number(v.split('/')[1]),0);
+ assert.ok(allRights>190);
+ assert.equal(await f.locator('#name').inputValue(),'Ready for AI');
+ assert.equal(await f.locator('#count strong').innerText(),allRights+' drepturi alese');
+ await click('selected');
+ assert.equal(await f.locator('input[data-grant]:checked').count(),allRights);
+ assert.ok(await f.locator('.data-note').isVisible());
+ await click('review');
+ assert.equal(await f.locator('#accept').isChecked(),false);
+ assert.ok(await f.locator('[data-do="save"]').isDisabled());
+ await click('close');
+ await f.locator('#back').click();
+ await click('discard');
+ assert.equal(copied,'');
  await click('preset2');
  await f.locator('#name').fill('Test complet');
  const all=f.locator('[data-do="all"]'),clear=f.locator('[data-do="clear"]');
@@ -118,6 +134,15 @@ export async function check(base,hash){
  assert.equal(await f.locator('#accept').isChecked(),false);
  await f.locator('#accept').check();await click('save');
  await f.locator('#token').waitFor();
+ await click('copyAi');
+ await f.getByText('Mesaj copiat',{exact:true}).waitFor();
+ const token=await f.locator('#token').inputValue();
+ assert.ok(copied.includes('https://cubisshop.ro/shop-api/automation.php'));
+ assert.ok(copied.includes('Authorization: Bearer '+token+'\n'));
+ assert.ok(copied.includes('{"operation":"describe"}') && copied.includes('primary_image_index'));
+ assert.ok(copied.split(token).length===2);
+ assert.equal(await f.locator('#token').getAttribute('type'),'password');
+ await shot('mesaj-ai');
  await click('close');await f.getByText('Test complet',{exact:true}).first().waitFor();
  await click('edit');
  assert.equal(await f.locator('#count strong').innerText(),total+' drepturi alese');
@@ -138,7 +163,9 @@ export async function check(base,hash){
  await f.locator('#accept').check();await click('save');
  await f.locator('#token').waitFor();
  assert.equal(await f.locator('#token').getAttribute('type'),'password');
- await click('copy');await f.getByText('Copiată',{exact:true}).waitFor();await click('close');
+ await click('copy');await f.getByText('Copiată',{exact:true}).waitFor();
+ assert.ok(copied===await f.locator('#token').inputValue());
+ await click('close');
  await f.locator('.key').first().waitFor();
  assert.equal(await f.locator('#token').count(),0);
  await click('preset0');await click('review');if(await f.locator('#accept').count())await f.locator('#accept').check();await click('save');await f.locator('#token').waitFor();await click('close');

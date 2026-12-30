@@ -1351,7 +1351,13 @@ html.cs-newsletter-modal-open, html.cs-newsletter-modal-open body { overflow: hi
 .cs-product-summary__topline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #3e5878; font-size: 12px; font-weight: 650; }
 .cs-product-summary__topline:not(:has(span:not(:empty))), .cs-product-summary__topline span:empty { display: none; }
 .cs-product-summary__topline span { display: inline-flex; align-items: center; min-height: 32px; min-width: 0; padding: 4px 11px; border: 1px solid #d9e9f9; border-radius: 12px; background: #f4f9ff; overflow-wrap: anywhere; }
-.cs-product-summary__topline [data-product-brand] { background: white; }
+.cs-product-summary__topline [data-product-brand] { background: white; padding: 0; }
+.cs-product-summary__topline [data-product-brand] > a {
+  display: inline-flex; align-items: center; padding: 4px 11px; min-height: 30px;
+  min-width: 0; color: inherit; text-decoration: none; border-radius: inherit;
+}
+.cs-product-summary__topline [data-product-brand]:is(:hover, :focus-within) { border-color: #93c4fc; color: #075ed8; }
+.cs-product-summary__topline [data-product-brand] > a:focus-visible { outline: 2px solid #075ed8; outline-offset: 2px; }
 .cs-product-summary__topline [data-manufacturer-logo] { overflow: hidden; margin-right: 10px; padding-right: 10px; border-right: 1px solid #dce8f7; }
 .cs-product-summary__topline [data-manufacturer-logo] img { width: 78px; height: 28px; object-fit: contain; }
 .cs-product-summary__topline:has([data-product-brand] img) [data-product-sku] { min-height: 38px; }
@@ -2142,9 +2148,9 @@ body.cs-cookie-open { overflow: hidden; }
 }
 .cs-related .cs-product-card__media {
   height: clamp(180px, 17vw, 250px); margin: 8px; padding: 10px; border: 0; border-radius: 14px;
-  background: linear-gradient(135deg, #f8fbff, #eff6fd);
+  background: #fff;
 }
-.cs-related .cs-product-card__media > a { display: block; min-height: 0; mix-blend-mode: multiply; }
+.cs-related .cs-product-card__media > a { display: block; min-height: 0; }
 .cs-related .cs-product-card__media > a::after { content: none; }
 .cs-related .cs-product-card__media img { object-fit: contain; transform: none; }
 .cs-related .cs-product-card__favorite {

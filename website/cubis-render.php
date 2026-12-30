@@ -84,7 +84,8 @@ function cubisRenderProduct(string $html, array $p, array $item, array $categori
     $crumbs = cubisBreadcrumbData($trail);
     $name = discoveryEscape($item['name']);
     $subtitle = shopProductSeoText($p['short_description'] ?? '') ?: $item['category'];
-    $brand = $item['brand'] !== '' ? 'Producător: ' . discoveryEscape($item['brand']) : '';
+    $manufacturer = trim((string)($p['manufacturer_id'] ?? '')) ?: $item['brand'];
+    $brand = $item['brand'] !== '' ? '<a href="/magazin?manufacturer=' . rawurlencode($manufacturer) . '">Producător: ' . discoveryEscape($item['brand']) . '</a>' : '';
     $image = $item['image'] !== '' ? 'src="' . discoveryEscape($item['image']) . '" alt="' . $name . '" fetchpriority="high"' : 'alt="" hidden';
     return strtr(cubisServerShell($html), [
         '</head>' => $crumbs . '</head>',

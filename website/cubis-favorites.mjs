@@ -1,9 +1,12 @@
-import { commerce, data, escapeHtml, icon, initShell, money, productCard, productRoute } from "./cubis-storefront.mjs?v=20261225-8";
+import { commerce, data, escapeHtml, icon, initShell, money, PREVIEW_DEMO, productCard, productRoute } from "./cubis-storefront.mjs?v=20261225-8";
+import { checkoutApi } from "./cubis-commerce-api.mjs";
 
 const state = {
   products: [],
   selected: new Set(),
   suppressFavoriteRender: false,
+  lookups: new Map(),
+  ready: false,
   toastTimer: 0,
 };
 
@@ -21,6 +24,20 @@ function productImage(product) {
 }
 
 function favoriteCard(product) {
+  if (product.missing) {
+    const id = escapeHtml(product.id);
+    const loading = product.missing === "pending";
+    const title = loading ? "Verificăm produsul…" : product.missing === "error" ? "Produsul nu s-a încărcat" : "Produs indisponibil";
+    return `<article class="cs-favorite-card cs-favorite-card--missing" data-favorite-card="${id}" aria-busy="${loading}">
+      <div class="cs-favorite-card__media">
+        <button class="cs-favorite-card__remove" type="button" data-favorite-remove="${id}" aria-label="Elimină produsul din favorite">${icon("close")}</button>
+        ${icon("package")}
+      </div>
+      <div class="cs-favorite-card__body"><strong class="cs-favorite-card__title">${title}</strong>
+        ${loading ? "" : `<p>Am păstrat produsul în lista ta.</p><button class="cs-favorite-card__details" type="button" data-favorite-retry="${id}">Reîncearcă</button>`}
+      </div>
+    </article>`;
+  }
   const selected = state.selected.has(product.id);
   const route = productRoute(product);
   const category = product.categoryName?.trim();
@@ -47,8 +64,26 @@ function favoriteCard(product) {
 
 function favoriteProducts() {
   const ids = commerce.favorites();
-  const byId = new Map(state.products.map(product => [product.id, product]));
-  return ids.map(id => byId.get(id)).filter(Boolean);
+  return ids.map(id => commerce.products[id] || { id, missing: state.lookups.get(id) || "pending" });
+}
+
+// The cached catalog can be older than a saved product. Fetch absent items
+// in batches without counting a product view or discarding a saved reference.
+async function recoverFavorites(ids) {
+  for (const id of ids) state.lookups.set(id, "pending");
+  for (let start = 0; start < ids.length; start += 200) {
+    const batch = ids.slice(start, start + 200);
+    try {
+      const rows = await (PREVIEW_DEMO ? [] : checkoutApi.products(batch));
+      if (!Array.isArray(rows)) throw new Error("Răspuns incomplet");
+      commerce.registerProducts(rows);
+      for (const id of batch) state.lookups.set(id, "absent");
+    } catch {
+      for (const id of batch) state.lookups.set(id, "error");
+    }
+  }
+  // Re-read storage in case another tab changed the list during the request.
+  renderFavorites();
 }
 
 function showToast(message) {
@@ -60,12 +95,13 @@ function showToast(message) {
 }
 
 function syncSelection(products = favoriteProducts()) {
-  const ids = new Set(products.map(product => product.id));
+  const ids = new Set(products.filter(product => !product.missing).map(product => product.id));
   state.selected = new Set([...state.selected].filter(id => ids.has(id)));
   const selectedCount = state.selected.size;
-  const all = Boolean(products.length && selectedCount === products.length);
+  const all = Boolean(ids.size && selectedCount === ids.size);
   const selectAll = document.querySelector("[data-select-all]");
   selectAll.checked = all;
+  selectAll.disabled = !ids.size;
   selectAll.indeterminate = selectedCount > 0 && !all;
   document.querySelector("[data-selected-count]").textContent = String(selectedCount);
   document.querySelector("[data-add-selected]").disabled = selectedCount === 0;
@@ -122,13 +158,17 @@ function renderRecommendations(favorites) {
 }
 
 function renderFavorites() {
+  if (!state.ready) return;
   const products = favoriteProducts();
+  const missing = products.filter(product => product.missing && !state.lookups.has(product.id));
+  if (missing.length) void recoverFavorites(missing.map(product => product.id));
   const content = document.querySelector("[data-favorites-content]");
   const empty = document.querySelector("[data-favorites-empty]");
   const grid = document.querySelector("[data-favorites-grid]");
   const count = products.length;
   content.hidden = count === 0;
   empty.hidden = count !== 0;
+  document.querySelector("[data-add-all-favorites]").hidden = !products.some(product => !product.missing);
   document.querySelector("[data-favorites-summary]").textContent = count
     ? `Ai ${count} ${count === 1 ? "produs" : "produse"} în lista de favorite. Le poți adăuga în coș, selecta sau elimina oricând.`
     : "Lista ta este pregătită pentru produsele pe care vrei să le păstrezi aproape.";
@@ -162,6 +202,12 @@ function bindActions() {
     syncSelection();
   });
   grid.addEventListener("click", event => {
+    const retry = event.target.closest("[data-favorite-retry]");
+    if (retry) {
+      state.lookups.delete(retry.dataset.favoriteRetry);
+      renderFavorites();
+      return;
+    }
     const remove = event.target.closest("[data-favorite-remove]");
     if (!remove) return;
     const id = remove.dataset.favoriteRemove;
@@ -174,7 +220,7 @@ function bindActions() {
   });
 
   document.querySelector("[data-select-all]").addEventListener("change", event => {
-    state.selected = event.target.checked ? new Set(favoriteProducts().map(product => product.id)) : new Set();
+    state.selected = event.target.checked ? new Set(favoriteProducts().filter(product => !product.missing).map(product => product.id)) : new Set();
     document.querySelectorAll("[data-favorite-select]").forEach(input => { input.checked = event.target.checked; });
     syncSelection();
   });
@@ -227,9 +273,10 @@ async function initialize() {
   renderStaticIcons();
   bindActions();
   try {
-    const [, products] = await Promise.all([shellPromise, data.catalog()]);
+    const [, products] = await Promise.all([shellPromise, data.catalog().catch(() => [])]);
     state.products = products;
     commerce.registerProducts(products);
+    state.ready = true;
     renderFavorites();
   } catch {
     document.querySelector("[data-favorites-grid]").innerHTML = `<div class="cs-empty-state">${icon("info")}<strong>Lista nu poate fi încărcată momentan</strong><p>Reîncarcă pagina sau revino peste câteva momente.</p></div>`;

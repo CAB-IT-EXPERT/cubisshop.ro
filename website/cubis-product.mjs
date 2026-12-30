@@ -282,8 +282,16 @@ function renderSummary(product, config, selectionOnly = false) {
   document.querySelector("[data-product-subtitle]").textContent = product.short_description || product.categoryName || "Detalii din catalogul Cubis Shop";
   document.querySelector("[data-product-sku]").textContent = product.sku ? `SKU: ${product.sku}` : "";
   const brand = document.querySelector("[data-product-brand]");
-  brand.textContent = product.manufacturerName ? `Producător: ${product.manufacturerName}` : "";
-  if (product.manufacturerName) brand.insertAdjacentHTML("afterbegin", manufacturerLogo(product.manufacturer_id));
+  brand.replaceChildren();
+  if (product.manufacturerName) {
+    const manufacturer = product.manufacturer_id || product.manufacturer_slug || product.manufacturerName;
+    const link = document.createElement("a");
+    link.href = previewUrl("/magazin?manufacturer=" + encodeURIComponent(manufacturer));
+    link.title = "Vezi toate produsele de la " + product.manufacturerName;
+    link.textContent = "Producător: " + product.manufacturerName;
+    link.insertAdjacentHTML("afterbegin", manufacturerLogo(product.manufacturer_id));
+    brand.append(link);
+  }
   const badge = document.querySelector("[data-product-badge]");
   const badgeText = productBadge(product);
   badge.textContent = badgeText;

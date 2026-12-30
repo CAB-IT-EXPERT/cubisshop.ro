@@ -12,6 +12,12 @@
 .cs-favorites-share { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 15px; border: 1px solid #b8dafa; border-radius: 12px; color: #0872df; background: #fff; box-shadow: 0 5px 14px rgba(11, 85, 155, .07); font-size: 12px; font-weight: 800; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
 .cs-favorites-share .cs-icon { width: 18px; height: 18px; }
 .cs-favorites-mobile-add-all { display: none; }
+.cs-favorites-mobile-add-all[hidden] { display: none; }
+.cs-favorite-card--missing .cs-favorite-card__media { display: grid; place-items: center; background: #f5f9fe; }
+.cs-favorite-card--missing .cs-favorite-card__media > .cs-icon { width: 36px; height: 36px; color: #7699bc; }
+.cs-favorite-card--missing .cs-favorite-card__body { justify-content: center; }
+.cs-favorite-card--missing .cs-favorite-card__title { min-height: 0; }
+.cs-favorite-card--missing p { margin: 0 0 10px; color: #5c7491; font-size: 13px; }
 
 .cs-favorites-toolbar { display: flex; min-height: 56px; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 13px; padding: 7px 8px 7px 12px; border: 1px solid #deebf7; border-radius: 15px; background: linear-gradient(135deg, #fff, #f8fbfe); box-shadow: 0 6px 18px rgba(12, 71, 129, .045); }
 .cs-favorites-select-all { display: inline-flex; min-height: 42px; align-items: center; gap: 10px; padding: 0 7px; color: #234b76; cursor: pointer; font-size: 12px; }

@@ -138,8 +138,10 @@ verify(cubisOfferRecord($row + ['brands'=>[['name'=>'Compatibilitate']]],null) =
     && cubisCatalogRecord($row)['manufacturer'] === '', 'Missing manufacturers never replaced with compatibilities');
 $branded = $row + ['manufacturer_name'=>'Marca reală','sku'=>'CS-123','supplier_product_code'=>'PRIVATE'];
 $brandedHtml = discoveryHtml($branded + ['brands'=>[['name'=>'Model 1']]], shopProductSeoCategories($db));
-verify(str_contains($brandedHtml, 'data-product-sku>SKU: CS-123</span> <span data-product-brand>Producător: Marca reală</span>')
+verify(str_contains($brandedHtml, 'data-product-sku>SKU: CS-123</span> <span data-product-brand><a href="/magazin?manufacturer=Marca%20real%C4%83">Producător: Marca reală</a></span>')
     && !str_contains($brandedHtml, 'data-product-brand>Compatibilitate:'), 'Manufacturer follows SKU even with compatible models');
+verify(str_contains(discoveryHtml($branded + ['manufacturer_id'=>'m-17'], shopProductSeoCategories($db)),
+    'href="/magazin?manufacturer=m-17">Producător: Marca reală</a>'), 'Manufacturer link prefers the assigned identifier');
 $entry = cubisCatalogTextEntry($branded + [
     'brands'=>[['name'=>'Model 1'],['name'=>'Model 2']], 'specifications'=>[['label'=>'Culoare','value'=>'Albastru']],
     'description_html'=>'<ul><li>Seria A</li><li>Seria B</li></ul><script>secret()</script>',

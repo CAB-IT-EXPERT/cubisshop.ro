@@ -11,13 +11,16 @@
 | Să publici direct | **Produse în lucru**, apoi bifează și publicarea | Permite crearea unui produs vizibil. Pentru a publica ulterior o ciornă existentă bifează și editarea. |
 | Să creezi și subcategorii | **Categorii, compatibilitate și producători** | Bifează citirea și crearea categoriilor. La creare se indică părintele. |
 | Să urmărești stocul | **Aleg eu permisiunile → Baza de date · doar citire** | Alege produsele. Costurile și contactele clienților sunt în seturi separate. |
+| Să începi cu toate drepturile | **Ready for AI** | Bifează tot ce oferă API-ul în acel moment, inclusiv publicare, date personale, plăți și ștergeri. Poți debifa orice înainte de generare. |
 
 1. Dă cheii un nume ușor de recunoscut, cum ar fi „Pregătire colete”. Pentru o probă alege o zi.
 2. Caută acțiunile dorite și apasă **Doar cele alese** înainte de confirmare. **Selectează tot** bifează toate secțiunile disponibile la momentul respectiv, inclusiv drepturile ascunse de căutare. Poți debifa individual, iar **Deselectează tot** golește selecția. Drepturile adăugate ulterior nu sunt acordate automat. Verifică și ce date conțin exporturile. Unele includ costuri sau date fiscale.
-3. Copiază cheia direct în setările private ale aplicației conectate. Este afișată doar la generare sau înlocuire. Evită conversațiile, capturile de ecran, codul sursă și adresele web.
+3. La generare sau înlocuire, **Copiază cheia** copiază doar cheia pentru setările private ale aplicației. **Copiază pentru AI** pune în clipboard adresa, cheia privată și instrucțiunile pentru un asistent care poate trimite cereri POST cu antet de autorizare. Oricine primește mesajul poate exercita drepturile cheii. Evită partajarea conversației. Aplicația nu trimite automat datele către vreun furnizor.
 4. Folosește câte o cheie pentru fiecare automatizare. În istoric poți verifica ultimele 50 de evenimente. Pauza este reversibilă. Înlocuirea invalidează cheia veche. Revocarea este definitivă.
 
 Numai administratorul poate genera și gestiona propriile chei în CRM. O cheie externă nu poate genera alte chei, crea administratori sau modifica un cont de administrator. Operațiile indisponibile în configurația magazinului nu apar în selecție. De exemplu, când SmartBill gestionează stocul, anumite operații locale de recepție nu sunt oferite.
+
+**Poate scrie în baza de date?** Da. Secțiunea „Baza de date · doar citire” permite consultarea unor seturi de date. Pentru modificări, acordă acțiunile din secțiunea dorită. De exemplu, `createProduct` adaugă produsul, `manageProductImages` permite fotografiile și `publishProducts` permite publicarea cu `is_active: true`. Pentru o comandă existentă, `packingList` arată ce trebuie pregătit, iar `updateOrder` permite modificarea stării. Verifică în **Istoric** dacă asistentul a executat acțiunea. Un răspuns JSON generat în chat nu dovedește că s-a salvat.
 
 ## Conectarea unui asistent
 

@@ -1,5 +1,16 @@
 const fonts = require('./delivery-fonts.json');
 
+const endpoint = 'https://cubisshop.ro/shop-api/automation.php';
+const aiMessage = key => [
+  'Lucrează cu API-ul Cubis Shop prin cereri HTTP POST la ' + endpoint + '.',
+  'Content-Type: application/json',
+  'Authorization: Bearer ' + key,
+  'Folosește cheia numai în acest antet, numai la această adresă. Nu o afișa în răspuns.',
+  'Începe cu {"operation":"describe"} pentru a afla permisiunile și câmpurile disponibile. Execută numai ce îți cer.',
+  'Formatul cererii este {"operation":"numeOperație","params":{},"data":{}}. La produse, imaginile se trimit în images, iar variantele folosesc image_indices și primary_image_index, numerotate de la 0.',
+  'Raportează rezultatul primit de la API. Dacă nu poți trimite cereri POST, spune-mi și pregătește cererea JSON fără cheie, fără să pretinzi că ai executat-o.',
+].join('\n');
+
 // The editor never receives a session token and cannot choose an HTTP endpoint.
 const intents = new Set(['list','create','edit','history','pause','resume','revoke','rotate']);
 async function reply(message, api) {
@@ -7,7 +18,7 @@ async function reply(message, api) {
   const response = {source:'cubis-keys-app',seq:message.seq};
   try {
     if (message.type === 'copy' && /^cubis_[a-f0-9]{64}$/.test(message.text)) {
-      await api.copy(message.text);
+      await api.copy(message.forAi === true ? aiMessage(message.text) : message.text);
       return {...response,value:{ok:true}};
     }
     if (message.type !== 'request' || !intents.has(message.body?.intent)) return null;
@@ -20,6 +31,31 @@ async function reply(message, api) {
     return {...response,error:error?.message || 'Cererea nu a putut fi finalizată. Verifică legătura cu magazinul.'};
   }
 }
+
+/*! ChatGPT, Claude and Gemini marks from @lobehub/icons-static-svg 1.107.0
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+const aiLogos = '<i><svg fill="currentColor" fill-rule="evenodd" height="1em" style="flex:none;line-height:1" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><title>ChatGPT</title><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></svg></i><i><svg height="1em" style="flex:none;line-height:1" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><title>Claude</title><path d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z" fill="#D97757" fill-rule="nonzero"></path></svg></i><i><svg height="1em" style="flex:none;line-height:1" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><title>Gemini</title><path d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z" fill="#3186FF"></path><path d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z" fill="url(#lobe-icons-gemini-0-_R_0_)"></path><path d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z" fill="url(#lobe-icons-gemini-1-_R_0_)"></path><path d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z" fill="url(#lobe-icons-gemini-2-_R_0_)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-0-_R_0_" x1="7" x2="11" y1="15.5" y2="12"><stop stop-color="#08B962"></stop><stop offset="1" stop-color="#08B962" stop-opacity="0"></stop></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-1-_R_0_" x1="8" x2="11.5" y1="5.5" y2="11"><stop stop-color="#F94543"></stop><stop offset="1" stop-color="#F94543" stop-opacity="0"></stop></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-2-_R_0_" x1="3.5" x2="17.5" y1="13.5" y2="12"><stop stop-color="#FABC12"></stop><stop offset=".46" stop-color="#FABC12" stop-opacity="0"></stop></linearGradient></defs></svg></i>';
 
 function editorHtml() {
   return String.raw`<!doctype html>
@@ -65,7 +101,19 @@ header .mark svg{width:26px;height:26px}header p{max-width:550px;margin-top:3px}
 .reviewList .record{margin:0 12px}
 .reviewList .tag{margin-left:auto}
 @media(max-width:520px){.section.bulk{gap:7px}.bulk .actions{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:6px}.section.bulk button{padding:8px 3px;min-height:42px;font-size:13px}.section.bulk button svg{width:15px}.dock strong{font-size:13px}}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:945px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.template[data-do=preset3]{background:linear-gradient(130deg,#fff 20%,#eff9ff);border-color:#b9dafc}
+.template[data-do=preset3]:hover{border-color:#499efa}
+.mark.ai{position:relative;width:52px;height:46px;background:transparent;color:#142c40}
+.ai i{display:grid;place-items:center;position:absolute;border-radius:50%;background:#fff;box-shadow:0 1px 5px #163f7524;border:1px solid #e1edf9;width:25px;height:25px}
+.ai i svg{width:17px;height:17px}.ai i:first-child{top:-3px;left:calc(50% - 12.5px)}
+.ai i:nth-child(2){bottom:0;left:0}.ai i:nth-child(3){bottom:0;right:0}
+.ai i:last-child{left:calc(50% - 9px);top:16px;width:18px;height:18px;background:#06876d;color:white;border:2px solid white}
+.ai i:last-child svg{width:12px;height:12px;stroke-width:3}
+@media(max-width:680px){.template .mark.ai{transform:scale(.88);transform-origin:left center}}
+.ai-copy{width:100%;margin:12px 0 6px}
+.group .data-note{margin:0 16px 10px;font-size:13px}
 .template{text-align:left;align-items:stretch;flex-direction:column;justify-content:start;padding:17px;border-radius:16px;gap:5px;font-weight:500;box-shadow:0 3px 13px #082c5805}
 .template:hover{background:white;border-color:#94c8fb;box-shadow:0 6px 20px #2c77c516}.template .split{color:var(--blue);margin-bottom:6px}.template strong{font-size:15px}
 .teal{background:#e2f9f4;color:#008369}.navy{color:#335488;background:#ecf0fc}
@@ -131,7 +179,7 @@ const paths={
 };
 const icon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(paths[name]||paths.file)+'"/></svg>';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const mark=(name,color='')=>'<span class="mark '+color+'">'+icon(name)+'</span>';
+const mark=(name,color='')=>name==='ai'?'<span class="mark ai" aria-label="ChatGPT, Claude și Gemini" role="img">'+${JSON.stringify(aiLogos)}+'<i>'+icon('check')+'</i></span>':'<span class="mark '+color+'">'+icon(name)+'</span>';
 const btn=(id,label,pic,style='')=>'<button type="button" class="'+style+'" data-do="'+id+'">'+(pic?icon(pic):'')+esc(label)+'</button>';
 const hint=(message,style='')=>'<div class="hint '+style+'">'+icon('info')+'<span>'+esc(message)+'</span></div>';
 const tag=(label,style='')=>'<span class="tag '+style+'">'+esc(label)+'</span>';
@@ -140,7 +188,8 @@ const date=raw=>raw?new Date(raw.replace(' ','T')+'Z').toLocaleString('ro-RO',{d
 const presets=[
  ['package','De împachetat','Produse, cantități și livrare. Fără nume, adrese sau sume.',['packingList'],'teal'],
  ['tag','Produse în lucru','Citește catalogul și creează produse cu poze. Tu alegi când le publici.',['listCategories','listManufacturers','listBrands','listProductOptions','getProduct','createProduct','manageProductImages'],''],
- ['tune','Aleg eu permisiunile','Pornești fără acces. Alegi exact ce poate face aplicația. ',[],'navy']
+ ['tune','Aleg eu permisiunile','Pornești fără acces. Alegi exact ce poate face aplicația.',[],'navy'],
+ ['ai','Ready for AI','Toate permisiunile bifate, inclusiv publicare, comenzi, plăți și datele clienților.',null]
 ];
 let keys=[],catalog=[],draft=null,selectedOnly=false,expanded=new Set(),pending=null,seq=0,secret='',busy=false;
 const send=message=>{
@@ -164,7 +213,7 @@ function request(body,copy=false){
   const id=++seq;
   const timer=setTimeout(()=>{if(pending?.seq===id){pending=null;reject(new Error('Nu am primit răspuns. Reîncarcă lista înainte de a repeta acțiunea.'))}},30000);
   pending={seq:id,resolve,reject,timer};
-  send(copy?{type:'copy',seq:id,text:secret}:{type:'request',seq:id,body});
+  send(copy?{type:'copy',seq:id,text:secret,forAi:copy==='ai'}:{type:'request',seq:id,body});
  });
 }
 function notify(text,bad=false){
@@ -197,10 +246,10 @@ function back(){
 }
 function guide(){
  dialog('Cum conectez o aplicație?', '<section class="guide"><h3>1. Alege ce poate face</h3><p>Generează câte o cheie pentru fiecare automatizare. Pentru lista de mâine, folosește modelul „De împachetat” și programează citirea în aplicația ta.</p>'+
- '<h3>2. Păstrează cheia privată</h3><p>La o acțiune GPT, importă schema de mai jos și alege autentificarea prin cheie API, tip Bearer. Introdu cheia în setările de autentificare. Nu o scrie în conversație.</p>'+
+ '<h3>2. Alege cum te conectezi</h3><p>După generare, „Copiază pentru AI” include adresa, cheia privată și instrucțiunile. Oricine primește mesajul poate folosi toate drepturile cheii. Pentru o integrare cu autentificare separată, folosește tipul Bearer și schema de mai jos.</p>'+
  '<code>https://cubisshop.ro/shop-api/automation-openapi.php</code>'+
- '<h3>3. Verifică legătura</h3><p>Pentru un program extern, trimite POST cu date JSON și cheia în antetul Authorization, tip Bearer. Claude și Gemini au nevoie de un instrument conectat de aplicație.</p>'+
- '<code>https://cubisshop.ro/shop-api/automation.php</code><pre>{"operation":"describe"}</pre><p>Primești doar operațiile permise. Verifică accesările în Istoric. Poți opri cheia oricând.</p></section>','book');
+ '<h3>3. Verifică legătura</h3><p>Asistentul sau aplicația trebuie să poată trimite cereri HTTP POST cu date JSON și antetul Authorization de tip Bearer. Începe cu această cerere.</p>'+
+ '<code>${endpoint}</code><pre>{"operation":"describe"}</pre><p>Primești doar operațiile permise. Verifică accesările în Istoric. Poți opri cheia oricând.</p></section>','book');
 }
 function card(k){
  const state=k.revoked_at?['Revocată','off']:k.expired?['Expirată','warn']:k.enabled?['Activă','ok']:['În pauză','warn'];
@@ -225,7 +274,7 @@ async function load(message){
 }
 function edit(k,preset=2){
  const [,title,,defaults]=presets[preset];
- draft={key:k,grants:new Set(k?.grants||defaults)};
+ draft={key:k,grants:new Set(k?.grants ?? defaults ?? catalog.map(x=>x.id))};
  selectedOnly=false;expanded=new Set();notify('');
  view.innerHTML='<header><h1>'+(k?'Editează cheia':'Cheie nouă')+'</h1><p>Dă-i un nume pe care îl vei recunoaște în lista de acces.</p></header>'+
  '<div class="fields box"><label class="field">Numele cheii<input id="name" maxlength="90" autocomplete="off" placeholder="Ex. Asistent pentru catalog" value="'+esc(k?.name||(preset===2?'':title))+'"></label><label class="field">Durata accesului<select id="days">'+
@@ -266,6 +315,7 @@ function renderGroups(){
   if(!rows.length)return '';
   const open=expanded.has(group)||!!q||selectedOnly;
   return '<section class="box group '+(open?'open':'')+'"><button type="button" aria-expanded="'+open+'" data-do="group" data-group="'+esc(group)+'"><span class="row">'+mark(pics[i])+'<span>'+esc(group)+'</span></span><span class="row">'+tag(groupCount(group))+'<span class="arrow">'+icon('right')+'</span></span></button>'+
+  (open&&rows.some(x=>x.fields)?'<p class="data-note">Aici alegi ce date poți consulta direct. Pentru adăugări și modificări, bifează acțiunile din secțiunea dorită, de exemplu „Produse și imagini” sau „Comenzi și împachetare”.</p>':'')+
   (open?'<div class="groupRows">'+rows.map(x=>'<label class="choice"><input type="checkbox" data-grant="'+esc(x.id)+'" '+(draft.grants.has(x.id)?'checked':'')+'><span>'+esc(x.label)+(x.fields?'<small>'+esc(x.fields.join(', '))+'</small>':'')+'</span>'+(x.sensitive?'<span class="risk" title="Acces sensibil" aria-label="Acces sensibil">'+icon('lock')+'</span>':'')+'</label>').join('')+'</div>':'')+'</section>';
  }).join('');
  $('groups').innerHTML=html||hint('Nu am găsit permisiuni. Schimbă termenul de căutare sau afișează toate opțiunile.');
@@ -297,8 +347,9 @@ function review(){
 function reveal(value){
  secret=value;draft=null;
  view.innerHTML='<div class="box">Închide fereastra după ce ai salvat cheia.</div>';
- dialog('Cheia este gata','<p>Copiaz-o acum în setările private ale aplicației. După închidere nu o mai poți vedea.</p><input readonly type="password" id="token" autocomplete="off" aria-label="Cheie privată"><div class="actions">'+btn('show','Arată cheia')+btn('copy','Copiază','copy','primary')+'</div>'+
- hint('Nu o pune în chat, într-un fișier public sau într-o captură. Dacă ai pierdut-o, alege „Înlocuiește”.')+
+ dialog('Cheia este gata','<p>O poți copia acum. După închiderea ferestrei nu o mai poți vedea.</p><input readonly type="password" id="token" autocomplete="off" aria-label="Cheie privată"><div class="actions">'+btn('show','Arată cheia')+btn('copy','Copiază cheia','copy')+'</div>'+
+ btn('copyAi','Copiază pentru AI','copy','primary ai-copy')+
+ '<small>Mesajul conține adresa API, cheia privată și instrucțiunile. Cine îl primește poate folosi drepturile cheii. Asistentul trebuie să poată trimite cereri HTTP POST.</small>'+
  '<div class="actions">'+btn('close','Am salvat cheia','check')+'</div>','key');
  $('token').value=value;
 }
@@ -336,7 +387,10 @@ async function click(action,target){
   closeDialog();await load('Drepturile au fost actualizate.');return;
  }
  if(action==='show'){const inp=$('token');inp.type=inp.type==='password'?'text':'password';target.textContent=inp.type==='password'?'Arată cheia':'Ascunde';return}
- if(action==='copy'){await request(null,true);target.innerHTML=icon('check')+'Copiată';return}
+ if(action==='copy'||action==='copyAi'){
+  const ai=action==='copyAi';await request(null,ai?'ai':true);
+  target.innerHTML=icon('check')+(ai?'Mesaj copiat':'Copiată');return;
+ }
  if(action==='history'){
   const {events}=await request({intent:'history',id:key.id});
   dialog('Istoric · '+key.name,'<p>Ultimele 50 de acțiuni, fără conținutul cererilor.</p>'+events.map(e=>{
