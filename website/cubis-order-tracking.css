@@ -9,10 +9,6 @@
     radial-gradient(circle at 94% 14%, rgba(9, 200, 211, .11), transparent 25rem),
     linear-gradient(180deg, #fbfdff 0%, #f3f9ff 54%, #f9fcff 100%);
 }
-.cs-track-main::before,
-.cs-track-main::after { position: absolute; border: 1px solid rgba(13, 132, 226, .1); border-radius: 50%; content: ""; pointer-events: none; }
-.cs-track-main::before { top: 110px; left: -210px; width: 480px; height: 480px; }
-.cs-track-main::after { top: 40px; right: -170px; width: 360px; height: 360px; }
 .cs-track-main > .cs-container { position: relative; z-index: 1; }
 .cs-track-breadcrumb { padding-block: 12px 8px; }
 
@@ -119,7 +115,6 @@
     linear-gradient(125deg, #fff 0%, #effaff 100%);
   box-shadow: 0 22px 70px rgba(7, 56, 103, .11);
 }
-.cs-track-overview::after { position: absolute; top: -190px; right: -55px; width: 360px; height: 360px; border: 42px solid rgba(8, 130, 235, .055); border-radius: 50%; content: ""; pointer-events: none; }
 .cs-track-overview__icon { position: relative; z-index: 1; display: grid; width: 76px; height: 76px; place-items: center; border-radius: 23px; color: #fff; background: linear-gradient(145deg, #087cf0, #10bedb); box-shadow: 0 14px 30px rgba(4, 126, 232, .24); }
 .cs-track-overview__icon .cs-icon { width: 35px; height: 35px; }
 .cs-track-overview__copy { position: relative; z-index: 1; min-width: 0; }
@@ -309,8 +304,6 @@
 }
 
 @media (max-width: 760px) {
-  .cs-track-main::before,
-  .cs-track-main::after { display: none; }
   .cs-track-page .cs-container { width: min(calc(100% - 24px), var(--cs-container)); }
   .cs-track-breadcrumb { min-height: 38px; font-size: 11px; }
   .cs-track-hero { gap: 24px; padding: 31px 20px 20px; border-radius: 24px; }

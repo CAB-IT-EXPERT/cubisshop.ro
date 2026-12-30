@@ -1,6 +1,5 @@
 .cs-legal-page { background: #f7fbff; }
 .cs-legal-main { position: relative; overflow: hidden; padding-bottom: 78px; background: radial-gradient(circle at 88% 4%, rgba(20,153,255,.12), transparent 25rem), linear-gradient(180deg, #fff 0, #f7fbff 34rem, #f7fbff 100%); }
-.cs-legal-main::before { position: absolute; top: 60px; right: -290px; width: 580px; height: 580px; border: 70px solid rgba(7,134,248,.04); border-radius: 50%; content: ""; pointer-events: none; }
 .cs-legal-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; padding-block: 16px 12px; color: #566f8a; font-size: 12px; }
 .cs-legal-breadcrumb a:hover { color: var(--cs-blue-700); }
 .cs-legal-hero {

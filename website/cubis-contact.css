@@ -189,10 +189,6 @@
   box-shadow: 0 14px 36px rgba(4, 42, 86, .12);
   animation: cs-contact-rise .58s .08s cubic-bezier(.2,.8,.2,1) both;
 }
-.cs-contact-direct::before,
-.cs-contact-direct::after { position: absolute; border: 1px solid rgba(255,255,255,.1); border-radius: 50%; content: ""; pointer-events: none; }
-.cs-contact-direct::before { top: -110px; right: -100px; width: 260px; height: 260px; }
-.cs-contact-direct::after { top: -55px; right: -45px; width: 150px; height: 150px; }
 .cs-contact-direct__heading { position: relative; z-index: 1; }
 .cs-contact-direct h1 { margin: 0; font-size: var(--cs-page-title-size); color: #fff; letter-spacing: -.042em; line-height: 1.2; }
 .cs-contact-direct h1 em { font-style: normal; color: #78ebff; }

@@ -326,10 +326,6 @@
   content: "";
   mask-image: linear-gradient(135deg, #000 0%, transparent 70%);
 }
-.cs-reset-page .cs-auth-story::after { position: absolute; right: -62px; bottom: -120px; width: 340px; height: 340px; border: 1px solid rgba(255,255,255,.11); border-radius: 50%; content: ""; }
-.cs-auth-story__orb { position: absolute; z-index: 0; border: 1px solid rgba(128, 225, 255, .22); border-radius: 50%; }
-.cs-auth-story__orb.is-one { top: -220px; right: -120px; width: 430px; height: 430px; }
-.cs-auth-story__orb.is-two { top: -170px; right: -70px; width: 320px; height: 320px; }
 .cs-auth-story__content { position: relative; z-index: 1; width: 100%; max-width: 620px; }
 .cs-auth-eyebrow { display: inline-flex; align-items: center; gap: 11px; color: #9feeff; font-size: 12px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .cs-auth-eyebrow i { width: 10px; height: 10px; border: 3px solid rgba(255,255,255,.58); border-radius: 50%; background: #24d6e5; box-shadow: 0 0 0 7px rgba(35, 210, 230, .13); }
