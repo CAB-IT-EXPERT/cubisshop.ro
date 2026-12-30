@@ -456,6 +456,18 @@ function paginationSequence(pageCount) {
   return output;
 }
 
+function paginationMarkup(pageCount) {
+  if (pageCount <= 1) return "";
+  const pages = paginationSequence(pageCount).map(page => {
+    if (page === "…") return '<span class="cs-pagination__ellipsis">…</span>';
+    const active = page === state.page ? ' class="is-active" aria-current="page"' : "";
+    return `<button type="button" data-page="${page}"${active} aria-label="Pagina ${page}">${page}</button>`;
+  });
+  return `<button class="is-nav is-prev" type="button" data-page="${state.page - 1}" ${state.page <= 1 ? "disabled" : ""} aria-label="Pagina anterioară">${icon("chevron")}</button>
+    ${pages.join("")}
+    <button class="is-nav is-next" type="button" data-page="${state.page + 1}" ${state.page >= pageCount ? "disabled" : ""} aria-label="Pagina următoare">${icon("chevron")}</button>`;
+}
+
 function emptyCatalog() {
   const emptyShop = !state.products.length;
   const emptyCategory = state.categories.size === 1 && activeFilterCount() === 1;
@@ -500,8 +512,7 @@ function renderCatalog({ scroll = false } = {}) {
   const total = rows.length === 1 ? "1 produs" : `${rows.length} produse`;
   document.querySelector("[data-category-count]").textContent = total;
   document.querySelector("[data-results-range]").textContent = pageCount > 1 ? `${start + 1}–${start + visible.length} din ${total}` : total;
-  const pager = document.querySelector("[data-catalog-pagination]");
-  pager.innerHTML = `<button class="is-nav is-prev" type="button" data-page="${state.page - 1}" ${state.page <= 1 ? "disabled" : ""} aria-label="Pagina anterioară">${icon("chevron")}</button>${paginationSequence(pageCount).map(page => page === "…" ? `<span class="cs-pagination__ellipsis">…</span>` : `<button type="button" data-page="${page}" class="${page === state.page ? "is-active" : ""}" ${page === state.page ? 'aria-current="page"' : ""} aria-label="Pagina ${page}">${page}</button>`).join("")}<button class="is-nav is-next" type="button" data-page="${state.page + 1}" ${state.page >= pageCount ? "disabled" : ""} aria-label="Pagina următoare">${icon("chevron")}</button>`;
+  document.querySelector("[data-catalog-pagination]").innerHTML = paginationMarkup(pageCount);
   renderChips();
   const loadMore = document.querySelector("[data-mobile-load-more]");
   if (loadMore) loadMore.hidden = start + visible.length >= rows.length;

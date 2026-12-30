@@ -322,19 +322,26 @@
   .cs-catalog-page .cs-product-grid--catalog .cs-product-card:focus-within .cs-add-button--media,
   .cs-catalog-page .cs-product-grid--catalog .cs-add-button--media.is-added { opacity: 1; transform: none; pointer-events: auto; }
 }
-.cs-catalog-page .cs-pagination-row { position: relative; min-height: 68px; justify-content: center; margin: 18px 0 6px; padding: 10px 12px; border: 1px solid #d9e8f6; border-radius: 16px; background: linear-gradient(135deg, #fff, #f5faff); box-shadow: 0 8px 24px rgba(15, 67, 115, .07); }
-.cs-catalog-page .cs-pagination { align-items: center; gap: 7px; }
-.cs-catalog-page .cs-pagination button { display: grid; min-width: 44px; width: 44px; height: 44px; place-items: center; padding: 0; border: 1px solid #cee0f1; border-radius: 12px; color: #174b82; background: #fff; box-shadow: 0 3px 10px rgba(19, 70, 116, .055); font-size: 13px; font-weight: 800; transition: color .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease, transform .2s ease; }
+.cs-catalog-page .cs-pagination-row { position: relative; min-height: 68px; justify-content: center; flex-wrap: wrap; gap: 10px 20px; container-type: inline-size; margin: 18px 0 6px; padding: 10px 12px; border: 1px solid #e1edf7; border-radius: 16px; background: linear-gradient(135deg, #fff, #f7fbff); box-shadow: 0 4px 14px rgb(15 67 115 / 4%); }
+.cs-catalog-page .cs-pagination-row:has(.cs-pagination:empty) { min-height: 44px; justify-content: flex-end; padding: 0; border: 0; background: none; box-shadow: none; }
+.cs-catalog-page .cs-pagination:empty,
+.cs-catalog-page[data-server-rendered] .cs-pagination-row:has(.cs-pagination:empty) { display: none; }
+.cs-catalog-page .cs-pagination { align-items: center; justify-content: center; flex-wrap: wrap; gap: 7px; }
+.cs-catalog-page .cs-pagination button { display: grid; min-width: 44px; width: 44px; height: 44px; place-items: center; padding: 0; border: 1px solid #dceaf6; border-radius: 12px; color: #45698b; background: #fff; font-size: 14px; font-weight: 650; transition: color .2s ease, border-color .2s ease, background-color .2s ease; }
 .cs-catalog-page .cs-pagination button .cs-icon { width: 18px; height: 18px; }
 .cs-catalog-page .cs-pagination button.is-prev .cs-icon { transform: rotate(180deg); }
-.cs-catalog-page .cs-pagination button.is-active { border-color: transparent; color: #fff; background: linear-gradient(135deg, #087cf4, #0068dc); box-shadow: 0 8px 18px rgba(0, 105, 220, .24); }
-.cs-catalog-page .cs-pagination button:disabled { color: #9aadc1; background: #f2f6fa; box-shadow: none; opacity: .68; }
-.cs-catalog-page .cs-pagination__ellipsis { display: grid; min-width: 28px; height: 44px; place-items: center; color: #7890aa; font-size: 16px; font-weight: 800; }
-.cs-catalog-page .cs-pagination-row label { position: absolute; right: 12px; gap: 10px; color: #365a7e; font-size: 12.5px; font-weight: 700; }
-.cs-catalog-page .cs-pagination-row select { width: 94px; height: 44px; padding-right: 34px; padding-left: 14px; border-color: #bfd8ef; border-radius: 11px; color: #092f67; background-color: #fff; font-size: 14px; font-weight: 750; }
+.cs-catalog-page .cs-pagination button.is-active { border-color: transparent; font-weight: 750; }
+.cs-catalog-page .cs-pagination button:disabled { border-color: #ebf2f9; color: #afc4d7; background: #f7faff; }
+.cs-catalog-page .cs-pagination__ellipsis { display: grid; min-width: 28px; height: 44px; place-items: center; color: #7890aa; font-size: 16px; }
+.cs-catalog-page .cs-pagination-row label { position: absolute; right: 12px; gap: 10px; color: #496988; font-size: 12.5px; font-weight: 600; }
+.cs-catalog-page .cs-pagination:empty + label { position: static; }
+.cs-catalog-page .cs-pagination-row select { width: 94px; height: 44px; padding-right: 34px; padding-left: 14px; border-color: #d3e4f4; border-radius: 12px; color: #385e84; background-color: #fff; font-size: 14px; font-weight: 650; }
+@container (max-width: 930px) {
+  .cs-catalog-page .cs-pagination-row label { position: static; }
+}
 @media (hover: hover) {
-  .cs-catalog-page .cs-pagination button:not(:disabled):not(.is-active):hover { border-color: #75b8ef; color: #0873dd; background: #edf7ff; box-shadow: 0 7px 16px rgba(0, 105, 220, .12); transform: translateY(-2px); }
-  .cs-catalog-page .cs-pagination button.is-active:hover { transform: translateY(-1px) scale(1.03); }
+  .cs-catalog-page .cs-pagination button:not(:disabled):not(.is-active):hover,
+  .cs-catalog-page .cs-pagination-row select:hover { border-color: #b7daf7; color: #156bb8; background-color: #eff8ff; }
 }
 .cs-catalog-page .cs-catalog-trust {
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -360,6 +367,9 @@
   height: 36px;
   place-items: center;
   border-radius: 9px;
+}
+.cs-catalog-page .cs-pagination button.is-active,
+.cs-catalog-page .cs-catalog-trust i {
   color: #fff;
   background: linear-gradient(135deg, #0879ed, #0eb7da);
   box-shadow: 0 5px 12px rgb(8 124 244 / 19%);
