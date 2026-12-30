@@ -78,14 +78,48 @@ try {
   assert.equal((await fetch(endpoint+'?action=health')).status,405);
   assert.equal(spec.components.securitySchemes.bearerAuth.scheme,'bearer');
   assert.equal(spec.paths['/automation.php'].post['x-openai-isConsequential'],true);
-  const {catalog}=await manage('list');
+  const {catalog,keys:initial}=await manage('list');
+  const excluded=op=>/nir/i.test(op)||['getProductPurchaseHistory','getProductFifoLayers','previewProductFifo','dataReceipts'].includes(op);
+  assert.ok(catalog.every(x=>!excluded(x.id)));
   const handlers=readFileSync(join(api,'api.php'),'utf8').split('if ($action === \'saveMegaMenuSettings\'')[1];
   const definition=readFileSync(join(api,'automation-catalog.php'),'utf8');
   const actions=new Set(Array.from(definition.matchAll(/'([a-zA-Z0-9]+)' => \['(?:GET|POST|PUT|PATCH|DELETE|scope)'/g),m=>m[1]));
   assert.ok(catalog.every(x=>actions.has(x.id)));
   for (const [,action] of handlers.matchAll(/\$action === '(\w+)'/g)){
-    if(!action.includes('Boomag') && action!=='markInvoiceSpvSent')assert.ok(actions.has(action),'Missing '+action);
+    if(!action.includes('Boomag') && action!=='markInvoiceSpvSent' && !excluded(action))assert.ok(actions.has(action),'Missing '+action);
   }
+  const legacy=initial.find(k=>k.name==='Legacy'),expired=initial.find(k=>k.expired);
+  assert.deepEqual(legacy.grants,['packingList']);
+  assert.equal(legacy.has_copy,false);
+  const legacyToken='cubis_'+hash('legacy'),legacyApi=cubisClient(legacyToken,endpoint);
+  const ref={id:legacy.id,revision:legacy.revision};
+  assert.deepEqual((await legacyApi.call('describe')).operations.map(x=>x.id),['packingList']);
+  for(const name of ['listNirs','getNir','exportNir','dataReceipts','getProductPurchaseHistory','copySecret','saveSecret'])await deny(legacyApi.call(name));
+  await manage('create',{name:'old',grants:['listNirs']},422);
+  await manage('copySecret',{id:expired.id,revision:expired.revision},409);
+  await manage('copySecret',ref,422);
+  await manage('saveSecret',{...ref,secret:'cubis_'+hash('other')},422);
+  await manage('saveSecret',{...ref,secret:legacyToken},409,'other');
+  await manage('saveSecret',{...ref,secret:legacyToken});
+  ref.revision++;
+  await manage('saveSecret',{...ref,secret:legacyToken},422);
+  await manage('copySecret',ref,409,'other');
+  await manage('copySecret',ref,403,'staff');
+  assert.ok((await manage('copySecret',ref,200,'ownerPhone')).secret===legacyToken);
+  assert.ok(!JSON.stringify(await manage('list')).includes('token_encrypted'));
+  assert.ok(!JSON.stringify(await manage('history',{id:ref.id})).includes(legacyToken));
+  await manage('pause',ref);ref.revision++;
+  await manage('copySecret',ref,409);
+  await manage('resume',ref);ref.revision++;
+  assert.ok((await manage('copySecret',ref)).secret===legacyToken);
+  const replacement=await manage('rotate',ref);
+  await manage('copySecret',ref,409);ref.revision++;
+  assert.ok((await manage('copySecret',ref)).secret===replacement.secret && replacement.secret!==legacyToken);
+  await deny(legacyApi.call('describe'),401);
+  await manage('revoke',ref);ref.revision++;
+  await manage('copySecret',ref,409);
+  assert.equal((await manage('list')).keys.find(k=>k.id===ref.id).has_copy,false);
+  console.log('PASS old key import, no external NIR permissions, private copy from second session, audit, isolation and invalidation');
   await manage('list',{},403,'staff');
   await manage('create',{name:'Empty',grants:[]},422);
   await manage('create',{name:'Sensitive',grants:['deleteProduct']},422);
@@ -295,7 +329,7 @@ try {
   const readActions=['listOrdersPage','listOrders','listInvoices','listCustomers','listUsers','listNewsletterSubscribers','listPromotions',
     'listShippingMethods','getPaymentSettings','getCompanySettings','listCompanySettings','listReceiptLocations',
     'listManufacturers','listBrands','listProductSources','listProductReviews','listInventory','listInventoryMovements',
-    'listSuppliers','listProducts','listProductOptions','listProductOptionIds','listWarehouses','listNirs','getSpvConnection',
+    'listSuppliers','listProducts','listProductOptions','listProductOptionIds','listWarehouses','getSpvConnection',
     'getInvoiceThemeSettings','getInvoiceAutomationSettings','getDashboardStats','getShopNotificationSummary','listShopNotifications'];
   const readOnly=await create(readActions);
   for(const name of readActions) {

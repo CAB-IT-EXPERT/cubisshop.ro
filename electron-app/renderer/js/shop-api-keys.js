@@ -33,7 +33,10 @@
     const target = frame;
     const result = await window.cubisKeys.reply(message, {
       automationKeys: body => window.SHOP_API.automationKeys(body),
-      copy: text => navigator.clipboard.writeText(text),
+      copy: text => {
+        if (target !== frame || owner !== session()) throw new Error('Sesiunea s-a încheiat.');
+        return navigator.clipboard.writeText(text);
+      },
     });
     if (result && target === frame && owner === session()) target.contentWindow.postMessage(result, '*');
   });

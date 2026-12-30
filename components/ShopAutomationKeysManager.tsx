@@ -11,6 +11,11 @@ type Props = { token: string; onBack: () => void };
 export default function ShopAutomationKeysManager({ token, onBack }: Props) {
   const web = useRef<HTMLIFrameElement>(null);
   const native = useRef<WebView<unknown>>(null);
+  const session = useRef(token);
+  useLayoutEffect(() => {
+    session.current = token;
+    return () => { session.current = ''; };
+  }, [token]);
   const source = useMemo(() => ({ html: editorHtml() }), []);
   const bridge = useRef<(data: AutomationMessage) => void>(() => {});
   bridge.current = async data => {
@@ -19,11 +24,12 @@ export default function ShopAutomationKeysManager({ token, onBack }: Props) {
     const result = await reply(data, {
       automationKeys: body => shopApi.automationKeys(token, body),
       copy: async text => {
+        if (session.current !== token) throw new Error('Sesiunea s-a încheiat.');
         if (Platform.OS === 'web') await navigator.clipboard.writeText(text);
         else if (!await Clipboard.setStringAsync(text)) throw new Error('Nu am putut copia cheia. Folosește „Arată cheia”.');
       },
     });
-    if (!result) return;
+    if (!result || session.current !== token) return;
     if (Platform.OS === 'web') web.current?.contentWindow?.postMessage(result, '*');
     else native.current?.postMessage(JSON.stringify(result));
   };

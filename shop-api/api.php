@@ -55,7 +55,7 @@ const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
 require_once __DIR__ . '/category-icons.php';
 require_once __DIR__ . '/shipping-payments.php';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026123003;
+const CUBIS_SHOP_SCHEMA_VERSION = 2026123004;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 // Document revisions shown at checkout. The actual consent time is recorded separately.
 const CUBIS_TERMS_VERSION = '2026-12-25';
@@ -390,6 +390,9 @@ function ensureShopSchema(PDO $db): void {
     if ($automationSql === false) throw new RuntimeException('Lipsește migrarea cheilor API.');
     foreach (explode(';', $automationSql) as $ddl) {
         if (str_starts_with(trim($ddl), 'CREATE TABLE')) $db->exec($ddl);
+    }
+    if (!$db->query("SHOW COLUMNS FROM shop_automation_keys LIKE 'token_encrypted'")->fetch()) {
+        $db->exec('ALTER TABLE shop_automation_keys ADD COLUMN token_encrypted VARBINARY(128) NULL AFTER token_hash');
     }
     $db->exec(
         "CREATE TABLE IF NOT EXISTS shop_categories (
@@ -9267,15 +9270,17 @@ try {
              WHERE r.is_active = 1'
         )->fetchAll();
         foreach ($referenceSearch as $row) $appendInventorySearchTerms($row);
-        $purchaseSearch = $db->query(
-            'SELECT l.product_id, s.alias AS supplier_alias, s.name AS supplier_name, s.cui AS supplier_cui,
-                    l.supplier_product_code AS supplier_code, l.supplier_product_name, l.supplier_ean
-             FROM shop_nir_lines l
-             INNER JOIN shop_nir_documents n ON n.id = l.nir_document_id AND n.status = "confirmed"
-             INNER JOIN shop_suppliers s ON s.id = n.supplier_id
-             WHERE l.product_id IS NOT NULL AND l.accepted_quantity > 0 AND l.resolution_status <> "reversal"'
-        )->fetchAll();
-        foreach ($purchaseSearch as $row) $appendInventorySearchTerms($row);
+        if (!defined('CUBIS_AUTOMATION_REQUEST')) {
+            $purchaseSearch = $db->query(
+                'SELECT l.product_id, s.alias AS supplier_alias, s.name AS supplier_name, s.cui AS supplier_cui,
+                        l.supplier_product_code AS supplier_code, l.supplier_product_name, l.supplier_ean
+                 FROM shop_nir_lines l
+                 INNER JOIN shop_nir_documents n ON n.id = l.nir_document_id AND n.status = "confirmed"
+                 INNER JOIN shop_suppliers s ON s.id = n.supplier_id
+                 WHERE l.product_id IS NOT NULL AND l.accepted_quantity > 0 AND l.resolution_status <> "reversal"'
+            )->fetchAll();
+            foreach ($purchaseSearch as $row) $appendInventorySearchTerms($row);
+        }
         foreach ($products as &$product) {
             $product['inventory_search_terms'] = implode(' ', array_values($searchTerms[(string)$product['id']] ?? []));
         }
@@ -9285,12 +9290,14 @@ try {
 
     if ($action === 'listInventoryMovements' && $method === 'GET') {
         $productId = trim((string)($_GET['id'] ?? $_GET['product_id'] ?? ''));
-        $stmt = $db->prepare('SELECT im.*, p.name AS product_name, o.order_number, i.series AS invoice_series, i.invoice_number FROM shop_inventory_movements im INNER JOIN shop_products p ON p.id = im.product_id LEFT JOIN shop_orders o ON o.id = im.order_id LEFT JOIN shop_invoices i ON i.id = im.sales_invoice_id WHERE p.is_accounting_stock_tracked = 1 AND (? = "" OR im.product_id = ?) ORDER BY im.created_at DESC LIMIT 300');
+        $external = defined('CUBIS_AUTOMATION_REQUEST');
+        $filter = $external ? " AND im.nir_document_id IS NULL AND im.nir_line_id IS NULL AND im.movement_type NOT LIKE 'NIR%'" : '';
+        $stmt = $db->prepare('SELECT im.*, p.name AS product_name, o.order_number, i.series AS invoice_series, i.invoice_number FROM shop_inventory_movements im INNER JOIN shop_products p ON p.id = im.product_id LEFT JOIN shop_orders o ON o.id = im.order_id LEFT JOIN shop_invoices i ON i.id = im.sales_invoice_id WHERE p.is_accounting_stock_tracked = 1 AND (? = "" OR im.product_id = ?)' . $filter . ' ORDER BY im.created_at DESC LIMIT 300');
         $stmt->execute([$productId, $productId]);
         $rows = $stmt->fetchAll();
         $invoiceIds = array_values(array_unique(array_filter(array_map(static fn(array $row): string => trim((string)($row['sales_invoice_id'] ?? '')), $rows))));
         $allocationsByInvoiceAndProduct = [];
-        if ($invoiceIds) {
+        if ($invoiceIds && !$external) {
             $placeholders = implode(',', array_fill(0, count($invoiceIds), '?'));
             $fifo = $db->prepare(
                 "SELECT c.source_document_id AS sales_invoice_id, c.product_id, c.quantity, c.unit_cost_ron, c.total_cost_ron,

@@ -24,6 +24,26 @@ foreach (['QA-CASH'=>['cash_on_delivery','pending','new'], 'QA-CARD'=>['card','p
 }
 foreach (CUBIS_AUTOMATION_DATA as $op => $_) automationReadData($db,$op,[]);
 $expired = automationManageKeys($db,['id'=>'owner','role'=>'admin'],['intent'=>'create','name'=>'Expirată','grants'=>['packingList']]);
+$encrypted = $db->query('SELECT id,token_encrypted,token_hash FROM shop_automation_keys LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+verifyFlow(strlen($encrypted['token_encrypted']) === 99 && !str_contains($encrypted['token_encrypted'],$expired['secret']), 'Only ciphertext persisted');
+verifyFlow(automationUnsealToken($db,'owner',$encrypted) === $expired['secret'], 'Stored copy matches');
+foreach (['owner','id','content'] as $test) {
+    $changed = $encrypted;
+    if ($test === 'id') $changed['id'] = uuidV4();
+    if ($test === 'content') $changed['token_encrypted'][33] = chr(ord($changed['token_encrypted'][33]) ^ 1);
+    try { automationUnsealToken($db, $test === 'owner' ? 'other' : 'owner', $changed); $denied = false; }
+    catch (RuntimeException $e) { $denied = true; }
+    verifyFlow($denied, 'Encrypted key cannot be moved or altered');
+}
+$db->prepare("INSERT INTO app_sessions VALUES (UUID(),?,'mobile',?,NOW()+INTERVAL 1 DAY)")
+    ->execute(['owner',hash('sha256',hash('sha256',getenv('CUBIS_TEST_PASSWORD').'ownerPhone'))]);
+$db->prepare('INSERT INTO shop_automation_keys (id,owner_id,name,token_hint,token_hash,grants_json)
+    VALUES (UUID(),?,?,?,?,?)')->execute(['owner','Legacy','cubis_legacy',
+        hash('sha256','cubis_'.hash('sha256',getenv('CUBIS_TEST_PASSWORD').'legacy')),
+        json_encode(['listNirs','exportNir','getProductPurchaseHistory','dataReceipts','packingList'])]);
+$db->prepare("INSERT INTO shop_automation_keys (id,owner_id,name,token_hint,token_hash,grants_json,created_at)
+    VALUES (UUID(),?,?,?,?,?,'2020-01-01')")->execute(['mobileAdmin','Cheie anterioară','cubis_legacy',
+        hash('sha256','cubis_'.hash('sha256',getenv('CUBIS_TEST_PASSWORD').'legacyMobile')),json_encode(['packingList'])]);
 $db->prepare("UPDATE shop_automation_keys SET expires_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND, token_hash=? WHERE id=?")
     ->execute([hash('sha256','cubis_'.hash('sha256', getenv('CUBIS_TEST_PASSWORD').'expired')), $expired['id']]);
 echo "PASS API database views and isolated users\n";

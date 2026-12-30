@@ -111,6 +111,9 @@ export async function checkMcp({base,manage,create}){
   assert.ok(result.result.content[0].text.includes('QA-CASH'));
   assert.equal((await rpc('tools/call',{name:'cubis_modifica',arguments:{operation:'createProduct'}})).result.isError,true);
   assert.equal((await rpc('tools/call',{name:'cubis_citeste',arguments:{operation:'createProduct'}})).error.code,-32602);
+  for (const operation of ['listNirs','dataReceipts','exportNir','copySecret']) {
+    assert.equal((await rpc('tools/call',{name:'cubis_citeste',arguments:{operation}})).error.code,-32602);
+  }
   await manage('pause',{id:key.id,revision:1});
   await rpc('tools/list',{},401);
   await manage('resume',{id:key.id,revision:2});

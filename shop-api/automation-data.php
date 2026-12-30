@@ -21,7 +21,6 @@ const CUBIS_AUTOMATION_DATA = [
     'dataMovements' => ['shop_inventory_movements', 'id product_id order_id movement_type quantity_delta quantity_after created_at'],
     'dataSuppliers' => ['shop_suppliers', 'id name alias contact_person email phone website cui is_active'],
     'dataWarehouses' => ['shop_warehouses', 'id code name is_default is_active'],
-    'dataReceipts' => ['shop_nir_documents', 'id temporary_number nir_number status supplier_id warehouse_id'],
     'dataPromotions' => ['shop_coupons', 'id code title discount_type discount_value min_order_value audience scope'],
     'dataShipping' => ['shop_shipping_methods', 'id name cost return_cost free_above eta_label is_active'],
 ];
@@ -41,6 +40,9 @@ function automationReadData(PDO $db, string $operation, array $params): array {
         }
     }
     $where = [];
+    if ($operation === 'dataMovements') {
+        $where[] = "nir_document_id IS NULL AND nir_line_id IS NULL AND movement_type NOT LIKE 'NIR%'";
+    }
     foreach ($filters as $field => $value) {
         if (!is_scalar($value)) throw new InvalidArgumentException('Filtrul trebuie să aibă o singură valoare.');
         $where[] = "`$field` = ?";

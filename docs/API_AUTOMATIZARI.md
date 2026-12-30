@@ -18,7 +18,13 @@
 3. La generare sau înlocuire, **Copiază cheia** copiază doar cheia pentru setările private ale aplicației. **Copiază pentru AI** pune în clipboard adresa, cheia privată și instrucțiunile pentru un asistent care poate trimite cereri POST cu antet de autorizare. Oricine primește mesajul poate exercita drepturile cheii. Evită partajarea conversației. Aplicația nu trimite automat datele către vreun furnizor.
 4. Folosește câte o cheie pentru fiecare automatizare. În istoric poți verifica ultimele 50 de evenimente. Pauza este reversibilă. Înlocuirea invalidează cheia veche. Revocarea este definitivă.
 
-Numai administratorul poate genera și gestiona propriile chei în CRM. O cheie externă nu poate genera alte chei, crea administratori sau modifica un cont de administrator. Operațiile indisponibile în configurația magazinului nu apar în selecție. De exemplu, când SmartBill gestionează stocul, anumite operații locale de recepție nu sunt oferite.
+Numai administratorul poate genera și gestiona propriile chei în CRM. O cheie externă nu poate copia sau genera chei, crea administratori sau modifica un cont de administrator. Notele de recepție (NIR), anexele, istoricul achizițiilor din aceste documente și exporturile lor sunt excluse din API-ul de automatizări și MCP, inclusiv pentru cheile mai vechi. Produsele și furnizorii au în continuare permisiuni proprii.
+
+### Cum copiez cheia mai târziu?
+
+În **API și chei → Cheile mele**, alege **Copiază cheia privată** pe cardul unei chei active. Același administrator o poate copia pe telefon și pe calculator. Lista și istoricul arată doar începutul cheii. Pentru o cheie veche, aplicația cere o singură dată valoarea originală. Apasă **Salvează și copiază**. Dacă nu o mai ai, **Înlocuiește** va emite o cheie nouă după confirmare. Actualizează apoi conexiunile care foloseau vechea cheie. Revocarea elimină copia criptată.
+
+La instalare aplică migrarea `shop-api/migrations/20261230_automation_private_keys.sql` înainte de API. Prima salvare creează fișierul privat `.cubis-automation-v1/master.key` în directorul părinte al rădăcinii site-ului. Păstrează o copie de siguranță a acestuia separat de baza de date, în afara zonei publice. Restaurarea copiilor criptate necesită atât baza, cât și acest fișier. Validarea cererilor REST și MCP continuă să folosească doar amprenta.
 
 **Poate scrie în baza de date?** Da. Secțiunea „Baza de date · doar citire” permite consultarea unor seturi de date. Pentru modificări, acordă acțiunile din secțiunea dorită. De exemplu, `createProduct` adaugă produsul, `manageProductImages` permite fotografiile și `publishProducts` permite publicarea cu `is_active: true`. Pentru o comandă existentă, `packingList` arată ce trebuie pregătit, iar `updateOrder` permite modificarea stării. Verifică în **Istoric** dacă asistentul a executat acțiunea. Un răspuns JSON generat în chat nu dovedește că s-a salvat.
 
@@ -28,11 +34,13 @@ Numai administratorul poate genera și gestiona propriile chei în CRM. O cheie 
 
 În **API și chei → Cum conectez?**, apasă **Copiază adresa MCP**. Adresa este `https://cubisshop.ro/shop-api/mcp.php`. Se introduce în formularul pentru servere MCP. Dacă o deschizi ca pagină în browser, primești HTTP 405 deoarece instrumentele folosesc POST.
 
-1. În **ChatGPT**, deschide **Pluginuri → Adaugă → Adaugă un server MCP personalizat**. Scrie „Cubis Shop”, lipește adresa și alege OAuth. La setările avansate alege înregistrarea dinamică a clientului (DCR). Verifică formularul, creează pluginul și conectează-l. [Autorizarea OpenAI](https://developers.openai.com/apps-sdk/build/auth/)
+1. În **ChatGPT**, deschide **Pluginuri → Adaugă → Adaugă un server MCP personalizat**. Scrie „Cubis Shop”, lipește adresa și alege OAuth. La setările avansate alege înregistrarea dinamică a clientului (DCR). Verifică formularul, creează pluginul și conectează-l. Într-un chat nou tastează **@** și alege **Cubis Shop**. [Ghidul OpenAI](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 2. În **Claude**, deschide **Plugins → Add → Add custom connector**. Introdu adresa la **Server URL** și apasă **Continue**. Verifică numele, OAuth și **Automatic registration (DCR)**. Apasă **Add**, apoi **Connect**. [Conectorii Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 3. În **Gemini**, dacă ai opțiunea **Settings → Connected Apps → Custom apps**, adaugă adresa și apasă **Next**. Conturile eligibile depind de regiune, limbă și setările contului. Dacă opțiunea lipsește, folosește importul din CRM. [Disponibilitatea publicată de Google](https://support.google.com/gemini/answer/17209137?hl=en-163)
 
 La autorizare, verifică numele asistentului și domeniul `cubisshop.ro`. Introdu cheia în formularul Cubis și apasă **Conectează**. Aplicația primește un token. Permisiunile și starea cheii sunt verificate la fiecare apel. Poți suspenda sau revoca accesul din CRM.
+
+Dacă o cerere directă eșuează cu „Could not resolve host” sau „Selected environment is unavailable”, autentificarea nu a fost verificată. În **Cum conectez?** apasă **Copiază mesajul de test** și trimite-l în conversația cu pluginul selectat. Confirmă că în **Istoric** apare „Verificarea permisiunilor” cu starea „Reușit” la ora testului.
 
 Încearcă mai întâi „Folosește Cubis Shop și spune-mi dacă pot crea produse cu fotografii. Verifică doar permisiunile.” Instrumentul `cubis_permisii` descrie drepturile și acceptă un câmp opțional `operation`. Pentru citire există `cubis_citeste`, iar pentru modificări și generarea documentelor există `cubis_modifica`. Aceste instrumente primesc `operation` și, după caz, `params` și `data`, cu aceeași structură ca la REST. Serverul oferă doar instrumentele și operațiile permise de cheie.
 

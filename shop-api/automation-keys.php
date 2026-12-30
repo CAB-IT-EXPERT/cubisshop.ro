@@ -26,8 +26,7 @@ function automationAvailable(array $config): array {
         }
     }
     if (!empty($config['smartbill_inventory_authority'])) {
-        foreach (['adjustStock','createNir','updateNir','autosaveNir','deleteNirDrafts','validateNir','confirmNir',
-                  'reopenNir','reverseNir','stornoNir','uploadNirAttachment','extractNirAttachment'] as $id) unset($catalog[$id]);
+        unset($catalog['adjustStock'], $catalog['createFifoOpeningBalance']);
     }
     return $catalog;
 }
@@ -67,23 +66,27 @@ function automationEvent(PDO $db, string $key, string $operation, int $status): 
 
 // Only an interactive CRM administrator can create or change their own keys.
 function automationManageKeys(PDO $db, array $user, array $body, array $config=[]): array {
-    if (($user['role'] ?? '') !== 'admin') jsonResponse(['error'=>'Acces administrator necesar.'], 403);
+    if (defined('CUBIS_AUTOMATION_REQUEST') || ($user['role'] ?? '') !== 'admin') jsonResponse(['error'=>'Acces administrator necesar.'], 403);
     $owner = $user['id'];
     $intent = $body['intent'] ?? 'list';
     if ($intent === 'list') {
+        $catalog = automationAvailable($config);
         $stmt = $db->prepare("SELECT id, name, token_hint, grants_json, revision, enabled, expires_at, last_used_at, created_at, revoked_at,
+            token_encrypted IS NOT NULL AS has_copy,
             IF(expires_at IS NOT NULL AND expires_at <= UTC_TIMESTAMP(),1,0) expired
             FROM shop_automation_keys WHERE owner_id=? ORDER BY revoked_at IS NULL DESC, created_at DESC, id");
         $stmt->execute([$owner]);
         $keys = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($keys as &$key) {
-            $key['grants'] = json_decode($key['grants_json'], true, 512, JSON_THROW_ON_ERROR);
+            $grants = json_decode($key['grants_json'], true, 512, JSON_THROW_ON_ERROR);
+            $key['grants'] = array_values(array_intersect($grants, array_keys($catalog)));
+            $key['has_copy'] = (bool)$key['has_copy'];
             $key['revision'] = (int)$key['revision'];
             $key['enabled'] = (bool)$key['enabled'];
             $key['expired'] = (bool)$key['expired'];
             unset($key['grants_json']);
         }
-        return ['keys'=>$keys, 'catalog'=>array_values(automationAvailable($config))];
+        return ['keys'=>$keys, 'catalog'=>array_values($catalog)];
     }
     $id = (string)($body['id'] ?? '');
     if ($intent === 'history') {
@@ -91,6 +94,10 @@ function automationManageKeys(PDO $db, array $user, array $body, array $config=[
             JOIN shop_automation_keys k ON k.id=e.key_id WHERE e.key_id=? AND k.owner_id=? ORDER BY e.id DESC LIMIT 50');
         $stmt->execute([$id, $owner]);
         return ['events'=>$stmt->fetchAll(PDO::FETCH_ASSOC)];
+    }
+    if ($intent === 'copySecret' || $intent === 'saveSecret') {
+        require_once __DIR__ . '/automation-vault.php';
+        return automationPrivateCopy($db, $owner, $id, $intent, $body);
     }
     if (!in_array($intent, ['create','edit','pause','resume','revoke','rotate'], true)) {
         throw new InvalidArgumentException('Acțiune necunoscută pentru cheie.');
@@ -113,19 +120,23 @@ function automationManageKeys(PDO $db, array $user, array $body, array $config=[
         }
     }
     if ($intent === 'create' || $intent === 'rotate') {
+        require_once __DIR__ . '/automation-vault.php';
+        if ($intent === 'create') $id = uuidV4();
         $token = 'cubis_' . bin2hex(random_bytes(32));
         $set[] = 'token_hash=?';
         $values[] = hash('sha256', $token);
+        $set[] = 'token_encrypted=?';
+        $values[] = automationSealToken($db, $owner, $id, $token);
         $set[] = 'token_hint=?';
         $values[] = substr($token, 0, 12);
         $result['secret'] = $token;
+        $result['has_copy'] = true;
     }
-    if ($intent === 'revoke') $set[] = 'enabled=0, token_hash=NULL, revoked_at=UTC_TIMESTAMP()';
+    if ($intent === 'revoke') $set[] = 'enabled=0, token_hash=NULL, token_encrypted=NULL, revoked_at=UTC_TIMESTAMP()';
     if ($intent === 'pause' || $intent === 'resume') $set[] = $intent === 'pause' ? 'enabled=0' : 'enabled=1';
     $db->beginTransaction();
     try {
         if ($intent === 'create') {
-            $id = uuidV4();
             $stmt = $db->prepare('INSERT INTO shop_automation_keys SET ' . implode(',', $set) . ', id=?, owner_id=?, created_at=UTC_TIMESTAMP()');
             $stmt->execute([...$values, $id, $owner]);
         } else {
@@ -140,6 +151,42 @@ function automationManageKeys(PDO $db, array $user, array $body, array $config=[
         automationEvent($db, $id, 'key.' . $intent, 200);
         $db->commit();
         return $result + ['id'=>$id];
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
+}
+
+// Never include the private copy in list/history, or in a response to an automation.
+function automationPrivateCopy(PDO $db, string $owner, string $id, string $intent, array $body): array {
+    $db->beginTransaction();
+    try {
+        $stmt = $db->prepare('SELECT id, token_hash, token_encrypted FROM shop_automation_keys
+            WHERE id=? AND owner_id=? AND revision=? AND enabled=1 AND revoked_at IS NULL
+            AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP()) FOR UPDATE');
+        $stmt->execute([$id, $owner, (int)($body['revision'] ?? 0)]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            $db->rollBack();
+            jsonResponse(['error'=>'Cheia nu mai este activă sau a fost modificată. Reîncarcă lista.'],409);
+        }
+        if ($intent === 'saveSecret') {
+            $token = is_string($body['secret'] ?? null) ? trim($body['secret']) : '';
+            if ($row['token_encrypted'] !== null || !preg_match('/^cubis_[a-f0-9]{64}$/D', $token)
+                || !hash_equals($row['token_hash'], hash('sha256', $token))) {
+                throw new InvalidArgumentException('Cheia nu corespunde sau are deja o copie salvată. Verifică cheia și lista.');
+            }
+            $encrypted = automationSealToken($db, $owner, $row['id'], $token);
+            $db->prepare('UPDATE shop_automation_keys SET token_encrypted=?, revision=revision+1 WHERE id=? AND owner_id=?')
+                ->execute([$encrypted, $row['id'], $owner]);
+            $result = ['ok'=>true];
+        } else {
+            if ($row['token_encrypted'] === null) throw new InvalidArgumentException('Această cheie nu are încă o copie salvată.');
+            $result = ['secret'=>automationUnsealToken($db, $owner, $row)];
+        }
+        automationEvent($db, $row['id'], 'key.' . $intent, 200);
+        $db->commit();
+        return $result;
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
         throw $e;

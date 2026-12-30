@@ -89,9 +89,25 @@ export async function check(base,hash){
   if (process.env.CUBIS_TEST_SCREENSHOTS) await p.screenshot({path:path.join(process.env.CUBIS_TEST_SCREENSHOTS,n+'-'+type+'.png')});
  }
  await shot('initial');
+ if(type==='mobil'){
+  const legacy=f.locator('article.key').filter({hasText:'Cheie anterioară'});
+  await legacy.locator('[data-do="copySaved"]').click();
+  await f.locator('#original').fill('cubis_'+hash('wrongMobile'));
+  await click('saveSecret');
+  await f.getByText('Cheia nu corespunde',{exact:false}).waitFor();
+  assert.ok(copied==='');
+  await f.locator('#original').fill('cubis_'+hash('legacyMobile'));
+  await click('saveSecret');
+  await legacy.getByText('Cheie copiată').waitFor();
+  assert.ok(copied==='cubis_'+hash('legacyMobile'));
+  assert.equal(await f.locator('#original').count(),0);
+  copied='';
+  console.log('PASS mobile saves only the original key, closes dialog and copies');
+ }
  await click('preset3');
  const allRights=(await f.locator('.group .tag').allTextContents()).reduce((a,v)=>a+Number(v.split('/')[1]),0);
- assert.ok(allRights>190);
+ assert.ok(allRights>160);
+ assert.equal(await f.locator('[data-grant*="nir" i],[data-grant="dataReceipts"]').count(),0);
  assert.equal(await f.locator('#name').inputValue(),'Ready for AI');
  assert.equal(await f.locator('#count strong').innerText(),allRights+' drepturi alese');
  await click('selected');
@@ -108,7 +124,7 @@ export async function check(base,hash){
  await f.locator('#name').fill('Test complet');
  const all=f.locator('[data-do="all"]'),clear=f.locator('[data-do="clear"]');
  const total=(await f.locator('.group .tag').allTextContents()).reduce((a,v)=>a+Number(v.split('/')[1]),0);
- assert.ok(total>190);
+ assert.equal(total,allRights);
  assert.ok(await clear.isDisabled());
  await f.locator('#search').fill('bannere');
  await click('all');
@@ -144,6 +160,23 @@ export async function check(base,hash){
  assert.equal(await f.locator('#token').getAttribute('type'),'password');
  await shot('mesaj-ai');
  await click('close');await f.getByText('Test complet',{exact:true}).first().waitFor();
+ await f.locator('#guide').click();
+ await click('copyTest');
+ await f.getByText('Mesaj copiat',{exact:true}).waitFor();
+ assert.ok(copied.includes('cubis_permisii')&&!copied.includes(token));
+ await click('close');
+ await click('refresh');
+ await f.locator('#view:not([aria-busy]) .key').first().waitFor();
+ if(process.env.CUBIS_TEST_SCREENSHOTS){
+  await f.locator('.key').first().screenshot({path:path.join(process.env.CUBIS_TEST_SCREENSHOTS,'copiere-'+type+'.png')});
+ }
+ await click('copySaved');
+ await f.getByText('Cheie copiată',{exact:true}).waitFor();
+ assert.ok(copied===token);
+ assert.ok(!await f.locator('body').evaluate((el,token)=>el.outerHTML.includes(token),token));
+ await click('history');
+ await f.getByText('Cheie preluată pentru copiere').waitFor();
+ await click('close');
  await click('edit');
  assert.equal(await f.locator('#count strong').innerText(),total+' drepturi alese');
  await click('clear');

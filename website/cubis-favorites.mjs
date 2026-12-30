@@ -43,21 +43,21 @@ function favoriteCard(product) {
   const category = product.categoryName?.trim();
   return `<article class="cs-favorite-card${selected ? " is-selected" : ""}" data-favorite-card="${escapeHtml(product.id)}" data-product-card="${escapeHtml(product.id)}">
     <div class="cs-favorite-card__media">
-      <span class="cs-favorite-card__stock${product.inStock ? "" : " is-unavailable"}">${product.inStock ? "În stoc" : "Indisponibil"}</span>
+      <label class="cs-favorite-card__select"><input type="checkbox" data-favorite-select="${escapeHtml(product.id)}" ${selected ? "checked" : ""} aria-label="Selectează ${escapeHtml(product.name)}"><span aria-hidden="true"></span></label>
       <button class="cs-favorite-card__remove" type="button" data-favorite-remove="${escapeHtml(product.id)}" aria-label="Elimină ${escapeHtml(product.name)} din favorite">${icon("close")}</button>
       <a href="${route}" aria-label="Vezi ${escapeHtml(product.name)}">${productImage(product)}</a>
     </div>
     <div class="cs-favorite-card__body">
-      <div class="cs-favorite-card__title-row">
-        <label class="cs-favorite-card__select"><input type="checkbox" data-favorite-select="${escapeHtml(product.id)}" ${selected ? "checked" : ""} aria-label="Selectează ${escapeHtml(product.name)}"><span aria-hidden="true"></span></label>
-        <div class="cs-favorite-card__heading">
-          ${category ? `<p class="cs-product-card__category" title="${escapeHtml(category)}">${escapeHtml(category)}</p>` : ""}
-          <a class="cs-favorite-card__title" href="${route}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a>
-        </div>
+      <div class="cs-favorite-card__heading">
+        ${category ? `<p class="cs-product-card__category" title="${escapeHtml(category)}">${escapeHtml(category)}</p>` : ""}
+        <a class="cs-favorite-card__title" href="${route}" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</a>
       </div>
       ${ratingMarkup(product)}
-      <div class="cs-favorite-card__price"><strong>${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}</div>
-      <div class="cs-favorite-card__actions"><a class="cs-favorite-card__details" href="${route}"><span>Vezi detalii</span>${icon("arrow")}</a>${product.variants?.length ? `<a class="cs-add-button" href="${route}">Alege opțiunea ${icon("arrow")}</a>` : `<button class="cs-add-button" type="button" data-product-add="${escapeHtml(product.id)}" ${product.inStock ? "" : "disabled"}><span data-add-icon="cart">${icon("cart")}</span><span data-add-label>${product.inStock ? "Adaugă în coș" : "Indisponibil"}</span></button>`}</div>
+      <div class="cs-favorite-card__price">
+        <div><strong>${escapeHtml(money(product.price, product.currency))}</strong>${product.oldPrice ? `<del>${escapeHtml(money(product.oldPrice, product.currency))}</del>` : ""}</div>
+        <span class="cs-favorite-card__stock${product.inStock ? "" : " is-unavailable"}">${product.inStock ? "În stoc" : "Indisponibil"}</span>
+      </div>
+      <div class="cs-favorite-card__actions">${product.variants?.length ? `<a class="cs-add-button" href="${route}">Alege opțiunea ${icon("arrow")}</a>` : `<button class="cs-add-button" type="button" data-product-add="${escapeHtml(product.id)}" ${product.inStock ? "" : "disabled"}><span data-add-icon="cart">${icon("cart")}</span><span data-add-label>${product.inStock ? "Adaugă în coș" : "Indisponibil"}</span></button>`}</div>
     </div>
   </article>`;
 }
@@ -103,6 +103,8 @@ function syncSelection(products = favoriteProducts()) {
   selectAll.checked = all;
   selectAll.disabled = !ids.size;
   selectAll.indeterminate = selectedCount > 0 && !all;
+  document.querySelector(".cs-favorites-toolbar").classList.toggle("has-selection", selectedCount > 0);
+  document.querySelector("[data-add-all-favorites]").hidden = !ids.size || selectedCount > 0;
   document.querySelector("[data-selected-count]").textContent = String(selectedCount);
   document.querySelector("[data-add-selected]").disabled = selectedCount === 0;
   document.querySelector("[data-delete-selected]").disabled = selectedCount === 0;
@@ -168,7 +170,6 @@ function renderFavorites() {
   const count = products.length;
   content.hidden = count === 0;
   empty.hidden = count !== 0;
-  document.querySelector("[data-add-all-favorites]").hidden = !products.some(product => !product.missing);
   document.querySelector("[data-favorites-summary]").textContent = count
     ? `Ai ${count} ${count === 1 ? "produs" : "produse"} în lista de favorite. Le poți adăuga în coș, selecta sau elimina oricând.`
     : "Lista ta este pregătită pentru produsele pe care vrei să le păstrezi aproape.";
