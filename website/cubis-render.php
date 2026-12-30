@@ -223,16 +223,19 @@ function cubisCategorySitemap(PDO $db): string {
     return $xml . '</urlset>';
 }
 
-function cubisCategoryLinks(array $categories, ?array $selected, bool $home): string {
+function cubisCategoryLinks(array $categories, ?array $selected, bool $home, int $count): string {
     $links = '';
     $parent = (string)($selected['id'] ?? '');
     foreach ($categories as $category) {
         if ((string)($category['parent_id'] ?? '') !== $parent) continue;
-        $links .= '<a href="' . discoveryEscape(cubisCatalogUrl($category)) . '"><strong>'
-            . discoveryEscape(shopProductSeoText($category['name'])) . '</strong></a>';
+        $name = discoveryEscape(shopProductSeoText($category['name']));
+        $links .= '<a href="' . discoveryEscape(cubisCatalogUrl($category)) . '">'
+            . ($selected ? $name : '<strong>' . $name . '</strong>') . '</a>';
     }
     if ($home) return $links;
-    if ($selected) $links = '<a href="/magazin">Toate produsele</a>' . $links;
+    if ($selected) {
+        return $links ? '<a href="' . discoveryEscape(cubisCatalogUrl($selected)) . '" aria-current="page">Toate (' . $count . ')</a>' . $links : '';
+    }
     return $links ? '<nav class="cs-native-links" aria-label="Categorii de produse" data-server-categories>' . $links . '</nav>' : '';
 }
 
@@ -256,7 +259,7 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
         $cards[$p['id']] = cubisNativeCard($p, $items[$p['id']]);
     }
     uasort($used, static fn($a, $b) => strnatcasecmp($a['name'], $b['name']));
-    $links = cubisCategoryLinks($used, $selected, $home);
+    $links = cubisCategoryLinks($used, $selected, $home, count($ids));
     if ($home) {
         $html = cubisServerShell(file_get_contents(__DIR__ . '/index.html'));
         $entities = cubisHomeEntities();
@@ -271,7 +274,22 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
             static fn($m) => $m[1] . cubisCardList($rails[$m[2]], $cards), $html);
     }
     $html = cubisServerShell(file_get_contents(__DIR__ . '/magazin.html'));
-    $title = $selected ? shopProductSeoText($selected['name']) : 'Magazin';
+    $path = shopProductSeoTrail(['category_id'=>$selected['id'] ?? ''], $categories);
+    $title = $selected ? shopProductSeoText(end($path)['name']) : 'Magazin';
+    $heading = discoveryEscape($title);
+    $intro = [];
+    if ($selected) {
+        $words = explode(' ', $title, 2);
+        if (isset($words[1])) $heading = discoveryEscape($words[0]) . ' <span>' . discoveryEscape($words[1]) . '</span>';
+        $query = $db->prepare('SELECT description FROM shop_categories WHERE id = ? AND is_active = 1');
+        $query->execute([$selected['id']]);
+        $intro = [
+            'class="cs-catalog-hero"' => 'class="cs-catalog-hero has-category"',
+            'data-category-count></span>' => 'data-category-count>' . (count($ids) === 1 ? '1 produs' : count($ids) . ' produse') . '</span>',
+            'data-category-description></p>' => 'data-category-description>' . discoveryEscape(trim((string)$query->fetchColumn())) . '</p>',
+            'data-category-links></nav>' => 'data-category-links>' . $links . '</nav>',
+        ];
+    }
     $canonical = CUBIS_SITE . cubisCatalogUrl($selected, $page);
     $paging = '';
     foreach ([-1=>'Pagina anterioară', 1=>'Pagina următoare'] as $step=>$label) {
@@ -282,7 +300,6 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
     $titlePage = ($selected ? $title : 'Toate produsele') . ($page > 1 ? ' · Pagina ' . $page : '');
     $range = count($ids) ? (($page - 1) * 25 + 1) . '–' . min($page * 25, count($ids)) . ' din ' . count($ids) : '0';
     $trail = '<a href="/">Acasă</a><span aria-current="page">Magazin</span>';
-    $path = shopProductSeoTrail(['category_id'=>$selected['id'] ?? ''], $categories);
     $breadcrumbs = $selected ? cubisTrailHtml($path) : $trail;
     $index = $ids && !isset($params['q']) && !isset($params['manufacturer']) && !isset($params['brand']) && !isset($params['compatibility']);
     $label = $selected ? end($path)['name'] : 'Piese și accesorii';
@@ -308,10 +325,10 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
             . '<link rel="alternate" type="application/json" href="/ai-catalog.json">';
     }
     $html = cubisListingHead($html, $canonical, $titlePage . ' | Cubis Shop', $description, $entities, $image, $extra, $index);
-    return strtr($html, [
+    return strtr($html, $intro + [
         $trail => $breadcrumbs,
-        'id="catalog-page-title">Magazin</h1>' => 'id="catalog-page-title"' . ($selected ? ' class="is-category"' : '') . '>' . discoveryEscape($title) . '</h1>',
-        '<div class="cs-catalog-layout"' => $links . '<div class="cs-catalog-layout"',
+        'id="catalog-page-title">Magazin</h1>' => 'id="catalog-page-title"' . ($selected ? ' class="is-category"' : '') . '>' . $heading . '</h1>',
+        '<div class="cs-catalog-layout"' => ($selected ? '' : $links) . '<div class="cs-catalog-layout"',
         'data-results-range>0 produse' => 'data-results-range>' . $range . ' produse',
         '<div class="cs-loading-card">Se încarcă produsele din API…</div>' => cubisCardList($current, $cards),
         'aria-label="Paginare catalog"></nav>' => 'aria-label="Paginare catalog">' . $paging . '</nav>',

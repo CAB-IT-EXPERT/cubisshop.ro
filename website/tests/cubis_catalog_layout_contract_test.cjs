@@ -243,6 +243,15 @@ const renderScope = vm.runInNewContext(
 renderScope();
 assert.equal(node('catalog-page-title').textContent, 'parent');
 assert.match(node('.cs-catalog-main .cs-breadcrumb').innerHTML, /category=parent/);
+assert.equal(node('[data-category-count]').textContent, '1 produs');
+assert.match(node('[data-category-links]').innerHTML, /Toate \(1\).*category=child/);
+assert.doesNotMatch(node('[data-category-links]').innerHTML, /category=grandchild|category=root-/);
+const top = scoped.filters.categories.find(row => row.id === 'parent');
+Object.assign(top, {name:'ACCESORII PC / LAPTOP', description:'Pentru birou', icon_url:'/laptop.svg'});
+renderScope();
+assert.equal(node('catalog-page-title').innerHTML, 'Accesorii <span>PC / laptop</span>');
+assert.equal(node('[data-category-description]').textContent, 'Pentru birou');
+assert.match(node('[data-category-symbol]').innerHTML, /data-category-icon="parent"/);
 assert.match(node('[data-filter-categories]').innerHTML, /child/);
 assert.doesNotMatch(node('[data-filter-categories]').innerHTML, /root-0/);
 assert.match(node('[data-filter-brands]').innerHTML, /Model A/);
@@ -274,6 +283,10 @@ assert.doesNotMatch(node('[data-filter-manufacturers]').innerHTML, /Maker A/);
 scoped.categories.clear();
 renderScope();
 assert.equal(node('catalog-page-title').textContent, 'Magazin');
+assert.equal(node('[data-category-links]').innerHTML, '');
+assert.equal(node('[data-category-count]').textContent, '');
+assert.equal(node('[data-category-description]').textContent, '');
+assert.equal(node('[data-category-symbol]').innerHTML, '');
 assert.doesNotMatch(node('.cs-catalog-main .cs-breadcrumb').innerHTML, /category=parent/);
 
 const priceGroup = node('[name=price_min]');

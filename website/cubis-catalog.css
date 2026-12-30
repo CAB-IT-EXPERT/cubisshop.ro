@@ -19,6 +19,94 @@
 .cs-catalog-page .cs-assistance-card small a { font-weight: 650; color: #075dca; white-space: nowrap; }
 .cs-catalog-page .cs-assistance-card small a:hover { text-decoration: underline; }
 
+/* A category keeps its own title, product total and direct child links together. */
+.cs-catalog-heading { display: flex; align-items: center; gap: 13px; }
+.cs-catalog-heading__icon, .cs-catalog-heading__count:empty,
+.cs-catalog-hero [data-category-description]:empty,
+.cs-catalog-hero [data-category-description]:not(:empty) + p,
+.cs-category-links:empty { display: none; }
+.cs-catalog-hero.has-category::before { top: 26px; bottom: auto; height: 17px; width: 4px; background: #0b86ba; }
+.cs-catalog-hero.has-category .cs-catalog-hero__eyebrow {
+  margin-bottom: 12px;
+  font-size: 11px;
+  color: #086c9d;
+  font-weight: 750;
+  letter-spacing: .045em;
+}
+.cs-catalog-hero.has-category .cs-catalog-heading__icon,
+.cs-catalog-hero.has-category .cs-assistance-card__icon {
+  --cat-size: 23px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  color: #0876a6;
+  background: #def2fc;
+  box-shadow: none;
+}
+.cs-catalog-heading__icon:empty::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 2px;
+  box-shadow: 9px 0, 0 9px, 9px 9px;
+  transform: translate(-4.5px,-4.5px);
+}
+.cs-catalog-hero.has-category .cs-assistance-card { grid-template-columns: 40px minmax(0, 1fr); min-height: 80px; }
+.cs-catalog-page .cs-catalog-hero.has-category h1 {
+  min-width: 0;
+  color: #0b1a2e;
+  letter-spacing: -.026em;
+  text-wrap: balance;
+}
+.cs-catalog-heading h1 span { color: #1666ce; }
+.cs-catalog-heading__count {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 99px;
+  color: #086794;
+  background: #e0f3fd;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cs-catalog-page .cs-catalog-hero.has-category p {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #425266;
+  overflow-wrap: anywhere;
+}
+.cs-category-links { display: flex; flex-wrap: wrap; gap: 9px 12px; margin-top: 17px; }
+.cs-category-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  max-width: 100%;
+  padding: 6px 15px;
+  border: 1px solid #d6e0e9;
+  border-radius: 20px;
+  background: #fff;
+  color: #203348;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.cs-category-links a:is(:hover, :focus-visible) { color: #055ea8; border-color: #76bce6; background: #eff9ff; }
+.cs-category-links a[aria-current] { color: #fff; background: #0478ac; border-color: #0478ac; font-weight: 700; }
+@media (min-width: 1041px) {
+  .cs-catalog-page .cs-catalog-hero.has-category {
+    grid-template-columns: minmax(0, 1fr) clamp(350px, 33vw, 474px);
+    padding-block: 26px;
+  }
+}
+
 .cs-catalog-page .cs-catalog-layout { grid-template-columns: clamp(280px, 22vw, 320px) minmax(0, 1fr); gap: 18px; }
 .cs-catalog-page .cs-catalog-layout.no-filters,
 .cs-catalog-page .no-filters .cs-mobile-catalog-controls { grid-template-columns: minmax(0, 1fr); }
@@ -345,6 +433,24 @@
   .cs-catalog-page .cs-assistance-card { display: none; }
   .cs-catalog-page .cs-catalog-hero h1 { font-size: clamp(31px, 9vw, 38px); }
   .cs-catalog-page .cs-catalog-hero h1.is-category { font-size: clamp(19px, 5.3vw, 22px); }
+  .cs-catalog-page .cs-catalog-hero.has-category {
+    margin-bottom: 12px;
+    padding: 13px;
+    border: 1px solid #dbe9f7;
+    border-radius: 15px;
+    background: linear-gradient(125deg, #fff, #f1f8ff);
+  }
+  .cs-catalog-heading { gap: clamp(5px, 5vw - 11px, 8px); }
+  .cs-catalog-hero.has-category .cs-catalog-heading__icon {
+    --cat-size: 20px;
+    width: clamp(30px, 9vw, 34px);
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 9px;
+  }
+  .cs-catalog-heading__count { margin-left: auto; padding: 4px 7px; font-size: 11px; }
+  .cs-category-links { gap: 6px; margin-top: 12px; }
+  .cs-category-links a { min-height: 36px; padding: 6px 11px; font-size: 12px; }
   .cs-catalog-page .cs-catalog-layout { display: block; }
   .cs-catalog-page .cs-mobile-catalog-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px; margin: 0 0 10px; }
   .cs-catalog-page .cs-mobile-filter-trigger { display: flex; min-height: 58px; margin: 0; border-color: #cfe2f5; border-radius: 12px; background: linear-gradient(145deg, #fff, #f6faff); box-shadow: 0 5px 16px rgba(18, 65, 112, .04); font-size: 13px; }

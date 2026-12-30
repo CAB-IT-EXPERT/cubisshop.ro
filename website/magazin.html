@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261225-7">
-  <link rel="stylesheet" href="/cubis-catalog.css?v=20261230-4">
+  <link rel="stylesheet" href="/cubis-catalog.css?v=20261230-5">
   <title>Toate produsele | Cubis Shop</title>
 </head>
 <body class="cs-page cs-catalog-page" data-floating-page="catalog">
@@ -25,8 +25,14 @@
         <div class="cs-catalog-hero">
           <div class="cs-catalog-hero__copy">
             <span class="cs-catalog-hero__eyebrow">Catalog Cubis Shop</span>
-            <h1 id="catalog-page-title">Magazin</h1>
+            <div class="cs-catalog-heading">
+              <span class="cs-catalog-heading__icon" aria-hidden="true" data-category-symbol></span>
+              <h1 id="catalog-page-title">Magazin</h1>
+              <span class="cs-catalog-heading__count" data-category-count></span>
+            </div>
+            <p data-category-description></p>
             <p>Descoperă toate produsele și folosește filtrele pentru a găsi rapid ceea ce ți se potrivește.</p>
+            <nav class="cs-category-links" aria-label="Subcategorii" data-category-links></nav>
           </div>
           <div class="cs-assistance-card">
             <span class="cs-assistance-card__icon" data-assistance-icon aria-hidden="true"></span>
@@ -76,6 +82,6 @@
     </div>
   </main>
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-catalog.mjs?v=20261230-4"></script>
+  <script type="module" src="/cubis-catalog.mjs?v=20261230-5"></script>
 </body>
 </html>

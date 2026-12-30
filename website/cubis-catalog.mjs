@@ -277,22 +277,54 @@ function arrangeFilters(selected, products, preserve = false) {
   document.querySelector(".cs-catalog-layout").classList.toggle("no-filters", empty);
 }
 
-function renderFilterGroups(preserve = false) {
-  const selected = state.filters.categories.find(row => state.categories.has(identity(row)));
+function categoryHeadingIcon(category) {
+  const visited = new Set();
+  while (category && !visited.has(category)) {
+    if (category.icon_url) return categoryIcon(category);
+    visited.add(category);
+    const parent = String(category.parent_id || "");
+    category = parent && state.filters.categories.find(row => identity(row) === parent);
+  }
+  return icon("grid");
+}
+
+function renderCatalogHeading(selected, children, count) {
+  const trail = productTrail({ category_id: selected?.id }, state.filters.categories);
   const heading = document.getElementById("catalog-page-title");
-  heading.textContent = selected?.name || (state.compatible ? "Piese și accesorii pentru " + state.compatible.name : "Magazin");
+  const title = selected ? trail.at(-1).name : (state.compatible ? "Piese și accesorii pentru " + state.compatible.name : "Magazin");
+  const split = selected ? title.indexOf(" ") : -1;
+  if (split > 0) {
+    heading.innerHTML = `${escapeHtml(title.slice(0, split))} <span>${escapeHtml(title.slice(split + 1))}</span>`;
+  } else {
+    heading.textContent = title;
+  }
   heading.classList.toggle("is-category", Boolean(selected || state.compatible));
+  heading.closest(".cs-catalog-hero").classList.toggle("has-category", Boolean(selected));
+  document.querySelector("[data-category-symbol]").innerHTML = selected ? categoryHeadingIcon(selected) : "";
+  document.querySelector("[data-category-count]").textContent = selected ? (count === 1 ? "1 produs" : `${count} produse`) : "";
+  document.querySelector("[data-category-description]").textContent = String(selected?.description || "").trim();
+  const link = row => escapeHtml(previewUrl("/magazin?category=" + encodeURIComponent(row.slug || identity(row))));
+  document.querySelector("[data-category-links]").innerHTML = children.length
+    ? `<a href="${link(selected)}" aria-current="page">Toate (${count})</a>` +
+      children.map(row => `<a href="${link(row)}">${escapeHtml(row.name)}</a>`).join("")
+    : "";
   const nav = document.querySelector(".cs-catalog-main .cs-breadcrumb");
   if (nav) {
-    nav.innerHTML = breadcrumbMarkup(productTrail({ category_id: selected?.id }, state.filters.categories), escapeHtml, previewUrl);
+    nav.innerHTML = breadcrumbMarkup(trail, escapeHtml, previewUrl);
     nav.lastElementChild?.setAttribute("aria-current", "page");
   }
+}
+
+function renderFilterGroups(preserve = false) {
+  const selected = state.filters.categories.find(row => state.categories.has(identity(row)));
   const list = filterScope(state.filterConfig,selected?.id,state.filters.categories);
   const entireCatalog = key => catalogOptions(list.filters,key,selected?.id);
+  const children = selected ? categoryOptions(state.filters.categories, identity(selected), false, categoryProductCount) : [];
   const categories = selected
-    ? [selected, ...categoryOptions(state.filters.categories, identity(selected), entireCatalog("category"), categoryProductCount)]
+    ? [selected, ...(entireCatalog("category") ? categoryOptions(state.filters.categories, identity(selected), true, categoryProductCount) : children)]
     : quickCategoryRows();
   const products = productsForCategories(state.categories);
+  renderCatalogHeading(selected, children, products.length);
   const brandCounts = countBy(products, product => (product.brands || []).map(identity));
   const manufacturerCounts = countBy(products, product => [product.manufacturer_id, product.manufacturer_slug]);
   const categoryHost = document.querySelector("[data-filter-categories]");

@@ -31,6 +31,7 @@ $db->exec('CREATE TABLE shop_categories (id TEXT, parent_id TEXT, name TEXT, slu
 $db->exec("INSERT INTO shop_categories VALUES ('a',NULL,'Foto & video','foto',1), ('b','a','Acțiune','actiune',1),
     ('c','b','Insta360','insta',1), ('d','c','Insta360 X5','x5',1), ('e',NULL,'Accesorii','acc',1),
     ('f',NULL,'Ascuns','hidden',0), ('g','f','Subcategorie','sub',1), ('h','h','Ciclu','loop',1)");
+$db->exec('ALTER TABLE shop_categories ADD COLUMN description TEXT');
 $db->exec('CREATE TABLE shop_products (id TEXT, slug TEXT, name TEXT, price NUMERIC, sale_price NUMERIC, stock_quantity INT, is_active INT, category_id TEXT)');
 $db->exec("INSERT INTO shop_products VALUES ('p-1','camera','Cameră & accesorii',140,114.99,2,1,'d'), ('p-2','ascuns','Hidden',1,NULL,0,0,NULL)");
 $map = fn() => simplexml_load_string(discoveryXml($db, [], false, 0));
@@ -182,6 +183,15 @@ $db->exec("INSERT INTO shop_products (id,slug,name,price,stock_quantity,is_activ
 $db->exec("INSERT INTO shop_product_categories VALUES ('p-4','a'), ('p-4','d')");
 $categoryMap = cubisCategorySitemap($db);
 verify(str_contains($list(['category'=>'x5']), $modelLink), 'Category and product show the same short model before JS');
+$db->exec("UPDATE shop_categories SET name='ACCESORII FOTO / VIDEO', description='Camere & accesorii <test>' WHERE id='e'");
+$intro = $list(['category'=>'acc']);
+verify(str_contains($intro, 'class="is-category">Accesorii <span>foto / video</span></h1>')
+    && str_contains($intro, 'data-category-count>1 produs</span>')
+    && str_contains($intro, 'data-category-description>Camere &amp; accesorii &lt;test&gt;</p>')
+    && str_contains($intro, 'aria-current="page">Toate (1)</a>')
+    && str_contains($intro, '<a href="/magazin?category=actiune">Camere sport</a>')
+    && !str_contains($intro, 'href="/magazin?category=x5"'), 'Category title, escaped CRM description, unique count and direct children');
+verify(str_contains($list(['category'=>'x5']), 'data-category-links></nav>'), 'Leaf category omits shortcuts');
 verify(str_contains(discoveryTextSitemap($categoryMap), "?category=x5\n") && !str_contains(discoveryTextSitemap($categoryMap), '?category=hidden'), 'Visible categories in plain sitemap');
 verify(count(simplexml_load_string($categoryMap)->url) === 5 && str_contains($categoryMap, '?category=x5')
     && !str_contains($categoryMap, '?category=hidden'), 'Category sitemap includes active ancestors and secondary assignments');
