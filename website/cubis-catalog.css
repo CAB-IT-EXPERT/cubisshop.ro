@@ -2,7 +2,6 @@
 .cs-catalog-page { background: linear-gradient(180deg, #fff 0, #fbfdff 58%, #fff 100%); }
 .cs-catalog-page .cs-catalog-main { --cs-filter-top: calc(var(--cs-header-height, 184px) + 14px); padding-bottom: 28px; }
 .cs-catalog-page :is(#catalog, [data-catalog-grid]) { scroll-margin-top: var(--cs-filter-top); }
-.cs-catalog-page .cs-breadcrumb { min-height: 40px; font-size: 12px; }
 
 .cs-catalog-page .cs-catalog-intro { margin-bottom: 16px; }
 .cs-catalog-page .cs-catalog-hero { position: relative; display: grid; min-height: 132px; grid-template-columns: minmax(0, 1fr) minmax(360px, 480px); align-items: center; gap: 28px; padding: 22px 28px; border: 1px solid #dbe9f7; border-radius: 18px; background: linear-gradient(135deg, #fff, #f1f8ff); box-shadow: 0 8px 24px rgba(16, 64, 112, .06); }
@@ -338,7 +337,6 @@
 
 @media (max-width: 768px) {
   .cs-catalog-page.cs-filter-open { overflow: hidden; }
-  .cs-catalog-page .cs-breadcrumb { display: none; }
   .cs-catalog-page .cs-catalog-intro { margin-bottom: 0; }
   .cs-catalog-page .cs-catalog-hero { display: block; min-height: 0; padding: 11px 2px 13px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
   .cs-catalog-page .cs-catalog-hero::before,

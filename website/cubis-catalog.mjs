@@ -1,6 +1,6 @@
 import { measure } from "./cubis-analytics.mjs";
 import { compatibleBrands } from "./cubis-compatible-brands.mjs";
-import { breadcrumbMarkup, productTrail } from "./cubis-product-breadcrumbs.mjs";
+import { breadcrumbMarkup, productTrail } from "./cubis-product-breadcrumbs.mjs?v=20261230-4";
 import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturerLogo, money, previewUrl, productCard } from "./cubis-storefront.mjs?v=20261225-8";
 import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 import { normalize } from "./cubis-search-normalize.mjs";

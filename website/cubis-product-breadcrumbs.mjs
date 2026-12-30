@@ -25,7 +25,13 @@ export function productTrail(product, categories) {
 }
 
 export function breadcrumbMarkup(trail, escapeHtml, route = path => path) {
-  return trail.map(({ name, href }) => `<a href="${escapeHtml(route(href))}">${escapeHtml(name)}</a>`).join("");
+  // Only shorten a repeated parent in the visible leaf. Keep the full name for assistive technology and JSON-LD.
+  return trail.map(({ name, href }, index) => {
+    const parent = index > 1 && index === trail.length - 1 ? trail[index - 1].name : "";
+    const label = parent && name.startsWith(parent + " ") ? name.slice(parent.length).trim() || name : name;
+    const accessibleName = label === name ? "" : ` aria-label="${escapeHtml(name)}"`;
+    return `<a href="${escapeHtml(route(href))}"${accessibleName}>${escapeHtml(label)}</a>`;
+  }).join(" ");
 }
 
 export function breadcrumbSchema(trail, baseUrl) {

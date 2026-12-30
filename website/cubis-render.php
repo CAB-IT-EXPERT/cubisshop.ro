@@ -23,10 +23,16 @@ function cubisStock(array $item): string {
 
 function cubisTrailHtml(array $trail): string {
     $links = [];
-    foreach ($trail as $entry) {
-        $links[] = '<a href="' . discoveryEscape($entry['href']) . '">' . discoveryEscape($entry['name']) . '</a>';
+    foreach ($trail as $index => $entry) {
+        // Match breadcrumbMarkup before JavaScript loads, without changing the structured data.
+        $name = $entry['name'];
+        $parent = $index > 1 && $index === array_key_last($trail) ? $trail[$index - 1]['name'] : '';
+        $label = $parent !== '' && str_starts_with($name, $parent . ' ') ? trim(substr($name, strlen($parent))) : $name;
+        if ($label === '') $label = $name;
+        $accessibleName = $label === $name ? '' : ' aria-label="' . discoveryEscape($name) . '"';
+        $links[] = '<a href="' . discoveryEscape($entry['href']) . '"' . $accessibleName . '>' . discoveryEscape($label) . '</a>';
     }
-    return implode('<span aria-hidden="true">›</span>', $links);
+    return implode(' ', $links);
 }
 
 function cubisProductDetails(array $product): string {
@@ -275,7 +281,7 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
     }
     $titlePage = ($selected ? $title : 'Toate produsele') . ($page > 1 ? ' · Pagina ' . $page : '');
     $range = count($ids) ? (($page - 1) * 25 + 1) . '–' . min($page * 25, count($ids)) . ' din ' . count($ids) : '0';
-    $trail = '<a href="/">Acasă</a><span>›</span><span aria-current="page">Magazin</span>';
+    $trail = '<a href="/">Acasă</a><span aria-current="page">Magazin</span>';
     $path = shopProductSeoTrail(['category_id'=>$selected['id'] ?? ''], $categories);
     $breadcrumbs = $selected ? cubisTrailHtml($path) : $trail;
     $index = $ids && !isset($params['q']) && !isset($params['manufacturer']) && !isset($params['brand']) && !isset($params['compatibility']);

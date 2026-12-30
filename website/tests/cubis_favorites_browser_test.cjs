@@ -122,6 +122,15 @@ async function run(browser, width) {
   await p.goto(host+"/produs.html?slug=cauciuc-tubeless");
   const media=p.locator("[data-related-grid] .cs-product-card__media");
   await media.waitFor();
+  const trail = p.locator("main .cs-breadcrumb");
+  const trailStyles = () => trail.locator("a").evaluateAll(links => links.map(link => {
+    const style = getComputedStyle(link);
+    return [style.fontSize, style.fontWeight, style.color, getComputedStyle(link, "::before").content];
+  }));
+  const productTrailStyles = await trailStyles();
+  assert.ok(await trail.isVisible());
+  assert.equal(productTrailStyles.length, 2);
+  assert.notEqual(productTrailStyles[0][2], productTrailStyles[1][2]);
   const benefits = p.locator(".cs-product-actions + [data-product-benefits] > [role=listitem]");
   const benefitLabels = await benefits.locator("b").allTextContents();
   assert.deepEqual(benefitLabels, [
@@ -148,6 +157,8 @@ async function run(browser, width) {
   await p.waitForURL(host+"/magazin?manufacturer=m1");
   const titles=p.locator("[data-catalog-grid] .cs-product-card__title");
   await titles.first().waitFor();
+  assert.ok(await trail.isVisible(), `catalog navigation visible at ${width}px`);
+  assert.deepEqual(await trailStyles(), productTrailStyles);
   assert.deepEqual((await titles.allTextContents()).map(s=>s.trim()).sort(),[products[0].name,products[2].name].sort());
   const catalogBenefits = p.locator(".cs-catalog-trust > [role=listitem]");
   assert.deepEqual(await catalogBenefits.locator("b").allTextContents(), ["Produse verificate", ...benefitLabels]);

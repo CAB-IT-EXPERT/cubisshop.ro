@@ -95,6 +95,9 @@ verify(str_contains($html, '<link rel="canonical" href="https://cubisshop.ro/mag
     && str_contains($html, '2 bucăți disponibile') && str_contains($html, 'data-product-image src="https://')
     && str_contains($html, 'data-gt-breadcrumb-schema') && str_contains($html, 'href="/magazin?category=x5"'),
     'Single visible product, breadcrumbs, SKU, price, quantity and image before JS');
+$modelLink = '<a href="/magazin?category=x5" aria-label="Insta360 X5">X5</a>';
+verify(str_contains($html, $modelLink) && str_contains($html, '"name":"Insta360 X5","item"'),
+    'Short visible model and full breadcrumb schema on the product before JS');
 verify(str_contains($html, 'data-product-brand></span>') && !str_contains($html, 'data-product-facts')
     && str_contains($html, '<h2>Specificații și compatibilitate</h2>')
     && str_contains($html, '<dt>Compatibilitate</dt><dd>Camera X5, Camera X6</dd>')
@@ -178,6 +181,7 @@ verify(str_contains($list(), '/magazin/produs/nou/') && str_contains($home(), 'S
 $db->exec("INSERT INTO shop_products (id,slug,name,price,stock_quantity,is_active,category_id) VALUES ('p-4','nou-4','Cameră nouă',65,1,1,'d')");
 $db->exec("INSERT INTO shop_product_categories VALUES ('p-4','a'), ('p-4','d')");
 $categoryMap = cubisCategorySitemap($db);
+verify(str_contains($list(['category'=>'x5']), $modelLink), 'Category and product show the same short model before JS');
 verify(str_contains(discoveryTextSitemap($categoryMap), "?category=x5\n") && !str_contains(discoveryTextSitemap($categoryMap), '?category=hidden'), 'Visible categories in plain sitemap');
 verify(count(simplexml_load_string($categoryMap)->url) === 5 && str_contains($categoryMap, '?category=x5')
     && !str_contains($categoryMap, '?category=hidden'), 'Category sitemap includes active ancestors and secondary assignments');

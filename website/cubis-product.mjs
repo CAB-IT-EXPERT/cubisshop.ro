@@ -19,7 +19,7 @@ import {
 import { bindNewsletter } from "./cubis-newsletter.mjs";
 import { bindGuarantees, garanMarkup } from "./cubis-guarantees.mjs?v=20261225-8";
 import { request as readCompliance, withDefaults } from "./cubis-compliance.mjs";
-import { breadcrumbMarkup, breadcrumbSchema, productTrail } from "./cubis-product-breadcrumbs.mjs";
+import { breadcrumbMarkup, breadcrumbSchema, productTrail } from "./cubis-product-breadcrumbs.mjs?v=20261230-4";
 
 let currentProduct = null;
 let currentConfig = null;

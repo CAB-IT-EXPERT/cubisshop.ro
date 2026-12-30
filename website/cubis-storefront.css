@@ -681,6 +681,38 @@ body:has(.cs-category-flyout:not([hidden]))::before {
 .cs-empty-state.is-small { min-height: 240px; }
 .cs-breadcrumb { display: flex; align-items: center; gap: 10px; min-height: 45px; color: #6d809a; font-size: 12px; }
 .cs-breadcrumb a { color: var(--cs-blue-700); }
+.cs-category-breadcrumb {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding-block: 14px;
+  color: #536579;
+  font-size: 14px;
+  font-weight: 400;
+}
+.cs-category-breadcrumb > * {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 30px;
+  overflow-wrap: anywhere;
+}
+.cs-category-breadcrumb a { color: inherit; }
+.cs-category-breadcrumb > * + *::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-right: 14px;
+  flex: none;
+  border: solid #8092a5;
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+.cs-category-breadcrumb > :last-child { color: #087da5; }
+.cs-category-breadcrumb a:is(:hover, :focus-visible) { color: var(--cs-blue-700); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 520px) {
+  .cs-category-breadcrumb { padding-block: 8px; gap: 0 6px; font-size: clamp(12.5px, 3.6vw, 13px); }
+  .cs-category-breadcrumb > * + *::before { margin-right: 8px; }
+}
 
 /* Homepage */
 .cs-hero { position: relative; overflow: hidden; isolation: isolate; background: #eaf7ff url("/assets/cubis-home-hero-background.png") center center / cover no-repeat; }
@@ -1271,32 +1303,6 @@ html.cs-newsletter-modal-open, html.cs-newsletter-modal-open body { overflow: hi
 
 /* Product page */
 .cs-product-main { padding: 0 0 46px; background: radial-gradient(circle at 12% 14%, #edf8ff 0, transparent 28%), linear-gradient(180deg, #fff 0, #fbfdff 72%); }
-.cs-product-page .cs-breadcrumb {
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  padding-block: 14px 12px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.cs-product-page .cs-breadcrumb a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  overflow-wrap: anywhere;
-  color: #486283;
-}
-.cs-product-page .cs-breadcrumb a + a::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  margin-right: 14px;
-  flex: none;
-  border: solid #8da6bf;
-  border-width: 1.5px 1.5px 0 0;
-  transform: rotate(45deg);
-}
-.cs-product-page .cs-breadcrumb a:last-child { color: var(--cs-navy-900); font-weight: 750; }
-.cs-product-page .cs-breadcrumb a:is(:hover, :focus-visible) { color: var(--cs-blue-700); text-decoration: underline; text-underline-offset: 3px; }
 .cs-product-loading { display: flex; min-height: 460px; align-items: center; justify-content: center; gap: 18px; }
 .cs-product-loading strong { display: block; font-size: 20px; }
 .cs-product-loading p { margin: 3px 0; color: var(--cs-muted); }
@@ -2032,8 +2038,6 @@ body.cs-cookie-open { overflow: hidden; }
   .cs-pagination-row { flex-direction: column; justify-content: center; gap: 8px; padding: 12px 0; }
   .cs-catalog-trust { grid-template-columns: 1fr; }
   .cs-catalog-trust > span { border-right: 0; }
-  .cs-product-page .cs-breadcrumb { padding-block: 8px; gap: 0 6px; font-size: clamp(12.5px, 3.6vw, 13px); }
-  .cs-product-page .cs-breadcrumb a + a::before { margin-right: 8px; }
   .cs-product-gallery { padding: 8px; border-radius: 18px; }
   .cs-product-stage { min-height: 0; aspect-ratio: 1 / 1; }
   .cs-product-main-image { padding: 18px; }
@@ -2665,8 +2669,6 @@ body:not(.cs-menu-open,.cs-cookie-open) .cs-call-float--both { display:grid; }
 [data-server-rendered] .cs-product-summary { min-width:0; overflow-wrap:anywhere; }
 [data-server-rendered] .cs-product-stock { grid-template-columns:auto; justify-items:center; }
 [data-server-rendered] .cs-product-stock small { font-size:11px; }
-.cs-catalog-page .cs-breadcrumb { flex-wrap:wrap; }
-.cs-catalog-page .cs-breadcrumb a + a::before { content:"›"; margin-right:10px; }
 [data-server-rendered] :is(.cs-gallery-nav, [data-product-zoom-label], .cs-product-actions, [data-product-compliance], .cs-product-rating:empty,
   .cs-carousel-controls, .cs-newsletter, .cs-mobile-catalog-controls, [data-filter-panel], .cs-catalog-toolbar label, .cs-pagination-row label) { display:none !important; }
 [data-server-rendered] .cs-catalog-layout { display:block; }

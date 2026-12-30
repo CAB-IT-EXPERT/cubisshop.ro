@@ -24,6 +24,18 @@ test("the product navigation and JSON-LD follow the same primary category, from 
   })));
 });
 
+test("the leaf omits an exact repeated parent without renaming the category or changing its link", () => {
+  const rows = [
+    { id: 1, name: "Insta360", slug: "insta360" },
+    { id: 2, name: "Insta360 X5", slug: "insta360-x5", parent_id: 1 },
+  ];
+  const trail = productTrail({ category_id: 2 }, rows);
+  assert.match(breadcrumbMarkup(trail, String), /Insta360<\/a> <a href="\/magazin\?category=insta360-x5" aria-label="Insta360 X5">X5<\/a>$/);
+  assert.equal(breadcrumbSchema(trail, "https://cubisshop.ro").itemListElement.at(-1).name, "Insta360 X5");
+  const partial = productTrail({ category_id: 2 }, [rows[0], { ...rows[1], name: "Insta360Pro" }]);
+  assert.match(breadcrumbMarkup(partial, String), />Insta360Pro<\/a>$/);
+});
+
 test("slug-only product, changing parents, missing parents and cycles remain navigable", () => {
   const moved = categories.map(row => row.id === 3 ? { ...row, parent_id: 4 } : row);
   assert.deepEqual(productTrail({ category_slug: "manete-acceleratie" }, moved).map(step => step.name),
