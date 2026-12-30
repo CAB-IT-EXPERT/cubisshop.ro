@@ -427,6 +427,7 @@
     </nav>
     <div class="shop-commerce-modal-scroll">
     <div id="shop-editor-panel-0" data-product-panel="0" hidden>
+      <div id="shop-product-ai"></div>
       ${editorHeading('box', 'Datele produsului', 'Scrie numele din magazin. Poți ajusta adresa generată automat.')}
       <div class="shop-commerce-columns"><label>${editorLabel('text', 'Numele produsului', true)}<input id="shop-product-name" maxlength="180" placeholder="Ex. Încărcător dublu Insta360 X5" required /><small id="shop-product-name-error" class="shop-field-error" hidden>Acest nume de produs există deja.</small></label><label><span class="pe-address">${editorLabel('link', 'Adresa paginii', true)}<span class="shop-input-prefix">cubisshop.ro/magazin/produs/</span></span><input id="shop-product-slug" placeholder="Se generează din nume" maxlength="200" required autocomplete="off" /><small id="shop-product-slug-feedback" class="shop-sku-feedback idle" role="status" aria-live="polite"><span class="shop-sku-feedback-icon" aria-hidden="true"><svg data-sku-icon="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><svg data-sku-icon="success" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16.5 9"/></svg><svg data-sku-icon="error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg><svg data-sku-icon="pending" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="shop-product-slug-feedback-text">Adresa se verifică automat.</span></small></label></div>
       <div class="shop-commerce-columns"><label>${editorLabel('globe', 'Sursa produsului')}<select id="shop-product-source"></select></label><label>${editorLabel('hash', 'SKU principal')}<input id="shop-product-sku" maxlength="80" placeholder="Codul exact din SmartBill" autocomplete="off" /><small id="shop-product-sku-feedback" class="shop-sku-feedback idle" role="status" aria-live="polite"><span class="shop-sku-feedback-icon" aria-hidden="true"><svg data-sku-icon="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><svg data-sku-icon="success" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16.5 9"/></svg><svg data-sku-icon="error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg><svg data-sku-icon="pending" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span id="shop-product-sku-feedback-text">Introdu un SKU pentru verificare în SmartBill.</span></small></label></div>
@@ -2593,23 +2594,97 @@
     }, 450);
   }
 
-  async function openProduct(id = '') {
+  function productImportPanel(enabled) {
+    const host = $('shop-product-ai');
+    host.replaceChildren();
+    if (!enabled) return;
+    host.innerHTML = `<details class="product-ai"><summary>✦ &nbsp; Importă din răspunsul AI</summary>
+      <div><p>1. Copiază instrucțiunile în chat, apoi trimite detaliile produsului și pozele. Nu ai nevoie de cheie.</p>
+        <button type="button" class="ai-copy">Copiază instrucțiunile</button>
+        <p>2. Lipește răspunsul și verifică fotografiile în ordinea propusă.</p>
+        <textarea aria-label="Răspuns AI" rows="4" placeholder="Lipește aici răspunsul JSON…" maxlength="200000"></textarea>
+        <button type="button" class="ai-check">Verifică răspunsul</button>
+        <p role="status"></p><div class="ai-next" hidden>
+          <div class="ai-pick"><button type="button" class="ai-files">Alege fotografiile în ordine</button><input hidden type="file" multiple accept="image/png,image/webp,image/jpeg" aria-label="Fotografii în ordinea indicată"><div class="ai-previews"></div></div>
+          <p>3. Formularul curent va fi înlocuit cu o ciornă. Poți modifica datele, pozele și opțiunile înainte de salvare.</p>
+          <button type="button" class="ai-apply">Completează formularul</button>
+        </div></div></details>`;
+    const el = selector => host.querySelector(selector);
+    const status = el('[role=status]'), file = el('input'), next = el('.ai-next'), previews = el('.ai-previews');
+    let parsed, photos = [], revision = 0;
+    el('.ai-copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(window.cubisProductAI.prompt); el('.ai-copy').textContent = '✓ Instrucțiuni copiate'; }
+      catch { status.textContent = window.cubisProductAI.prompt; }
+    };
+    function reset() {
+      revision++;
+      next.hidden = true; parsed = null; photos = []; file.value = ''; previews.replaceChildren(); status.textContent = '';
+    }
+    el('textarea').oninput = reset;
+    el('.ai-files').onclick = () => file.click();
+    previews.onclick = event => {
+      const move = event.target.closest('[data-ai-from]');
+      if (!move) return;
+      const a = Number(move.dataset.aiFrom), b = Number(move.dataset.aiTo);
+      if (!photos[a] || !photos[b]) return;
+      for (const field of ['preview','base64']) [photos[a][field],photos[b][field]] = [photos[b][field],photos[a][field]];
+      render();
+    };
+    function render() {
+      el('.ai-apply').disabled = photos.length !== parsed.images.length;
+      el('.ai-files').textContent = photos.length ? 'Alege pozele din nou' : 'Alege fotografiile în ordine';
+      const move = (a,b,icon) => photos[b] ? `<button type="button" title="Mută poza ${a+1} pe poziția ${b+1}" data-ai-from="${a}" data-ai-to="${b}">${icon}</button>` : '';
+      previews.innerHTML = parsed.images.map((item,i) => `<span>${photos[i] ? `<img alt="" src="${photos[i].preview}">` : ''}<div><b>${i+1}.</b> ${esc(item.alt_text)}<div>${move(i,i-1,'←')}${move(i,i+1,'→')}</div></div></span>`).join('');
+    }
+    el('.ai-check').onclick = () => {
+      reset();
+      try {
+        parsed = window.cubisProductAI.parseProduct(el('textarea').value, state);
+        status.textContent = window.cubisProductAI.overview(parsed);
+        next.hidden = false; el('.ai-pick').hidden = !parsed.images.length; render();
+      } catch (e) { status.textContent = e.message; }
+    };
+    file.onchange = async () => {
+      const current = ++revision;
+      photos = []; render();
+      const files = Array.from(file.files);
+      if (files.length !== parsed.images.length || files.some(f=>!['image/png','image/jpeg','image/webp'].includes(f.type))) {
+        status.textContent = 'Alege exact ' + parsed.images.length + ' fotografii JPG, PNG sau WebP în ordinea de mai jos.'; return;
+      }
+      try {
+        const values = await Promise.all(files.map(f=>new Promise((resolve,reject)=>{
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(f);
+        })));
+        if (revision !== current) return;
+        photos = values.map((value,i)=>({...parsed.images[i],preview:value,base64:value}));
+        status.textContent = window.cubisProductAI.overview(parsed); render();
+      } catch { if (revision === current) status.textContent = 'Nu am putut citi fotografiile. Alege-le din nou.'; }
+    };
+    el('.ai-apply').onclick = () => {
+      if (!parsed || photos.length !== parsed.images.length) return;
+      const {fields, specifications, questions, variants} = parsed;
+      openProduct('', {...fields, slug:slugify(fields.name), specifications, questions, variants, images:photos});
+    };
+  }
+  async function openProduct(id = '', imported = null) {
     try {
       if (!state.sources.length) await metadata();
       if (!state.smartBillSettings) {
         try { state.smartBillSettings = await window.SHOP_API.getSmartBillSettings(); }
         catch (_) { state.smartBillSettings = null; }
       }
-      const product = id ? await window.SHOP_API.getProduct(id) : null;
-      state.editingProduct = product;
-      state.slugTouched = Boolean(product?.slug);
+      const product = id ? await window.SHOP_API.getProduct(id) : imported;
+      state.editingProduct = id ? product : null;
+      productImportPanel(!id && !imported);
+      state.slugTouched = Boolean(id && product?.slug);
       state.metaTitleTouched = Boolean(product?.meta_title?.trim());
       state.metaDescriptionTouched = Boolean(product?.meta_description?.trim());
       state.slugAvailability = { status: 'idle', slug: '', message: 'Adresa se verifică automat.' };
-      state.productImages = (product?.images || []).map((image, index) => ({ ...image, key: image.id || `existing-${index}`, preview: image.url }));
+      state.productImages = (product?.images || []).map((image, index) => ({ ...image, key: image.id || image.key || `existing-${index}`, preview: image.url || image.preview }));
       state.productSpecifications = (product?.specifications || []).map(item => ({ ...item }));
       state.productQuestions = (product?.questions || []).map(item => ({ ...item }));
-      $('shop-product-modal-title').textContent = product ? 'Editează produsul' : 'Produs nou';
+      $('shop-product-modal-title').textContent = id ? 'Editează produsul' : imported ? 'Produs nou · Ciornă din AI' : 'Produs nou';
       fillSelect($('shop-product-source'), state.sources.filter(item => item.is_active || (product && item.id === product.source_id)), product?.source_id || '', item => `${item.name} · ${item.domain}${item.is_active ? '' : ' · ascunsa pe site'}`, product ? '' : 'Alege sursa produsului');
       renderCategoryDropdown(product?.category_ids?.length ? product.category_ids : (product?.category_id ? [product.category_id] : []));
       renderManufacturerDropdown(product?.manufacturer_id || '');

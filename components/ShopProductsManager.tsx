@@ -21,6 +21,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import ShopProductCompliance, { useLegalNotice } from '@/components/ShopProductCompliance';
 import ShopCatalogListControls from './ShopCatalogListControls';
+import ShopProductAiImport from './ShopProductAiImport';
 import { isManufacturerAttribute, productAttributeNames, syncManufacturerAttribute, productFilterGroups, productSorts, type ProductFilters, type ProductSort } from '@/shared/catalog';
 import { runWhenIdle } from '@/utils/runWhenIdle';
 import * as ImagePicker from 'expo-image-picker';
@@ -808,8 +809,7 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
     ]);
   };
 
-  const chooseImages = async () => {
-    const remaining = 12 - form.images.length;
+  const pickPhotos = async (remaining:number) => {
     if (remaining <= 0) {
       Alert.alert('Limita atinsa', 'Poti incarca maximum 12 imagini pentru un produs.');
       return;
@@ -837,7 +837,11 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
         base64: `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`,
         alt_text: form.name || 'Produs Cubis Shop',
       }));
-    patchForm('images', [...form.images, ...added]);
+    return added;
+  };
+  const chooseImages = async () => {
+    const added = await pickPhotos(12 - form.images.length);
+    if (added) patchForm('images', [...form.images, ...added]);
   };
 
   const reorderImages = (index: number, nextIndex: number) => {
@@ -1281,6 +1285,20 @@ export default function ShopProductsManager({ onOpenOrder, header, bottomInset =
           </View>
           <ScrollView ref={editorScroll} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={editorStep !== 0 && styles.stepHidden}>
+              {editorVisible && !form.id && !form.images.some(image=>image.key.startsWith('ai-photo-')) && (
+                <ShopProductAiImport refs={{categories,brands,manufacturers}} pick={pickPhotos} apply={(draft,images)=>{
+                  const f = draft.fields;
+                  setForm({...emptyForm(),...f,slug:slugify(f.name),images,options:variantDraft(draft.variants),
+                    meta_title:f.meta_title || generatedMetaTitle(f.name),
+                    meta_description:f.meta_description || generatedMetaDescription(f.name,f.short_description),
+                    specifications:draft.specifications.map((spec,i)=>({...spec,key:'ai-spec-'+i})),
+                    questions:draft.questions.map((q,i)=>({...q,key:'ai-question-'+i})),
+                  });
+                  setSlugTouched(false); setMetaTitleTouched(!!f.meta_title); setMetaDescriptionTouched(!!f.meta_description);
+                  editorScroll.current?.scrollTo({y:0,animated:true});
+                  Alert.alert('Ciornă completată','Verifică datele și opțiunile în formular. Produsul nu a fost salvat.');
+                }}/>
+              )}
               <EditorHeading icon={Package} title="Datele produsului" hint="Scrie numele din magazin. Adresa se generează automat." />
               <Field icon={Type} label="Numele produsului *" value={form.name} multiline numberOfLines={2} maxLength={180}
                 submitBehavior="blurAndSubmit" placeholder="Ex. Încărcător dublu Insta360 X5"

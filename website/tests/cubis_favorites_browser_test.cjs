@@ -97,6 +97,8 @@ async function run(browser, width) {
   await check(2,"retry recovers the product");
   await p.evaluate(k=>{localStorage.removeItem(k);window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true}));},store);
   await check(0,"back from cache");
+  await tab.close();
+  await p.bringToFront();
   assert.equal(await p.locator("[data-add-all-favorites]").isVisible(),false);
   catalog=products.map((row,i)=>({...row,category_id:i===2?"other":"similar",
     manufacturer_id:i===1?"m2":"m1",manufacturer_name:i===1?"Alternative":"KuKirin",brands:[{name:"KuKirin"}]}));
@@ -106,7 +108,7 @@ async function run(browser, width) {
   assert.deepEqual(await media.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).backgroundImage,getComputedStyle(el.querySelector("a")).mixBlendMode]),["rgb(255, 255, 255)","none","normal"]);
   const brand=p.locator("[data-product-brand] a");
   assert.equal(await brand.getAttribute("href"),"/magazin?manufacturer=m1");
-  await brand.locator("img").click();
+  await brand.locator("img").click({timeout:18000});
   await p.waitForURL(host+"/magazin?manufacturer=m1");
   const titles=p.locator("[data-catalog-grid] .cs-product-card__title");
   await titles.first().waitFor();

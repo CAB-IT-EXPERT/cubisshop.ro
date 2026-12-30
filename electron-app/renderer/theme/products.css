@@ -1,4 +1,18 @@
 /* Products workspace ----------------------------------------------------- */
+.product-ai {background:#f4f9ff;border:1px solid #cfe2ff;border-radius:14px;color:#21476b;margin:0 0 16px;line-height:1.55}
+.product-ai summary {padding:13px 16px;cursor:pointer;color:#085bc9;font-weight:600}
+.product-ai > div {padding:0 16px 16px;font-size:14px}
+.product-ai p {margin:9px 0;white-space:pre-line;overflow-wrap:anywhere}
+.product-ai textarea {width:100%;margin-bottom:10px;font:13px/1.5 monospace}
+.product-ai button {cursor:pointer;background:white;border:1px solid #bbd8fe;border-radius:10px;padding:9px 14px;color:#075dcb}
+.product-ai .ai-apply {background:#095cdc;color:white}
+.product-ai .ai-apply:disabled {opacity:.55;cursor:default}
+.product-ai [hidden] {display:none!important}
+.product-ai .ai-previews {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:10px;margin:12px 0}
+.product-ai .ai-previews button {font-size:16px;padding:1px 9px;margin:5px 5px 0 0}
+.product-ai button:hover:not(:disabled) {box-shadow:0 3px 10px #0479ee22;border-color:#318afa}
+.product-ai .ai-previews span {display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;background:white;border-radius:10px;padding:8px}
+.product-ai .ai-previews img {width:60px;height:60px;object-fit:contain}
 
 :root[data-theme="cubis-light"] #tab-shop-products {
   --product-accent: #087ff5;

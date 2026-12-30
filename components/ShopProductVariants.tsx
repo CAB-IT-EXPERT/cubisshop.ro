@@ -10,7 +10,8 @@ const modes = ['Fotografii', 'Culoare', 'Doar text'] as const;
 type DraftRow = { mode: typeof modes[number]; color: string; id?: string; value: string; sku: string; price: string; photos: string[] };
 export type VariantDraft = { attribute: string; rows: DraftRow[] };
 
-export function variantDraft(rows: ShopVariant[] = []): VariantDraft {
+type EditorVariant = Pick<ShopVariant, 'attribute' | 'value' | 'sku' | 'color' | 'image_ids'> & {id?:string;price:string|number|null};
+export function variantDraft(rows: EditorVariant[] = []): VariantDraft {
   return {
     attribute: rows[0]?.attribute ?? '',
     rows: rows.map(row => ({

@@ -17,6 +17,10 @@ async function reply(message, api) {
   if (message?.source !== 'cubis-keys' || !Number.isSafeInteger(message.seq)) return null;
   const response = {source:'cubis-keys-app',seq:message.seq};
   try {
+    if (message.type === 'copyMcp') {
+      await api.copy('https://cubisshop.ro/shop-api/mcp.php');
+      return {...response,value:{ok:true}};
+    }
     if (message.type === 'copy' && /^cubis_[a-f0-9]{64}$/.test(message.text)) {
       await api.copy(message.forAi === true ? aiMessage(message.text) : message.text);
       return {...response,value:{ok:true}};
@@ -213,7 +217,7 @@ function request(body,copy=false){
   const id=++seq;
   const timer=setTimeout(()=>{if(pending?.seq===id){pending=null;reject(new Error('Nu am primit răspuns. Reîncarcă lista înainte de a repeta acțiunea.'))}},30000);
   pending={seq:id,resolve,reject,timer};
-  send(copy?{type:'copy',seq:id,text:secret,forAi:copy==='ai'}:{type:'request',seq:id,body});
+  send(copy==='mcp'?{type:'copyMcp',seq:id}:copy?{type:'copy',seq:id,text:secret,forAi:copy==='ai'}:{type:'request',seq:id,body});
  });
 }
 function notify(text,bad=false){
@@ -246,7 +250,10 @@ function back(){
 }
 function guide(){
  dialog('Cum conectez o aplicație?', '<section class="guide"><h3>1. Alege ce poate face</h3><p>Generează câte o cheie pentru fiecare automatizare. Pentru lista de mâine, folosește modelul „De împachetat” și programează citirea în aplicația ta.</p>'+
- '<h3>2. Alege cum te conectezi</h3><p>După generare, „Copiază pentru AI” include adresa, cheia privată și instrucțiunile. Oricine primește mesajul poate folosi toate drepturile cheii. Pentru o integrare cu autentificare separată, folosește tipul Bearer și schema de mai jos.</p>'+
+ '<h3>2. Conectare prin MCP</h3><code>https://cubisshop.ro/shop-api/mcp.php</code>'+btn('copyMcp','Copiază adresa MCP','copy')+
+ '<p>În ChatGPT deschide Pluginuri → Adaugă un server MCP personalizat. În Claude mergi la Plugins → Add → Add custom connector. În Gemini caută Connected Apps → Custom apps, dacă apare în contul tău. Alege OAuth și înregistrare automată (DCR). Introdu cheia doar în pagina Cubis. Cere asistentului să verifice permisiunile fără să modifice date.</p>'+
+ '<h3>Fără conector</h3><p>În Produse → Produs nou → Importă din răspunsul AI găsești instrucțiunile de trimis în chat. Lipești răspunsul, alegi fotografiile și verifici ciorna înainte de salvare.</p>'+
+ '<h3>Conectare directă prin API</h3><p>„Copiază pentru AI” include adresa, cheia și instrucțiunile. Oricine primește mesajul poate folosi toate drepturile cheii. Pentru o aplicație externă folosește Bearer și schema de mai jos.</p>'+
  '<code>https://cubisshop.ro/shop-api/automation-openapi.php</code>'+
  '<h3>3. Verifică legătura</h3><p>Asistentul sau aplicația trebuie să poată trimite cereri HTTP POST cu date JSON și antetul Authorization de tip Bearer. Începe cu această cerere.</p>'+
  '<code>${endpoint}</code><pre>{"operation":"describe"}</pre><p>Primești doar operațiile permise. Verifică accesările în Istoric. Poți opri cheia oricând.</p></section>','book');
@@ -387,6 +394,7 @@ async function click(action,target){
   closeDialog();await load('Drepturile au fost actualizate.');return;
  }
  if(action==='show'){const inp=$('token');inp.type=inp.type==='password'?'text':'password';target.textContent=inp.type==='password'?'Arată cheia':'Ascunde';return}
+ if(action==='copyMcp'){await request(null,'mcp');target.textContent='Adresă MCP copiată';return}
  if(action==='copy'||action==='copyAi'){
   const ai=action==='copyAi';await request(null,ai?'ai':true);
   target.innerHTML=icon('check')+(ai?'Mesaj copiat':'Copiată');return;
