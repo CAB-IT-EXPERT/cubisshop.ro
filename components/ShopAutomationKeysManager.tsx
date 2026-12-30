@@ -26,7 +26,7 @@ export default function ShopAutomationKeysManager({ token, onBack }: Props) {
       copy: async text => {
         if (session.current !== token) throw new Error('Sesiunea s-a încheiat.');
         if (Platform.OS === 'web') await navigator.clipboard.writeText(text);
-        else if (!await Clipboard.setStringAsync(text)) throw new Error('Nu am putut copia cheia. Folosește „Arată cheia”.');
+        else if (!await Clipboard.setStringAsync(text)) throw new Error('Nu am putut copia în clipboard. Încearcă din nou.');
       },
     });
     if (!result || session.current !== token) return;

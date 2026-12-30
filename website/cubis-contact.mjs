@@ -10,6 +10,7 @@ const form = document.querySelector("[data-contact-form]");
 const whatsappChoice = form.querySelector('[value="whatsapp"]');
 const status = document.querySelector("[data-contact-status]");
 const submitLabel = document.querySelector("[data-submit-label]");
+const channelIcon = form.querySelector(".cs-contact-channel-icon");
 const messageField = form?.elements.message;
 const messageCount = document.querySelector("[data-message-count]");
 const fields = [...form.querySelectorAll(".cs-contact-field :is(input, select, textarea)")];
@@ -28,6 +29,7 @@ function syncChannel() {
   submit.disabled = !email && !directWhatsApp.href;
   submitLabel.textContent = email ? "Trimite prin e-mail" : submit.disabled ? "Se încarcă…" : "Trimite pe WhatsApp";
   submit.querySelector(".cs-contact-submit__icon").innerHTML = icon(email ? "mail" : "whatsapp");
+  if (channelIcon) channelIcon.innerHTML = icon(email ? "mail" : "whatsapp");
   hint.textContent = email ? emailHint : "Confirmi trimiterea în WhatsApp.";
   status.textContent = "";
   syncFieldState(form.elements.email);
@@ -100,7 +102,7 @@ function changeChannel() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const offset = form.dataset.channel === "email" ? -9 : 9;
   const parts = form.closest(".cs-contact-form-card").querySelectorAll(
-    "header .cs-icon, .cs-contact-fields-row, form > .cs-contact-field, .cs-contact-submit > span, .cs-contact-privacy"
+    ".cs-contact-channel-icon .cs-icon, .cs-contact-fields-row, form > .cs-contact-field, .cs-contact-submit > span, .cs-contact-privacy"
   );
   parts.forEach((part, index) => {
     const motion = part.animate([

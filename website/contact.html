@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261225-7">
-  <link rel="stylesheet" href="/cubis-contact.css?v=20261225-8">
+  <link rel="stylesheet" href="/cubis-contact.css?v=20261230-contact-1">
   <title>Contact | Cubis Shop</title>
 </head>
 <body class="cs-page cs-contact-page">
@@ -52,26 +52,36 @@
 
         <article class="cs-contact-form-card">
           <form data-contact-form data-channel="email" method="post" novalidate>
-            <header><span data-contact-icon="message" aria-hidden="true"></span><h2>Scrie-ne un mesaj</h2></header>
-            <div class="cs-contact-channels" role="radiogroup" aria-label="Cum vrei să trimiți mesajul?">
-              <label>
-                <input type="radio" name="channel" value="email" checked>
-                <span><i data-contact-icon="mail" aria-hidden="true"></i>E-mail</span>
-              </label>
-              <label>
-                <input type="radio" name="channel" value="whatsapp" disabled>
-                <span><i data-contact-icon="whatsapp" aria-hidden="true"></i>WhatsApp</span>
-              </label>
-            </div>
+            <header>
+              <span class="cs-contact-channel-icon" data-contact-icon="mail" aria-hidden="true"></span>
+              <div><small>Contact rapid</small><h2>Scrie-ne un mesaj</h2></div>
+              <div class="cs-contact-channels" role="radiogroup" aria-label="Cum vrei să trimiți mesajul?">
+                <label>
+                  <input type="radio" name="channel" value="email" checked>
+                  <span><i data-contact-icon="mail" aria-hidden="true"></i>E-mail</span>
+                </label>
+                <label>
+                  <input type="radio" name="channel" value="whatsapp" disabled>
+                  <span><i data-contact-icon="whatsapp" aria-hidden="true"></i>WhatsApp</span>
+                </label>
+              </div>
+              <p>Completează detaliile de mai jos și îți răspundem în cel mai scurt timp.</p>
+            </header>
             <div class="cs-contact-fields-row">
               <label class="cs-contact-field">
                 <span>Nume complet <b aria-hidden="true">*</b></span>
-                <input name="full_name" type="text" autocomplete="name" placeholder="Numele tău" minlength="2" maxlength="80" required>
+                <span class="cs-contact-input">
+                  <i data-contact-icon="user" aria-hidden="true"></i>
+                  <input name="full_name" type="text" autocomplete="name" placeholder="Numele tău" minlength="2" maxlength="80" required>
+                </span>
                 <small data-field-error></small>
               </label>
               <label class="cs-contact-field">
                 <span>E-mail <b data-email-required aria-hidden="true">*</b><em data-email-optional hidden>(opțional)</em></span>
-                <input name="email" type="email" autocomplete="email" inputmode="email" placeholder="ana@site.ro" maxlength="120" required>
+                <span class="cs-contact-input">
+                  <i data-contact-icon="mail" aria-hidden="true"></i>
+                  <input name="email" type="email" autocomplete="email" inputmode="email" placeholder="ana@site.ro" maxlength="120" required>
+                </span>
                 <small data-field-error></small>
               </label>
             </div>
@@ -112,6 +122,6 @@
   </main>
 
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-contact.mjs?v=20261225-8"></script>
+  <script type="module" src="/cubis-contact.mjs?v=20261230-contact-1"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 {
   "name": "cubisshop-desktop",
-  "version": "1.2.78",
+  "version": "1.2.79",
   "description": "Cubis Shop CRM Desktop",
   "main": "main.js",
   "scripts": {

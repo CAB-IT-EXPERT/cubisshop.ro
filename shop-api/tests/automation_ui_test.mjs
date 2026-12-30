@@ -83,6 +83,15 @@ export async function check(base,hash){
  });
  await p.addScriptTag({path:path.join(root,'electron-app/renderer/js/shop-api-keys.js')});
  const f=p.frameLocator('iframe'),click=async id=>f.locator('[data-do="'+id+'"]:visible').first().click();
+ const address='https://cubisshop.ro/shop-api/automation.php';
+ async function checkAddress(scope){
+  assert.equal(await scope.locator('.api-address code').textContent(),address);
+  const button=scope.locator('[data-do="copyApi"]');
+  await button.click();
+  await scope.getByText('Adresă copiată',{exact:true}).waitFor();
+  assert.equal(copied,address);
+  copied='';
+ }
  await f.getByText('Cu ce vrei să începi?').waitFor();
  async function shot(n){await f.locator('body').evaluate(async el=>{await el.ownerDocument.fonts.ready;el.ownerDocument.defaultView.scrollTo(0,0)});
   assert.equal(await f.locator('body').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
@@ -150,6 +159,7 @@ export async function check(base,hash){
  assert.equal(await f.locator('#accept').isChecked(),false);
  await f.locator('#accept').check();await click('save');
  await f.locator('#token').waitFor();
+ await checkAddress(f.locator('dialog'));
  await click('copyAi');
  await f.getByText('Mesaj copiat',{exact:true}).waitFor();
  const token=await f.locator('#token').inputValue();
@@ -167,9 +177,12 @@ export async function check(base,hash){
  await click('close');
  await click('refresh');
  await f.locator('#view:not([aria-busy]) .key').first().waitFor();
+ const cards=f.locator('article.key');
+ assert.deepEqual(await cards.locator('.api-address code').allTextContents(),Array(await cards.count()).fill(address));
  if(process.env.CUBIS_TEST_SCREENSHOTS){
   await f.locator('.key').first().screenshot({path:path.join(process.env.CUBIS_TEST_SCREENSHOTS,'copiere-'+type+'.png')});
  }
+ await checkAddress(cards.first());
  await click('copySaved');
  await f.getByText('Cheie copiată',{exact:true}).waitFor();
  assert.ok(copied===token);
@@ -205,6 +218,9 @@ export async function check(base,hash){
  await f.getByText('Activă',{exact:true}).first().waitFor();
  await shot('chei');
  await click('pause');await click('confirm');await f.getByText('În pauză',{exact:true}).waitFor();
+ await checkAddress(cards.filter({hasText:'În pauză'}));
+ assert.equal(await cards.locator('button[data-do="copyApi"]').count(),await cards.count());
+ console.log('PASS public API address, isolated clipboard on creation, active and paused keys '+type);
  await click('resume');await click('confirm');await f.getByText('În pauză',{exact:true}).waitFor({state:'hidden'});
  await click('history');await f.locator('dialog .record').filter({hasText:'Reactivare'}).first().waitFor();await click('close');
  await click('edit');await f.locator('#search').fill('Despre noi');

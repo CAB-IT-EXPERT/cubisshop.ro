@@ -18,8 +18,8 @@ async function reply(message, api) {
   if (message?.source !== 'cubis-keys' || !Number.isSafeInteger(message.seq)) return null;
   const response = {source:'cubis-keys-app',seq:message.seq};
   try {
-    if (message.type === 'copyMcp') {
-      await api.copy('https://cubisshop.ro/shop-api/mcp.php');
+    if (message.type === 'copyApi' || message.type === 'copyMcp') {
+      await api.copy(message.type === 'copyApi' ? endpoint : 'https://cubisshop.ro/shop-api/mcp.php');
       return {...response,value:{ok:true}};
     }
     if (message.type === 'copyTest') {
@@ -166,6 +166,15 @@ code,pre{font:13px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:any
 #token{font-family:monospace;background:#eff6ff}body.busy button,body.busy input{pointer-events:none}body.busy{cursor:progress}
 @media(min-width:850px){.choice{font-size:14px}.groupRows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.groupRows .choice:nth-child(even){border-left:1px solid var(--line)}}
 @media(max-width:680px){main{padding:10px 12px 24px}header.box{padding:17px;align-items:stretch;flex-direction:column}.box:not(.group){padding:15px}.grid,.fields{grid-template-columns:1fr;gap:9px}.template{padding:13px;gap:1px;display:grid;grid-template-columns:44px minmax(0,1fr) 16px;align-items:center;column-gap:11px}.template .split{display:contents}.template .mark{grid-row:1/3;grid-column:1}.template .split>svg{grid-column:3;grid-row:1/3}.template strong,.template small{grid-column:2}.section{margin-top:18px}header .mark{width:43px;height:43px}header p{font-size:13px}nav{margin-bottom:8px}.key .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.key .actions button{padding:9px 5px;gap:6px;font-size:13px}.key .actions button:last-child:nth-child(odd){grid-column:1/-1}.tools{flex-wrap:wrap}.tools .filter{flex-basis:100%}.tools button{width:100%;min-height:35px}.group>button{padding:10px 11px}.choice{padding:13px 12px}.dock{margin-inline:-5px;padding:11px 12px calc(11px + env(safe-area-inset-bottom));gap:8px}.dock button{padding-inline:10px}input:not([type=checkbox]),select{font-size:16px}.dock small{font-size:11px}.key .mark{display:none}.key .split{gap:8px}.key .row{max-width:100%}dialog{padding:17px}.section h2{font-size:17px}.section button{padding:4px;gap:4px}.group .row{gap:8px}.group .tag{padding:1px 7px}.key .actions button svg{width:16px}.key .actions button.danger{flex-basis:100%}}
+.api-address{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;margin:14px 0 0;padding:9px 10px 9px 14px;border:1px solid #dceaf9;border-radius:12px;background:#f5f9fe}
+.api-address strong{font-size:12px;color:#426488}
+.api-address code{margin:0;padding:0;background:transparent;font:600 13px/1.5 Manrope,Arial,sans-serif;color:#123e70;user-select:all;overflow-wrap:anywhere}
+.api-address button{grid-area:1/2/3/3;color:#075dcc;border-color:#cfdef0;min-width:164px}
+.api-address button.done{color:var(--green);border-color:#afe7d4;background:#e6faf4}
+dialog .api-address{margin:12px 0}
+@media(max-width:680px){.api-address{padding:4px 10px 10px;gap:0 4px}.api-address button{grid-row:1;min-width:0;min-height:44px;background:transparent;border:none;padding:4px;gap:5px;font-size:12px}.api-address code{grid-column:1/-1;font-size:clamp(12px,3.35vw,13px)}}
+dialog .api-address button{grid-row:1;min-width:0;min-height:40px;padding:4px 6px;font-size:12px}
+dialog .api-address code{grid-column:1/-1}
 .key .actions .saved-copy{color:#075dcc;background:#eff7ff;border-color:#c3dfff;min-width:192px}
 .key .actions .saved-copy:hover{background:#e1f0ff;border-color:#8dc2fe}
 .key .actions .saved-copy.done{color:#00765c;background:#e6faf4;border-color:#afe7d4}
@@ -239,8 +248,9 @@ function request(body,copy=false){
   const id=++seq;
   const timer=setTimeout(()=>{if(pending?.seq===id){pending=null;reject(new Error('Nu am primit răspuns. Reîncarcă lista înainte de a repeta acțiunea.'))}},30000);
   pending={seq:id,resolve,reject,timer};
-  if(copy==='mcp'||copy==='test'||copy==='saved'){
-   send({type:copy==='mcp'?'copyMcp':copy==='test'?'copyTest':'copySaved',seq:id,body});
+  const command={api:'copyApi',mcp:'copyMcp',test:'copyTest',saved:'copySaved'}[copy];
+  if(command){
+   send({type:command,seq:id,body});
   }else send(copy?{type:'copy',seq:id,text:secret,forAi:copy==='ai'}:{type:'request',seq:id,body});
  });
 }
@@ -273,6 +283,9 @@ function back(){
  if(draft){dialog('Renunți la editare?','<p>Modificările nesalvate se vor pierde.</p><div class="actions">'+btn('close','Continuă editarea')+btn('discard','Renunță','','danger')+'</div>');return}
  send({type:'back'});
 }
+function apiAddress(){
+ return '<div class="api-address"><strong>Adresă API</strong><code>${endpoint}</code>'+btn('copyApi','Copiază adresa','copy')+'</div>';
+}
 function guide(){
  dialog('Cum conectez o aplicație?', '<section class="guide"><h3>1. Alege ce poate face</h3><p>Generează câte o cheie pentru fiecare automatizare. Pentru lista de mâine, folosește modelul „De împachetat” și programează citirea în aplicația ta.</p>'+
  '<h3>2. Conectare prin MCP</h3><code>https://cubisshop.ro/shop-api/mcp.php</code>'+btn('copyMcp','Copiază adresa MCP','copy')+
@@ -284,12 +297,12 @@ function guide(){
  '<h3>Conectare directă prin API</h3><p>„Copiază pentru AI” include adresa, cheia și instrucțiunile. Oricine primește mesajul poate folosi toate drepturile cheii. Pentru o aplicație externă folosește Bearer și schema de mai jos.</p>'+
  '<code>https://cubisshop.ro/shop-api/automation-openapi.php</code>'+
  '<h3>3. Verifică legătura</h3><p>Asistentul sau aplicația trebuie să poată trimite cereri HTTP POST cu date JSON și antetul Authorization de tip Bearer. Începe cu această cerere.</p>'+
- '<code>${endpoint}</code><pre>{"operation":"describe"}</pre><p>Primești doar operațiile permise. Verifică accesările în Istoric. Poți opri cheia oricând.</p></section>','book');
+ apiAddress()+'<pre>{"operation":"describe"}</pre><p>Primești doar operațiile permise. Verifică accesările în Istoric. Poți opri cheia oricând.</p></section>','book');
 }
 function card(k){
  const state=k.revoked_at?['Revocată','off']:k.expired?['Expirată','warn']:k.enabled?['Activă','ok']:['În pauză','warn'];
  const meta=[k.token_hint+'••••',k.grants.length+(k.grants.length===1?' permisiune':' permisiuni'),k.revoked_at?'Revocată pe '+date(k.revoked_at):k.expires_at?'Expiră pe '+date(k.expires_at):'Fără expirare',k.last_used_at?'Ultima folosire '+date(k.last_used_at):'Nefolosită'];
- return '<article class="key box" data-key="'+esc(k.id)+'"><div class="split"><div class="row">'+mark('key')+'<h3>'+esc(k.name)+'</h3></div>'+tag(...state)+'</div><div class="meta">'+meta.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div><div class="actions">'+
+ return '<article class="key box" data-key="'+esc(k.id)+'"><div class="split"><div class="row">'+mark('key')+'<h3>'+esc(k.name)+'</h3></div>'+tag(...state)+'</div><div class="meta">'+meta.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>'+apiAddress()+'<div class="actions">'+
  (!k.revoked_at&&!k.expired&&k.enabled&&typeof k.has_copy==='boolean'?btn('copySaved','Copiază cheia privată','copy','saved-copy'):'')+
  (k.revoked_at?'':btn('edit','Editează','edit')+(k.expired?'':btn(k.enabled?'pause':'resume',k.enabled?'Pauză':'Reactivează',k.enabled?'pause':'play'))+btn('rotate','Înlocuiește','refresh'))+
  btn('history','Istoric','history')+(k.revoked_at?'':btn('revoke','Revocă','trash','danger'))+'</div></article>';
@@ -384,7 +397,7 @@ function reveal(value,saved){
  secret=value;draft=null;
  view.innerHTML='<div class="box">Cheia este gata.</div>';
  dialog('Cheia este gata','<p>'+(saved?'O poți copia și mai târziu din Cheile mele, pe telefon sau calculator, cu același cont de administrator.':'Copiază acum cheia. Serverul actual nu păstrează o copie.')+'</p><input readonly type="password" id="token" autocomplete="off" aria-label="Cheie privată"><div class="actions">'+btn('show','Arată cheia')+btn('copy','Copiază cheia','copy')+'</div>'+
- btn('copyAi','Copiază pentru AI','copy','primary ai-copy')+
+ apiAddress()+btn('copyAi','Copiază pentru AI','copy','primary ai-copy')+
  '<small>Mesajul conține adresa API, cheia privată și instrucțiunile. Cine îl primește poate folosi drepturile cheii. Asistentul trebuie să poată trimite cereri HTTP POST.</small>'+
  '<div class="actions">'+btn('close',saved?'Gata':'Am salvat cheia','check')+'</div>','key');
  $('token').value=value;
@@ -397,11 +410,14 @@ function remember(key){
  modal.dataset.key=key.id;
  $('original').focus();
 }
+function copyFeedback(target,done,label){
+ target.setAttribute('aria-live','polite');target.classList.add('done');target.innerHTML=icon('check')+done;
+ clearTimeout(target.resetCopy);
+ target.resetCopy=setTimeout(()=>{target.classList.remove('done');target.innerHTML=icon('copy')+label},2400);
+}
 async function copyStored(key,target){
  await request({id:key.id,revision:key.revision},'saved');
- target.setAttribute('aria-live','polite');target.classList.add('done');target.innerHTML=icon('check')+'Cheie copiată';
- clearTimeout(target.resetCopy);
- target.resetCopy=setTimeout(()=>{target.classList.remove('done');target.innerHTML=icon('copy')+'Copiază cheia privată'},2400);
+ copyFeedback(target,'Cheie copiată','Copiază cheia privată');
 }
 const lifecycle={
  pause:['Pui cheia în pauză?','Aplicația pierde imediat accesul. O poți reactiva oricând.','Pune în pauză'],
@@ -437,6 +453,7 @@ async function click(action,target){
   closeDialog();await load('Drepturile au fost actualizate.');return;
  }
  if(action==='show'){const inp=$('token');inp.type=inp.type==='password'?'text':'password';target.textContent=inp.type==='password'?'Arată cheia':'Ascunde';return}
+ if(action==='copyApi'){await request(null,'api');copyFeedback(target,'Adresă copiată','Copiază adresa');return}
  if(action==='copyMcp'){await request(null,'mcp');target.textContent='Adresă MCP copiată';return}
  if(action==='copyTest'){await request(null,'test');target.textContent='Mesaj copiat';return}
  if(action==='copySaved')return key.has_copy?copyStored(key,target):remember(key);
