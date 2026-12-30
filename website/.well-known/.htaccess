@@ -1,0 +1,5 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^oauth-protected-resource(?:/shop-api/mcp\.php)?/?$ /shop-api/mcp.php?route=resource [END]
+  RewriteRule ^oauth-authorization-server/?$ /shop-api/mcp.php?route=issuer [END]
+</IfModule>

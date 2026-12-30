@@ -152,10 +152,14 @@ function automationAuthorize(PDO $db, string $operation, array $config): array {
         $headers = array_change_key_case(getallheaders() ?: [], CASE_LOWER);
         $header = trim((string)($headers['authorization'] ?? ''));
     }
-    if (!preg_match('/^Bearer (cubis_[0-9a-f]{64})$/iD', $header, $match)) {
+    if (defined('CUBIS_MCP_KEY_HASH')) {
+        // A server-side OAuth grant resolves to the same key fingerprint as REST.
+        $hash = CUBIS_MCP_KEY_HASH;
+    } elseif (preg_match('/^Bearer (cubis_[0-9a-f]{64})$/iD', $header, $match)) {
+        $hash = hash('sha256', $match[1]);
+    } else {
         jsonResponse(['error'=>'Folosește cheia în antetul Authorization, prin Bearer.'],401);
     }
-    $hash = hash('sha256', $match[1]);
     $stmt = $db->prepare("SELECT k.id AS key_id, k.grants_json, k.revision, u.id, u.username, u.display_name, u.role, u.platform_access, u.is_active
         FROM shop_automation_keys k INNER JOIN app_users u ON u.id=k.owner_id
         WHERE k.token_hash=? AND k.enabled=1 AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at>UTC_TIMESTAMP())

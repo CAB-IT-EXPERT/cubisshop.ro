@@ -8,6 +8,7 @@ import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { cubisClient, executeTool, tools } from '../../scripts/cubis-automation.mjs';
+import { checkMcp, checkMcpGallery } from './mcp_http_test.mjs';
 
 const env = process.env;
 const dir = dirname(env.CUBIS_TEST_DB_DIR || '');
@@ -46,7 +47,7 @@ const base = 'http://'+host+'/shop-api/';
 const childEnv = Object.fromEntries(Object.entries(env).filter(([k])=>!k.startsWith('CUBIS_')));
 const server = spawn(process.argv[2],['-d','extension=gd','-d','extension=zip','-d','display_errors=0','-d',
   'disable_functions=stream_socket_client,fsockopen,curl_exec,mail','-d','allow_url_fopen=0','-S',host,'-t',root], {
-  env:{...childEnv,CUBIS_DB_HOST:'127.0.0.1',CUBIS_DB_PORT:env.CUBIS_TEST_PORT,CUBIS_DB_NAME:'cabitro_cubisshop.ro',
+  env:{...childEnv,CUBIS_ALLOWED_ORIGINS:'http://'+host,CUBIS_DB_HOST:'127.0.0.1',CUBIS_DB_PORT:env.CUBIS_TEST_PORT,CUBIS_DB_NAME:'cabitro_cubisshop.ro',
     CUBIS_DB_USER:'root', CUBIS_DB_PASS:env.CUBIS_TEST_PASSWORD, CUBIS_PUBLIC_API_URL:base.slice(0,-1),CUBIS_WEBSITE_URL:'http://'+host},
   cwd:root,windowsHide:true,stdio:['ignore','ignore','pipe']
 });
@@ -97,6 +98,7 @@ try {
   await manage('revoke',{id:all.id,revision:1});
   await deny(all.call('describe'),401);
   console.log('PASS select all, confirmation, description of all enabled rights, revoke');
+  await checkMcp({base,manage,create});
   const pack=await create(['packingList']);
   const state=await manage('list');
   assert.ok(!JSON.stringify(state).includes(pack.secret) && !JSON.stringify(state).includes('token_hash'));
@@ -169,6 +171,7 @@ try {
   const gallery = assets.map((name,i)=>({alt_text:'Fotografie '+i,
     base64:readFileSync(join(source,'../website/assets',name)).toString('base64')}));
   assert.equal(new Set(gallery.map(x=>x.base64)).size,12);
+  await checkMcpGallery({base,create,product,images:gallery.slice(0,4)});
   const variants = [
     {attribute:'Culoare',value:'Albastru',color:'#0033aa',price:'134,99',sku:'QA-BLUE',image_indices:[0,2,3,1],primary_image_index:3},
     {attribute:'Culoare',value:'Roșu',color:'#FF0000',price:'158.50',sku:'QA-RED',image_indices:[7,4,5,6]},

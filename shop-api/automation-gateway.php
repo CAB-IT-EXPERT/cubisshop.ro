@@ -159,6 +159,7 @@ function automationVariantGallery(PDO $db, string $productId, array &$body, arra
 }
 
 function automationDispatch(PDO $db, string $verb, array $input, array $config): array {
+    if (defined('CUBIS_MCP_INPUT')) $input = CUBIS_MCP_INPUT;
     if ($verb !== 'POST') jsonResponse(['error'=>'Folosește POST cu un obiect JSON.'],405);
     $op = is_string($input['operation'] ?? null) ? $input['operation'] : '';
     [$user, $access] = automationAuthorize($db, $op, $config);
