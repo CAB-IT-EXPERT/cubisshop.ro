@@ -97,7 +97,19 @@ assert.equal(hosts['[data-home-new]'].innerHTML, expected);
 assert.doesNotMatch(html, /data-home-banners/);
 assert.doesNotMatch(home, /cubis-popular-brands-strip/);
 assert.doesNotMatch(home, /assets\/brands/);
-assert.match(html, /id="brands-title">Branduri <span>de top<\/span><\/h2>/);
+assert.match(html, /id="brands-title">Branduri <span>de top<\/span>/);
+const sectionTitles = [...html.matchAll(/<h2 class="cs-home-title" id="([^"]+)"[^>]*>(.*?)<\/h2>/g)];
+assert.deepEqual(Object.fromEntries(sectionTitles.map(([, id, title]) => [id, title])), {
+  'departments-title': 'Categorii',
+  'featured-title': 'Produse <span>recomandate</span>',
+  'why-title': 'De ce Cubis <span>Shop</span>',
+  'new-title': 'Produse <span>noi</span>',
+  'brands-title': 'Branduri <span>de top</span>',
+  'guides-title': 'Instrumente <span>utile</span>',
+});
+assert.ok(html.includes('NOUTĂȚI ÎN CUBIS SHOP'));
+assert.equal((html.match(/<p class="cs-collection-heading__eyebrow">[^<]+<\/p>\s*<h2 class="cs-home-title"/g) || []).length, 6);
+assert.match(html, /data-home-new[^>]*aria-labelledby="new-title"/);
 assert.match(home, /cubis:manufacturers/);
 assert.match(home, /magazin\?compatibility=/);
 assert.match(home, /safeUrl\(src\)/);
