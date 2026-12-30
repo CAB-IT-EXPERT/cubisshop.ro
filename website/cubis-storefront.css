@@ -1426,11 +1426,39 @@ body.cs-buy-visible { padding-bottom: calc(112px + env(safe-area-inset-bottom));
 .cs-product-favorite .cs-icon { width: 25px; height: 25px; }
 .cs-product-favorite.is-active { color: var(--cs-red); border-color: #ffb4c0; background: #fff5f7; }
 .cs-product-favorite.is-active .cs-icon { fill: currentColor; }
-.cs-product-mini-benefits { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-top: 16px; }
-.cs-product-mini-benefits > span { display: grid; min-width: 0; min-height: 65px; grid-template-columns: 38px minmax(0, 1fr); align-content: center; align-items: center; column-gap: 10px; padding: 10px 12px; border: 1px solid #e0ebf6; border-radius: 14px; background: #fbfdff; transition: border-color .2s ease, background .2s ease, transform .2s ease; }
-.cs-product-mini-benefits > span:hover { border-color: #b7dcfb; background: #f4faff; transform: translateY(-2px); }
-.cs-product-mini-benefits .cs-icon { width: 38px; height: 38px; padding: 9px; border-radius: 12px; color: #0574df; background: #e8f5ff; }
-.cs-product-mini-benefits b { font-size: 14px; line-height: 1.35; }
+.cs-product-mini-benefits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 10px;
+  margin-top: 16px;
+  container: product-benefits / inline-size;
+}
+.cs-product-mini-benefits > span {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 54px;
+  padding: 8px 13px;
+  border: 1px solid #dce4ec;
+  border-radius: 11px;
+  background: #fff;
+  color: #0c1930;
+}
+.cs-product-mini-benefits .cs-icon { flex: none; width: 36px; height: 36px; padding: 8px; border-radius: 8px; color: #1966c8; background: #e1f3ff; }
+.cs-product-mini-benefits b { font-size: 14px; font-size: clamp(14px, 2.7cqi, 16px); line-height: 1.3; font-weight: 750; text-wrap: balance; }
+@container product-benefits (max-width: 455px) {
+  .cs-product-mini-benefits > span { gap: 7px; padding: 6px 8px; }
+  .cs-product-mini-benefits .cs-icon { width: 32px; height: 32px; padding: 7px; }
+  .cs-product-mini-benefits b { font-size: 13px; }
+}
+@container product-benefits (max-width: 395px) {
+  .cs-product-mini-benefits > span { gap: 6px; padding-inline: 6px; }
+  .cs-product-mini-benefits .cs-icon { width: 28px; height: 28px; padding: 5px; }
+  .cs-product-mini-benefits b { font-size: clamp(12px, 4.5cqi - 3px, 13px); letter-spacing: -.03em; }
+  /* Keep the slash with “card” when the payment label wraps. */
+  .cs-product-mini-benefits > span:nth-child(2) b { text-wrap: wrap; }
+}
 @keyframes cs-product-enter-left { from { opacity: 0; transform: translate3d(-20px, 12px, 0); } to { opacity: 1; transform: none; } }
 @keyframes cs-product-enter-right { from { opacity: 0; transform: translate3d(20px, 12px, 0); } to { opacity: 1; transform: none; } }
 @keyframes cs-delivery-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
@@ -1845,7 +1873,6 @@ body.cs-cookie-open { overflow: hidden; }
   .cs-product-gallery, .cs-product-stage { min-height: 560px; }
   .cs-product-summary { padding: 26px; }
   .cs-product-summary__topline { justify-content: flex-start; }
-  .cs-product-mini-benefits { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 768px) {
@@ -2024,10 +2051,6 @@ body.cs-cookie-open { overflow: hidden; }
   .cs-product-actions .cs-quantity { height: 50px; grid-template-columns: 48px 1fr 48px; }
   .cs-product-actions .cs-product-add { grid-column: 1/-1; grid-row: 2; min-height: 52px; font-size: 16px; }
   .cs-product-add { font-size: 14px; }
-  .cs-product-mini-benefits { grid-template-columns: repeat(2, 1fr); }
-  .cs-product-mini-benefits > span { min-height: 70px; grid-template-columns: 34px minmax(0, 1fr); padding: 9px; column-gap: 8px; }
-  .cs-product-mini-benefits .cs-icon { width: 34px; height: 34px; padding: 8px; }
-  .cs-product-mini-benefits b { font-size: 12px; }
   .cs-product-panels > section { padding: 20px 16px; }
   .cs-product-tabs button { flex-basis: 50%; min-height: 58px; flex-direction: column; font-size: 12px; gap: 4px; }
   .cs-product-tabs button [data-product-review-count]:not(:empty) { position: absolute; left: calc(50% + 13px); top: 8px; font-size: 11px; }
@@ -2039,7 +2062,6 @@ body.cs-cookie-open { overflow: hidden; }
 
 @media (max-width: 360px) {
   .cs-product-tabs button { font-size: 11px; }
-  .cs-product-mini-benefits > span { grid-template-columns: 1fr; gap: 5px; justify-items: center; text-align: center; }
 }
 
 @media (scripting: none) {

@@ -331,11 +331,18 @@ function renderSummary(product, config, selectionOnly = false) {
   commerce.addEventListener("change", syncFavorite);
   syncFavorite();
 
+  const secureCard = `<svg class="cs-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M10 19H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3H2"/>
+    <path d="m18 12 4 1.5V17c0 2.3-1.6 4-4 5-2.4-1-4-2.7-4-5v-3.5Z"/>
+  </svg>`;
   const benefits = [
-    ["lock", "Plată securizată"], ["rotate", "Retur simplu"],
-    ["truck", "Livrare rapidă"], ["headset", "Suport dedicat"],
+    [icon("truck"), "Livrare în 24–48h"],
+    [secureCard, "Plată card / ramburs"],
+    [icon("rotate"), "Retur în 14 zile"],
+    [icon("headset"), "Suport dedicat"],
   ];
-  document.querySelector("[data-product-benefits]").innerHTML = benefits.map(([name, title]) => `<span>${icon(name)}<b>${title}</b></span>`).join("");
+  document.querySelector("[data-product-benefits]").innerHTML = benefits
+    .map(([symbol, title]) => `<span role="listitem">${symbol}<b>${title}</b></span>`).join("");
 }
 
 // Product URLs can still serve HTML generated before the sticky bar was added.

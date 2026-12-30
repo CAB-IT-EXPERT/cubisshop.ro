@@ -122,6 +122,19 @@ async function run(browser, width) {
   await p.goto(host+"/produs.html?slug=cauciuc-tubeless");
   const media=p.locator("[data-related-grid] .cs-product-card__media");
   await media.waitFor();
+  const benefits = p.locator(".cs-product-actions + [data-product-benefits] > [role=listitem]");
+  assert.deepEqual(await benefits.locator("b").allTextContents(), [
+    "Livrare în 24–48h", "Plată card / ramburs", "Retur în 14 zile", "Suport dedicat"
+  ]);
+  assert.equal(await benefits.locator("svg.cs-icon").count(), 4);
+  const boxes = await benefits.evaluateAll(items => items.map(el => ({
+    x: el.offsetLeft, y: el.offsetTop, height: el.offsetHeight, overflow: el.scrollWidth > el.clientWidth
+  })));
+  assert.equal(boxes[0].y, boxes[1].y);
+  assert.equal(boxes[0].x, boxes[2].x);
+  assert.equal(boxes[2].y, boxes[3].y);
+  assert.ok(boxes[0].x < boxes[1].x && boxes[0].y < boxes[2].y);
+  assert.ok(boxes.every(box => box.height === 54 && !box.overflow), `compact benefits at ${width}px`);
   assert.deepEqual(await media.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).backgroundImage,getComputedStyle(el.querySelector("a")).mixBlendMode]),["rgb(255, 255, 255)","none","normal"]);
   const brand=p.locator("[data-product-brand] a");
   assert.equal(await brand.getAttribute("href"),"/magazin?manufacturer=m1");
