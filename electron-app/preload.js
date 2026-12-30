@@ -5,6 +5,7 @@ window.searchProducts = require(shared === './shared/' ? './shared/cubis-product
 window.cubisCatalog = require(shared + 'catalog');
 window.cubisDescription = require(shared === './shared/' ? './shared/cubis-description.mjs' : '../website/cubis-description.mjs');
 window.cubisMegaMenu = require(shared + 'mega-menu');
+window.cubisKeys = require(shared + 'automation-keys');
 const filters = require(shared + 'catalog-filters');
 window.cubisFilters = {
   html: filters.editorHtml,

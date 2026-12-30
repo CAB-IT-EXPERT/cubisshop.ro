@@ -65,6 +65,8 @@ import {
 import { AboutDesktopNotice, BrandingMenu, BrandingOverview } from '@/components/ShopBrandingNavigation';
 import ShopWhatsAppManager from '@/components/ShopWhatsAppManager';
 import ShopMegaMenuManager from '@/components/ShopMegaMenuManager';
+import ShopAutomationKeysManager from '@/components/ShopAutomationKeysManager';
+import { KeyRound } from 'lucide-react-native';
 import ShopCatalogFiltersManager from '@/components/ShopCatalogFiltersManager';
 import ShopSocialManager from '@/components/ShopSocialManager';
 import ShopDeliveryManager from '@/components/ShopDeliveryManager';
@@ -101,7 +103,7 @@ import {
 import ShopCatalogManager from '@/components/ShopCatalogManager';
 
 type CatalogView = 'categories' | 'brands' | 'manufacturers';
-type SettingsView = 'sources' | 'suppliers' | 'nirs' | 'invoices' | 'invoice-configurator' | 'automations' | 'payments' | 'shipping' | 'customers' | 'newsletter' | 'discounts' | 'company' | 'branding' | 'logos' | 'hero' | 'whatsapp' | 'phone' | 'social' | 'catalogFilters' | 'megaMenu' | 'delivery' | 'about' | 'users';
+type SettingsView = 'sources' | 'suppliers' | 'nirs' | 'invoices' | 'invoice-configurator' | 'automations' | 'payments' | 'shipping' | 'customers' | 'newsletter' | 'discounts' | 'company' | 'branding' | 'logos' | 'hero' | 'whatsapp' | 'phone' | 'social' | 'catalogFilters' | 'megaMenu' | 'delivery' | 'about' | 'apiKeys' | 'users';
 type PrimaryTab = 'home' | 'orders' | 'products' | 'more';
 type ShopView = PrimaryTab | CatalogView | SettingsView;
 
@@ -194,7 +196,7 @@ const MAX_SNAPSHOT_RECENT_ORDERS = 5;
 let persistedShopDashboardSnapshot: ShopDashboardSnapshot | null = null;
 const SHOP_VIEW_STORAGE_KEY = 'cubisshop.shopView.v2';
 const SHOP_DASHBOARD_PREFERENCES_STORAGE_KEY = 'cubisshop.shopDashboardPreferences.v1';
-const shopViews = new Set<ShopView>(['home', 'orders', 'products', 'more', 'categories', 'brands', 'manufacturers', 'invoices', 'invoice-configurator', 'automations', 'payments', 'shipping', 'customers', 'newsletter', 'discounts', 'company', 'branding', 'logos', 'hero', 'whatsapp', 'phone', 'social', 'catalogFilters', 'megaMenu', 'delivery', 'about', 'users']);
+const shopViews = new Set<ShopView>(['home', 'orders', 'products', 'more', 'categories', 'brands', 'manufacturers', 'invoices', 'invoice-configurator', 'automations', 'payments', 'shipping', 'customers', 'newsletter', 'discounts', 'company', 'branding', 'logos', 'hero', 'whatsapp', 'phone', 'social', 'catalogFilters', 'megaMenu', 'delivery', 'about', 'apiKeys', 'users']);
 const dashboardPeriodValues = new Set<DashboardPeriod>(['24h', 'today', 'yesterday', '7d', '14d', '28d', '30d', '3m', '6m', '12m', '16m', 'current_week_sun', 'current_week_mon', 'previous_week_sun', 'previous_week_mon', 'current_month', 'previous_month', 'current_year', 'previous_year', 'all', 'custom']);
 
 function readStoredDashboardPreferences(raw: string | null) {
@@ -324,6 +326,7 @@ const moreAreaGroups = [
       { key: 'automations', title: 'Automatizări', description: 'Emitere și trimitere automată a facturilor.', Icon: Zap, color: Theme.colors.state.warningBright },
       { key: 'company', title: 'Datele firmei', description: 'Identitate juridică, adresă, contact și date bancare.', Icon: Building2, color: Theme.colors.brand.primaryText },
       { key: 'branding', title: 'Personalizare', description: 'Sigla, logo-ul și pictograma site-ului.', Icon: Palette, color: Theme.colors.brand.primaryText },
+      { key: 'apiKeys', title: 'API și chei', description: 'Conectează un asistent AI sau altă aplicație și alege ce poate face.', Icon: KeyRound, color: Theme.colors.brand.primaryText },
       { key: 'users', title: 'Utilizatori și aplicație', description: 'Conturi, acces și versiunea aplicației.', Icon: UserCog, color: Theme.colors.brand.primaryText },
     ],
   },
@@ -360,6 +363,7 @@ export default function ShopModuleScreen() {
   const [logoutLoading, setLogoutLoading] = useState(false);
   const viewRef = useRef<ShopView>(persistedShopView);
   useEffect(() => {
+    if (view === 'apiKeys' && user?.role !== 'admin') setView('more');
     if (view !== 'branding' && view !== 'logos' && view !== 'hero' && view !== 'whatsapp' && view !== 'phone' && view !== 'social' && view !== 'catalogFilters' && view !== 'megaMenu' && view !== 'delivery' && view !== 'about') return;
     if (user?.role !== 'admin') setView('more');
     else setBrandingExpanded(true);
@@ -804,6 +808,7 @@ export default function ShopModuleScreen() {
                     </View>
                     <View style={styles.moreList}>
                       {group.areas.map(({ key, title, description, Icon, color }) => {
+                        if (key === 'apiKeys' && user?.role !== 'admin') return null;
                         if (key === 'branding') {
                           return user?.role === 'admin' ? (
                             <BrandingMenu key={key} expanded={brandingExpanded}
@@ -901,6 +906,9 @@ export default function ShopModuleScreen() {
     );
   }
 
+  if (view === 'apiKeys') {
+    return user?.role === 'admin' && token ? <ShopAutomationKeysManager key={user.id} token={token} onBack={() => setView('more')} /> : null;
+  }
   if (view === 'megaMenu') {
     return user?.role === 'admin' && token ? <ShopMegaMenuManager key={user.id} token={token} onBack={() => setView('branding')} /> : null;
   }

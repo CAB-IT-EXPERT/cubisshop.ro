@@ -1,6 +1,6 @@
 {
   "name": "cubisshop-desktop",
-  "version": "1.2.74",
+  "version": "1.2.75",
   "description": "Cubis Shop CRM Desktop",
   "main": "main.js",
   "scripts": {
@@ -60,6 +60,7 @@
           "hero-icons.json",
           "catalog.js",
           "mega-menu.js",
+          "automation-keys.js",
           "catalog-filters.js",
           "catalog-filters-frame.json",
           "whatsapp.js",

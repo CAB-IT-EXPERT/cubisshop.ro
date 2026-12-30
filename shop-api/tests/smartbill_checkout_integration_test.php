@@ -421,3 +421,4 @@ foreach (['google_pay' => 'google', 'apple_pay' => 'apple'] as $wallet => $testP
     require __DIR__ . '/stripe_wallet_cases.php';
 }
 require __DIR__ . '/shipping_payment_cases.php';
+require __DIR__ . '/automation_fixture.php';

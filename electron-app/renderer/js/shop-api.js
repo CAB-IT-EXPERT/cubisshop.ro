@@ -115,6 +115,7 @@
     loadProductManager: (options = {}) => call('productManagerBootstrap', json('POST', options)),
     listCategoryIcons: (q,group,page) => call('listCategoryIcons', {}, '', 0, {q,group,page}),
     listCategories: () => call('listCategories'),
+    automationKeys: body => call('automationKeys', json('POST', body)),
     getMegaMenu: () => call('publicCatalogFilters'),
     saveMegaMenuSettings: settings => call('saveMegaMenuSettings', json('POST', settings)),
     createCategory: (payload) => call('createCategory', json('POST', payload)),

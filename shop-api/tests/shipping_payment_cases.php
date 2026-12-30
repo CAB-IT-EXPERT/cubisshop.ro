@@ -11,7 +11,8 @@ $db->exec('ALTER TABLE shop_shipping_methods DROP COLUMN payment_rules');
 $db->exec('ALTER TABLE shop_orders DROP COLUMN payment_method_label');
 $db->exec('ALTER TABLE shop_categories DROP COLUMN icon_motion_trigger, DROP COLUMN icon_motion_target');
 $db->exec('DROP TABLE shop_mega_menu_settings');
-$migration = file_get_contents(dirname(__DIR__) . '/migrations/20261230_shipping_payments.sql');
+$migration = file_get_contents(dirname(__DIR__) . '/migrations/20261230_shipping_payments.sql')
+    . "\n" . file_get_contents(dirname(__DIR__) . '/migrations/20261230_automation_keys.sql');
 foreach ([1, 2] as $attempt) {
     foreach (preg_split('/;\s*(?:\R|$)/', $migration) as $sql) if (trim($sql) !== '') $db->exec($sql);
     ensureShopSchemaIsCurrent($db);

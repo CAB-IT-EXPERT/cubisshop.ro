@@ -55,7 +55,7 @@ const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
 require_once __DIR__ . '/category-icons.php';
 require_once __DIR__ . '/shipping-payments.php';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026123002;
+const CUBIS_SHOP_SCHEMA_VERSION = 2026123003;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 // Document revisions shown at checkout. The actual consent time is recorded separately.
 const CUBIS_TERMS_VERSION = '2026-12-25';
@@ -144,6 +144,11 @@ function shopConfig(): array {
 }
 
 function jsonResponse($payload, int $status = 200): void {
+    if (defined('CUBIS_AUTOMATION_REQUEST')) {
+        $hideCosts = in_array($GLOBALS['action'] ?? '', ['getProduct','getProductStats','listProducts','listProductOptions','productManagerBootstrap','createProduct','updateProduct'], true)
+            && !isset($GLOBALS['automationAccess']['showProductCosts']);
+        $payload = automationSanitize($payload, $hideCosts);
+    }
     http_response_code($status);
     $encodingStartedAt = microtime(true);
     $json = json_encode(
@@ -380,6 +385,12 @@ function ensureShopOrderSequence(PDO $db): void {
 }
 
 function ensureShopSchema(PDO $db): void {
+    // Fresh install via migrate.php. Only that CLI records the final schema version.
+    $automationSql = file_get_contents(__DIR__ . '/migrations/20261230_automation_keys.sql');
+    if ($automationSql === false) throw new RuntimeException('Lipsește migrarea cheilor API.');
+    foreach (explode(';', $automationSql) as $ddl) {
+        if (str_starts_with(trim($ddl), 'CREATE TABLE')) $db->exec($ddl);
+    }
     $db->exec(
         "CREATE TABLE IF NOT EXISTS shop_categories (
             id CHAR(36) NOT NULL PRIMARY KEY,
@@ -6097,7 +6108,8 @@ if (defined('CUBIS_SHOP_LIBRARY_ONLY') && CUBIS_SHOP_LIBRARY_ONLY) return;
 try {
     $config = shopConfig();
     $body = requestBody();
-    $action = trim((string)($_GET['action'] ?? 'health'));
+    // A Bearer request must never enter login, public checkout or a webhook.
+    $action = defined('CUBIS_AUTOMATION_REQUEST') ? 'automationRequest' : trim((string)($_GET['action'] ?? 'health'));
     $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $db = shopDb($config);
 
@@ -7289,7 +7301,15 @@ try {
         jsonResponse($product);
     }
 
-    $currentUser = validateAuthToken($db, $config, $body);
+    if (defined('CUBIS_AUTOMATION_REQUEST')) {
+        [$currentUser, $action, $method, $body, $automationAccess] = automationDispatch($db, $method, $body, $config);
+    } else {
+        $currentUser = validateAuthToken($db, $config, $body);
+        if ($action === 'automationKeys' && $method === 'POST') {
+            require_once __DIR__ . '/automation-keys.php';
+            jsonResponse(automationManageKeys($db, $currentUser, $body, $config));
+        }
+    }
 
     if ($action === 'saveMegaMenuSettings' && $method === 'POST') {
         if (($currentUser['role'] ?? '') !== 'admin') jsonResponse(['error'=>'Acces administrator necesar.'], 403);
@@ -7379,6 +7399,13 @@ try {
         }
         $sql .= ' WHERE id = ?';
         $params[] = $id;
+        if (isset($automationAccess)) {
+            $sql .= ' AND role = ?';
+            $params[] = $target['role'];
+            if ($target['role'] === 'admin' || ($target['role'] === 'manager' && !isset($automationAccess['manageManagers']))) {
+                jsonResponse(['error'=>'Cont protejat.'],403);
+            }
+        }
         $db->prepare($sql)->execute($params);
         if (!$active) $db->prepare('DELETE FROM app_sessions WHERE user_id = ?')->execute([$id]);
         jsonResponse(['success' => true]);
@@ -7395,7 +7422,16 @@ try {
         if ($targetRole === 'admin' && (int)$db->query("SELECT COUNT(*) FROM app_users WHERE role = 'admin' AND is_active = 1")->fetchColumn() <= 1) {
             throw new InvalidArgumentException('Ultimul administrator activ nu poate fi șters.');
         }
-        $db->prepare('DELETE FROM app_users WHERE id = ?')->execute([$id]);
+        if (isset($automationAccess)) {
+            if ($targetRole === 'admin' || ($targetRole === 'manager' && !isset($automationAccess['manageManagers']))) {
+                jsonResponse(['error'=>'Cont protejat.'],403);
+            }
+            $delete = $db->prepare('DELETE FROM app_users WHERE id = ? AND role = ?');
+            $delete->execute([$id,$targetRole]);
+            if (!$delete->rowCount()) jsonResponse(['error'=>'Cont modificat între timp.'],409);
+        } else {
+            $db->prepare('DELETE FROM app_users WHERE id = ?')->execute([$id]);
+        }
         jsonResponse(['success' => true]);
     }
 
@@ -7412,7 +7448,7 @@ try {
     }
     // Pe LiteSpeed/PHP-FPM, răspunsul ajunge întâi la aplicație, iar coada SPV
     // este procesată apoi în fundal. Navigarea rămâne rapidă pe telefon și desktop.
-    if (!in_array($action, ['exportProducts', 'exportCatalog', 'exportInvoiceRegistry', 'getInventoryExportEstimate', 'exportInventoryLedger'], true)) {
+    if (!isset($automationAccess) && !in_array($action, ['exportProducts', 'exportCatalog', 'exportInvoiceRegistry', 'getInventoryExportEstimate', 'exportInventoryLedger'], true)) {
         GtrotsSpvService::scheduleWorkerAfterResponse($db, $config);
     }
 
@@ -8912,6 +8948,7 @@ try {
 
     if ($action === 'createProduct' && $method === 'POST') {
         $payload = productPayload($db, $body);
+        if (isset($automationAccess)) automationVariantGallery($db, '', $body, $automationAccess);
         $variants = prepareProductVariants($db, $config, $body, $payload);
         if (!empty($config['smartbill_inventory_authority'])) {
             // Produsul nou nu este încă asociat SmartBill, deci cantitatea
@@ -8966,8 +9003,11 @@ try {
         $current = $currentStmt->fetch();
         if (!$current) jsonResponse(['error' => 'Produsul nu exista.'], 404);
         $oldSlug = (string)($current['slug'] ?? '');
+        if (isset($automationAccess)) $body['cost_price'] ??= $current['cost_price'];
         $payload = productPayload($db, $body, true);
-        $variants = prepareProductVariants($db, $config, $body, $payload, $current);
+        $variantProduct = $payload;
+        if (isset($automationAccess)) $variantProduct['images'] = automationVariantGallery($db, $id, $body, $automationAccess);
+        $variants = prepareProductVariants($db, $config, $body, $variantProduct, $current);
         if (!empty($config['smartbill_inventory_authority'])) {
             $smartBillLinked = (string)($current['smartbill_link_status'] ?? '') === 'linked'
                 && trim((string)($current['smartbill_product_id'] ?? '')) !== '';
@@ -9022,6 +9062,11 @@ try {
         ];
         $db->beginTransaction();
         try {
+            if (isset($automationAccess) && !isset($automationAccess['publishProducts'])) {
+                $activeLock = $db->prepare('SELECT is_active FROM shop_products WHERE id=? FOR UPDATE');
+                $activeLock->execute([$id]);
+                if ($activeLock->fetchColumn()) automationRequire($automationAccess, 'publishProducts');
+            }
             $requestedSku = trim((string)($payload['sku'] ?? ''));
             $productSku = uniqueProductSku(
                 $db,
@@ -9049,14 +9094,18 @@ try {
             }
             syncProductBrands($db, $id, $payload['brand_ids']);
             syncProductCategories($db, $id, $payload['category_ids'], $payload['category_id']);
-            syncProductImages($db, $id, $payload['images'], $payload['name']);
+            if (!isset($automationAccess) || array_key_exists('images', $body)) {
+                syncProductImages($db, $id, $payload['images'], $payload['name']);
+            }
             saveProductVariants($db, $id, $variants);
             shopNirEnsureBoomagKidotoysReferences($db, $id);
-            $productOrderNameSync = shopAdminSyncRenamedProductInEditableOrders(
-                $db,
-                $id,
-                (string)$payload['name']
-            );
+            if (!isset($automationAccess) || isset($automationAccess['syncProductOrderName'])) {
+                $productOrderNameSync = shopAdminSyncRenamedProductInEditableOrders(
+                    $db,
+                    $id,
+                    (string)$payload['name']
+                );
+            }
             $oldQuantity = $current['stock_mode'] === 'tracked' ? (int)$current['stock_quantity'] : 0;
             $newQuantity = $payload['stock_mode'] === 'tracked' ? (int)$payload['stock_quantity'] : 0;
             if (empty($config['smartbill_inventory_authority']) && $wasAccountingTracked && $payload['is_accounting_stock_tracked'] && ($oldQuantity !== $newQuantity || $current['stock_mode'] !== $payload['stock_mode'])) {
@@ -9632,6 +9681,9 @@ try {
             $stmt->execute([$id]);
             $current = $stmt->fetch();
             if (!$current) throw new InvalidArgumentException('Comanda nu exista.');
+            if (isset($automationAccess) && $paymentStatus !== (string)$current['payment_status']) {
+                automationRequire($automationAccess, 'orderPayments');
+            }
             $customerName = array_key_exists('customer_name', $body)
                 ? mb_strtoupper(mb_substr(trim((string)$body['customer_name']), 0, 180), 'UTF-8')
                 : (string)($current['customer_name'] ?? '');

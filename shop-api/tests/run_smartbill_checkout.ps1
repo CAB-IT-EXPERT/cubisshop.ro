@@ -44,6 +44,8 @@ try {
         if (Test-Path -LiteralPath "$dir\php.log") { Get-Content -LiteralPath "$dir\php.log" -Tail 8 }
         throw 'SmartBill checkout test failed.'
     }
+    & node (Join-Path $PSScriptRoot 'automation_http_test.mjs') $php
+    if ($LASTEXITCODE) { throw 'Automation HTTP test failed.' }
 } finally {
     try {
         if ($server -and !$server.HasExited) {

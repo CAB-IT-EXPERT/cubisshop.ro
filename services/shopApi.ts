@@ -1723,6 +1723,7 @@ export interface PrivacyPlan {
 }
 
 export const shopApi = {
+  automationKeys: (token: string, body: Record<string, unknown>) => shopCall<Record<string, unknown>>('automationKeys', token, { method: 'POST', body: JSON.stringify(body) }),
   listPrivacyRequests: (token: string) => shopCall<PrivacyRequest[]>('listPrivacyRequests', token),
   previewPrivacyRequest: (token: string, id: string) => shopCall<PrivacyPlan>('updatePrivacyRequest', token, {
     method: 'POST', body: JSON.stringify({ id, status: 'preview' }),
