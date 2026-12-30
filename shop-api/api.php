@@ -9291,7 +9291,7 @@ try {
     if ($action === 'listInventoryMovements' && $method === 'GET') {
         $productId = trim((string)($_GET['id'] ?? $_GET['product_id'] ?? ''));
         $external = defined('CUBIS_AUTOMATION_REQUEST');
-        $filter = $external ? " AND im.nir_document_id IS NULL AND im.nir_line_id IS NULL AND im.movement_type NOT LIKE 'NIR%'" : '';
+        $filter = $external ? ' AND ' . automationVisibleMovementSql(true) : '';
         $stmt = $db->prepare('SELECT im.*, p.name AS product_name, o.order_number, i.series AS invoice_series, i.invoice_number FROM shop_inventory_movements im INNER JOIN shop_products p ON p.id = im.product_id LEFT JOIN shop_orders o ON o.id = im.order_id LEFT JOIN shop_invoices i ON i.id = im.sales_invoice_id WHERE p.is_accounting_stock_tracked = 1 AND (? = "" OR im.product_id = ?)' . $filter . ' ORDER BY im.created_at DESC LIMIT 300');
         $stmt->execute([$productId, $productId]);
         $rows = $stmt->fetchAll();

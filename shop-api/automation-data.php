@@ -25,6 +25,14 @@ const CUBIS_AUTOMATION_DATA = [
     'dataShipping' => ['shop_shipping_methods', 'id name cost return_cost free_above eta_label is_active'],
 ];
 
+// The data view, CRM actions and XLSX exports must expose the same stock movements.
+function automationVisibleMovementSql(bool $joined = false): string {
+    $p = $joined ? 'im.' : '';
+    return "{$p}nir_document_id IS NULL AND {$p}nir_line_id IS NULL"
+        . " AND UPPER(TRIM({$p}movement_type)) NOT LIKE 'NIR%'"
+        . " AND UPPER(TRIM({$p}movement_type)) <> 'REVERSAL_OUT'";
+}
+
 function automationReadData(PDO $db, string $operation, array $params): array {
     [$table, $columns] = CUBIS_AUTOMATION_DATA[$operation];
     $allowed = explode(' ', $columns);
@@ -41,7 +49,7 @@ function automationReadData(PDO $db, string $operation, array $params): array {
     }
     $where = [];
     if ($operation === 'dataMovements') {
-        $where[] = "nir_document_id IS NULL AND nir_line_id IS NULL AND movement_type NOT LIKE 'NIR%'";
+        $where[] = automationVisibleMovementSql();
     }
     foreach ($filters as $field => $value) {
         if (!is_scalar($value)) throw new InvalidArgumentException('Filtrul trebuie să aibă o singură valoare.');

@@ -2368,6 +2368,9 @@ function shopNirProductReferences(PDO $db, string $productId): array {
     $stmt->execute([$productId]);
     $references = array_map('shopNirReferenceRow', $stmt->fetchAll());
 
+    // External tools only see the reference records, never aliases inferred from receipt lines.
+    if (defined('CUBIS_AUTOMATION_REQUEST')) return $references;
+
     $addAlias = static function (array &$group, string $type, $value, string $source): void {
         $value = trim((string)$value);
         if ($value === '') return;

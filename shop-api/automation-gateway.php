@@ -11,7 +11,7 @@ function automationRequire(array $access, string $right): void {
 function automationSanitize($value, bool $hideCosts = false) {
     if (!is_array($value)) return $value;
     foreach ($value as $field => $data) {
-        if (preg_match('/(^|_)nir(_|$)/i', (string)$field)) {
+        if (preg_match('/(^|_)nir(_|$)|^last_confirmed_(purchase_price|currency|price_ron|at)$/i', (string)$field)) {
             unset($value[$field]);
         } elseif ($hideCosts && preg_match('/(^cost_price$|acquisition_.*cost|purchase_price|supplier_base_price|supplier_price_difference)/i',(string)$field)) {
             unset($value[$field]);

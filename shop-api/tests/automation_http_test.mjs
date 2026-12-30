@@ -310,6 +310,14 @@ try {
   await deny(registry.call('exportBrands'));
   await deny(registry.call('exportCatalog',{}, {kind:'brands'}));
   await deny(cat.call('exportInvoiceRegistry'));
+  const inventory=await create(['getInventoryExportEstimate','exportInventoryLedger','listProductSupplierReferences']);
+  const counts=await inventory.call('getInventoryExportEstimate');
+  const ledger=await inventory.call('exportInventoryLedger');
+  assert.equal(ledger.movement_count,counts.movement_count);
+  assert.equal(ledger.document_count,counts.document_count);
+  assert.ok(ledger.content_base64.length>100);
+  assert.ok(Array.isArray(await inventory.call('listProductSupplierReferences',{id})));
+  console.log('PASS external stock export, estimates and supplier references');
   console.log('PASS category tree, draft, publish with photograph, read back and export');
   const settings=await create(['getAbout','saveAbout','getPhone','getWhatsApp','getMegaMenuSettings','saveMegaMenuSettings','getDelivery','saveDelivery','getFilters','getHero','getBranding','getSocial','getCompliance']);
   for(const action of ['getPhone','getWhatsApp','getFilters','getHero','getBranding','getSocial','getCompliance'])await settings.call(action);

@@ -27,6 +27,7 @@ INSERT INTO shop_inventory_movements VALUES
 ('m1','p1','w1',NULL,'n1',NULL,'NIR_IN',20,20,20,20,65,1300,NULL,NULL,'allocated',0,'Recepție marfă','Administrator','2026-09-02 10:00:00'),
 ('m2','p1','w1','o1',NULL,'i1','SALE_OUT',-8,12,-8,12,65,520,129,1032,'allocated',0,'Vânzare client','Sistem','2026-09-10 13:00:00'),
 ('m3','p2','w1',NULL,NULL,NULL,'MANUAL_ADJUSTMENT',3,3,3,3,200,600,NULL,NULL,'allocated',0,'Inventar inițial','Administrator','2026-09-11 09:00:00');");
+$db->exec('ALTER TABLE shop_inventory_movements ADD COLUMN nir_line_id TEXT');
 $db->exec('PRAGMA query_only=ON');
 
 $estimate = GtrotsInventoryExport::estimate($db, ['from' => '2026-09-01', 'to' => '2026-09-30']);
@@ -44,6 +45,7 @@ inventoryExportAssert(str_contains($styles, 'FFEAF7EF') && str_contains($styles,
 $allSheets = '';
 for ($i = 1; $i <= 6; $i++) $allSheets .= $zip->getFromName('xl/worksheets/sheet' . $i . '.xml');
 $summarySheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+$internalStock = $zip->getFromName('xl/worksheets/sheet2.xml');
 inventoryExportAssert(is_string($summarySheet) && str_contains($summarySheet, 'ref="C1:J1"'), 'Summary title must reserve columns A:B for the logo.');
 foreach (['SE-CMM087','FT','00123','GT','0007','Cauciuc test','Furnizor Test','Client Test'] as $value) inventoryExportAssert(str_contains($allSheets, $value), 'Traceability value missing: ' . $value);
 inventoryExportAssert(!str_contains(mb_strtoupper($allSheets, 'UTF-8'), 'FIFO'), 'The internal cost formula must not be exposed in workbook labels or notes.');
@@ -60,5 +62,38 @@ foreach ([['2026-02-30','2026-03-01'],['','2026-09-05'],['2026-09-05','2026-09-0
     catch (InvalidArgumentException $expected) {}
 }
 
+// The same database must produce a separate, restricted report for REST and MCP.
+require_once dirname(__DIR__) . '/automation-gateway.php';
+define('CUBIS_AUTOMATION_REQUEST', true);
+foreach ([[], ['from'=>'2026-09-01', 'to'=>'2026-09-30'], ['from'=>'2026-09-01','to'=>'2026-09-03']] as $period) {
+    $expected = ($period['to'] ?? '') === '2026-09-03' ? 0 : 2;
+    $estimate = GtrotsInventoryExport::estimate($db, $period);
+    $public = GtrotsInventoryExport::download($db, $period);
+    foreach ([$estimate, $public] as $report) {
+        inventoryExportAssert($report['movement_count'] === $expected && $report['document_count'] === $expected, 'Only available movements can be counted.');
+    }
+    $path = tempnam(sys_get_temp_dir(), 'cubis-stock-');
+    file_put_contents($path, base64_decode($public['content_base64'], true));
+    inventoryExportAssert($zip->open($path) === true, 'External stock export must open.');
+    try {
+        $sheets = '';
+        for ($i = 1; $i <= 6; $i++) $sheets .= $zip->getFromName('xl/worksheets/sheet' . $i . '.xml');
+        foreach (['NIR-', 'Furnizor Test', 'Recepție marfă', '00123', 'TMP-1'] as $private) {
+            inventoryExportAssert(!str_contains($sheets, $private), 'Private receipt data in the external workbook: ' . $private);
+        }
+        if ($expected) {
+            inventoryExportAssert(str_contains($sheets, 'Client Test') && str_contains($sheets, '0007'), 'Sales should remain in the workbook.');
+            $externalStock = $zip->getFromName('xl/worksheets/sheet2.xml');
+            foreach (['E5','F5','G5','H5','K5','L5','M5','N5'] as $cell) {
+                $pattern = '~<c r="' . $cell . '"[^>]*><v>([^<]+)</v>~';
+                inventoryExportAssert(preg_match($pattern, $internalStock, $a) && preg_match($pattern, $externalStock, $b) && $a[1] === $b[1], 'Stock balance mismatch in ' . $cell);
+            }
+        }
+    } finally {
+        $zip->close();
+        unlink($path);
+    }
+}
+inventoryExportAssert(automationSanitize(['sku'=>'A','nir_id'=>'n1','last_confirmed_price_ron'=>25]) === ['sku'=>'A'], 'Receipt fields leaked in a reference.');
 if (!empty($argv[1])) file_put_contents($argv[1], $bytes);
 echo "Inventory export tests passed: accounting snapshot, movement traceability, print settings and six-sheet workbook.\n";

@@ -30,6 +30,7 @@ final class GtrotsInventoryExport
     {
         [$from, $to] = self::range($input['from'] ?? '', $input['to'] ?? '');
         [$where, $params] = self::movementWhere($from, $to, 'im');
+        if (defined('CUBIS_AUTOMATION_REQUEST')) $where .= ' AND ' . automationVisibleMovementSql(true);
         $products = (int)$db->query('SELECT COUNT(*) FROM shop_products WHERE is_accounting_stock_tracked = 1')->fetchColumn();
         $stmt = $db->prepare('SELECT COUNT(*) AS movement_count,
             COUNT(DISTINCT CASE WHEN im.nir_document_id IS NOT NULL AND im.nir_document_id <> "" THEN im.nir_document_id WHEN im.sales_invoice_id IS NOT NULL AND im.sales_invoice_id <> "" THEN im.sales_invoice_id ELSE im.id END) AS document_count
@@ -83,6 +84,32 @@ final class GtrotsInventoryExport
         )->fetchAll(PDO::FETCH_ASSOC);
 
         [$where, $params] = self::movementWhere($from, $to, 'im');
+        $periodByProduct = [];
+        if (defined('CUBIS_AUTOMATION_REQUEST')) {
+            // Opening and closing balances must remain accurate even when the underlying
+            // documents are private. Read only their combined stock deltas per product.
+            $visible = automationVisibleMovementSql(true);
+            $quantity = 'COALESCE(im.accounting_quantity_delta, im.quantity_delta, 0)';
+            $cost = 'ABS(COALESCE(im.inventory_cost_total_ron, 0))';
+            $totals = $db->prepare(
+                "SELECT im.product_id, SUM(CASE WHEN $quantity >= 0 THEN $quantity ELSE 0 END) AS entries,
+                        SUM(CASE WHEN $quantity < 0 THEN -$quantity ELSE 0 END) AS exits,
+                        SUM(CASE WHEN $quantity >= 0 THEN $cost ELSE 0 END) AS entry_value,
+                        SUM(CASE WHEN $quantity < 0 THEN $cost ELSE 0 END) AS exit_value,
+                        SUM(COALESCE(im.fifo_quantity_pending, 0)) AS pending
+                 FROM shop_inventory_movements im INNER JOIN shop_products p ON p.id = im.product_id
+                 WHERE p.is_accounting_stock_tracked = 1 AND NOT ($visible) $where GROUP BY im.product_id"
+            );
+            $totals->execute($params);
+            while ($row = $totals->fetch(PDO::FETCH_ASSOC)) {
+                $periodByProduct[$row['product_id']] = $row + [
+                    'delta' => $row['entries'] - $row['exits'],
+                    'value_delta' => $row['entry_value'] - $row['exit_value'],
+                    'count' => 0,
+                ];
+            }
+            $where .= ' AND ' . $visible;
+        }
         $stmt = $db->prepare(
             'SELECT im.*, p.name AS product_name, p.sku AS product_sku,
                     w.code AS warehouse_code, w.name AS warehouse_name,
@@ -119,7 +146,6 @@ final class GtrotsInventoryExport
             while ($row = $after->fetch(PDO::FETCH_ASSOC)) $afterByProduct[(string)$row['product_id']] = $row;
         }
 
-        $periodByProduct = [];
         foreach ($movements as &$movement) {
             $delta = self::delta($movement);
             $movement['export_direction'] = $delta >= 0 ? 'Intrare' : 'Ieșire';
@@ -275,10 +301,8 @@ final class GtrotsInventoryExport
         $company = $data['company'];
         $products = $data['products'];
         $movements = $data['movements'];
-        $entries = array_values(array_filter($movements, static fn(array $row): bool => self::delta($row) >= 0));
-        $exits = array_values(array_filter($movements, static fn(array $row): bool => self::delta($row) < 0));
-        $entryQty = array_sum(array_map(static fn(array $row): float => abs(self::delta($row)), $entries));
-        $exitQty = array_sum(array_map(static fn(array $row): float => abs(self::delta($row)), $exits));
+        $entryQty = array_sum(array_column($products, 'entry_quantity'));
+        $exitQty = array_sum(array_column($products, 'exit_quantity'));
         $closingQty = array_sum(array_map(static fn(array $row): float => (float)$row['closing_quantity'], $products));
         $closingValue = array_sum(array_map(static fn(array $row): float => (float)$row['closing_value'], $products));
         $pending = array_sum(array_map(static fn(array $row): float => (float)$row['fifo_pending'], $products));
@@ -378,7 +402,9 @@ final class GtrotsInventoryExport
         [$rows,$merges,$r]=self::sheetMasthead('Metodologie, trasabilitate și semnături',self::periodLabel($data),8);
         $sections=[
             ['Scopul registrului','Centralizator electronic pentru controlul stocurilor, trasabilitatea intrărilor și ieșirilor și transmiterea către contabilitate. Nu înlocuiește documentele-sursă și procedurile interne de aprobare.'],
-            ['Baza datelor','Stocurile contabile, mișcările confirmate, NIR-urile, facturile de vânzare, comenzile și loturile de achiziție existente în aplicația Cubis Shop la momentul exportului.'],
+            ['Baza datelor', defined('CUBIS_AUTOMATION_REQUEST')
+                ? 'Soldurile și totalurile pe produse includ toate mișcările de stoc. Listele și numărul de mișcări și documente includ doar detaliile disponibile prin API.'
+                : 'Stocurile contabile, mișcările confirmate, NIR-urile, facturile de vânzare, comenzile și loturile de achiziție existente în aplicația Cubis Shop la momentul exportului.'],
             ['Stoc inițial','Stocul contabil reconstruit imediat înaintea primei zile din perioadă. Pentru „Toată perioada”, reprezintă soldul anterior primei mișcări înregistrate.'],
             ['Intrări / ieșiri','Cantitățile pozitive sunt intrări, iar cantitățile negative sunt prezentate ca ieșiri în valoare absolută. Culorile au rol vizual: verde discret pentru intrări și roșu discret pentru ieșiri.'],
             ['Valoarea stocului','Valoarea stocului este calculată din loturile și costurile de achiziție documentate în RON. Pozițiile fără cost asociat trebuie reconciliate înaintea închiderii contabile.'],
