@@ -849,6 +849,7 @@ export type ShopIssuedInvoice = {
   customer_email: string;
   payment_status: ShopOrder['payment_status'];
   payment_method: ShopOrder['payment_method'];
+  payment_method_label?: string | null;
   issued_by: string;
   issued_at: string;
   updated_at: string;
@@ -956,6 +957,7 @@ export type ShopOrder = {
   status: 'new' | 'confirmed' | 'processing' | 'shipped' | 'completed' | 'return_requested' | 'return_refused' | 'return_confirmed' | 'refunded' | 'cancelled';
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
   payment_method: 'card' | 'cash_on_delivery';
+  payment_method_label?: string | null;
   customer_name: string;
   customer_contact_name?: string;
   customer_display_name?: string;
@@ -1206,7 +1208,15 @@ export type ShopPromotionStats = {
 
 export type ShopPaymentMethod = 'card' | 'cash_on_delivery' | 'google_pay' | 'apple_pay';
 
+export type ShopShippingPaymentRules = {
+  disabled?: ShopPaymentMethod[];
+  labels?: Partial<Record<ShopPaymentMethod, string>>;
+  order?: ShopPaymentMethod[];
+  default?: ShopPaymentMethod;
+};
+
 export type ShopPaymentSettings = {
+  shipping_rules_supported?: boolean;
   method_order?: ShopPaymentMethod[];
   first_order_method?: ShopPaymentMethod | null;
   card_enabled: boolean;
@@ -1375,6 +1385,7 @@ type ShopStripeSyncBatch = ShopStripeSyncSummary & {
 };
 
 export type ShopShippingMethod = {
+  payment_rules?: ShopShippingPaymentRules;
   id: string;
   name: string;
   icon_key?: string | null;
@@ -1499,7 +1510,7 @@ function legacyOrderPage(orders: ShopOrder[], filters: { page?: number; page_siz
     const searchText = normalize([
       order.order_number, order.customer_display_name, order.customer_name, order.customer_phone, order.customer_email, order.customer_type,
       order.company_name, order.company_cui, order.company_registration_number, order.company_address,
-      order.created_at, localizedCreatedAt, order.status, localizedStatus, order.payment_method, order.payment_status, localizedPaymentStatus,
+      order.created_at, localizedCreatedAt, order.status, localizedStatus, order.payment_method, order.payment_method_label, order.payment_status, localizedPaymentStatus,
       order.payment_method === 'card' ? 'card online plata cu cardul' : 'ramburs la curier plata ramburs numerar cash',
       order.customer_type === 'company' || order.company_name || order.company_cui || order.company_registration_number ? 'pj persoana juridica firma' : 'pf persoana fizica',
     ].join(' '));

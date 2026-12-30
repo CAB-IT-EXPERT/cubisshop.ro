@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/shipping-payments.php';
+
 require_once __DIR__ . '/branding.php';
 require_once __DIR__ . '/email-presentation.php';
 
@@ -119,9 +121,33 @@ function gtOrderStatuses(): array {
     ];
 }
 
-function gtOrderStatusMeta(string $status): array {
+function gtOrderStatusMeta(string $status, bool $pickup = false): array {
     $statuses = gtOrderStatuses();
-    return $statuses[$status] ?? $statuses['new'];
+    $meta = $statuses[$status] ?? $statuses['new'];
+    if (!$pickup) return $meta;
+    // Keep the fulfillment workflow and translate only the customer-facing steps.
+    return match ($status) {
+        'processing' => [
+            'message' => 'Verificăm și pregătim produsele pentru ridicare de la sediu.',
+            'next_title' => 'Pregătim comanda pentru ridicare',
+            'next_message' => 'Așteaptă confirmarea magazinului înainte să vii la sediu.',
+        ],
+        'shipped' => [
+            'label' => 'Pregătită pentru ridicare',
+            'title' => 'Comanda este pregătită pentru ridicare',
+            'message' => 'Poți ridica produsele de la sediul nostru în timpul programului de lucru.',
+            'eyebrow' => 'COMANDĂ PREGĂTITĂ',
+            'next_title' => 'Urmează ridicarea de la sediu',
+            'next_message' => 'La ridicare, comunică echipei numărul comenzii.',
+        ],
+        'completed' => [
+            'label' => 'Ridicată',
+            'title' => 'Comanda a fost ridicată',
+            'message' => 'Ai ridicat produsele de la sediu. Îți mulțumim că ai ales Cubis Shop.',
+            'eyebrow' => 'COMANDĂ FINALIZATĂ',
+        ],
+        default => [],
+    } + $meta;
 }
 
 function gtEmailEscape($value): string {
@@ -175,7 +201,7 @@ function gtEmailTableButton(string $url, string $label, string $background = '#0
     return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td align="center" bgcolor="' . gtEmailEscape($background) . '" style="padding:15px 25px;border-radius:13px;background:' . gtEmailEscape($background) . ';box-shadow:0 12px 28px rgba(8,91,200,.16)"><a href="' . gtEmailEscape($url) . '" style="display:block;color:' . gtEmailEscape($color) . ';text-decoration:none;font-size:14px;font-weight:700;line-height:18px;mso-line-height-rule:exactly">' . gtEmailEscape($label) . '&nbsp;&nbsp;→</a></td></tr></table>';
 }
 
-function gtEmailStatusTimeline(string $status, string $paymentMethod = 'card'): string {
+function gtEmailStatusTimeline(string $status, string $paymentMethod = 'card', bool $pickup = false): string {
     $flow = ['new', 'confirmed', 'processing', 'shipped', 'completed'];
     $currentIndex = array_search($status, $flow, true);
     $terminal = in_array($status, ['refunded', 'cancelled'], true);
@@ -183,7 +209,7 @@ function gtEmailStatusTimeline(string $status, string $paymentMethod = 'card'): 
     if ($currentIndex === false) $currentIndex = $returnState ? count($flow) - 1 : 0;
     $rows = '';
     foreach ($flow as $index => $value) {
-        $meta = gtOrderStatusMeta($value);
+        $meta = gtOrderStatusMeta($value, $pickup);
         $reached = $returnState || (!$terminal && $index <= $currentIndex);
         $current = !$terminal && !$returnState && $index === $currentIndex;
         $tone = $current ? (string)$meta['color'] : ($reached ? '#087ff5' : '#607991');
@@ -259,9 +285,12 @@ function gtEmailSpecialStatusDocument(
 }
 
 function gtBuildOrderEmail(array $order, array $config, string $status): array {
-    $meta = gtOrderStatusMeta($status);
+    $pickup = shopIsOfficePickup((string)($order['shipping_method_name'] ?? ''));
+    $meta = gtOrderStatusMeta($status, $pickup);
     if ($status === 'confirmed' && ($order['payment_method'] ?? '') !== 'card') {
-        $meta['message'] = 'Am verificat și confirmat comanda ta. Vei achita produsele la livrare.';
+        $meta['message'] = $pickup
+            ? 'Am verificat și confirmat comanda ta. Vei achita produsele la ridicarea din sediu.'
+            : 'Am verificat și confirmat comanda ta. Vei achita produsele la livrare.';
         $meta['eyebrow'] = 'COMANDĂ CONFIRMATĂ';
     }
     $currency = (string)($order['currency'] ?? 'RON');
@@ -295,7 +324,7 @@ function gtBuildOrderEmail(array $order, array $config, string $status): array {
             . '<tr><td style="padding:8px 0 0;color:#062b5b;font-size:13px;line-height:18px;font-weight:700">Total produs: <span style="color:#0763c8">' . $linePriceHtml . '</span></td></tr>'
             . '</table></td></tr>';
     }
-    $paymentLabel = ($order['payment_method'] ?? '') === 'card' ? 'Card online' : 'Ramburs la curier';
+    $paymentLabel = shopOrderPaymentLabel($order);
     $subject = (string)$meta['title'] . ' · ' . (string)($order['order_number'] ?? 'Cubis Shop');
     $statusColor = gtEmailEscape((string)$meta['color']);
     $statusTitle = gtEmailEscape((string)$meta['title']);
@@ -334,7 +363,7 @@ function gtBuildOrderEmail(array $order, array $config, string $status): array {
     $deliveryAddress = trim((string)($order['address'] ?? '') . ', ' . (string)($order['city'] ?? '') . ', ' . (string)($order['county'] ?? ''), ', ');
     $customerDataRows .= '<tr><td style="padding:9px 0 5px;border-top:1px solid #dcebf7;color:#516e8b">Livrare</td><td align="right" style="padding:9px 0 5px;border-top:1px solid #dcebf7;color:#365f88">' . gtEmailEscape($deliveryAddress) . '</td></tr>';
     $timelineStatus = $status === 'modified' ? (string)($order['status'] ?? 'new') : $status;
-    $timeline = gtEmailStatusTimeline($timelineStatus, (string)($order['payment_method'] ?? 'card'));
+    $timeline = gtEmailStatusTimeline($timelineStatus, (string)($order['payment_method'] ?? 'card'), $pickup);
     $returnDecisionSummary = in_array($status, ['return_refused', 'return_confirmed', 'refunded'], true)
         ? gtEmailReturnDecisionSummary($order)
         : '';
@@ -576,7 +605,7 @@ function gtBuildOrderCancellationEmail(array $order, array $config, array $detai
     $isPaidCard = (string)($order['payment_method'] ?? '') === 'card' && (string)($order['refund_status'] ?? '') === 'pending';
     $refundMessage = $isPaidCard
         ? 'Rambursarea va fi efectuată în cel mult <strong style="color:#062b5b">15 zile calendaristice</strong>, în aceeași metodă de plată confirmată în momentul achiziției.'
-        : 'Comanda cu plata ramburs a fost oprită și nu mai ai nimic de achitat pentru ea.';
+        : 'Comanda a fost oprită și nu mai ai nimic de achitat pentru ea.';
     $invoiceAction = (string)($details['invoice_action'] ?? $order['cancellation_invoice_action'] ?? 'none');
     if ($invoiceAction === 'deleted_latest_unsent') {
         $fiscalMessage = 'Factura netrimisă în SPV a fost eliminată în siguranță, iar numărul eliberat poate fi folosit de următoarea factură.';
@@ -586,7 +615,7 @@ function gtBuildOrderCancellationEmail(array $order, array $config, array $detai
     } else {
         $fiscalMessage = 'Nu fusese emisă nicio factură pentru această comandă, așadar nu va fi creat niciun document fiscal.';
     }
-    $message = 'Comanda <strong style="color:#0763c8">' . $number . '</strong> a fost anulată și nu va mai fi pregătită sau predată curierului.';
+    $message = 'Comanda <strong style="color:#0763c8">' . $number . '</strong> a fost anulată și nu va mai fi procesată.';
     $content = '<div style="padding:18px;border:1px solid #ffd1dc;border-radius:21px;background:#fff4f7"><span style="display:block;color:#d72e5e;font-size:12px;font-weight:700;letter-spacing:.11em">MOTIVUL ANULĂRII</span><p style="margin:7px 0 0;color:#8a3650;font-size:13px;line-height:1.6">' . $reason . '</p></div>'
         . '<div style="margin-top:13px;padding:18px;border:1px solid #cfe4f5;border-radius:21px;background:#f8fbfe"><strong style="display:block;color:#062b5b;font-size:13px">Plată și rambursare</strong><p style="margin:7px 0 0;color:#4e6a89;font-size:12px;line-height:1.65">' . $refundMessage . '</p></div>'
         . '<div style="margin-top:13px;padding:18px;border:1px solid #cfe4f5;border-radius:21px;background:#ffffff"><strong style="display:block;color:#062b5b;font-size:13px">Documente fiscale</strong><p style="margin:7px 0 0;color:#4e6a89;font-size:12px;line-height:1.65">' . $fiscalMessage . '</p></div>';

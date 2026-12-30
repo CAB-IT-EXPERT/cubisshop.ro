@@ -1,4 +1,4 @@
-import type { ShopPaymentMethod, ShopPaymentSettings } from '../services/shopApi';
+import type { ShopPaymentMethod, ShopPaymentSettings, ShopShippingPaymentRules } from '../services/shopApi';
 
 export type PaymentDraft = Pick<ShopPaymentSettings, 'card_enabled' | 'cash_on_delivery_enabled' | 'google_pay_enabled' | 'apple_pay_enabled' | 'card_label' | 'cash_on_delivery_label' | 'method_order' | 'first_order_method'>;
 export type Method = {
@@ -25,3 +25,12 @@ export function checkout(settings: ShopPaymentSettings, input: PaymentDraft): {
 };
 export function stripe(settings: ShopPaymentSettings): { mode: string; note: string };
 export function elapsed(seconds: number): string;
+export type ShippingPayment = Omit<Method, 'enabled'> & {
+  enabled: boolean; active: boolean; custom: string; fallback: string;
+};
+export function shipping(settings: ShopPaymentSettings, name: string, rules?: ShopShippingPaymentRules): {
+  rows: ShippingPayment[]; visible: ShippingPayment[]; selected?: ShippingPayment; preferred?: ShippingPayment; error: string;
+};
+export type ShippingChange = { enabled: boolean } | { label: string } | { preferred: boolean } | { delta: -1 | 1 };
+export function changeShippingPayment(rules: ShopShippingPaymentRules | undefined, rows: ShippingPayment[], value: ShopPaymentMethod, change: ShippingChange): ShopShippingPaymentRules;
+export function shippingPayload(settings: ShopPaymentSettings | null, name: string, rules: ShopShippingPaymentRules | undefined, active: boolean): { payment_rules?: ShopShippingPaymentRules };

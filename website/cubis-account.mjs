@@ -102,6 +102,7 @@ function renderOrders() {
     <i>${accountIcon("package")}</i>
     <div><h3>Comanda <span>${escapeHtml(order.order_number || "")}</span></h3>
       <p>${escapeHtml(order.status_label || "Status în curs")} · ${escapeHtml(formatDate(order.created_at))} · <span>${productCountLabel(order.items)}</span></p>
+      ${order.payment_method_label ? `<p>${escapeHtml(order.payment_method_label)}</p>` : ""}
     </div>
     <strong>${money(order.total, order.currency)}</strong>
     <a href="${escapeHtml(order.tracking_url || "/urmarire-comanda")}">Urmărește</a>

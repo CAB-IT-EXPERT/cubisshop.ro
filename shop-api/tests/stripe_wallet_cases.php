@@ -115,6 +115,7 @@ verifyFlow(stripeProcessWebhook($db, $walletConfig, $event, $header)['duplicate'
 verifyFlow(createStripeWalletOrder($db, $walletConfig, $wallet, $walletBody)['payment_status'] === 'paid' && $creates === 3, 'Token replay did not create an order');
 savePaymentSettings($db, $walletDefaults, $walletConfig);
 $receipt = stripeWalletStatus($db, $walletConfig, $wallet, $ref);
+verifyFlow($receipt['order']['paymentLabel'] === STRIPE_CARD_WALLETS[$wallet]['name'], 'Receipt keeps wallet title');
 verifyFlow(customerLastPaymentMethod($db, $walletBody['customer_email']) === $wallet, 'Remember actual wallet for returning customer');
 verifyFlow(customerLastPaymentMethod($db, 'no-orders@example.invalid') === null, 'New customer uses preferred method');
 verifyFlow($receipt['payment_status'] === 'paid' && $receipt['order']['orderNumber'] === $stored['order_number'] && !isset($receipt['client_secret']), 'Receipt after deactivation');

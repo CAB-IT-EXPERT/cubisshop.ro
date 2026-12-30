@@ -4,7 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Globe2, Pencil, Plus, RefreshCw, Save, Star, Trash2, Truck, X } from 'lucide-react-native';
 import { Colors, Theme } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
-import { shopApi, ShopProductSource, ShopShippingMethod } from '@/services/shopApi';
+import { shopApi, ShopProductSource, ShopShippingMethod, type ShopPaymentSettings } from '@/services/shopApi';
+import { shippingPayload } from '@/shared/payments';
+import { ShippingPayments } from './ShippingPayments';
 import { categoryIconChanges, categoryIconDraft, type CategoryIconDraft } from '@/shared/catalog';
 import { IconLibrary, IconPicture } from './ShopCatalogManager';
 
@@ -79,12 +81,25 @@ export function ShopShippingManager() {
   const { token } = useAuth();
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<ShopShippingMethod[]>([]);
+  const [payments, setPayments] = useState<ShopPaymentSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<ShippingForm | null>(null);
   const [symbol, setSymbol] = useState<CategoryIconDraft>(() => categoryIconDraft());
   const [picking, setPicking] = useState(false);
-  const load = useCallback(async () => { if (!token) return; setLoading(true); try { const nextItems = await shopApi.listShippingMethods(token); setItems(Array.isArray(nextItems) ? nextItems : []); } catch (error) { Alert.alert('Eroare', error instanceof Error ? error.message : 'Livrarile nu au putut fi incarcate.'); } finally { setLoading(false); } }, [token]);
+  const load = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const [nextItems, settings] = await Promise.all([
+        shopApi.listShippingMethods(token), shopApi.getPaymentSettings(token).catch(() => null),
+      ]);
+      setItems(Array.isArray(nextItems) ? nextItems : []);
+      setPayments(settings);
+    } catch (error) {
+      Alert.alert('Eroare', error instanceof Error ? error.message : 'Livrările nu au putut fi încărcate.');
+    } finally { setLoading(false); }
+  }, [token]);
   useEffect(() => { void load(); }, [load]);
   if (loading) return <Loading text="Se incarca livrarile..." />;
   const open = (item?: ShopShippingMethod) => {
@@ -105,7 +120,18 @@ export function ShopShippingManager() {
       return;
     }
     const changes = categoryIconChanges(form, symbol);
+    let options;
+    try {
+      if (form.payment_rules && !payments?.shipping_rules_supported) {
+        throw new Error('Actualizează API-ul pentru a salva metodele de plată pe livrare.');
+      }
+      options = shippingPayload(payments, form.name, form.payment_rules, form.is_active);
+    } catch (error) {
+      Alert.alert('Metode de plată', error instanceof Error ? error.message : 'Verifică opțiunile de plată.');
+      return;
+    }
     const payload = {
+      ...options,
       name: form.name.trim(), description: form.description.trim(), cost: Number(form.costText.replace(',', '.')) || 0,
       return_cost: Number(form.returnCostText.replace(',', '.')) || 0, free_above: freeAbove,
       show_free_shipping_banner: form.show_free_shipping_banner, eta_label: form.eta_label.trim(),
@@ -114,7 +140,9 @@ export function ShopShippingManager() {
     setSaving(true);
     try {
       const saved = form.id ? await shopApi.updateShippingMethod(token, form.id, payload) : await shopApi.createShippingMethod(token, payload);
-      if ((Object.keys(changes).length || form.icon_background === 'white') && !('icon_url' in saved)) {
+      if (payload.payment_rules && !saved.payment_rules) {
+        Alert.alert('Metoda a fost salvată', 'Serverul nu a preluat metodele de plată. Actualizează API-ul.');
+      } else if ((Object.keys(changes).length || form.icon_background === 'white') && !('icon_url' in saved)) {
         Alert.alert('Metoda a fost salvată', 'Pentru iconiță trebuie actualizat API-ul magazinului.');
       }
       setForm(null);
@@ -189,6 +217,8 @@ export function ShopShippingManager() {
             <Toggle title="Arată bara pe site" text="Bara animată apare deasupra meniului când pragul este setat." value={form.show_free_shipping_banner} onChange={value => setForm({ ...form, show_free_shipping_banner: value })} />
             <Field label="Termen estimat" value={form.eta_label} onChangeText={value => setForm({ ...form, eta_label: value })} placeholder="1–3 zile lucrătoare" />
             <Toggle title="Livrare activă" text="Este disponibilă pe site." value={form.is_active} onChange={value => setForm({ ...form, is_active: value })} />
+            <ShippingPayments name={form.name} settings={payments} rules={form.payment_rules}
+              onChange={payment_rules => setForm({ ...form, payment_rules })} />
             <SaveButton saving={saving} label="Salvează livrarea" onPress={save} />
           </ScrollView>}
         </View>

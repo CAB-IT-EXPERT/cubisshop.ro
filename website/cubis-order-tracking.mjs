@@ -10,6 +10,15 @@ const mainStatuses = [
   { value: "completed", label: "Comandă livrată", short: "Livrată", description: "Comanda a ajuns la destinație.", icon: "home" },
 ];
 
+const pickupStatuses = mainStatuses.map(step => {
+  switch (step.value) {
+    case "processing": return { ...step, description: "Pregătim produsele pentru ridicare de la sediu." };
+    case "shipped": return { ...step, label: "Pregătită pentru ridicare", short: "La sediu", icon: "home", description: "Poți ridica produsele de la sediu în timpul programului de lucru." };
+    case "completed": return { ...step, label: "Comandă ridicată", short: "Ridicată", description: "Comanda a fost ridicată de la sediu." };
+    default: return step;
+  }
+});
+
 const exceptionalStatuses = {
   cancelled: { label: "Comandă anulată", description: "Comanda nu mai este procesată.", icon: "close", tone: "danger" },
   return_requested: { label: "Retur solicitat", description: "Solicitarea ta este verificată de echipa noastră.", icon: "rotate", tone: "return" },
@@ -89,13 +98,13 @@ function historyEntry(order, value) {
 
 function currentMeta(order) {
   return exceptionalStatuses[order.status]
-    || mainStatuses.find(status => status.value === order.status)
+    || (order.is_pickup ? pickupStatuses : mainStatuses).find(status => status.value === order.status)
     || mainStatuses[0];
 }
 
 function paymentLabel(order) {
-  if (order.payment_method === "card") return order.payment_status === "paid" ? "Card online · achitată" : "Card online";
-  return "Ramburs la curier";
+  const label = order.payment_method_label || (order.payment_method === "card" ? "Card online" : "Ramburs la curier");
+  return order.payment_status === "paid" ? label + " · achitată" : label;
 }
 
 function showState(kind, title, message) {
@@ -130,7 +139,7 @@ function progressTimeline(order) {
   const cancelled = order.status === "cancelled";
   const history = Array.isArray(order.status_history) ? order.status_history : [];
   const historyValues = new Set(history.map(entry => entry.to_status));
-  return mainStatuses.map((status, index) => {
+  return (order.is_pickup ? pickupStatuses : mainStatuses).map((status, index) => {
     const entry = historyEntry(order, status.value);
     const reached = historyValues.has(status.value) || (!cancelled && current >= index);
     const active = !exceptionalStatuses[order.status] && order.status === status.value;

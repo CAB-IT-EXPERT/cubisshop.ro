@@ -420,3 +420,4 @@ echo "PASS Concurrent transactions receive different, consecutive order numbers\
 foreach (['google_pay' => 'google', 'apple_pay' => 'apple'] as $wallet => $testPrefix) {
     require __DIR__ . '/stripe_wallet_cases.php';
 }
+require __DIR__ . '/shipping_payment_cases.php';

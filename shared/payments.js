@@ -79,4 +79,60 @@ function elapsed(seconds) {
   return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
 }
 
-module.exports = { methods, available, draft, move, checkout, stripe, elapsed };
+// Inherit global settings until the merchant edits this particular delivery.
+function shipping(settings, name, rules = {}) {
+  const pickup = /^ridicare(?:\s+personal[ăa])?\s+(?:de\s+la|din|la)\s+sediul?\b/iu.test(name.trim());
+  const rows = orderedMethods(rules.order ?? settings.method_order).map(method => {
+    const active = Boolean(settings[method.enabled]) && available(method, settings);
+    const enabled = active && !rules.disabled?.includes(method.value);
+    const fallback = pickup && method.id === 'cod' ? 'Plată la ridicarea din sediu (Numerar / Card)'
+      : (method.label && settings[method.label]?.trim()) || method.title;
+    return { ...method, fallback, active, enabled, custom: rules.labels?.[method.value] ?? '' };
+  });
+  const visible = rows.filter(row => row.enabled);
+  const preferred = visible.find(row => row.value === rules.default);
+  const selected = preferred || visible.find(row => row.value === settings.first_order_method) || visible[0];
+  const error = visible.some(row => row.id === 'card' || row.id === 'cod') ? ''
+    : 'Activează cardul online sau plata la primire. Nu toți clienții pot folosi un portofel digital.';
+  return { rows, visible, selected, preferred, error };
+}
+
+function changeShippingPayment(rules = {}, rows, value, change) {
+  const next = { ...rules };
+  if ('enabled' in change) {
+    const disabled = new Set(rules.disabled);
+    if (change.enabled) disabled.delete(value);
+    else {
+      disabled.add(value);
+      if (value === rules.default) delete next.default;
+    }
+    next.disabled = [...disabled];
+  }
+  if ('label' in change) {
+    next.labels = { ...rules.labels };
+    if (change.label) next.labels[value] = change.label;
+    else delete next.labels[value];
+  }
+  if ('preferred' in change) {
+    if (change.preferred) next.default = value;
+    else delete next.default;
+  }
+  if ('delta' in change) {
+    next.order = move({ method_order: rows.map(row => row.value) }, value, change.delta).method_order;
+  }
+  return next;
+}
+
+function shippingPayload(settings, name, rules, active) {
+  if (!settings || !rules) return {};
+  const view = shipping(settings, name, rules);
+  if (active && view.error) throw new Error(view.error);
+  const labels = {};
+  for (const row of view.rows) if (row.custom.trim()) labels[row.value] = row.custom.trim();
+  return { payment_rules: { disabled: rules.disabled ?? [], labels,
+    ...(rules.order ? { order: rules.order } : {}),
+    ...(view.preferred ? { default: view.preferred.value } : {}),
+  } };
+}
+
+module.exports = { methods, available, draft, move, checkout, stripe, elapsed, shipping, changeShippingPayment, shippingPayload };

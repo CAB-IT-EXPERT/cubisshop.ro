@@ -54,7 +54,8 @@ if (is_file($nirBundlePath) && filesize($nirBundlePath) > 0) require_once $nirBu
 const SHOP_CATEGORY_SECOND_HAND_ID = '8f1ac397-76ab-4bd9-9f60-1cd239cf2573';
 const SHOP_CATEGORY_SECOND_HAND_KEY = 'second_hand_scooters';
 require_once __DIR__ . '/category-icons.php';
-const CUBIS_SHOP_SCHEMA_VERSION = 2026123001;
+require_once __DIR__ . '/shipping-payments.php';
+const CUBIS_SHOP_SCHEMA_VERSION = 2026123002;
 const CUBIS_ADMIN_PASSWORD_MIN_LENGTH = 6;
 // Document revisions shown at checkout. The actual consent time is recorded separately.
 const CUBIS_TERMS_VERSION = '2026-12-25';
@@ -789,6 +790,7 @@ function ensureShopSchema(PDO $db): void {
             return_cost DECIMAL(12,2) NOT NULL DEFAULT 0,
             free_above DECIMAL(12,2) NULL,
             show_free_shipping_banner TINYINT(1) NOT NULL DEFAULT 0,
+            payment_rules TEXT NULL,
             eta_label VARCHAR(120) NULL,
             is_active TINYINT(1) NOT NULL DEFAULT 1,
             sort_order INT NOT NULL DEFAULT 0,
@@ -797,6 +799,9 @@ function ensureShopSchema(PDO $db): void {
             INDEX idx_shop_shipping_active (is_active, sort_order)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
+    if (!$db->query("SHOW COLUMNS FROM shop_shipping_methods LIKE 'payment_rules'")->fetch()) {
+        $db->exec("ALTER TABLE shop_shipping_methods ADD COLUMN payment_rules TEXT NULL");
+    }
     if (!$db->query("SHOW COLUMNS FROM shop_shipping_methods LIKE 'return_cost'")->fetch()) {
         $db->exec("ALTER TABLE shop_shipping_methods ADD COLUMN return_cost DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER cost");
     }
@@ -1624,6 +1629,7 @@ function ensureShopSchema(PDO $db): void {
             status VARCHAR(30) NOT NULL DEFAULT 'new',
             payment_status VARCHAR(30) NOT NULL DEFAULT 'pending',
             payment_method VARCHAR(40) NOT NULL,
+            payment_method_label VARCHAR(120) NULL,
             customer_id CHAR(36) NULL,
             customer_name VARCHAR(180) NOT NULL,
             customer_email VARCHAR(180) NULL,
@@ -1706,6 +1712,7 @@ function ensureShopSchema(PDO $db): void {
         'promotion_code' => 'VARCHAR(80) NULL AFTER promotion_id',
         'promotion_scope' => 'VARCHAR(20) NULL AFTER promotion_code',
         'customer_id' => 'CHAR(36) NULL AFTER payment_method',
+        'payment_method_label' => 'VARCHAR(120) NULL AFTER payment_method',
     ];
     foreach ($promotionOrderColumns as $column => $definition) {
         if (!$db->query("SHOW COLUMNS FROM shop_orders LIKE " . $db->quote($column))->fetch()) {
@@ -2406,7 +2413,7 @@ function customerAddressPayload(array $body): array {
 
 function customerOrderResponse(array $order): array {
     $allowed = [
-        'id', 'order_number', 'status', 'payment_status', 'payment_method', 'customer_name', 'customer_email',
+        'id', 'order_number', 'status', 'payment_status', 'payment_method', 'payment_method_label', 'customer_name', 'customer_email',
         'customer_phone', 'customer_type', 'customer_contact_name', 'customer_display_name', 'company_name', 'company_cui', 'company_registration_number', 'company_address',
         'address', 'city', 'county', 'postal_code', 'customer_notes', 'shipping_method_name',
         'subtotal', 'discount_total', 'promotion_code', 'promotion_scope', 'shipping_cost', 'total', 'vat_payer', 'currency', 'tracking_token', 'items', 'status_history',
@@ -2416,7 +2423,7 @@ function customerOrderResponse(array $order): array {
     ];
     $response = array_intersect_key($order, array_flip($allowed));
     $response['status'] = publicOrderStatus((string)($order['status'] ?? 'new'));
-    $response['status_label'] = (string)gtOrderStatusMeta((string)$response['status'])['label'];
+    $response['status_label'] = (string)gtOrderStatusMeta((string)$response['status'], shopIsOfficePickup((string)($order['shipping_method_name'] ?? '')))['label'];
     $response['status_history'] = publicOrderHistory((array)($response['status_history'] ?? []));
     $response['tracking_url'] = '/urmarire-comanda?token=' . rawurlencode((string)($order['tracking_token'] ?? ''));
     $response['can_request_return'] = !empty($order['return_eligibility']['eligible']);
@@ -4306,6 +4313,22 @@ function paymentSettings(PDO $db, ?array $config = null): array {
 }
 
 function savePaymentSettings(PDO $db, array $body, array $config): array {
+    $db->beginTransaction();
+    try {
+        $saved = writePaymentSettings($db, $body, $config);
+        // A global switch must not leave a delivery with wallet-only payments.
+        foreach ($db->query('SELECT name, payment_rules FROM shop_shipping_methods WHERE is_active = 1 AND payment_rules IS NOT NULL FOR UPDATE') as $shipping) {
+            requireShippingPayment($shipping, $saved);
+        }
+        $db->commit();
+        return $saved;
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
+}
+
+function writePaymentSettings(PDO $db, array $body, array $config): array {
     $card = boolValue($body['card_enabled'] ?? false);
     $cod = boolValue($body['cash_on_delivery_enabled'] ?? true, true);
     if (!$cod && (!$card || !stripeIsConfigured($config))) {
@@ -4555,7 +4578,19 @@ function receiptLocationList(PDO $db, int $companyId = 0): array {
     return array_map('receiptLocationRow', $stmt->fetchAll());
 }
 
-function shippingRow(array $row, array $config): array {
+function shippingRow(array $row, array $config, ?array $publicPayments = null): array {
+    if ($publicPayments !== null) {
+        $row['payment_rules'] = shippingPaymentRules($row['payment_rules'] ?? null);
+        $row['payment_options'] = shippingPaymentOptions($row, $publicPayments);
+        $row['payment_order'] = array_keys($row['payment_options']);
+        $preferred = $row['payment_rules']['default'] ?? '';
+        $row['payment_default'] = isset($row['payment_options'][$preferred]) ? $preferred : null;
+        $row['is_pickup'] = shopIsOfficePickup($row['name']);
+        unset($row['payment_rules']);
+    } else {
+        $row['payment_rules'] = shippingPaymentRules($row['payment_rules'] ?? null);
+        if (!$row['payment_rules']['labels']) unset($row['payment_rules']['labels']);
+    }
     $row['icon_background'] = ($row['icon_background'] ?? '') === 'white' ? 'white' : 'transparent';
     $row['icon_key'] = $row['icon_key'] ?? null;
     $row['icon_url'] = !empty($row['icon_path']) ? rtrim($config['public_base_url'], '/') . '/' . $row['icon_path'] : null;
@@ -4577,11 +4612,14 @@ function shippingMethodForUpdate(PDO $db, string $id): ?array {
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
-function saveShippingMethod(PDO $db, array $body, ?string $id): ?array {
+function saveShippingMethod(PDO $db, array $body, ?string $id, ?array $config = null): ?array {
     $creating = $id === null;
     $id ??= uuidV4();
     $db->beginTransaction();
     try {
+        if ($config !== null && $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') {
+            $db->query('SELECT id FROM shop_payment_settings WHERE id = 1 FOR UPDATE')->fetch();
+        }
         $current = $creating ? [] : shippingMethodForUpdate($db, $id);
         if ($current === null) {
             $db->rollBack();
@@ -4590,11 +4628,23 @@ function saveShippingMethod(PDO $db, array $body, ?string $id): ?array {
         $values = $body + $current;
         $name = mb_substr(trim((string)($values['name'] ?? '')), 0, 120);
         if ($name === '') throw new InvalidArgumentException('Numele livrării este obligatoriu.');
+        if (array_key_exists('payment_rules', $body) && !is_array($body['payment_rules'])) {
+            throw new InvalidArgumentException('Configurarea metodelor de plată nu este validă.');
+        }
+        $rules = shippingPaymentRules($values['payment_rules'] ?? null);
+        if ($config !== null && boolValue($values['is_active'] ?? true, true)) {
+            $settings = paymentSettings($db, $config);
+            requireShippingPayment(['name' => $name, 'payment_rules' => $rules], $settings);
+            if (isset($body['payment_rules']['default']) && !paymentMethodAvailable($rules['default'], $settings)) {
+                throw new InvalidArgumentException('Metoda implicită este oprită în setările generale. Alege alta.');
+            }
+        }
         $freeAbove = moneyValue($values['free_above'] ?? null, 'Pragul de gratuitate', true);
         $banner = boolValue($values['show_free_shipping_banner'] ?? false);
         if ($banner && !($freeAbove > 0)) throw new InvalidArgumentException('Setează un prag mai mare de zero pentru bara de livrare gratuită.');
         $params = [
-            $name, mb_substr(trim((string)($values['description'] ?? '')), 0, 500),
+            $name, array_filter($rules) ? json_encode($rules, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
+            mb_substr(trim((string)($values['description'] ?? '')), 0, 500),
             moneyValue($values['cost'] ?? 0, 'Costul livrării'), moneyValue($values['return_cost'] ?? 0, 'Costul returului'),
             $freeAbove, $banner ? 1 : 0, mb_substr(trim((string)($values['eta_label'] ?? '')), 0, 120),
             boolValue($values['is_active'] ?? true, true) ? 1 : 0, (int)($values['sort_order'] ?? 0),
@@ -4603,8 +4653,8 @@ function saveShippingMethod(PDO $db, array $body, ?string $id): ?array {
         if (!in_array($background, ['transparent', 'white'], true)) throw new InvalidArgumentException('Fundal de iconiță necunoscut.');
         [$iconKey, $iconPath] = nextCategoryIcon($body, $current);
         $sql = $creating
-            ? 'INSERT INTO shop_shipping_methods (name, description, cost, return_cost, free_above, show_free_shipping_banner, eta_label, is_active, sort_order, icon_key, icon_path, icon_background, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            : 'UPDATE shop_shipping_methods SET name = ?, description = ?, cost = ?, return_cost = ?, free_above = ?, show_free_shipping_banner = ?, eta_label = ?, is_active = ?, sort_order = ?, icon_key = ?, icon_path = ?, icon_background = ? WHERE id = ?';
+            ? 'INSERT INTO shop_shipping_methods (name, payment_rules, description, cost, return_cost, free_above, show_free_shipping_banner, eta_label, is_active, sort_order, icon_key, icon_path, icon_background, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            : 'UPDATE shop_shipping_methods SET name = ?, payment_rules = ?, description = ?, cost = ?, return_cost = ?, free_above = ?, show_free_shipping_banner = ?, eta_label = ?, is_active = ?, sort_order = ?, icon_key = ?, icon_path = ?, icon_background = ? WHERE id = ?';
         $db->prepare($sql)->execute([...$params, $iconKey, $iconPath, $background, $id]);
         $saved = shippingMethodForUpdate($db, $id);
         $db->commit();
@@ -5777,12 +5827,15 @@ function publicTrackingOrder(array $order): array {
         'created_at' => (string)($entry['created_at'] ?? ''),
     ], publicOrderHistory((array)($order['status_history'] ?? [])));
     $publicStatus = publicOrderStatus((string)$order['status']);
+    $pickup = shopIsOfficePickup((string)($order['shipping_method_name'] ?? ''));
     return [
         'order_number' => (string)$order['order_number'],
         'status' => $publicStatus,
-        'status_label' => (string)gtOrderStatusMeta($publicStatus)['label'],
+        'status_label' => (string)gtOrderStatusMeta($publicStatus, $pickup)['label'],
+        'is_pickup' => $pickup,
         'payment_status' => (string)$order['payment_status'],
         'payment_method' => (string)$order['payment_method'],
+        'payment_method_label' => shopOrderPaymentLabel($order),
         'can_cancel' => GtrotsOrderCancellation::canCancelStatus((string)$order['status']),
         'can_request_return' => !empty($order['return_eligibility']['eligible']),
         'return_eligibility' => (array)($order['return_eligibility'] ?? []),
@@ -5873,32 +5926,39 @@ function createPublicOrder(PDO $db, array $body, array $config, ?int $walletAmou
     }
     $items = is_array($body['items'] ?? null) ? array_values($body['items']) : [];
     if (!$items || count($items) > 50) throw new InvalidArgumentException('Comanda trebuie sa contina intre 1 si 50 de produse.');
-    $payments = paymentSettings($db, $config);
-    $paymentMethod = trim((string)($body['payment_method'] ?? 'cash_on_delivery'));
-    if ($walletAmount !== null) {
-        stripeWalletRequireEnabled($payments, $paymentMethod);
-        // The wallet funds a Stripe card payment. Keep the existing fiscal flow.
-        $paymentMethod = 'card';
-    } elseif ($paymentMethod === 'card' && (!$payments['card_enabled'] || !$payments['stripe_configured'])) {
-        throw new InvalidArgumentException('Plata cu cardul nu este activa.');
-    }
-    if ($paymentMethod === 'cash_on_delivery' && !$payments['cash_on_delivery_enabled']) throw new InvalidArgumentException('Plata ramburs nu este activa.');
-    if (!in_array($paymentMethod, ['card', 'cash_on_delivery'], true)) throw new InvalidArgumentException('Metoda de plata nu este valida.');
+    $selectedPayment = trim((string)($body['payment_method'] ?? 'cash_on_delivery'));
     $customerEmail = mb_substr(trim((string)($body['customer_email'] ?? '')), 0, 180);
     if (!filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
         throw new InvalidArgumentException('Completeaza o adresa de e-mail valida.');
     }
     $shippingId = existingReference($db, 'shop_shipping_methods', $body['shipping_method_id'] ?? null, 'Metoda de livrare');
     if (!$shippingId) throw new InvalidArgumentException('Alege metoda de livrare.');
-    $shippingStmt = $db->prepare('SELECT * FROM shop_shipping_methods WHERE id = ? AND is_active = 1');
-    $shippingStmt->execute([$shippingId]);
-    $shipping = $shippingStmt->fetch();
-    if (!$shipping) throw new InvalidArgumentException('Metoda de livrare nu este activa.');
     $customer = optionalCustomer($db);
     $deviceHash = promotionDeviceHash($body);
 
     $db->beginTransaction();
     try {
+        // Both configuration reads use one consistent transaction snapshot. Don't
+        // serialize unrelated orders by locking a shipping method for updates.
+        $shippingStmt = $db->prepare('SELECT * FROM shop_shipping_methods WHERE id = ? AND is_active = 1');
+        $shippingStmt->execute([$shippingId]);
+        $shipping = $shippingStmt->fetch();
+        if (!$shipping) throw new InvalidArgumentException('Metoda de livrare nu este activă.');
+        $paymentMethod = $selectedPayment;
+        $payments = paymentSettings($db, $config);
+        if ($walletAmount !== null) {
+            stripeWalletRequireEnabled($payments, $paymentMethod);
+            // The wallet funds a Stripe card payment. Keep the existing fiscal flow.
+            $paymentMethod = 'card';
+        } elseif ($paymentMethod === 'card' && (!$payments['card_enabled'] || !$payments['stripe_configured'])) {
+            throw new InvalidArgumentException('Plata cu cardul nu este activa.');
+        }
+        if ($paymentMethod === 'cash_on_delivery' && !$payments['cash_on_delivery_enabled']) throw new InvalidArgumentException('Plata ramburs nu este activa.');
+        if (!in_array($paymentMethod, ['card', 'cash_on_delivery'], true)) throw new InvalidArgumentException('Metoda de plata nu este valida.');
+        $paymentLabel = shippingPaymentOptions($shipping, $payments)[$selectedPayment] ?? null;
+        if ($paymentLabel === null) {
+            throw new InvalidArgumentException('Metoda de plată nu mai este disponibilă pentru această livrare. Reîncarcă pagina și alege din nou.');
+        }
         $productStmt = $db->prepare('SELECT p.* FROM shop_products p LEFT JOIN shop_product_sources s ON s.id = p.source_id WHERE p.id = ? AND p.is_active = 1 AND (p.source_id IS NULL OR COALESCE(s.is_active, 1) = 1) FOR UPDATE');
         $allocated = [];
         $resolvedItems = [];
@@ -5957,9 +6017,9 @@ function createPublicOrder(PDO $db, array $body, array $config, ?int $walletAmou
         // Orice comandă abia primită este nouă; Stripe o confirmă automat numai după plata reușită.
         $initialStatus = 'new';
         $trackingToken = bin2hex(random_bytes(24));
-        $insertOrder = $db->prepare('INSERT INTO shop_orders (id, order_number, status, payment_status, payment_method, customer_id, customer_name, customer_email, customer_phone, customer_type, company_name, company_cui, company_registration_number, company_address, address, city, county, postal_code, customer_notes, terms_accepted_at, terms_version, return_policy_version, newsletter_opt_in, newsletter_opt_in_at, shipping_method_id, shipping_method_name, return_shipping_cost_snapshot, subtotal, discount_total, promotion_id, promotion_code, promotion_scope, shipping_cost, total, vat_payer, vat_rate, vat_total, net_total, currency, tracking_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $insertOrder = $db->prepare('INSERT INTO shop_orders (id, order_number, status, payment_status, payment_method, payment_method_label, customer_id, customer_name, customer_email, customer_phone, customer_type, company_name, company_cui, company_registration_number, company_address, address, city, county, postal_code, customer_notes, terms_accepted_at, terms_version, return_policy_version, newsletter_opt_in, newsletter_opt_in_at, shipping_method_id, shipping_method_name, return_shipping_cost_snapshot, subtotal, discount_total, promotion_id, promotion_code, promotion_scope, shipping_cost, total, vat_payer, vat_rate, vat_total, net_total, currency, tracking_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $insertOrder->execute([
-            $orderId, $orderNumber, $initialStatus, 'pending', $paymentMethod, $customer['id'] ?? null, $name,
+            $orderId, $orderNumber, $initialStatus, 'pending', $paymentMethod, $paymentLabel, $customer['id'] ?? null, $name,
             $customerEmail ?: null, $phone, $customerType, $customerType === 'company' ? $companyName : null,
             $customerType === 'company' ? $companyCui : null,
             $customerType === 'company' ? $companyRegistrationNumber : null,
@@ -6807,7 +6867,7 @@ try {
         unset($publicPayments['stripe_synced_products'], $publicPayments['stripe_sync_errors']);
         jsonResponse([
             'payments' => $publicPayments,
-            'shipping_methods' => array_map(fn($row) => shippingRow($row, $config), $shipping),
+            'shipping_methods' => array_map(fn($row) => shippingRow($row, $config, $publicPayments), $shipping),
             'tax' => [
                 'vat_payer' => boolValue($companyTax['vat_payer'] ?? false),
                 'prices_include_vat' => true,
@@ -8506,7 +8566,7 @@ try {
         // Dashboardul foloseste doar rezumatul. Nu mai hidratam produsele,
         // istoricul si factura pentru fiecare comanda (era un N+1 costisitor).
         $recentRows = $db->query(
-            'SELECT id, order_number, status, payment_status, payment_method,
+            'SELECT id, order_number, status, payment_status, payment_method, payment_method_label,
                     customer_name, customer_type, company_name, total, currency, created_at
              FROM shop_orders
              WHERE status = "new"
@@ -8550,6 +8610,7 @@ try {
                 'status' => (string)$row['status'],
                 'payment_status' => (string)$row['payment_status'],
                 'payment_method' => (string)$row['payment_method'],
+                'payment_method_label' => shopOrderPaymentLabel($row),
                 'customer_name' => (string)$row['customer_name'],
                 'customer_display_name' => gtOrderCustomerDisplayName($row),
                 'total' => (float)$row['total'],
@@ -9291,7 +9352,7 @@ try {
                     WHEN "cancelled" THEN "comanda anulata"
                     ELSE ""
                 END,
-                o.payment_method,
+                o.payment_method, o.payment_method_label,
                 CASE WHEN o.payment_method = "card" THEN "card online plata cu cardul" ELSE "ramburs la curier plata ramburs numerar cash" END,
                 o.payment_status,
                 CASE o.payment_status WHEN "pending" THEN "in asteptare" WHEN "paid" THEN "platita" WHEN "failed" THEN "esuata" WHEN "refunded" THEN "rambursata" ELSE "" END,
@@ -9751,7 +9812,7 @@ try {
         jsonResponse($order);
     }
 
-    if ($action === 'getPaymentSettings' && $method === 'GET') jsonResponse(paymentSettings($db, $config));
+    if ($action === 'getPaymentSettings' && $method === 'GET') jsonResponse(paymentSettings($db, $config) + ['shipping_rules_supported' => true]);
 
     if ($action === 'listReceiptLocations' && $method === 'GET') {
         jsonResponse(receiptLocationList($db, max(0, (int)($_GET['company_id'] ?? 0))));
@@ -9931,12 +9992,12 @@ try {
     }
 
     if ($action === 'createShippingMethod' && $method === 'POST') {
-        jsonResponse(shippingRow(saveShippingMethod($db, $body, null), $config), 201);
+        jsonResponse(shippingRow(saveShippingMethod($db, $body, null, $config), $config), 201);
     }
 
     if ($action === 'updateShippingMethod' && in_array($method, ['PUT', 'PATCH'], true)) {
         $id = trim((string)($_GET['id'] ?? ($body['id'] ?? '')));
-        $saved = saveShippingMethod($db, $body, $id);
+        $saved = saveShippingMethod($db, $body, $id, $config);
         if (!$saved) jsonResponse(['error' => 'Metoda de livrare nu există.'], 404);
         jsonResponse(shippingRow($saved, $config));
     }

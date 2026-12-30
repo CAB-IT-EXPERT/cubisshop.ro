@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/shipping-payments.php';
+
 require_once __DIR__ . '/document-branding.php';
 require_once __DIR__ . '/email-presentation.php';
 require_once __DIR__ . '/invoice-theme.php';
@@ -1837,7 +1839,7 @@ final class GtrotsInvoiceService
             'share_capital' => (string)($company['share_capital'] ?? ''),
             'vat_payer' => !empty($company['vat_payer']),
         ];
-        $paymentMethod = (string)($order['payment_method'] ?? '') === 'card' ? 'Card online' : 'Ramburs la curier';
+        $paymentMethod = shopOrderPaymentLabel($order);
         $promotionNote = trim((string)($order['promotion_code'] ?? '')) !== ''
             ? 'Reducerea aferentă codului ' . trim((string)$order['promotion_code']) . ' este inclusă în prețurile pozițiilor.'
             : '';

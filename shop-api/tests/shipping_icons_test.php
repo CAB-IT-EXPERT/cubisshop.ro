@@ -11,7 +11,7 @@ $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_
 $db->exec('CREATE TABLE shop_shipping_methods (
     id TEXT PRIMARY KEY, name TEXT, description TEXT, cost REAL, return_cost REAL, free_above REAL,
     show_free_shipping_banner INTEGER, eta_label TEXT, is_active INTEGER, sort_order INTEGER,
-    icon_key TEXT, icon_path TEXT, icon_background TEXT
+    icon_key TEXT, icon_path TEXT, icon_background TEXT, payment_rules TEXT
 )');
 $config = ['public_base_url' => 'https://example.invalid/shop-api'];
 $page = categoryIconPage('', 'shipping', 1);

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/shipping-payments.php';
+
 require_once __DIR__ . '/email-presentation.php';
 
 /**
@@ -95,8 +97,8 @@ function gtBuildAdminOrderNotificationEmail(array $order, array $config, string 
     $customerEmail = gtEmailEscape((string)($order['customer_email'] ?? ''));
     $customerPhone = gtEmailEscape((string)($order['customer_phone'] ?? ''));
     $createdAt = gtEmailEscape(date('d.m.Y, H:i', strtotime((string)($order['created_at'] ?? 'now'))));
-    $paymentMethod = (string)($order['payment_method'] ?? '') === 'card' ? 'Card online · plată confirmată' : 'Ramburs la curier · comandă finalizată';
-    $paymentStatus = (string)($order['payment_status'] ?? '') === 'paid' ? 'Plătită' : ((string)($order['payment_method'] ?? '') === 'card' ? 'În verificare' : 'De încasat la livrare');
+    $paymentMethod = shopOrderPaymentLabel($order);
+    $paymentStatus = (string)($order['payment_status'] ?? '') === 'paid' ? 'Plătită' : ((string)($order['payment_method'] ?? '') === 'card' ? 'În verificare' : (shopIsOfficePickup((string)($order['shipping_method_name'] ?? '')) ? 'De încasat la sediu' : 'De încasat la livrare'));
     $addressParts = array_filter([
         trim((string)($order['address'] ?? '')),
         trim((string)($order['city'] ?? '')),

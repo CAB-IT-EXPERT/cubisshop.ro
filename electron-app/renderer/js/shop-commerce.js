@@ -644,6 +644,9 @@
         <label><span class="shop-shipping-field-label">Nume metodă <i>Obligatoriu</i></span><input id="shop-shipping-name" required maxlength="120" placeholder="Ex: Curier rapid național" /></label><label><span class="shop-shipping-field-label">Descriere <i>Opțional</i></span><textarea id="shop-shipping-description" rows="3" maxlength="500" placeholder="Ex. Livrare prin curier la adresa indicată"></textarea></label></section>
       <section class="shop-shipping-editor-section"><header><span>02</span><div><strong>Costuri și prag gratuit</strong><small>Valorile sunt afișate în lei și pot fi modificate oricând.</small></div></header><div class="shop-shipping-pricing-grid"><label><span class="shop-shipping-field-label">Cost livrare <i>Obligatoriu</i></span><div class="shop-shipping-input-with-unit">${moneyIcon}<input id="shop-shipping-cost" type="number" min="0" step="0.01" required /><b>lei</b></div><small>Taxa achitată de client.</small></label><label><span class="shop-shipping-field-label">Cost retur curier <i>Obligatoriu</i></span><div class="shop-shipping-input-with-unit return">${moneyIcon}<input id="shop-shipping-return-cost" type="number" min="0" step="0.01" required /><b>lei</b></div><small>Costul implicit pentru retur.</small></label><label><span class="shop-shipping-field-label">Livrare gratuită de la <i>Opțional</i></span><div class="shop-shipping-input-with-unit free">${moneyIcon}<input id="shop-shipping-free" type="number" min="0" step="0.01" placeholder="Fără prag" /><b>lei</b></div><small>Se aplică și la suma exactă. Lasă liber dacă nu oferi gratuitate.</small></label></div><label class="shop-shipping-eta-field"><span class="shop-shipping-field-label">Termen estimat <i>Opțional</i></span><div class="shop-shipping-input-with-unit eta">${clockIcon}<input id="shop-shipping-eta" maxlength="120" placeholder="Ex: 1–2 zile lucrătoare" /></div><small>Apare lângă metoda de livrare în magazin.</small></label></section>
       <section class="shop-shipping-editor-section shop-shipping-availability"><header><span>03</span><div><strong>Vizibilitate și promovare</strong><small>Alege cum este prezentată metoda în magazin.</small></div></header><div class="shop-shipping-switches"><label class="shop-shipping-switch-card"><span class="shop-shipping-switch-icon banner">${bannerIcon}</span><span><b>Bară de livrare gratuită</b><small>Apare animată deasupra meniului când pragul este setat.</small></span><input id="shop-shipping-free-banner" type="checkbox" /></label><label class="shop-shipping-switch-card active"><span class="shop-shipping-switch-icon">${activeIcon}</span><span><b>Livrare activă</b><small>Metoda este disponibilă și poate fi selectată pe site.</small></span><input id="shop-shipping-active" type="checkbox" checked /></label></div></section>
+      <section class="shop-shipping-editor-section"><header><span>04</span><div><strong>Metode de plată</strong><small>Alege ce poate folosi clientul doar pentru această livrare, în ce ordine și ce metodă apare selectată.</small></div></header>
+        <div id="shop-shipping-payments"></div>
+      </section>
     </div><footer class="shop-shipping-modal-footer"><span><small>CONFIGURARE LIVRARE</small><b>Modificările se aplică imediat în magazin.</b></span><div><button type="button" class="btn-ghost" data-commerce-close="shop-shipping-modal">Renunță</button><button type="submit" class="btn-primary" id="shop-shipping-save">Salvează livrarea</button></div></footer></form></div>`;
   }
   function customerModal() {
@@ -1844,9 +1847,9 @@
       const dashboardPaymentLabels = { pending: 'În așteptare', paid: 'Plătită', failed: 'Eșuată', refunded: 'Rambursată' };
       const recent = recentNewOrders.map(order => {
         const paymentState = ['pending', 'paid', 'failed', 'refunded'].includes(order.payment_status) ? order.payment_status : 'pending';
-        const paymentMethod = order.payment_method === 'card' ? 'Card online' : 'Ramburs';
+        const paymentMethod = order.payment_method_label || (order.payment_method === 'card' ? 'Card online' : 'Ramburs');
         const paymentMethodClass = order.payment_method === 'card' ? 'card' : 'cash';
-        return `<button type="button" class="shop-dashboard-order" data-dashboard-order-open="${esc(order.id)}"><span class="shop-dashboard-order-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h2l1.7 9.1a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L20 8H6"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/></svg><i></i></span><span class="shop-dashboard-order-copy"><span class="shop-dashboard-order-head"><strong>${esc(order.order_number)}</strong><em class="new"><i></i>Comandă nouă</em></span><small>${esc(orderCustomerDisplayName(order))} · ${esc(dateTime(order.created_at))}</small><span class="shop-dashboard-order-payment"><i class="method ${paymentMethodClass}">${paymentMethod}</i><i class="state ${paymentState}"><b></b>${esc(dashboardPaymentLabels[paymentState])}</i></span></span><span class="shop-dashboard-order-total"><small>Total comandă</small><b>${money(order.total)}</b><em class="shop-dashboard-order-open-label">Deschide <svg viewBox="0 0 20 20"><path d="M4 10h11m-4-4 4 4-4 4"/></svg></em></span></button>`;
+        return `<button type="button" class="shop-dashboard-order" data-dashboard-order-open="${esc(order.id)}"><span class="shop-dashboard-order-marker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h2l1.7 9.1a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L20 8H6"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/></svg><i></i></span><span class="shop-dashboard-order-copy"><span class="shop-dashboard-order-head"><strong>${esc(order.order_number)}</strong><em class="new"><i></i>Comandă nouă</em></span><small>${esc(orderCustomerDisplayName(order))} · ${esc(dateTime(order.created_at))}</small><span class="shop-dashboard-order-payment"><i class="method ${paymentMethodClass}">${esc(paymentMethod)}</i><i class="state ${paymentState}"><b></b>${esc(dashboardPaymentLabels[paymentState])}</i></span></span><span class="shop-dashboard-order-total"><small>Total comandă</small><b>${money(order.total)}</b><em class="shop-dashboard-order-open-label">Deschide <svg viewBox="0 0 20 20"><path d="M4 10h11m-4-4 4 4-4 4"/></svg></em></span></button>`;
       }).join('') || '<p class="shop-dashboard-empty">Nu există comenzi noi.</p>';
       const quickActions = [
         { target: 'shop-products', tone: 'orange', code: 'CATALOG', title: 'Produse', description: 'Adaugă sau editează catalogul.', icon: '<svg viewBox="0 0 24 24"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 12 8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/></svg>' },
@@ -3454,13 +3457,12 @@
   }
   function orderPaymentChips(order, labels) {
     const isCard = order.payment_method === 'card';
-    const method = isCard ? 'card' : 'cash';
-    const methodLabel = isCard ? 'Card online' : 'Ramburs';
+    const methodLabel = order.payment_method_label || (isCard ? 'Card online' : 'Ramburs');
     const methodIcon = isCard
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/></svg>'
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="12" cy="12" r="2.5"/><path d="M7 9.5a2.5 2.5 0 0 1-1.5 2.3M17 14.5a2.5 2.5 0 0 1 1.5-2.3"/></svg>';
     const paymentState = ['pending', 'paid', 'failed', 'refunded'].includes(order.payment_status) ? order.payment_status : 'pending';
-    return `<div class="order-payment"><span>${methodIcon}${methodLabel}</span>
+    return `<div class="order-payment"><span>${methodIcon}${esc(methodLabel)}</span>
       <small class="${paymentState}">${esc(labels[paymentState] || paymentState)}</small></div>`;
   }
   function orderListRow(order, paymentLabels) {
@@ -3495,7 +3497,7 @@
       const created = new Date(String(order.created_at || '').replace(' ', 'T'));
       const createdLabels = Number.isNaN(created.getTime()) ? [] : [created.toLocaleDateString('ro-RO'), created.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }), created.toLocaleString('ro-RO')];
       const customerKind = orderCustomerKind(order);
-      const searchText = normalizeSearch([order.order_number, orderCustomerDisplayName(order), order.customer_name, order.customer_phone, order.customer_email, customerKind.short, customerKind.label, order.company_name, order.company_cui, order.company_registration_number, order.company_address, order.address, order.city, order.county, order.postal_code, order.created_at, ...createdLabels, order.status, statusLabels[order.status], statusShortLabels[order.status], order.payment_method, order.payment_method === 'card' ? 'card online plata cu cardul' : 'ramburs la curier plata ramburs numerar cash', order.payment_status, paymentStatusLabels[order.payment_status], ...(Array.isArray(order.items) ? order.items.flatMap(item => [item.product_name, item.product_sku]) : [])].join(' '));
+      const searchText = normalizeSearch([order.order_number, orderCustomerDisplayName(order), order.customer_name, order.customer_phone, order.customer_email, customerKind.short, customerKind.label, order.company_name, order.company_cui, order.company_registration_number, order.company_address, order.address, order.city, order.county, order.postal_code, order.created_at, ...createdLabels, order.status, statusLabels[order.status], statusShortLabels[order.status], order.payment_method, order.payment_method_label, order.payment_method === 'card' ? 'card online plata cu cardul' : 'ramburs la curier plata ramburs numerar cash', order.payment_status, paymentStatusLabels[order.payment_status], ...(Array.isArray(order.items) ? order.items.flatMap(item => [item.product_name, item.product_sku]) : [])].join(' '));
       const compactSearchText = searchText.replace(/\s+/g, '');
       if (searchTerms.length && !searchTerms.every(searchTerm => searchText.includes(searchTerm) || compactSearchText.includes(searchTerm.replace(/\s+/g, '')))) return false;
       if (state.orderStatusFilter === 'returned' && !['return_confirmed', 'refunded'].includes(order.status)) return false;
@@ -3998,7 +4000,7 @@
         <button type="button" data-order-whatsapp>${whatsappIcon}WhatsApp</button>
       </div>` : ''}
     </section>`;
-    const paymentText = order.payment_method === 'card' ? 'Card online' : 'Ramburs la curier';
+    const paymentText = esc(order.payment_method_label || (order.payment_method === 'card' ? 'Card online' : 'Ramburs la curier'));
     const deliveryCard = `<section class="od-card od-delivery">
       <div class="od-heading"><h3>${deliveryIcon}Livrare</h3>${editButton('delivery', 'adresa de livrare')}</div>
       <div class="od-read od-address"><b>${esc(order.address || 'Adresă nespecificată')}</b>
@@ -4814,7 +4816,83 @@
     }
   }
 
-  async function loadShippingPage() { loading('shop-shipping-content', 'Se incarca livrarile...'); try { const shipping = await window.SHOP_API.listShippingMethods(); state.shipping = Array.isArray(shipping) ? shipping : []; renderShipping(); } catch (error) { failure('shop-shipping-content', error); } }
+  async function loadShippingPage() {
+    loading('shop-shipping-content', 'Se încarcă livrările…');
+    try {
+      const [shipping, payments] = await Promise.all([
+        window.SHOP_API.listShippingMethods(),
+        window.SHOP_API.getPaymentSettings?.().catch(() => null),
+      ]);
+      state.shipping = Array.isArray(shipping) ? shipping : [];
+      state.shippingPayments = payments;
+      renderShipping();
+    } catch (error) { failure('shop-shipping-content', error); }
+  }
+
+  function renderShippingPayments() {
+    const host = $('shop-shipping-payments');
+    const settings = state.shippingPayments;
+    const model = window.cubisPayments;
+    if (!settings || !model?.shipping) {
+      host.textContent = 'Metodele de plată nu au putut fi încărcate. Reîncarcă pagina de livrări.';
+      return;
+    }
+    const rules = state.shippingRules;
+    const view = model.shipping(settings, $('shop-shipping-name').value, rules);
+    const arrow = down => `<svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${down ? 180 : 0}deg)"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>`;
+    const star = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.8 6.5 1-4.7 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.7-4.5 6.5-1Z"/></svg>';
+    host.innerHTML = `<div class="ship-pay-meta"><span>${view.visible.length} din ${view.rows.length} active</span>
+      <button type="button" data-reset>Revino la setările generale</button></div>
+      ${!settings.shipping_rules_supported ? '<p class="ship-pay-warning">Previzualizare. Pentru salvarea setărilor de plată trebuie actualizat API-ul.</p>' : ''}
+      ${view.rows.map((row, i) => {
+        const chosen = view.selected === row;
+        const name = esc(row.title);
+        return `<div class="ship-pay-row${row.enabled ? ' is-on' : ''}" data-ship-method="${row.value}">
+          <div class="ship-pay-bar">
+            <img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(row.icon.svg)}" alt="" width="${row.icon.width}" height="${row.icon.height}">
+            <strong>${name}</strong>
+            <button type="button" data-act="preferred" aria-pressed="${chosen}" ${row.enabled ? '' : 'disabled'}
+              aria-label="Implicită pentru această livrare · ${name}" title="${view.preferred === row ? 'Revino la alegerea automată' : 'Alege ca metodă implicită'}">${star}${chosen ? 'Implicită' : 'Setează implicită'}</button>
+            <button type="button" data-act="up" aria-label="Mută în sus · ${name}" title="Mută în sus" ${i ? '' : 'disabled'}>${arrow(false)}</button>
+            <button type="button" data-act="down" aria-label="Mută în jos · ${name}" title="Mută în jos" ${i === view.rows.length-1 ? 'disabled' : ''}>${arrow(true)}</button>
+            <button type="button" data-act="toggle" role="switch" aria-label="${name}" aria-checked="${row.enabled}" ${row.active ? '' : 'disabled'}></button>
+          </div>
+          ${row.enabled ? `<div class="ship-pay-field">
+            <input maxlength="120" type="text" aria-label="Titlu în magazin · ${name}" value="${esc(row.custom)}" placeholder="${esc(row.fallback)}">
+            <button type="button" data-act="reset" title="Șterge titlul personalizat" aria-label="Titlu automat · ${name}" ${row.custom ? '' : 'disabled'}>Automat</button>
+          </div>` : row.active ? '' : '<small>Oprită în „Metode de plată”. Activeaz-o acolo pentru a o folosi aici.</small>'}
+        </div>`;
+      }).join('')}
+      <p class="ship-pay-tip">Titlul apare la finalizarea comenzii, în comandă și în e-mailuri. Lasă câmpul gol pentru titlul automat.</p>
+      ${view.error ? `<p class="ship-pay-warning" role="alert">${esc(view.error)}</p>` : ''}`;
+    host.querySelector('[data-reset]').onclick = () => {
+      state.shippingRules = settings.shipping_rules_supported ? {} : undefined;
+      renderShippingPayments();
+    };
+    host.querySelectorAll('[data-ship-method]').forEach((el, index) => {
+      const row = view.rows[index];
+      const change = patch => {
+        state.shippingRules = model.changeShippingPayment(state.shippingRules, view.rows, row.value, patch);
+      };
+      const field = el.querySelector('input');
+      if (field) field.oninput = () => {
+        change({ label: field.value });
+        el.querySelector('[data-act="reset"]').disabled = !field.value;
+      };
+      el.querySelectorAll('button').forEach(button => button.onclick = () => {
+        const action = button.dataset.act;
+        if (action === 'toggle') change({ enabled: !row.enabled });
+        else if (action === 'preferred') change({ preferred: view.preferred !== row });
+        else if (action === 'reset') change({ label: '' });
+        else change({ delta: action === 'up' ? -1 : 1 });
+        renderShippingPayments();
+        const moved = host.querySelector(`[data-ship-method="${row.value}"]`);
+        const target = action === 'reset' ? moved.querySelector('input') : moved.querySelector(`[data-act="${action}"]:enabled`);
+        (target || moved.querySelector('button:enabled'))?.focus({ preventScroll: true });
+        moved.scrollIntoView({ block: 'nearest' });
+      });
+    });
+  }
   function renderShipping() {
     const courierIcon = `<svg class="shop-courier-truck" viewBox="0 0 48 32" aria-hidden="true" focusable="false">
       <g class="shop-courier-speed"><path d="M2 8h8"></path><path d="M1 13h6"></path><path d="M4 18h5"></path></g>
@@ -4844,6 +4922,9 @@
     state.editingShipping = item;
     $('shop-shipping-title').textContent = item ? 'Editează livrarea' : 'Livrare nouă';
     $('shop-shipping-name').value = item?.name || '';
+    state.shippingRules = item?.payment_rules;
+    $('shop-shipping-name').oninput = renderShippingPayments;
+    renderShippingPayments();
     $('shop-shipping-description').value = item?.description || '';
     $('shop-shipping-cost').value = item?.cost ?? 0;
     $('shop-shipping-return-cost').value = item?.return_cost ?? 0;
@@ -4900,7 +4981,11 @@
       if (showFreeShippingBanner && !(freeAbove > 0)) throw new Error('Setează un prag mai mare de zero pentru bara de livrare gratuită.');
       const item = state.editingShipping;
       const changes = window.cubisCatalog.categoryIconChanges(item, state.shippingSymbol);
+      if (state.shippingRules !== item?.payment_rules && !state.shippingPayments?.shipping_rules_supported) {
+        throw new Error('Actualizează API-ul pentru a salva metodele de plată pe livrare.');
+      }
       const payload = {
+        ...window.cubisPayments.shippingPayload(state.shippingPayments, $('shop-shipping-name').value, state.shippingRules, $('shop-shipping-active').checked),
         name: $('shop-shipping-name').value.trim(), description: $('shop-shipping-description').value.trim(),
         cost: Number($('shop-shipping-cost').value || 0), return_cost: Number($('shop-shipping-return-cost').value || 0),
         free_above: freeAbove, show_free_shipping_banner: showFreeShippingBanner,
@@ -4908,6 +4993,7 @@
         sort_order: item?.sort_order ?? state.shipping.length, icon_background: $('shop-shipping-symbol').dataset.background, ...changes,
       };
       const saved = item ? await window.SHOP_API.updateShippingMethod(item.id, payload) : await window.SHOP_API.createShippingMethod(payload);
+      if (payload.payment_rules && !saved.payment_rules) throw new Error('Livrarea a fost salvată, dar serverul nu a preluat metodele de plată.');
       closeModal('shop-shipping-modal');
       if ((Object.keys(changes).length || payload.icon_background === 'white') && !Object.hasOwn(saved, 'icon_url')) {
         toast('Metoda a fost salvată. Pentru iconiță trebuie actualizat API-ul magazinului.', 'error');

@@ -77,6 +77,15 @@ function localSubtotal() {
   return state.rows.reduce((sum, row) => sum + Number(row.product?.price || 0) * row.quantity, 0);
 }
 
+// The local storefront can use the production API during an upgrade.
+// Only preview the office title here. The server owns eligibility and order snapshots.
+function previewPickup(methods) {
+  if (!localPreview || !Array.isArray(methods)) return methods;
+  return methods.map(method => method && method.is_pickup == null
+    && /^ridicare(?:\s+personal[ăa])?\s+(?:de\s+la|din|la)\s+sediul?\b/iu.test(String(method.name || "").trim())
+    ? { ...method, is_pickup: true } : method);
+}
+
 function currentShipping() {
   const selected = elements.shippingMethods.querySelector("input:checked");
   return selected ? activeShippingMethods(state.config).find(method => String(method.id) === selected.value) : null;
@@ -86,7 +95,7 @@ function displayShipping(method, index) {
   const unsafeCopy = /\b(?:test|fictiv|diagnostic|g[- ]?trots)\b/i.test(`${method?.name || ""} ${method?.description || ""}`);
   return {
     name: unsafeCopy ? (index === 0 ? "Livrare rapidă" : `Metodă de livrare ${index + 1}`) : String(method?.name || "Livrare prin curier"),
-    description: unsafeCopy ? "Curier la adresa indicată" : String(method?.description || method?.eta_label || "Livrare la adresa indicată"),
+    description: unsafeCopy ? "Curier la adresa indicată" : String(method?.description || method?.eta_label || (method?.is_pickup ? "Preiei comanda de la sediu" : "Livrare la adresa indicată")),
   };
 }
 
@@ -142,19 +151,27 @@ function selectedMethod() {
 function renderPaymentMethods() {
   const previous = selectedMethod();
   const payments = state.config?.payments || {};
-  const choices = [];
-  if (payments.card_enabled) choices.push({
+  const shipping = currentShipping();
+  const options = shipping?.payment_options;
+  const methods = [];
+  if (payments.card_enabled) methods.push({
     value: "card", name: String(payments.card_label || "").trim() || "Card online",
     detail: "Plată rapidă și securizată",
     symbol: '<img src="/assets/cubis-card-online.svg" width="52" height="36" alt="">',
   });
-  if (payments.cash_on_delivery_enabled) choices.push({
-    value: "cash_on_delivery", name: String(payments.cash_on_delivery_label || "").trim() || "Ramburs la curier",
-    detail: "Plătești când primești coletul",
+  if (payments.cash_on_delivery_enabled) methods.push({
+    value: "cash_on_delivery",
+    name: shipping?.is_pickup ? "Plată la ridicarea din sediu (Numerar / Card)" : String(payments.cash_on_delivery_label || "").trim() || "Ramburs la curier",
+    detail: shipping?.is_pickup ? "Fără plată în avans" : "Plătești când primești coletul",
     symbol: '<img src="/assets/cubis-cash-on-delivery.svg" width="52" height="36" alt="">',
   });
-  choices.push(...wallets.filter(wallet => state.availableWallets.has(wallet.value)));
-  const order = Array.isArray(payments.method_order) ? payments.method_order : [];
+  methods.push(...wallets.filter(wallet => state.availableWallets.has(wallet.value)));
+  // Older APIs only have global settings. New APIs resolve eligibility and
+  // titles per shipping method, including the default for office pickup.
+  const choices = options == null ? methods : methods
+    .filter(choice => Object.hasOwn(options, choice.value))
+    .map(choice => ({ ...choice, name: options[choice.value] }));
+  const order = shipping?.payment_order ?? payments.method_order ?? [];
   const position = choice => order.includes(choice.value) ? order.indexOf(choice.value) : order.length;
   choices.sort((a, b) => position(a) - position(b));
   state.paymentChoices = choices;
@@ -165,9 +182,9 @@ function renderPaymentMethods() {
   }
   // Stripe can finish eligibility checks after a customer has made a choice.
   // Never replace a manual selection when another wallet becomes available.
-  const preferred = state.submitting ? previous : state.manualMethod || state.lastMethod || payments.first_order_method;
-  const selected = state.applePayInterrupted ? ""
-    : choices.some(choice => choice.value === preferred) ? preferred : choices[0].value;
+  const preferred = [state.manualMethod, shipping?.payment_default, state.lastMethod, payments.first_order_method]
+    .find(value => choices.some(choice => choice.value === value));
+  const selected = state.applePayInterrupted ? "" : state.submitting ? previous : preferred || choices[0].value;
   elements.paymentMethods.innerHTML = choices.map((choice, index) => `<label class="cs-checkout-choice${choices.length % 2 && index === choices.length - 1 ? " is-single" : ""}">
     <input type="radio" name="payment_method" value="${choice.value}" ${choice.value === selected ? "checked" : ""} required>
     <span class="cs-checkout-choice__box">
@@ -292,7 +309,9 @@ function updateSubmitButton() {
     : wallet
     ? (state.submitting ? `Confirmăm plata prin ${wallet.name}…` : `Verifică totalul și confirmă plata în ${wallet.name}. Nu stocăm datele cardului.`)
     : card ? "Vei continua pe pagina securizată Stripe. Nu stocăm datele cardului."
-      : method ? "Plătești curierului la primirea coletului." : "Alege o metodă de plată disponibilă.";
+      : !method ? "Alege o metodă de plată disponibilă."
+      : currentShipping()?.is_pickup ? "Plătești la sediu când ridici comanda."
+      : "Plătești la primirea comenzii.";
   for (const host of elements.walletHosts) {
     host.inert = host.dataset.wallet !== method;
     host.setAttribute("aria-busy", String(state.submitting || elements.couponApply.disabled));
@@ -433,7 +452,9 @@ function reportStep(name, value) {
 form.addEventListener("change", event => {
   if (event.target.name === "customer_type") toggleCompanyFields();
   if (event.target.name === "shipping_method_id") {
+    state.applePayInterrupted = false;
     renderTotals();
+    renderPaymentMethods();
     reportStep("add_shipping_info", currentShipping()?.name);
   }
   if (event.target.name === "payment_method") {
@@ -524,9 +545,17 @@ function initPreview() {
     if (refreshing || state.submitting || document.hidden) return;
     refreshing = true;
     try {
-      const { payments } = await catalogApi.config();
+      const { payments, shipping_methods } = await catalogApi.config();
       if (!state.submitting && payments && wallets.some(wallet => typeof payments[wallet.value + "_enabled"] === "boolean")) {
         state.config.payments = payments;
+        if (Array.isArray(shipping_methods)) {
+          const selected = currentShipping()?.id;
+          state.config.shipping_methods = previewPickup(shipping_methods);
+          renderShippingMethods();
+          const radio = [...elements.shippingMethods.querySelectorAll("input")].find(input => input.value === selected);
+          if (radio) radio.checked = true;
+          renderTotals();
+        }
         sync();
         renderPaymentMethods();
       }
@@ -580,6 +609,7 @@ form.addEventListener("submit", async event => {
         order_number: order?.order_number || "",
         tracking_token: order?.tracking_token || "",
         payment_method: order?.payment_method || "",
+        payment_method_label: order?.payment_method_label || "",
         total: order?.total || 0,
         email_sent: order?.email_notification?.sent === true,
         cart_snapshot: order?.stripe_checkout_url ? cartSnapshot : undefined,
@@ -627,7 +657,7 @@ async function boot() {
       loadCustomer(),
       shellPromise,
     ]);
-    state.config = config || { payments: {}, shipping_methods: [] };
+    state.config = { payments: {}, ...config, shipping_methods: previewPickup(config?.shipping_methods || []) };
     const products = (Array.isArray(rawProducts) ? rawProducts : []).map(normalizeProduct);
     commerce.registerProducts(products);
     const byId = new Map();

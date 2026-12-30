@@ -89,3 +89,37 @@ test('All 24 payment orders support each default independently and preserve inac
     assert.equal(off.values.first_order_method, order.find(value => value !== preferred));
   }
 });
+
+test('Shipping overrides in both admin apps are independent of global payment settings', () => {
+  const { shipping, shippingPayload, changeShippingPayment } = require('../../shared/payments');
+  const global = { ...settings, first_order_method:'card', google_pay_enabled:true, google_pay_configured:true,
+    method_order:['card','cash_on_delivery','apple_pay','google_pay'] };
+  let rules = {};
+  const view = (name = 'Ridicare de la sediu') => shipping(global, name, rules);
+  const change = (key, patch) => { rules = changeShippingPayment(rules, view().rows, key, patch); };
+  assert.equal(view().selected.value, 'card');
+  assert.equal(view().rows[1].fallback, 'Plată la ridicarea din sediu (Numerar / Card)');
+  assert.equal(view('Curier').rows[1].fallback, 'Ramburs');
+  assert.equal(view().rows[2].active, false);
+  change('cash_on_delivery', {delta:-1});
+  change('cash_on_delivery', {label:'  Plată la magazin  '});
+  change('cash_on_delivery', {preferred:true});
+  assert.equal(view().preferred.value, 'cash_on_delivery');
+  change('google_pay', {enabled:false});
+  assert.deepEqual(view().visible.map(m=>m.value),['cash_on_delivery','card']);
+  const payload = shippingPayload(global,'Ridicare de la sediu',rules,true);
+  assert.deepEqual(payload.payment_rules, {disabled:['google_pay'],labels:{cash_on_delivery:'Plată la magazin'},
+    order:['cash_on_delivery','card','apple_pay','google_pay'],default:'cash_on_delivery'});
+  change('cash_on_delivery', {enabled:false});
+  assert.equal(view().selected.value,'card');
+  assert.equal(view().preferred,undefined);
+  change('card',{enabled:false});
+  assert.throws(()=>shippingPayload(global,'Sediu',rules,true),/Activează/);
+  change('cash_on_delivery',{enabled:true});
+  assert.equal(view().rows[0].custom.trim(),'Plată la magazin');
+  change('cash_on_delivery',{label:''});
+  assert.equal(view().rows[0].custom,'');
+  assert.deepEqual(shippingPayload(global,'Sediu',{},true),{payment_rules:{labels:{},disabled:[]}});
+  assert.deepEqual(shippingPayload(null,'Curier',undefined,true),{});
+  assert.equal(global.method_order[0],'card');
+});

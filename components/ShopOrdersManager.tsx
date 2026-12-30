@@ -950,7 +950,7 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
                     <View style={[styles.orderPoint, { backgroundColor: listStatusInk[status] }]} />
                     <Text style={styles.summaryStatus}>{activeStatus?.shortLabel || activeStatus?.label}</Text>
                   </View>
-                  <Text style={styles.summaryDate}>{units} {units === 1 ? 'bucată' : 'bucăți'} · {selected.payment_method === 'card' ? 'Card' : 'Ramburs'}</Text>
+                  <Text style={styles.summaryDate}>{units} {units === 1 ? 'bucată' : 'bucăți'} · {selected.payment_method_label || (selected.payment_method === 'card' ? 'Card' : 'Ramburs')}</Text>
                 </View>
                 <View style={styles.summaryAmount}>
                   <Text style={styles.summaryTotal}>{money(displayTotal)}</Text>
@@ -1055,7 +1055,7 @@ export default function ShopOrdersManager({ initialStatusFilter = 'all', initial
             </> : null}
             {orderSection === 'status' ? <>
             <View style={styles.info}>
-              <View style={styles.payHeader}><WalletCards size={19} color="#1963BE" /><Text style={styles.panelHeading}>Plată</Text><Text style={styles.quickCaption}>{selected.payment_method === 'card' ? 'Card online' : 'Ramburs la curier'}</Text></View>
+              <View style={styles.payHeader}><WalletCards size={19} color="#1963BE" /><Text style={styles.panelHeading}>Plată</Text><Text style={styles.quickCaption}>{selected.payment_method_label || (selected.payment_method === 'card' ? 'Card online' : 'Ramburs la curier')}</Text></View>
               <View accessibilityRole="radiogroup" style={styles.payOptions}>{paymentStatuses.map(item => {
                 const active = paymentStatus === item.value;
                 return <Pressable key={item.value} accessibilityRole="radio" accessibilityState={{checked: active}} style={[styles.payChoice, active && styles.payChosen]} onPress={() => setPaymentStatus(item.value)}>
@@ -1400,7 +1400,7 @@ function OrderListCard({ order, busy, onOpen, onInvoice }: {
       <View style={styles.orderPayment}>
         <PaymentIcon size={16} color="#507496" />
         <View style={styles.orderCopy}>
-          <Text style={styles.paymentMethodText}>{card ? 'Card online' : 'Ramburs'}</Text>
+          <Text style={styles.paymentMethodText}>{order.payment_method_label || (card ? 'Card online' : 'Ramburs')}</Text>
           {payment && <Text style={[styles.orderMeta, { color: paymentInk[payment.value] }]}>{payment.label}</Text>}
         </View>
       </View>
@@ -1504,7 +1504,7 @@ function DeliveryInfoBlock({ order, editing, canEdit, onToggle, address, city, c
     </View>
     <View style={styles.serviceRow}>
       <View style={styles.softIcon}>{order.payment_method === 'card' ? <CreditCard size={18} color="#2064B6"/> : <HandCoins size={18} color="#2064B6"/>}</View>
-      <View style={styles.flexText}><Text style={styles.quickCaption}>Metodă de plată</Text><Text style={styles.serviceName}>{order.payment_method === 'card' ? 'Card online' : 'Ramburs la curier'}</Text></View>
+      <View style={styles.flexText}><Text style={styles.quickCaption}>Metodă de plată</Text><Text style={styles.serviceName}>{order.payment_method_label || (order.payment_method === 'card' ? 'Card online' : 'Ramburs la curier')}</Text></View>
     </View>
     {!canEdit ? <Text style={styles.customerEditLocked}>Datele de livrare nu mai pot fi schimbate după emiterea facturii.</Text> : null}
   </View>;

@@ -2347,3 +2347,13 @@
   :is(input, button):focus-visible { outline: 2px solid #88b9f4; outline-offset: 3px; border-radius: 8px; }
   .shop-invoice-issue-email { text-transform: none; letter-spacing: 0; }
 }
+
+.shop-dashboard-order .shop-dashboard-order-payment > i.method,
+#shop-orders-content .order-payment > span,
+#shop-order-modal .od-services > div > span,
+#shop-order-modal .od-card h3 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  min-width: 0;
+}

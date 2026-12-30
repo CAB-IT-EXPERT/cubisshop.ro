@@ -72,9 +72,9 @@ function confirmCashOnDelivery() {
     type: "success",
     eyebrow: "Comandă confirmată",
     title: "Comanda ta a fost înregistrată!",
-    copy: stored.email_sent
-      ? "Plata se face la livrare, direct curierului. Am trimis confirmarea prin e-mail."
-      : "Plata se face la livrare, direct curierului. Păstrează numărul comenzii pentru a-i urmări starea.",
+    copy: (stored.payment_method_label || "Ramburs la curier") + ". " + (stored.email_sent
+      ? "Am trimis confirmarea prin e-mail."
+      : "Păstrează numărul comenzii pentru a-i urmări starea."),
     orderNumber,
     total: Number(stored.total) > 0 ? Number(stored.total) : null,
     trackingHref,
@@ -119,7 +119,7 @@ async function confirmPayment() {
         // Keep the cart if we cannot mark this receipt as processed.
       }
     }
-    render({ type: "success", eyebrow: "Plată confirmată", title: "Comanda ta este confirmată!", copy: "Am înregistrat plata. Păstrează numărul comenzii pentru a-i urmări starea.", orderNumber: order.orderNumber || params.get("comanda") || "", total: Number(order.total || 0), trackingHref });
+    render({ type: "success", eyebrow: "Plată confirmată", title: "Comanda ta este confirmată!", copy: (order.paymentLabel ? order.paymentLabel + ". " : "") + "Am înregistrat plata. Păstrează numărul comenzii pentru a-i urmări starea.", orderNumber: order.orderNumber || params.get("comanda") || "", total: Number(order.total || 0), trackingHref });
   } catch (error) {
     render({ type: "pending", eyebrow: "Verificare temporar indisponibilă", title: "Confirmarea plății întârzie", copy: error?.message || "Încearcă din nou peste câteva momente. Coșul nu a fost șters.", orderNumber: params.get("comanda") || "", primaryHref: `${location.pathname}${location.search}${location.hash}`, primaryLabel: "Verifică din nou" });
   }

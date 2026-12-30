@@ -13,7 +13,7 @@ function checkout(payments, overrides = {}) {
   vm.runInNewContext(escape + render + '\nrenderPaymentMethods()', {
     elements, state: { config: { payments }, availableWallets: new Set(), ...overrides },
     wallets: [{ value: 'google_pay', name: 'Google Pay' }, { value: 'apple_pay', name: 'Apple Pay' }],
-    selectedMethod: () => overrides.manualMethod || '', icon: () => '', updateSubmitButton() {},
+    currentShipping: () => overrides.shipping, selectedMethod: () => overrides.manualMethod || '', icon: () => '', updateSubmitButton() {},
   });
   return elements.paymentMethods.innerHTML;
 }
@@ -46,4 +46,24 @@ test('Checkout keeps standard names for older settings and handles single and di
   assert.doesNotMatch(single, /value="card"/);
   assert.match(checkout({ card_enabled: true }), /Card online/);
   assert.match(checkout({}), /Nu există momentan/);
+});
+
+test('Per-delivery payments filter late wallets, keep their original icons and apply the right preference', () => {
+  const payments = { card_enabled:true, cash_on_delivery_enabled:true, first_order_method:'card' };
+  const shipping = {
+    payment_options:{google_pay:'Google <Pay>',cash_on_delivery:'În magazin & la sediu'},
+    payment_default:'cash_on_delivery', payment_order:['google_pay','cash_on_delivery'], is_pickup:true,
+  };
+  const ready = {availableWallets:new Set(['google_pay','apple_pay']),lastMethod:'google_pay',shipping};
+  const html = checkout(payments,ready);
+  assert.deepEqual([...html.matchAll(/value="([^"]+)"/g)].map(m=>m[1]),shipping.payment_order);
+  assert.match(html,/value="cash_on_delivery" checked/);
+  assert.match(html,/În magazin &amp; la sediu/);
+  assert.match(html,/Google &lt;Pay&gt;/);
+  assert.match(html,/cubis-cash-on-delivery\.svg/);
+  assert.doesNotMatch(html,/curier|coletul|Apple Pay/);
+  assert.match(checkout(payments,{...ready,manualMethod:'google_pay'}),/value="google_pay" checked/);
+  assert.match(checkout(payments,{...ready,manualMethod:'card'}),/value="cash_on_delivery" checked/);
+  assert.match(checkout(payments,{shipping:{...shipping,payment_default:'google_pay'}}),/value="cash_on_delivery" checked/);
+  assert.match(checkout(payments,{shipping:{payment_options:{}}}),/Nu există momentan/);
 });

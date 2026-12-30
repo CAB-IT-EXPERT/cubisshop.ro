@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/shipping-payments.php';
+
 require_once __DIR__ . '/stripe-wallets.php';
 
 /**
@@ -764,7 +766,7 @@ function stripePublicOrderReceipt(PDO $db, array $config, array $order): array {
         'estimatedDeliveryDate' => $estimatedDeliveryDate,
         'paymentMethod' => (string)$order['payment_method'],
         'paymentStatus' => (string)$order['payment_status'],
-        'paymentLabel' => $order['payment_method'] === 'card' ? 'Card online · Stripe' : 'Ramburs la curier',
+        'paymentLabel' => shopOrderPaymentLabel($order),
         'shippingLabel' => (string)$order['shipping_method_name'],
         'subtotal' => (float)$order['subtotal'],
         'discountTotal' => (float)($order['discount_total'] ?? 0),
