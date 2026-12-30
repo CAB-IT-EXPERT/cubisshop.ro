@@ -70,8 +70,9 @@ assert.match(mobileMarkup, /class="cs-mobile-drawer__scroll" data-mobile-menu-sc
 for (const route of ['/login', '/favorite', '/cos', '/despre-noi', '/urmarire-comanda', '/contact', '/#newsletter-title']) {
   assert.ok(mobileMarkup.includes(`href="${route}"`), `mobile menu preserves ${route}`);
 }
-const support = mobileMarkup.split('class="cs-mobile-drawer__support"')[1].split('</nav>')[0];
-assert.deepEqual([...support.matchAll(/href="([^"]+)"/g)].map(m => m[1]).slice(0, 2), ['/despre-noi', '/urmarire-comanda']);
+const support = mobileMarkup.split('class="cs-mobile-drawer__support"')[1];
+assert.deepEqual([...support.matchAll(/href="([^"]+)"/g)].map(m => m[1]).slice(0, 4),
+  ['/despre-noi', '/urmarire-comanda', '/contact', '/#newsletter-title'], 'the newsletter link follows Contact in the mobile menu');
 const accountNav = vm.runInContext('shellHeader("favorites", filters, {})', context).split('class="cs-account-nav"')[1].split('</nav>')[0];
 assert.match(accountNav, /href="\/favorite" aria-current="true"/);
 assert.match(accountNav, /data-favorite-count hidden/);

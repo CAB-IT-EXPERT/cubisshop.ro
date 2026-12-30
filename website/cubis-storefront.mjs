@@ -988,16 +988,16 @@ function shellHeader(active, filters, config, freeShippingMethods = [], checkout
         <div class="cs-mobile-drawer__scroll" data-mobile-menu-scroll>
           <h2 id="cs-mobile-menu-title">Toate categoriile</h2>
           <nav class="cs-mobile-categories" aria-label="Categorii produse"><a class="cs-mobile-categories__all" href="${previewUrl("/magazin")}">${icon("grid")}<span>Toate produsele</span>${icon("chevron")}</a>${mobileCategoryBranch(categoryRoots)}</nav>
-          <a class="cs-mobile-drawer__newsletter" href="${previewUrl("/#newsletter-title")}" aria-label="Oferte și noutăți — Abonează-te la newsletter">
-            <img src="/assets/cubis-newsletter-mail.svg" width="72" height="42" alt="" loading="lazy">
-            <span>Oferte și noutăți</span>${icon("chevron")}
-          </a>
           <nav class="cs-mobile-drawer__quick" aria-label="Cont și cumpărături">${shortcuts("Contul meu")}</nav>
           <nav class="cs-mobile-drawer__support" aria-label="Linkuri utile">
             <a href="/despre-noi">${icon("info")}<span>Despre noi</span>${icon("chevron")}</a>
             <a href="/urmarire-comanda">${icon("package")}<span>Urmărire comandă</span>${icon("chevron")}</a>
             <a href="/contact">${icon("headset")}<span>Contact</span>${icon("chevron")}</a>
           </nav>
+          <a class="cs-mobile-drawer__newsletter" href="${previewUrl("/#newsletter-title")}" aria-label="Oferte și noutăți — Abonează-te la newsletter">
+            <img src="/assets/cubis-newsletter-mail.svg" width="72" height="42" alt="" loading="lazy">
+            <span>Oferte și noutăți</span>${icon("chevron")}
+          </a>
         </div>
       </aside>
     </div>`;
