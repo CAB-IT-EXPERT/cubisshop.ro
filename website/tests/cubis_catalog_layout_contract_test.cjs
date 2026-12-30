@@ -15,10 +15,16 @@ for (const page of fs.readdirSync(website).filter(name => name.endsWith('.html')
   assert.doesNotMatch(read(page), /data-category-carousel|data-catalog-categories|data-catalog-compatibility|data-compatibility-mobile-toggle|Găsește produsul potrivit/, page);
 }
 assert.doesNotMatch(script, /data-category-tab|data-catalog-categories|data-catalog-compatibility|data-compatibility-|bindCategoryCarousel|bindCompatibility/);
-assert.match(html, /class="cs-catalog-results"[^>]*>\s*<div class="cs-catalog-toolbar">/, 'the toolbar should lead the result list');
+assert.match(html, /class="cs-catalog-results" aria-labelledby="catalog-results-title">\s*<p class="sr-only" id="catalog-results-title">[^\n]*data-results-range[^\n]*\s*<div class="cs-catalog-toolbar">/, 'the accessible result range stays outside the toolbar');
+const toolbar = html.slice(html.indexOf('<div class="cs-catalog-toolbar">'), html.indexOf('<div class="cs-product-grid'));
+assert.match(toolbar, /data-active-filters[\s\S]*data-catalog-sort/);
+assert.doesNotMatch(toolbar, /data-results-range|data-reset-filters/);
+assert.match(html, /cs-filter-panel__head[^\n]*data-reset-filters/);
+assert.match(css, /\.cs-filter-panel__head button \{[^}]*min-height: 40px[^}]*font-size: 14px/);
+assert.match(css, /\.cs-catalog-toolbar select \{[^}]*height: 40px[^}]*font-size: 14px/);
 const mobileCatalog = css.slice(css.indexOf('@media (max-width: 768px)'));
-assert.match(mobileCatalog, /#catalog-results-title,[^{]*\.cs-active-filters:empty\s*\{ display: none;/, 'phones hide the count, preserving active filters');
-assert.match(mobileCatalog, /\.cs-catalog-toolbar > div \{ display: contents;/, 'the mobile count should not leave a blank card');
+assert.match(mobileCatalog, /\.cs-catalog-toolbar > label,[^{]*\.cs-active-filters:empty\s*\{ display: none;/, 'phones keep active filters and use their dedicated sort control');
+assert.match(mobileCatalog, /\.cs-catalog-toolbar \{ display: contents;/, 'the mobile toolbar should not leave a blank card');
 assert.match(css, /\.cs-catalog-empty \{[^}]*flex: 1 0 100%;/, 'empty catalog spans the whole product row');
 assert.ok(fs.existsSync(path.join(website, 'assets/catalog-empty.svg')));
 const emptyState = { products: [{}], categories: new Set(['empty']), brands: new Set(), manufacturers: new Set(), availability: new Set(), selections: new Map(), query: '', min: 0, max: 10, priceCeiling: 10 };
@@ -131,7 +137,7 @@ assert.doesNotMatch(html, /data-price-preset|cs-filter-help|value="out_of_stock"
 assert.doesNotMatch(html, /cs-filter-group__chevron">[⌃^]/, 'filter expand controls must use SVG icons instead of text glyphs');
 assert.match(css, /cs-price-range-wrap/, 'price filter must render the two-handle visual track');
 assert.match(css, /\.cs-active-filters button \{[^}]*min-height:\s*44px[^}]*font-size:\s*13px/, 'active filter chips must expose readable touch-friendly targets');
-assert.match(script, /data-reset-filters>\$\{icon\("rotate"\)\}/, 'the reset-all action must use the shared reset icon');
+assert.doesNotMatch(script.slice(script.indexOf('function renderChips()'), script.indexOf('function paginationSequence(')), /data-reset-filters/);
 assert.match(script, /data-remove-filter="query"[\s\S]*\$\{icon\("close"\)\}/, 'active filters must use SVG close icons instead of text glyphs');
 
 const categories = [
@@ -202,7 +208,7 @@ assert.match(script, /slice\(-lastRowCount\)[\s\S]*classList\.add\("is-wide-card
 
 const nodes = {};
 const node = key => nodes[key] ??= {
-  dataset: {}, closest() { return this; }, querySelectorAll: () => [],
+  dataset: {}, style: { setProperty() {} }, closest() { return this; }, querySelectorAll: () => [],
   querySelector(selector) {
     if (selector === '[data-filter-group-toggle]') return {setAttribute: (_,value) => this.expanded = value};
     return node(selector);
@@ -212,6 +218,7 @@ const node = key => nodes[key] ??= {
 const scoped = {
   selections: new Map(), filterConfig: rules.defaultFilters(),
   categories: new Set(['parent']), brands: new Set(['b2']), manufacturers: new Set(),
+  availability: new Set(), min: 0, max: 100, priceCeiling: 100, page: 1, pageSize: 25,
   filters: {
     categories: categories.map(row => ({ ...row, name: row.id })),
     brands: [{ id: 'b1', name: 'Model A' }, { id: 'b2', name: 'Model B' }],
@@ -232,15 +239,17 @@ panel.insertBefore = group => {
   ordered.add(group);
   if (group.dataset?.customFilter) dynamicGroups.add(group);
 };
-const renderScope = vm.runInNewContext(
+const { renderScope, renderCatalog } = vm.runInNewContext(
   script.slice(script.indexOf('function identity('), script.indexOf('initialize();'))
-    + '\nrenderFilterGroups',
+    + '\n({ renderScope: renderFilterGroups, renderCatalog })',
   { ...rules, state: scoped, escapeHtml: String, categoryIcon: row => `<i data-category-icon="${row.id}"></i>`, manufacturerLogo: id => `<i data-manufacturer-logo="${id}"></i>`, normalize: String,
-    ...require('../cubis-product-breadcrumbs.mjs'), previewUrl: url => url,
+    ...require('../cubis-product-breadcrumbs.mjs'), previewUrl: url => url, commerce: { sync() {} }, productCard: () => '',
     icon: String, document: { getElementById: node, querySelector: node, querySelectorAll: () => [],
       createElement: () => ({...node('mock-group'),dataset:{},remove(){dynamicGroups.delete(this);ordered.delete(this);}}) } },
 );
-renderScope();
+renderCatalog();
+assert.match(node('[data-active-filters]').innerHTML, /data-remove-filter="category"/);
+assert.doesNotMatch(node('[data-active-filters]').innerHTML, /data-reset-filters/);
 assert.equal(node('catalog-page-title').textContent, 'parent');
 assert.match(node('.cs-catalog-main .cs-breadcrumb').innerHTML, /category=parent/);
 assert.equal(node('[data-category-count]').textContent, '1 produs');
@@ -281,10 +290,18 @@ assert.equal(node('catalog-page-title').textContent, 'root-0');
 assert.match(node('[data-filter-manufacturers]').innerHTML, /Maker B/);
 assert.doesNotMatch(node('[data-filter-manufacturers]').innerHTML, /Maker A/);
 scoped.categories.clear();
-renderScope();
+renderCatalog();
 assert.equal(node('catalog-page-title').textContent, 'Magazin');
 assert.equal(node('[data-category-links]').innerHTML, '');
-assert.equal(node('[data-category-count]').textContent, '');
+assert.equal(node('[data-category-count]').textContent, '2 produse');
+assert.equal(node('[data-active-filters]').innerHTML, '');
+scoped.availability.add('in_stock');
+renderCatalog();
+assert.equal(node('[data-category-count]').textContent, '1 produs');
+assert.match(node('[data-active-filters]').innerHTML, /data-remove-filter="availability"/);
+scoped.availability.clear();
+renderCatalog();
+assert.equal(node('[data-category-count]').textContent, '2 produse');
 assert.equal(node('[data-category-description]').textContent, '');
 assert.equal(node('[data-category-symbol]').innerHTML, '');
 assert.doesNotMatch(node('.cs-catalog-main .cs-breadcrumb').innerHTML, /category=parent/);

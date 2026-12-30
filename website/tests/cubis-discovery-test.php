@@ -179,6 +179,7 @@ verify($store['@type']==='OnlineStore' && $store['@id']===$website['publisher'][
     && $store['logo']===CubisBranding::logoUrl() && $website['url']===CUBIS_SITE.'/', 'Website uses the public shop identity and dynamic logo');
 verify(str_contains($list(), '/magazin/produs/nou/') && str_contains($home(), 'Stoc epuizat')
     && !str_contains($home(), '/magazin/produs/camera/'), 'Only published products, even when sold out');
+verify(str_contains($list(), 'data-category-count>1 produs</span>'), 'The shop total appears beside its title before JS');
 $db->exec("INSERT INTO shop_products (id,slug,name,price,stock_quantity,is_active,category_id) VALUES ('p-4','nou-4','Cameră nouă',65,1,1,'d')");
 $db->exec("INSERT INTO shop_product_categories VALUES ('p-4','a'), ('p-4','d')");
 $categoryMap = cubisCategorySitemap($db);
@@ -223,6 +224,8 @@ verify(!str_contains($list(['q'=>'private search']), 'data-cubis-entities')
     && str_contains($list(['q'=>'private search']), 'noindex, follow'), 'Filtered pages never advertise unrelated items or user input');
 verify(str_contains($list(['category'=>'x5']), 'href="/magazin?category=x5&amp;page=2"')
     && str_contains($page2, 'rel="canonical" href="https://cubisshop.ro/magazin?category=x5&amp;page=2"')
+    && str_contains($page2, 'data-category-count>26 produse</span>')
+    && str_contains($page2, 'data-results-range>26–26 din 26 produse</strong>')
     && substr_count($page2, 'cs-native-card') === 1 && str_contains($page2, 'Pagina anterioară'), 'Crawlable paginated categories');
 foreach ([['category'=>'absent'],['category'=>'hidden'],['page'=>3]] as $invalid) {
     try { $list($invalid); throw new Exception('Expected 404'); }

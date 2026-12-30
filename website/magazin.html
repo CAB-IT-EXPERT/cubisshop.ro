@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/cubis-storefront.css?v=20261225-7">
-  <link rel="stylesheet" href="/cubis-catalog.css?v=20261230-6">
+  <link rel="stylesheet" href="/cubis-catalog.css?v=20261230-7">
   <title>Toate produsele | Cubis Shop</title>
 </head>
 <body class="cs-page cs-catalog-page" data-floating-page="catalog">
@@ -61,8 +61,9 @@
         <button class="cs-filter-scrim" type="button" data-filter-scrim data-filter-close aria-label="Închide filtrele" hidden></button>
 
         <section class="cs-catalog-results" aria-labelledby="catalog-results-title">
+          <p class="sr-only" id="catalog-results-title">Se afișează <strong data-results-range>0 produse</strong></p>
           <div class="cs-catalog-toolbar">
-            <div><p id="catalog-results-title">Se afișează <strong data-results-range>0 produse</strong></p><div class="cs-active-filters" data-active-filters></div></div>
+            <div class="cs-active-filters" data-active-filters></div>
             <label>Sortare:<select name="sort" data-catalog-sort><option value="recommended">Recomandate</option><option value="price_asc">Preț crescător</option><option value="price_desc">Preț descrescător</option><option value="name_asc">Nume A–Z</option><option value="rating_desc">Rating</option></select></label>
           </div>
 
@@ -82,6 +83,6 @@
     </div>
   </main>
   <div data-site-footer class="cs-footer-placeholder"></div>
-  <script type="module" src="/cubis-catalog.mjs?v=20261230-5"></script>
+  <script type="module" src="/cubis-catalog.mjs?v=20261230-7"></script>
 </body>
 </html>

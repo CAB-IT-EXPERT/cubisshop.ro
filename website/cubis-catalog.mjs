@@ -301,7 +301,6 @@ function renderCatalogHeading(selected, children, count) {
   heading.classList.toggle("is-category", Boolean(selected || state.compatible));
   heading.closest(".cs-catalog-hero").classList.toggle("has-category", Boolean(selected));
   document.querySelector("[data-category-symbol]").innerHTML = selected ? categoryHeadingIcon(selected) : "";
-  document.querySelector("[data-category-count]").textContent = selected ? (count === 1 ? "1 produs" : `${count} produse`) : "";
   document.querySelector("[data-category-description]").textContent = String(selected?.description || "").trim();
   const link = row => escapeHtml(previewUrl("/magazin?category=" + encodeURIComponent(row.slug || identity(row))));
   document.querySelector("[data-category-links]").innerHTML = children.length
@@ -439,7 +438,6 @@ function renderChips() {
   state.availability.forEach(value => chips.push(`<button type="button" data-remove-filter="availability" data-value="${value}" aria-label="Elimină filtrul ${value === "in_stock" ? "În stoc" : "Stoc epuizat"}"><span>${value === "in_stock" ? "În stoc" : "Stoc epuizat"}</span>${icon("close")}</button>`));
   if (state.query) chips.push(`<button type="button" data-remove-filter="query" aria-label="Elimină filtrul de căutare"><span>Căutare: ${escapeHtml(state.query)}</span>${icon("close")}</button>`);
   if (state.min > 0 || state.max < state.priceCeiling) chips.push(`<button type="button" data-remove-filter="price" aria-label="Elimină filtrul de preț"><span>${escapeHtml(money(state.min))} – ${escapeHtml(money(state.max))}</span>${icon("close")}</button>`);
-  if (chips.length) chips.push(`<button class="is-reset" type="button" data-reset-filters>${icon("rotate")}<span>Resetează toate filtrele</span></button>`);
   host.innerHTML = chips.join("");
   const mobileCount = document.querySelector("[data-mobile-filter-count]");
   mobileCount.textContent = String(activeFilterCount());
@@ -499,8 +497,9 @@ function renderCatalog({ scroll = false } = {}) {
   if (visible.length > 4 && lastRowCount <= 2) {
     [...grid.querySelectorAll(".cs-product-card")].slice(-lastRowCount).forEach(card => card.classList.add("is-wide-card"));
   }
-  const range = document.querySelector("[data-results-range]");
-  range.textContent = rows.length ? `${start + 1}–${Math.min(start + state.pageSize, rows.length)} din ${rows.length} produse` : "0 produse";
+  const total = rows.length === 1 ? "1 produs" : `${rows.length} produse`;
+  document.querySelector("[data-category-count]").textContent = total;
+  document.querySelector("[data-results-range]").textContent = pageCount > 1 ? `${start + 1}–${start + visible.length} din ${total}` : total;
   const pager = document.querySelector("[data-catalog-pagination]");
   pager.innerHTML = `<button class="is-nav is-prev" type="button" data-page="${state.page - 1}" ${state.page <= 1 ? "disabled" : ""} aria-label="Pagina anterioară">${icon("chevron")}</button>${paginationSequence(pageCount).map(page => page === "…" ? `<span class="cs-pagination__ellipsis">…</span>` : `<button type="button" data-page="${page}" class="${page === state.page ? "is-active" : ""}" ${page === state.page ? 'aria-current="page"' : ""} aria-label="Pagina ${page}">${page}</button>`).join("")}<button class="is-nav is-next" type="button" data-page="${state.page + 1}" ${state.page >= pageCount ? "disabled" : ""} aria-label="Pagina următoare">${icon("chevron")}</button>`;
   renderChips();

@@ -285,7 +285,6 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
         $query->execute([$selected['id']]);
         $intro = [
             'class="cs-catalog-hero"' => 'class="cs-catalog-hero has-category"',
-            'data-category-count></span>' => 'data-category-count>' . (count($ids) === 1 ? '1 produs' : count($ids) . ' produse') . '</span>',
             'data-category-description></p>' => 'data-category-description>' . discoveryEscape(trim((string)$query->fetchColumn())) . '</p>',
             'data-category-links></nav>' => 'data-category-links>' . $links . '</nav>',
         ];
@@ -298,7 +297,8 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
         $paging .= '<a href="' . discoveryEscape(cubisCatalogUrl($selected, $other)) . '">' . $label . '</a>';
     }
     $titlePage = ($selected ? $title : 'Toate produsele') . ($page > 1 ? ' · Pagina ' . $page : '');
-    $range = count($ids) ? (($page - 1) * 25 + 1) . '–' . min($page * 25, count($ids)) . ' din ' . count($ids) : '0';
+    $total = count($ids) === 1 ? '1 produs' : count($ids) . ' produse';
+    $range = $pages > 1 ? (($page - 1) * 25 + 1) . '–' . min($page * 25, count($ids)) . ' din ' . $total : $total;
     $trail = '<a href="/">Acasă</a><span aria-current="page">Magazin</span>';
     $breadcrumbs = $selected ? cubisTrailHtml($path) : $trail;
     $index = $ids && !isset($params['q']) && !isset($params['manufacturer']) && !isset($params['brand']) && !isset($params['compatibility']);
@@ -329,7 +329,8 @@ function cubisRenderListing(PDO $db, array $config, bool $home, array $params): 
         $trail => $breadcrumbs,
         'id="catalog-page-title">Magazin</h1>' => 'id="catalog-page-title"' . ($selected ? ' class="is-category"' : '') . '>' . $heading . '</h1>',
         '<div class="cs-catalog-layout"' => ($selected ? '' : $links) . '<div class="cs-catalog-layout"',
-        'data-results-range>0 produse' => 'data-results-range>' . $range . ' produse',
+        'data-category-count></span>' => 'data-category-count>' . $total . '</span>',
+        'data-results-range>0 produse' => 'data-results-range>' . $range,
         '<div class="cs-loading-card">Se încarcă produsele din API…</div>' => cubisCardList($current, $cards),
         'aria-label="Paginare catalog"></nav>' => 'aria-label="Paginare catalog">' . $paging . '</nav>',
     ]);
