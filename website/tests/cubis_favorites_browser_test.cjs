@@ -123,7 +123,8 @@ async function run(browser, width) {
   const media=p.locator("[data-related-grid] .cs-product-card__media");
   await media.waitFor();
   const benefits = p.locator(".cs-product-actions + [data-product-benefits] > [role=listitem]");
-  assert.deepEqual(await benefits.locator("b").allTextContents(), [
+  const benefitLabels = await benefits.locator("b").allTextContents();
+  assert.deepEqual(benefitLabels, [
     "Livrare în 24–48h", "Plată card / ramburs", "Retur în 14 zile", "Suport dedicat"
   ]);
   assert.equal(await benefits.locator("svg.cs-icon").count(), 4);
@@ -148,6 +149,13 @@ async function run(browser, width) {
   const titles=p.locator("[data-catalog-grid] .cs-product-card__title");
   await titles.first().waitFor();
   assert.deepEqual((await titles.allTextContents()).map(s=>s.trim()).sort(),[products[0].name,products[2].name].sort());
+  const catalogBenefits = p.locator(".cs-catalog-trust > [role=listitem]");
+  assert.deepEqual(await catalogBenefits.locator("b").allTextContents(), ["Produse verificate", ...benefitLabels]);
+  assert.equal(await catalogBenefits.locator("svg.cs-icon").count(), 5);
+  assert.equal(await p.locator(".cs-catalog-trust small, main [data-legal-notice]").count(), 0);
+  assert.ok(await catalogBenefits.evaluateAll(items => items.every(item =>
+    item.scrollWidth <= item.clientWidth && item.scrollHeight <= item.clientHeight
+  )), `catalog benefits fit at ${width}px`);
   console.log("PASS",width,"white related photo and manufacturer across categories, excluding compatibility alone");
   assert.deepEqual(errors,[]);
   await ctx.close();

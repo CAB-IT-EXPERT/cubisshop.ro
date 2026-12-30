@@ -52,8 +52,9 @@ test('Unverified commercial terms never generate a GARAN label, even when SKUs m
   for (const months of [undefined, 12, 121]) assert.equal(legalWarrantyMonths({ legal_warranty_months: months }), 0);
 });
 
-test('Use the unaltered Commission notice in Romanian at the catalog, product and checkout entry points', () => {
-  for (const file of ['magazin.html', 'produs.html', 'checkout.html']) {
+test('Keep the original Romanian Commission notice on product pages and at checkout without duplicating it below the catalog', () => {
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'magazin.html'), 'utf8'), /data-legal-notice/);
+  for (const file of ['produs.html', 'checkout.html']) {
     assert.match(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), /data-legal-notice/);
   }
   const hashes = {

@@ -5,7 +5,6 @@ import { categoryIcon, commerce, data, escapeHtml, icon, initShell, manufacturer
 import { searchProducts } from "./cubis-product-search.mjs?v=20261225-8";
 import { normalize } from "./cubis-search-normalize.mjs";
 import { catalogOptions, categoryOptions, customOptions, defaultFilters, filterPriceCeiling, filterScope, filtersForPage, filterStartsOpen, limitedOptions, productFacts, standardFilters } from "./cubis-filter-rules.mjs?v=20261229-1";
-import { bindGuarantees } from "./cubis-guarantees.mjs?v=20261225-8";
 
 const state = {
   products: [],
@@ -725,7 +724,6 @@ function renderShopContacts(company) {
 }
 
 async function initialize() {
-  bindGuarantees();
   document.querySelector("[data-assistance-icon]").innerHTML = icon("user");
   document.querySelector("[data-filter-icon]").innerHTML = icon("filter");
   document.querySelector("[data-brand-search-icon]").innerHTML = icon("search");
